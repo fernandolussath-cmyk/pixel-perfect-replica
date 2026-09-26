@@ -8,6 +8,13 @@
       "when": 1790434462950,
       "tag": "0000_bazar_do_bie_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1790434503627,
+      "tag": "0001_storage_policies",
+      "breakpoints": true
     }
   ]
 }
