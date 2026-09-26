@@ -1,5 +1,13 @@
 {
   "version": "7",
   "dialect": "postgresql",
-  "entries": []
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1790434462950,
+      "tag": "0000_bazar_do_bie_schema",
+      "breakpoints": true
+    }
+  ]
 }
