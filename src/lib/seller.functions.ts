@@ -1,0 +1,213 @@
+import { createServerFn } from "@tanstack/react-start";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import { z } from "zod";
+
+const productInput = z.object({
+  name: z.string().trim().min(2, "Indique o nome do produto").max(120),
+  categoryId: z.string().uuid().nullable(),
+  description: z.string().trim().max(2000).default(""),
+  price: z.number().nonnegative().max(1_000_000_000),
+  quantity: z.number().int().min(0).max(100000),
+  location: z.string().trim().min(2).max(120),
+  contactPhone: z.string().trim().min(6).max(40),
+  condition: z.enum(["novo", "usado"]),
+  imagePaths: z.array(z.string().trim().min(1).max(300)).max(8).default([]),
+});
+
+async function getSellerContext(supabase: any, userId: string) {
+  const { data: seller, error } = await supabase
+    .from("sellers")
+    .select("id, full_name, store_name, can_publish, account_status")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!seller) throw new Error("Conta de vendedor não encontrada.");
+  return seller;
+}
+
+export const createProduct = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => productInput.parse(data))
+  .handler(async ({ data, context }) => {
+    const seller = await getSellerContext(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: pending } = await supabaseAdmin
+      .from("commissions")
+      .select("id")
+      .eq("seller_id", seller.id)
+      .eq("status", "pendente")
+      .limit(1);
+
+    const blockedByCommission = !seller.can_publish;
+    if (blockedByCommission) {
+      await supabaseAdmin.from("notifications").insert({
+        type: "tentativa_bloqueada",
+        message: `Tentativa de publicação por vendedor bloqueado: ${seller.store_name ?? seller.full_name}`,
+        metadata: { seller_id: seller.id },
+      });
+      throw new Error(
+        "Não é possível publicar novos produtos enquanto existir uma comissão pendente. Regularize o pagamento da comissão devida.",
+      );
+    }
+
+    const { data: product, error } = await supabaseAdmin
+      .from("products")
+      .insert({
+        seller_id: seller.id,
+        category_id: data.categoryId,
+        name: data.name,
+        description: data.description,
+        price: data.price,
+        quantity: data.quantity,
+        location: data.location,
+        contact_phone: data.contactPhone,
+        condition: data.condition,
+        status: "pendente",
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message);
+
+    if (data.imagePaths.length > 0) {
+      const rows = data.imagePaths.map((url, i) => ({ product_id: product.id, url, position: i }));
+      const { error: imgError } = await supabaseAdmin.from("product_images").insert(rows);
+      if (imgError) throw new Error(imgError.message);
+    }
+
+    await supabaseAdmin.from("notifications").insert({
+      type: "produto_para_aprovacao",
+      message: `Novo produto para aprovação: ${data.name} (${seller.store_name ?? seller.full_name})`,
+      metadata: { product_id: product.id, seller_id: seller.id, pending_commissions: pending?.length ?? 0 },
+    });
+
+    return { id: product.id as string };
+  });
+
+export const markProductSold = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        productId: z.string().uuid(),
+        amount: z.number().positive().max(1_000_000_000),
+        buyerName: z.string().trim().max(120).optional().default(""),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const seller = await getSellerContext(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: product, error } = await supabaseAdmin
+      .from("products")
+      .select("id, name, seller_id, status, sold_count")
+      .eq("id", data.productId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!product || product.seller_id !== seller.id) throw new Error("Produto não encontrado.");
+    if (product.status !== "aprovado") throw new Error("Só é possível registar a venda de um produto aprovado.");
+
+    const { data: sale, error: saleError } = await supabaseAdmin
+      .from("sales")
+      .insert({
+        product_id: product.id,
+        seller_id: seller.id,
+        buyer_name: data.buyerName || null,
+        amount: data.amount,
+      })
+      .select("id")
+      .single();
+    if (saleError) throw new Error(saleError.message);
+
+    const commissionAmount = Math.round(data.amount * 0.05 * 100) / 100;
+    const { error: commError } = await supabaseAdmin.from("commissions").insert({
+      sale_id: sale.id,
+      seller_id: seller.id,
+      percent: 5,
+      amount: commissionAmount,
+      status: "pendente",
+    });
+    if (commError) throw new Error(commError.message);
+
+    await supabaseAdmin
+      .from("products")
+      .update({ status: "vendido", sold_count: (product.sold_count ?? 0) + 1, updated_at: new Date().toISOString() })
+      .eq("id", product.id);
+
+    await supabaseAdmin.from("notifications").insert([
+      {
+        type: "produto_vendido",
+        message: `Produto vendido: ${product.name} por ${data.amount} Kz (${seller.store_name ?? seller.full_name})`,
+        metadata: { product_id: product.id, sale_id: sale.id, amount: data.amount },
+      },
+      {
+        type: "comissao_pendente",
+        message: `Comissão pendente de ${commissionAmount} Kz — ${seller.store_name ?? seller.full_name}`,
+        metadata: { sale_id: sale.id, amount: commissionAmount },
+      },
+    ]);
+
+    return { saleId: sale.id as string, commissionAmount };
+  });
+
+export const submitCommissionPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        commissionId: z.string().uuid(),
+        amount: z.number().positive(),
+        paidOn: z.string().min(8).max(20),
+        method: z.string().trim().min(2).max(80),
+        reference: z.string().trim().max(120).default(""),
+        proofPath: z.string().trim().max(300).nullable().default(null),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const seller = await getSellerContext(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: commission, error } = await supabaseAdmin
+      .from("commissions")
+      .select("id, seller_id, status")
+      .eq("id", data.commissionId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!commission || commission.seller_id !== seller.id) throw new Error("Comissão não encontrada.");
+    if (commission.status === "pago") throw new Error("Esta comissão já está paga.");
+
+    const { error: payError } = await supabaseAdmin.from("commission_payments").insert({
+      commission_id: commission.id,
+      seller_id: seller.id,
+      amount: data.amount,
+      paid_on: data.paidOn,
+      method: data.method,
+      reference: data.reference,
+      proof_path: data.proofPath,
+      status: "em_analise",
+    });
+    if (payError) throw new Error(payError.message);
+
+    await supabaseAdmin.from("commissions").update({ status: "em_analise" }).eq("id", commission.id);
+
+    await supabaseAdmin.from("notifications").insert([
+      {
+        type: "pagamento_informado",
+        message: `${seller.store_name ?? seller.full_name} informou o pagamento de ${data.amount} Kz`,
+        metadata: { commission_id: commission.id, amount: data.amount },
+      },
+      ...(data.proofPath
+        ? [
+            {
+              type: "novo_comprovativo",
+              message: `Novo comprovativo enviado por ${seller.store_name ?? seller.full_name}`,
+              metadata: { commission_id: commission.id },
+            },
+          ]
+        : []),
+    ]);
+
+    return { ok: true };
+  });
