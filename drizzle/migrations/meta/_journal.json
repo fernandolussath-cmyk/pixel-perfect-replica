@@ -15,6 +15,13 @@
       "when": 1790434503627,
       "tag": "0001_storage_policies",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1790603822252,
+      "tag": "0002_protect_privileged_columns",
+      "breakpoints": true
     }
   ]
 }
