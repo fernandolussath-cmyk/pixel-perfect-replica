@@ -21,6 +21,3 @@ export function SiteFooter() {
   );
 }
 
-export function PublicLayout({ children, query }: { children: React.ReactNode; query?: string }) {
-  return null as never;
-}
