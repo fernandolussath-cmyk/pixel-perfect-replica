@@ -1,0 +1,73 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { MapPin, Store } from "lucide-react";
+import { supabase } from "@/integrations/supabase/client";
+import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
+import { EmptyState, ProductGrid, Section } from "@/components/product-grid";
+import { PRODUCT_SELECT, sellerName, type ProductListItem } from "@/lib/queries";
+
+export const Route = createFileRoute("/vendedor/$id")({
+  head: () => ({
+    meta: [
+      { title: "Vendedor — Bazar do Bié" },
+      { name: "description", content: "Produtos à venda deste vendedor no Bazar do Bié." },
+      { property: "og:title", content: "Vendedor — Bazar do Bié" },
+      { property: "og:description", content: "Produtos à venda deste vendedor no Bazar do Bié." },
+      { property: "og:type", content: "profile" },
+      { name: "twitter:card", content: "summary" },
+    ],
+  }),
+  component: SellerPage,
+});
+
+function SellerPage() {
+  const { id } = Route.useParams();
+  const { data: seller } = useQuery({
+    queryKey: ["public-seller", id],
+    queryFn: async () => {
+      const { data } = await supabase.from("sellers").select("id, full_name, store_name, municipality").eq("id", id).maybeSingle();
+      return data;
+    },
+  });
+  const { data: products, isLoading } = useQuery({
+    queryKey: ["seller-products-public", id],
+    queryFn: async () => {
+      const { data } = await supabase
+        .from("products")
+        .select(PRODUCT_SELECT)
+        .eq("seller_id", id)
+        .eq("status", "aprovado")
+        .order("created_at", { ascending: false });
+      return (data ?? []) as unknown as ProductListItem[];
+    },
+  });
+  return (
+    <div className="min-h-screen bg-background">
+      <SiteHeader />
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-5">
+        <div className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4">
+          <span className="grid h-12 w-12 place-items-center rounded-xl bg-primary/15 text-primary">
+            <Store className="h-6 w-6" />
+          </span>
+          <div>
+            <h1 className="font-display text-xl font-black">{sellerName(seller)}</h1>
+            <p className="flex items-center gap-1 text-sm text-muted-foreground">
+              <MapPin className="h-3 w-3" /> {seller?.municipality || "Bié"}
+            </p>
+          </div>
+        </div>
+        <Section title="Produtos">
+          {isLoading ? (
+            <EmptyState>A carregar…</EmptyState>
+          ) : products && products.length > 0 ? (
+            <ProductGrid products={products} />
+          ) : (
+            <EmptyState>Este vendedor ainda não tem produtos aprovados.</EmptyState>
+          )}
+        </Section>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
