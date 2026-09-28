@@ -10,33 +10,74 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AuthRouteImport } from './routes/auth'
+import { Route as PesquisaRouteImport } from './routes/pesquisa'
+import { Route as ProdutoIdRouteImport } from './routes/produto.$id'
+import { Route as VendedorIdRouteImport } from './routes/vendedor.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/auth',
+  path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PesquisaRoute = PesquisaRouteImport.update({
+  id: '/pesquisa',
+  path: '/pesquisa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProdutoIdRoute = ProdutoIdRouteImport.update({
+  id: '/produto/$id',
+  path: '/produto/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VendedorIdRoute = VendedorIdRouteImport.update({
+  id: '/vendedor/$id',
+  path: '/vendedor/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/pesquisa': typeof PesquisaRoute
+  '/produto/$id': typeof ProdutoIdRoute
+  '/vendedor/$id': typeof VendedorIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/pesquisa': typeof PesquisaRoute
+  '/produto/$id': typeof ProdutoIdRoute
+  '/vendedor/$id': typeof VendedorIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/auth': typeof AuthRoute
+  '/pesquisa': typeof PesquisaRoute
+  '/produto/$id': typeof ProdutoIdRoute
+  '/vendedor/$id': typeof VendedorIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/auth' | '/pesquisa' | '/produto/$id' | '/vendedor/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/auth' | '/pesquisa' | '/produto/$id' | '/vendedor/$id'
+  id:
+    '__root__' | '/' | '/auth' | '/pesquisa' | '/produto/$id' | '/vendedor/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AuthRoute: typeof AuthRoute
+  PesquisaRoute: typeof PesquisaRoute
+  ProdutoIdRoute: typeof ProdutoIdRoute
+  VendedorIdRoute: typeof VendedorIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +89,43 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/auth': {
+      id: '/auth'
+      path: '/auth'
+      fullPath: '/auth'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/pesquisa': {
+      id: '/pesquisa'
+      path: '/pesquisa'
+      fullPath: '/pesquisa'
+      preLoaderRoute: typeof PesquisaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/produto/$id': {
+      id: '/produto/$id'
+      path: '/produto/$id'
+      fullPath: '/produto/$id'
+      preLoaderRoute: typeof ProdutoIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/vendedor/$id': {
+      id: '/vendedor/$id'
+      path: '/vendedor/$id'
+      fullPath: '/vendedor/$id'
+      preLoaderRoute: typeof VendedorIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AuthRoute: AuthRoute,
+  PesquisaRoute: PesquisaRoute,
+  ProdutoIdRoute: ProdutoIdRoute,
+  VendedorIdRoute: VendedorIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
