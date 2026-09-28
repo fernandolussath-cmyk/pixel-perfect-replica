@@ -211,3 +211,72 @@ export const submitCommissionPayment = createServerFn({ method: "POST" })
 
     return { ok: true };
   });
+
+export const updateProduct = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => productInput.extend({ id: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const seller = await getSellerContext(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: product } = await supabaseAdmin
+      .from("products")
+      .select("id, seller_id, status")
+      .eq("id", data.id)
+      .maybeSingle();
+    if (!product || product.seller_id !== seller.id) throw new Error("Produto não encontrado.");
+    if (product.status === "vendido") throw new Error("Um produto vendido não pode ser editado.");
+    const { error } = await supabaseAdmin
+      .from("products")
+      .update({
+        category_id: data.categoryId,
+        name: data.name,
+        description: data.description,
+        price: data.price,
+        quantity: data.quantity,
+        location: data.location,
+        contact_phone: data.contactPhone,
+        condition: data.condition,
+        status: "pendente",
+        rejection_reason: null,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", data.id);
+    if (error) throw new Error(error.message);
+    await supabaseAdmin.from("product_images").delete().eq("product_id", data.id);
+    if (data.imagePaths.length > 0) {
+      await supabaseAdmin
+        .from("product_images")
+        .insert(data.imagePaths.map((url, i) => ({ product_id: data.id, url, position: i })));
+    }
+    await supabaseAdmin.from("notifications").insert({
+      type: "produto_para_aprovacao",
+      message: `Produto editado para nova aprovação: ${data.name} (${seller.store_name ?? seller.full_name})`,
+      metadata: { product_id: data.id, seller_id: seller.id },
+    });
+    return { ok: true };
+  });
+
+export const addComment = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z
+      .object({
+        productId: z.string().uuid(),
+        authorName: z.string().trim().min(2, "Indique o seu nome").max(60),
+        text: z.string().trim().min(2, "Escreva um comentário").max(500),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: product } = await supabaseAdmin
+      .from("products")
+      .select("id, status")
+      .eq("id", data.productId)
+      .maybeSingle();
+    if (!product || !["aprovado", "vendido"].includes(product.status)) throw new Error("Produto não encontrado.");
+    const { error } = await supabaseAdmin
+      .from("comments")
+      .insert({ product_id: data.productId, author_name: data.authorName, text: data.text });
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
