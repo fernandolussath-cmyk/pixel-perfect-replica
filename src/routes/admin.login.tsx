@@ -59,8 +59,16 @@ function AdminLoginPage() {
   }
 
   useEffect(() => {
-    if (sessionLoading || !user || oauthChecked.current) return;
-    if (typeof window === "undefined" || !new URLSearchParams(window.location.search).has("oauth")) return;
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const oauthError = params.get("error_description") || params.get("error");
+    if (oauthError) {
+      const readableError = oauthError.replace(/\+/g, " ");
+      toast.error(`Falha no acesso Google: ${readableError}`);
+      window.history.replaceState({}, document.title, window.location.pathname);
+      return;
+    }
+    if (sessionLoading || !user || oauthChecked.current || !params.has("oauth")) return;
     oauthChecked.current = true;
     setBusy(true);
     enterAdmin(user.id)
