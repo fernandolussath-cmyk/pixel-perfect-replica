@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { Check, CircleAlert, LayoutDashboard, LogOut, Package, RefreshCw, ShieldCheck, Store, Tags, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -81,7 +81,7 @@ function AdminPage() {
     catch (e) { toast.error(e instanceof Error ? e.message : "Falha ao rever pagamento."); }
     finally { setBusyId(""); }
   }
-  async function addCategory(e: React.FormEvent) {
+  async function addCategory(e: FormEvent) {
     e.preventDefault(); setCategoryBusy(true);
     try { await runSaveCategory({data:{id:null,name:categoryName,description:categoryDescription,active:true}}); setCategoryName(""); setCategoryDescription(""); await categories.refetch(); toast.success("Categoria criada."); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível criar a categoria."); }
