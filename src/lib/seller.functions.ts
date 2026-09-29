@@ -161,6 +161,41 @@ export const markProductSold = createServerFn({ method: "POST" })
   });
 
 
+
+export const updateProductDeliveryDetails = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({
+      productId: z.string().uuid(),
+      deliveryLocation: z.string().trim().min(5, "Indica um local público concreto").max(240),
+      contactEmail: z.string().trim().max(254).default(""),
+    }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const seller = await getSellerContext(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: product, error: productError } = await supabaseAdmin
+      .from("products")
+      .select("id, seller_id, status")
+      .eq("id", data.productId)
+      .maybeSingle();
+    if (productError) throw new Error(productError.message);
+    if (!product || product.seller_id !== seller.id) throw new Error("Produto não encontrado.");
+    if (!["aprovado", "pendente"].includes(product.status)) {
+      throw new Error("Só podes atualizar o local de entrega de produtos aprovados ou pendentes.");
+    }
+    const { error } = await supabaseAdmin
+      .from("products")
+      .update({
+        delivery_location: data.deliveryLocation,
+        contact_email: data.contactEmail,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", product.id);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 export const reserveProduct = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z.object({
