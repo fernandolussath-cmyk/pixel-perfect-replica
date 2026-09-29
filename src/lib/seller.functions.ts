@@ -65,7 +65,6 @@ export const createProduct = createServerFn({ method: "POST" })
         location: data.location,
         delivery_location: data.deliveryLocation,
         contact_phone: data.contactPhone,
-        contact_email: data.contactEmail,
         condition: data.condition,
         status: "pendente",
       })
@@ -168,7 +167,6 @@ export const updateProductDeliveryDetails = createServerFn({ method: "POST" })
     z.object({
       productId: z.string().uuid(),
       deliveryLocation: z.string().trim().min(5, "Indica um local público concreto").max(240),
-      contactEmail: z.string().trim().max(254).default(""),
     }).parse(data),
   )
   .handler(async ({ data, context }) => {
@@ -188,7 +186,6 @@ export const updateProductDeliveryDetails = createServerFn({ method: "POST" })
       .from("products")
       .update({
         delivery_location: data.deliveryLocation,
-        contact_email: data.contactEmail,
         updated_at: new Date().toISOString(),
       })
       .eq("id", product.id);
@@ -202,6 +199,9 @@ export const reserveProduct = createServerFn({ method: "POST" })
       productId: z.string().uuid(),
       buyerName: z.string().trim().min(2, "Indica o teu nome").max(120),
       buyerPhone: z.string().trim().min(6, "Indica um telefone válido").max(40),
+      buyerAddress: z.string().trim().min(3, "Indica a morada de entrega").max(240),
+      publicLandmarks: z.string().trim().min(3, "Indica pontos de referência públicos").max(240),
+      paymentMethod: z.enum(["keche", "iban", "express"]),
     }).parse(data),
   )
   .handler(async ({ data }) => {
@@ -210,6 +210,9 @@ export const reserveProduct = createServerFn({ method: "POST" })
       _product_id: data.productId,
       _buyer_name: data.buyerName,
       _buyer_phone: data.buyerPhone,
+      _buyer_address: data.buyerAddress,
+      _public_landmarks: data.publicLandmarks,
+      _payment_method: data.paymentMethod,
     });
     if (error) {
       if (error.message?.includes("já não está disponível")) {
