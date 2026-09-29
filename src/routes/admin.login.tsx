@@ -158,8 +158,16 @@ function AdminLoginPage() {
           {user && !sessionLoading ? (
             <div className="space-y-3">
               <p className="rounded-xl border border-border bg-background p-3 text-sm">
-                Já existe uma sessão iniciada nesta aplicação.
+                Sessão iniciada: <strong>{user.email ?? "Conta Google"}</strong>
               </p>
+              <div className="space-y-2 rounded-xl border border-border bg-background p-3">
+                <p className="text-sm font-semibold">Identificador da tua conta</p>
+                <code className="block break-all text-xs">{user.id}</code>
+                <p className="text-xs leading-5 text-muted-foreground">
+                  Se ainda não tens a função admin, copia este identificador e usa-o no SQL Editor do Supabase. Não partilhes este identificador publicamente.
+                </p>
+                <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-lg bg-secondary p-3 text-xs">{"insert into public.user_roles (user_id, role) values ('" + user.id + "', 'admin') on conflict (user_id, role) do nothing;"}</pre>
+              </div>
               <button
                 type="button"
                 disabled={busy}
