@@ -308,34 +308,43 @@ export type Database = {
       }
       product_reservations: {
         Row: {
+          buyer_address: string
           buyer_name: string
           buyer_phone: string
           created_at: string
           expires_at: string
           id: string
+          payment_method: string
           product_id: string
+          public_landmarks: string
           resolved_at: string | null
           seller_id: string
           status: string
         }
         Insert: {
+          buyer_address?: string
           buyer_name: string
           buyer_phone: string
           created_at?: string
           expires_at?: string
           id?: string
+          payment_method?: string
           product_id: string
+          public_landmarks?: string
           resolved_at?: string | null
           seller_id: string
           status?: string
         }
         Update: {
+          buyer_address?: string
           buyer_name?: string
           buyer_phone?: string
           created_at?: string
           expires_at?: string
           id?: string
+          payment_method?: string
           product_id?: string
+          public_landmarks?: string
           resolved_at?: string | null
           seller_id?: string
           status?: string
