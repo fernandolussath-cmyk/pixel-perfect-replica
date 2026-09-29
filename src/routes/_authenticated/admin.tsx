@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 import { setProductStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, deleteComment } from "@/lib/admin.functions";
+import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { formatKz, formatDate } from "@/lib/format";
 import { signedProofUrl } from "@/lib/images";
 
@@ -31,6 +32,7 @@ function AdminPage() {
   const [categoryDescription, setCategoryDescription] = useState("");
   const [categoryBusy, setCategoryBusy] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
+  const [sheetsBusy, setSheetsBusy] = useState(false);
   const [settingsForm, setSettingsForm] = useState({contactEmail:"",adminEmail:"",whatsapp:"",instagramUrl:"",deliveryNote:"",bankName:"",accountHolder:"",accountNumber:"",iban:"",bankNotes:""});
 
   const products = useQuery({ queryKey: ["admin-products"], enabled: isAdmin, queryFn: async () => {
@@ -74,6 +76,7 @@ function AdminPage() {
   const runMarkNotifications = useServerFn(markNotificationsRead);
   const runSaveSettings = useServerFn(saveSettings);
   const runDeleteComment = useServerFn(deleteComment);
+  const runInitializeGoogleSheets = useServerFn(initializeGoogleSheets);
 
   useEffect(() => {
     if (!settings.data) return;
@@ -131,6 +134,18 @@ function AdminPage() {
     try {await runDeleteComment({data:{id}});await comments.refetch();toast.success("Comentário eliminado.");}
     catch(e){toast.error(e instanceof Error?e.message:"Não foi possível eliminar o comentário.");}
   }
+  async function prepareGoogleSheets() {
+    setSheetsBusy(true);
+    try {
+      const result = await runInitializeGoogleSheets({ data: {} });
+      toast.success(result.message);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível preparar o Google Sheets.");
+    } finally {
+      setSheetsBusy(false);
+    }
+  }
+
   async function saveAdminSettings(e:FormEvent) {
     e.preventDefault();setSettingsBusy(true);
     try {await runSaveSettings({data:settingsForm});await settings.refetch();toast.success("Definições guardadas.");}
@@ -277,7 +292,12 @@ function AdminPage() {
           {([["bankName","Banco"],["accountHolder","Titular da conta"],["accountNumber","Número da conta"],["iban","IBAN"]] as const).map(([key,label])=><label key={key} className="space-y-1 text-sm font-semibold">{label}<input className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal" value={settingsForm[key]} onChange={e=>setSettingsForm(v=>({...v,[key]:e.target.value}))}/></label>)}
           <label className="space-y-1 text-sm font-semibold sm:col-span-2">Instruções de pagamento<textarea rows={3} maxLength={400} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal" value={settingsForm.bankNotes} onChange={e=>setSettingsForm(v=>({...v,bankNotes:e.target.value}))}/></label></div>
           <button disabled={settingsBusy} className={primary}>{settingsBusy?"A guardar…":"Guardar definições"}</button>
-        </form></>}
+        </form>
+         <section className="mt-5 space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+           <h2 className="font-bold">Google Sheets — preparar estrutura</h2>
+           <p className="text-sm text-muted-foreground">Depois de configurar as credenciais do Google no servidor e partilhar a folha com a conta de serviço, este botão cria os separadores em falta e verifica os cabeçalhos. Não apaga nem migra os dados atuais do Supabase.</p>
+           <button type="button" disabled={sheetsBusy} onClick={() => void prepareGoogleSheets()} className={outline}>{sheetsBusy?"A verificar Google Sheets…":"Preparar separadores do Google Sheets"}</button>
+         </section></>}}
         {tab==="notificacoes" && <><div className="flex flex-wrap items-center justify-between gap-2"><h1 className="font-display text-2xl font-black">Notificações</h1><button className={outline} onClick={async()=>{try{await runMarkNotifications({data:undefined});await notifications.refetch();toast.success("Notificações marcadas como lidas.")}catch(e){toast.error(e instanceof Error?e.message:"Falha ao atualizar notificações.")}}}>Marcar todas como lidas</button></div><div className="space-y-2">{(notifications.data??[]).map(n=><article key={n.id} className={"rounded-xl border border-border p-3 "+(n.read?"bg-card":"bg-primary/5")}><div className="flex justify-between gap-2"><p className="text-sm">{n.message}</p><span className="shrink-0 text-xs text-muted-foreground">{n.read?"Lida":"Nova"}</span></div><p className="mt-1 text-xs text-muted-foreground">{n.type} · {formatDate(n.created_at)}</p></article>)}</div></>}
       </section>
     </div>
