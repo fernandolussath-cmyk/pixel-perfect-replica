@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 import { setProductStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, deleteComment } from "@/lib/admin.functions";
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
+import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
 import { formatKz, formatDate } from "@/lib/format";
 import { signedProofUrl } from "@/lib/images";
 
@@ -33,6 +34,7 @@ function AdminPage() {
   const [categoryBusy, setCategoryBusy] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [sheetsBusy, setSheetsBusy] = useState(false);
+  const [migrationBusy, setMigrationBusy] = useState(false);
   const [settingsForm, setSettingsForm] = useState({contactEmail:"",adminEmail:"",whatsapp:"",instagramUrl:"",deliveryNote:"",bankName:"",accountHolder:"",accountNumber:"",iban:"",bankNotes:""});
 
   const products = useQuery({ queryKey: ["admin-products"], enabled: isAdmin, queryFn: async () => {
@@ -77,6 +79,7 @@ function AdminPage() {
   const runSaveSettings = useServerFn(saveSettings);
   const runDeleteComment = useServerFn(deleteComment);
   const runInitializeGoogleSheets = useServerFn(initializeGoogleSheets);
+  const runSheetsMigration = useServerFn(migrateSupabaseDataToGoogleSheets);
 
   useEffect(() => {
     if (!settings.data) return;
