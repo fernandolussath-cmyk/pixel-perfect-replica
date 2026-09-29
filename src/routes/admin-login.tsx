@@ -63,7 +63,15 @@ function AdminLoginPage() {
       });
       if (error) throw error;
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Falha ao iniciar o acesso Google.");
+      const message = error instanceof Error ? error.message : "Falha ao iniciar o acesso Google.";
+      const lower = message.toLowerCase();
+      if (lower.includes("provider is not enabled") || lower.includes("unsupported provider")) {
+        toast.error("O acesso Google ainda não está ativado no Supabase. Abre Authentication → Providers → Google e ativa-o.");
+      } else if (lower.includes("redirect") || lower.includes("callback") || lower.includes("url")) {
+        toast.error("O endereço de retorno não está autorizado. Confirma Authentication → URL Configuration no Supabase.");
+      } else {
+        toast.error(message);
+      }
       setBusy(false);
     }
   }
@@ -110,6 +118,10 @@ function AdminLoginPage() {
               <svg aria-hidden="true" viewBox="0 0 48 48" className="h-5 w-5"><path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 3.56 13.22l7.98 6.19C13.43 13.72 18.25 9.5 24 9.5Z"/><path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.76 7.18l7.73 6C44.42 37.97 46.98 31.88 46.98 24.55Z"/><path fill="#FBBC05" d="M11.53 28.59A14.4 14.4 0 0 1 10.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 1 24c0 3.88.93 7.55 2.56 10.78l7.97-6.19Z"/><path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.91-5.8l-7.73-6c-2.15 1.45-4.9 2.3-8.18 2.3-5.75 0-10.57-3.88-12.31-9.1l-7.98 6.19C6.51 43.02 14.62 48 24 48Z"/></svg>
               {busy ? "A abrir o Google…" : "Continuar com Google"}
             </button>
+            <div className="rounded-xl border border-border bg-secondary/50 p-3 text-xs leading-5 text-muted-foreground">
+              <p className="font-bold text-foreground">Se o Google não abrir</p>
+              <p className="mt-1">No Supabase, ativa Authentication → Providers → Google e configura o Client ID/Secret do Google Cloud. Em Authentication → URL Configuration, adiciona o endereço publicado do site em Site URL e permite esse mesmo domínio nos Redirect URLs.</p>
+            </div>
             <Link to="/auth" className="block text-center text-sm text-muted-foreground hover:text-primary">Entrar como vendedor</Link>
           </div>
         )}
