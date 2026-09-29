@@ -13,6 +13,8 @@ export function SiteFooter() {
   const { data } = useSiteSettings();
   const whatsappNumber = (data?.whatsapp ?? "").replace(/\D/g, "");
   const instagramUrl = socialUrl(data?.instagram_url);
+  const facebookUrl = "https://www.facebook.com/search/top?q=Amandio%20Lusata";
+  const instagramSearchUrl = "https://www.google.com/search?q=site%3Ainstagram.com+%22Amandio+Lusata%22";
 
   return (
     <footer className="mt-16 border-t border-border bg-card">
@@ -48,24 +50,46 @@ export function SiteFooter() {
                 <Instagram className="h-4 w-4" /> Instagram
               </a>
             ) : (
-              <span className="inline-flex items-center gap-2 rounded-xl border border-border/70 px-3 py-2 text-sm text-muted-foreground"><Instagram className="h-4 w-4" /> Instagram · configurar</span>
+              <a href={instagramSearchUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm font-semibold transition hover:border-primary/50 hover:text-primary">
+                <Instagram className="h-4 w-4" /> Instagram · Amandio Lusata
+              </a>
             )}
-            <span title="Link será adicionado quando for fornecido" className="inline-flex items-center gap-2 rounded-xl border border-border/70 px-3 py-2 text-sm text-muted-foreground"><Facebook className="h-4 w-4" /> Facebook · em breve</span>
+            <a href={facebookUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm font-semibold transition hover:border-primary/50 hover:text-primary">
+              <Facebook className="h-4 w-4" /> Facebook
+            </a>
             <span title="Link será adicionado quando for fornecido" className="inline-flex items-center gap-2 rounded-xl border border-border/70 px-3 py-2 text-sm text-muted-foreground"><Music2 className="h-4 w-4" /> TikTok · em breve</span>
           </div>
           {data?.contact_email && <a href={`mailto:${data.contact_email}`} className="inline-block text-sm font-medium text-primary hover:underline">{data.contact_email}</a>}
         </div>
       </div>
 
-      <div className="border-t border-border/70 bg-background/60">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-5 text-xs text-muted-foreground sm:px-6 md:flex-row md:items-center md:justify-between">
-          <p>© {new Date().getFullYear()} Bazar do Bié. Todos os direitos reservados.</p>
-          <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:gap-2">
-            <span className="inline-flex items-center gap-1.5"><Sparkles className="h-3.5 w-3.5 text-primary" /> Desenvolvido por <strong className="text-foreground">Amanda Lusato</strong></span>
-            <span className="hidden sm:inline">·</span>
-            <span>Inteligência Artificial e soluções digitais</span>
+      <div className="border-t border-border/70 bg-gradient-to-r from-primary/[0.07] via-background to-primary/[0.04]">
+        <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="order-3 text-center text-xs leading-5 text-muted-foreground lg:order-1 lg:text-left">
+            <p>© {new Date().getFullYear()} <span className="font-semibold text-foreground">Bazar do Bié</span>. Todos os direitos reservados.</p>
+            <p className="mt-1">Feito para aproximar compradores e vendedores locais.</p>
           </div>
-          <Link to="/admin-login" className="font-semibold transition hover:text-primary">Acesso do administrador</Link>
+
+          <div className="order-1 flex items-center justify-center gap-3 lg:order-2 lg:justify-start">
+            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-primary/20 bg-primary/10 text-primary shadow-sm">
+              <Sparkles className="h-6 w-6" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Desenvolvimento e inovação</p>
+              <p className="mt-0.5 font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">Amandio Lusata</p>
+              <p className="text-xs leading-5 text-muted-foreground">Especialista em Inteligência Artificial Generativa</p>
+            </div>
+          </div>
+
+          <div className="order-2 flex flex-wrap items-center justify-center gap-2 lg:order-3 lg:justify-end">
+            <a href={facebookUrl} target="_blank" rel="noreferrer" aria-label="Facebook de Amandio Lusata" className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:text-primary">
+              <Facebook className="h-4 w-4" /> Facebook
+            </a>
+            <a href={instagramUrl || instagramSearchUrl} target="_blank" rel="noreferrer" aria-label="Instagram de Amandio Lusata" className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:text-primary">
+              <Instagram className="h-4 w-4" /> Instagram
+            </a>
+            <Link to="/admin-login" className="rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground shadow-sm transition hover:opacity-90">Administração</Link>
+          </div>
         </div>
       </div>
     </footer>
