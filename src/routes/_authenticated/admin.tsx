@@ -297,7 +297,7 @@ function AdminPage() {
            <h2 className="font-bold">Google Sheets — preparar estrutura</h2>
            <p className="text-sm text-muted-foreground">Depois de configurar as credenciais do Google no servidor e partilhar a folha com a conta de serviço, este botão cria os separadores em falta e verifica os cabeçalhos. Não apaga nem migra os dados atuais do Supabase.</p>
            <button type="button" disabled={sheetsBusy} onClick={() => void prepareGoogleSheets()} className={outline}>{sheetsBusy?"A verificar Google Sheets…":"Preparar separadores do Google Sheets"}</button>
-         </section></>}}
+         </section></>}
         {tab==="notificacoes" && <><div className="flex flex-wrap items-center justify-between gap-2"><h1 className="font-display text-2xl font-black">Notificações</h1><button className={outline} onClick={async()=>{try{await runMarkNotifications({data:undefined});await notifications.refetch();toast.success("Notificações marcadas como lidas.")}catch(e){toast.error(e instanceof Error?e.message:"Falha ao atualizar notificações.")}}}>Marcar todas como lidas</button></div><div className="space-y-2">{(notifications.data??[]).map(n=><article key={n.id} className={"rounded-xl border border-border p-3 "+(n.read?"bg-card":"bg-primary/5")}><div className="flex justify-between gap-2"><p className="text-sm">{n.message}</p><span className="shrink-0 text-xs text-muted-foreground">{n.read?"Lida":"Nova"}</span></div><p className="mt-1 text-xs text-muted-foreground">{n.type} · {formatDate(n.created_at)}</p></article>)}</div></>}
       </section>
     </div>
