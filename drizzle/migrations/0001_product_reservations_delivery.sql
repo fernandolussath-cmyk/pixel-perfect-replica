@@ -37,6 +37,24 @@ CREATE POLICY "Produtos visiveis autenticado" ON public.products
     OR seller_id IN (SELECT id FROM public.sellers WHERE user_id = auth.uid())
   );
 
+
+-- Reserved listings remain viewable to show that the product is temporarily unavailable.
+DROP POLICY IF EXISTS "Imagens publicas" ON public.product_images;
+CREATE POLICY "Imagens publicas" ON public.product_images FOR SELECT TO anon
+  USING (EXISTS (
+    SELECT 1 FROM public.products p
+    WHERE p.id = product_id AND p.status IN ('aprovado', 'reservado', 'vendido')
+  ));
+DROP POLICY IF EXISTS "Imagens visiveis autenticado" ON public.product_images;
+CREATE POLICY "Imagens visiveis autenticado" ON public.product_images FOR SELECT TO authenticated
+  USING (EXISTS (
+    SELECT 1 FROM public.products p
+    WHERE p.id = product_id
+      AND (p.status IN ('aprovado', 'reservado', 'vendido')
+        OR public.has_role(auth.uid(), 'admin')
+        OR p.seller_id IN (SELECT id FROM public.sellers WHERE user_id = auth.uid()))
+  ));
+
 -- Atomically reserve an available product for 24 hours.
 CREATE OR REPLACE FUNCTION public.reserve_product(
   _product_id uuid,
