@@ -198,7 +198,6 @@ function ProductPage() {
                 <p className="font-semibold">{product.sellers.full_name || "Vendedor"}</p>
                 {product.sellers.store_name && <p className="text-sm text-primary">{product.sellers.store_name}</p>}
                 <p className="text-xs text-muted-foreground">{product.sellers.municipality} · Ver todos os produtos</p>
-                {product.contact_email && <a href={`mailto:${product.contact_email}`} className="mt-1 block text-xs text-primary underline">{product.contact_email}</a>}
               </div>
             </Link>
           )}
