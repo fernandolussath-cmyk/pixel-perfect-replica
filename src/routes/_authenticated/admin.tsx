@@ -137,6 +137,20 @@ function AdminPage() {
     try {await runDeleteComment({data:{id}});await comments.refetch();toast.success("Comentário eliminado.");}
     catch(e){toast.error(e instanceof Error?e.message:"Não foi possível eliminar o comentário.");}
   }
+  async function migrateGoogleSheets() {
+    setMigrationBusy(true);
+    try {
+      const result = await runSheetsMigration({ data: {} });
+      const inserted = result.report.reduce((sum, row) => sum + row.inserted, 0);
+      toast.success(`Migração concluída: ${inserted} registos adicionados. Confirma o relatório antes de mudar a aplicação para Sheets.`, { duration: 8000 });
+      console.info("Relatório de migração Google Sheets", result.report);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível migrar os dados.");
+    } finally {
+      setMigrationBusy(false);
+    }
+  }
+
   async function prepareGoogleSheets() {
     setSheetsBusy(true);
     try {
