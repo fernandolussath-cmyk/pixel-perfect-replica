@@ -13,7 +13,7 @@ export function SiteFooter() {
   const { data } = useSiteSettings();
   const whatsappNumber = (data?.whatsapp ?? "").replace(/\D/g, "");
   const instagramUrl = socialUrl(data?.instagram_url);
-  const facebookUrl = "https://www.facebook.com/search/top?q=Am%C3%A2ndio%20Lussati";
+  const facebookUrl = "https://www.facebook.com/visionario19";
   const instagramSearchUrl = "https://www.google.com/search?q=site%3Ainstagram.com+%22Am%C3%A2ndio+Lussati%22";
 
   return (
