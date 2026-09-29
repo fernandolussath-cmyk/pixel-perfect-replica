@@ -11,7 +11,6 @@ const productInput = z.object({
   location: z.string().trim().min(2).max(120),
   deliveryLocation: z.string().trim().min(5, "Indique um local público de entrega").max(240),
   contactPhone: z.string().trim().min(6).max(40),
-  contactEmail: z.string().trim().max(254).default(""),
   condition: z.enum(["novo", "usado"]),
   imagePaths: z.array(z.string().trim().min(1).max(300)).max(8).default([]),
 });
@@ -313,7 +312,6 @@ export const updateProduct = createServerFn({ method: "POST" })
         location: data.location,
         delivery_location: data.deliveryLocation,
         contact_phone: data.contactPhone,
-        contact_email: data.contactEmail,
         condition: data.condition,
         status: "pendente",
         rejection_reason: null,
