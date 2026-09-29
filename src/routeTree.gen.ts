@@ -76,6 +76,7 @@ export interface FileRoutesByTo {
   '/produto/$id': typeof ProdutoIdRoute
   '/vendedor/$id': typeof VendedorIdRoute
   '/painel': typeof PainelRoute
+  '/admin': typeof AdminRoute
   '/admin/login': typeof AdminLoginRoute
 }
 export interface FileRoutesById {
@@ -144,6 +145,13 @@ declare module '@tanstack/react-router' {
       path: '/vendedor/$id'
       fullPath: '/vendedor/$id'
       preLoaderRoute: typeof VendedorIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/login': {
