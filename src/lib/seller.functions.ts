@@ -171,12 +171,13 @@ export const submitCommissionPayment = createServerFn({ method: "POST" })
 
     const { data: commission, error } = await supabaseAdmin
       .from("commissions")
-      .select("id, seller_id, status")
+      .select("id, seller_id, status, amount")
       .eq("id", data.commissionId)
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!commission || commission.seller_id !== seller.id) throw new Error("Comissão não encontrada.");
-    if (commission.status === "pago") throw new Error("Esta comissão já está paga.");\n    if (Math.abs(Number(commission.amount) - data.amount) > 0.01) throw new Error("O valor informado deve corresponder exatamente à comissão registada.");
+    if (commission.status === "pago") throw new Error("Esta comissão já está paga.");
+    if (Math.abs(Number(commission.amount) - data.amount) > 0.01) throw new Error("O valor informado deve corresponder exatamente à comissão registada.");
 
     const { error: payError } = await supabaseAdmin.from("commission_payments").insert({
       commission_id: commission.id,
