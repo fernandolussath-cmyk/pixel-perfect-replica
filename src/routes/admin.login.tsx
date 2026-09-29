@@ -53,7 +53,12 @@ function AdminLoginPage() {
       });
       if (error) throw error;
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não foi possível iniciar o acesso com Google.");
+      const message = error instanceof Error ? error.message : "";
+      toast.error(
+        /provider.*(not enabled|disabled)|unsupported provider/i.test(message)
+          ? "O acesso Google ainda não está ativado no Supabase. Ativa Authentication → Providers → Google e configura as credenciais OAuth."
+          : message || "Não foi possível iniciar o acesso com Google.",
+      );
       setBusy(false);
     }
   }
