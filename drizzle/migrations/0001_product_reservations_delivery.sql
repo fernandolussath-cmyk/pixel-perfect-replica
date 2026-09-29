@@ -59,8 +59,9 @@ BEGIN
   WHERE id = _product_id
   FOR UPDATE;
 
-  IF NOT FOUND OR v_product.status <> 'aprovado' OR v_product.quantity < 1 THEN
-    RAISE EXCEPTION 'Este produto já não está disponível para reserva.';
+  IF NOT FOUND OR v_product.status <> 'aprovado' OR v_product.quantity < 1
+     OR length(trim(COALESCE(v_product.delivery_location, ''))) < 5 THEN
+    RAISE EXCEPTION 'Este produto já não está disponível para reserva ou ainda não tem local público de entrega definido.';
   END IF;
 
   INSERT INTO public.product_reservations (
