@@ -9,7 +9,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { EmptyState, ProductGrid, Section } from "@/components/product-grid";
 import { useSignedImageUrls } from "@/lib/images";
-import { PRODUCT_SELECT, sellerName, type ProductListItem } from "@/lib/queries";
+import { PRODUCT_SELECT, type ProductListItem } from "@/lib/queries";
 import { formatDate, formatKz, whatsappLink } from "@/lib/format";
 import { addComment, reserveProduct } from "@/lib/seller.functions";
 
@@ -163,7 +163,7 @@ function ProductPage() {
           {phone && ["aprovado", "reservado"].includes(product.status) && (
             <div className="grid grid-cols-2 gap-2">
               <a
-                href={whatsappLink(phone, msg)}
+                href={whatsappLink(phone, product.status === "reservado" ? reservedMessage : msg)}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground"
