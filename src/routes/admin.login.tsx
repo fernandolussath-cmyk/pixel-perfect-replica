@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { ShieldCheck, Store } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,7 +26,7 @@ function AdminLoginPage() {
   const [busy, setBusy] = useState(false);
   const oauthChecked = useRef(false);
 
-  async function enterAdmin(userId: string) {
+  const enterAdmin = useCallback(async (userId: string) => {
     const { data, error } = await supabase
       .from("user_roles")
       .select("role")
@@ -40,7 +40,7 @@ function AdminLoginPage() {
       throw new Error("Esta conta não tem permissões de administrador.");
     }
     await navigate({ to: "/admin", replace: true });
-  }
+  }, [navigate]);
 
   async function signInWithGoogle() {
     setBusy(true);
@@ -67,7 +67,7 @@ function AdminLoginPage() {
         toast.error(error instanceof Error ? error.message : "Esta conta Google não tem permissões de administrador.");
       })
       .finally(() => setBusy(false));
-  }, [user, sessionLoading]);
+  }, [user, sessionLoading, enterAdmin]);
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
