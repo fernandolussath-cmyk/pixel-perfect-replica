@@ -49,7 +49,7 @@ function AdminPage() {
   async function updateComment(id:string,status:string){setBusy(id);try{const {error}=await supabase.from("comments").update({status}).eq("id",id);if(error)throw error;toast.success("Estado do comentário atualizado.");await comments.refetch()}catch(e){toast.error(e instanceof Error?e.message:"Erro ao moderar comentário.")}finally{setBusy(null)}}
 
   if(loading)return <Shell>A carregar…</Shell>;
-  if(!isAdmin)return <Shell><p>Acesso reservado ao administrador.</p><Link className="text-primary" to="/admin/login">Entrar como administrador</Link></Shell>;
+  if(!isAdmin)return <Shell><p>Acesso reservado ao administrador.</p><a className="inline-block text-primary underline underline-offset-4" href="/admin/login">Entrar como administrador</a></Shell>;
 
   const pending=products.data?.filter(p=>p.status==="pendente").length??0;
   const pendingComm=commissions.data?.filter(c=>c.status==="pendente"||c.status==="em_analise").length??0;
