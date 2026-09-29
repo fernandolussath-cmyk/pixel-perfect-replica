@@ -29,7 +29,7 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
               )}
               {p.status === "vendido" && (
                 <span className="absolute left-2 top-2 rounded-md bg-background/90 px-2 py-0.5 text-[10px] font-bold uppercase">
-                  {PRODUCT_STATUS_LABEL.vendido}
+                  {PRODUCT_STATUS_LABEL['vendido']}
                 </span>
               )}
               {p.is_demo && (
