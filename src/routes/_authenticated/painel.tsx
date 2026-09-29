@@ -1,12 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { LogOut, PackagePlus, Store, Wallet, Upload, CheckCircle2, Landmark, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession, useMySeller } from "@/hooks/use-session";
-import { useCategories } from "@/lib/queries";
+import { useCategories, useMunicipalities } from "@/lib/queries";
 import { uploadProductImage, uploadPaymentProof, useSignedImageUrls } from "@/lib/images";
 import { createProduct, markProductSold, submitCommissionPayment, updateProductDeliveryDetails } from "@/lib/seller.functions";
 import { formatDate, formatKz } from "@/lib/format";
@@ -25,17 +25,22 @@ function SellerDashboard() {
   const { user } = useSession();
   const { seller, loading: sellerLoading, refetch: refetchSeller } = useMySeller();
   const { data: categories } = useCategories();
+  const { data: municipalities } = useMunicipalities();
   const [name,setName]=useState(""); const [description,setDescription]=useState(""); const [categoryId,setCategoryId]=useState("");
   const [price,setPrice]=useState(""); const [quantity,setQuantity]=useState("1"); const [location,setLocation]=useState(seller?.municipality ?? "Kuito");
-  const [deliveryLocation,setDeliveryLocation]=useState(""); const [contactEmail,setContactEmail]=useState("");
+  const [deliveryLocation,setDeliveryLocation]=useState("");
   const [phone,setPhone]=useState(seller?.phone ?? ""); const [condition,setCondition]=useState<"novo"|"usado">("novo");
   const [images,setImages]=useState<File[]>([]); const [busy,setBusy]=useState(false);
+  const [paymentMethods,setPaymentMethods]=useState<string[]>([]);
+  const [paymentDetails,setPaymentDetails]=useState({keche:"",iban:"",express:""});
   const [paymentFor,setPaymentFor]=useState(""); const [paymentAmount,setPaymentAmount]=useState(""); const [paymentMethod,setPaymentMethod]=useState("Transferência bancária"); const [paymentRef,setPaymentRef]=useState(""); const [paymentDate,setPaymentDate]=useState(new Date().toISOString().slice(0,10)); const [proof,setProof]=useState<File|null>(null);
 
   const products = useQuery({queryKey:["my-products",seller?.id],enabled:!!seller,queryFn:async()=>{
-    const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,created_at,rejection_reason,delivery_location,contact_email,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
+    const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,created_at,rejection_reason,delivery_location,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
     if(error)throw error; return data??[];
   }});
+  const sellerPayments = useQuery({queryKey:["seller-payment-settings",seller?.id],enabled:!!seller,queryFn:async()=>{const {data,error}=await (supabase.from("sellers") as any).select("payment_methods,payment_details").eq("id",seller!.id).single();if(error)throw error;return data as {payment_methods:string[];payment_details:Record<string,string>};}});
+  useEffect(()=>{if(!sellerPayments.data)return;setPaymentMethods(sellerPayments.data.payment_methods??[]);setPaymentDetails({keche:sellerPayments.data.payment_details?.keche??"",iban:sellerPayments.data.payment_details?.iban??"",express:sellerPayments.data.payment_details?.express??""});},[sellerPayments.data]);
   const bankSettings = useQuery({queryKey:["bank-settings"],queryFn:async()=>{
     const {data,error}=await supabase.from("bank_settings").select("bank_name,account_holder,account_number,iban,notes").eq("id",true).maybeSingle();
     if(error)throw error; return data;
@@ -59,9 +64,9 @@ function SellerDashboard() {
     try {
       const paths:string[]=[];
       for(const file of images) paths.push(await uploadProductImage(user.id,file));
-      await runCreate({data:{name,categoryId:categoryId||null,description,price:Number(price),quantity:Number(quantity),location,deliveryLocation,contactPhone:phone,contactEmail,condition,imagePaths:paths}});
+      await runCreate({data:{name,categoryId:categoryId||null,description,price:Number(price),quantity:Number(quantity),location,deliveryLocation,contactPhone:phone,condition,imagePaths:paths}});
       toast.success("Produto enviado para aprovação.");
-      setName("");setDescription("");setCategoryId("");setPrice("");setQuantity("1");setDeliveryLocation("");setContactEmail("");setImages([]);
+      setName("");setDescription("");setCategoryId("");setPrice("");setQuantity("1");setDeliveryLocation("");setImages([]);
       await products.refetch();
     } catch(err) { toast.error(err instanceof Error?err.message:"Não foi possível publicar o produto."); }
     finally {setBusy(false);}
@@ -72,11 +77,23 @@ function SellerDashboard() {
     const formData=new FormData(form);
     setBusy(true);
     try {
-      await runUpdateDelivery({data:{productId,deliveryLocation:String(formData.get("deliveryLocation")??""),contactEmail:String(formData.get("contactEmail")??"")}});
+      await runUpdateDelivery({data:{productId,deliveryLocation:String(formData.get("deliveryLocation")??"")}});
       toast.success("Local público de entrega atualizado.");
       await products.refetch();
     } catch(err) { toast.error(err instanceof Error?err.message:"Não foi possível atualizar o local de entrega."); }
     finally { setBusy(false); }
+  }
+
+  async function saveSellerPaymentSettings() {
+    if(!seller)return;
+    if(paymentMethods.length===0){toast.error("Seleciona pelo menos uma forma de pagamento.");return;}
+    if(paymentMethods.includes("keche")&&!paymentDetails.keche.trim()){toast.error("Indica o número/identificador Keche.");return;}
+    if(paymentMethods.includes("iban")&&!paymentDetails.iban.trim()){toast.error("Indica o IBAN para transferências.");return;}
+    if(paymentMethods.includes("express")&&!paymentDetails.express.trim()){toast.error("Indica o número associado ao Multicaixa Express.");return;}
+    setBusy(true);
+    try{const {error}=await (supabase.from("sellers") as any).update({payment_methods:paymentMethods,payment_details:paymentDetails}).eq("id",seller.id);if(error)throw error;toast.success("Formas de pagamento guardadas.");await sellerPayments.refetch();}
+    catch(err){toast.error(err instanceof Error?err.message:"Não foi possível guardar as formas de pagamento.");}
+    finally{setBusy(false);}
   }
 
   async function sold(product:{id:string;name:string;price:number}) {
@@ -120,9 +137,8 @@ function SellerDashboard() {
           <label className="space-y-1 text-sm font-semibold">Categoria<select className={input} value={categoryId} onChange={e=>setCategoryId(e.target.value)}><option value="">Selecionar categoria</option>{(categories??[]).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
           <label className="space-y-1 text-sm font-semibold">Preço (Kz)<input required type="number" min="0" step="1" className={input} value={price} onChange={e=>setPrice(e.target.value)} /></label>
           <label className="space-y-1 text-sm font-semibold">Quantidade<input required type="number" min="0" step="1" className={input} value={quantity} onChange={e=>setQuantity(e.target.value)} /></label>
-          <label className="space-y-1 text-sm font-semibold">Município / localização<input required minLength={2} maxLength={120} className={input} value={location} onChange={e=>setLocation(e.target.value)} /></label>
+          <label className="space-y-1 text-sm font-semibold">Município do Bié<select required className={input} value={location} onChange={e=>setLocation(e.target.value)}><option value="">Selecionar município</option>{(municipalities??[]).map(m=><option key={m.id} value={m.name}>{m.name}</option>)}</select></label>
           <label className="space-y-1 text-sm font-semibold">Telefone / WhatsApp<input required minLength={6} className={input} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="923 000 000" /></label>
-          <label className="space-y-1 text-sm font-semibold">Email de contacto (opcional)<input type="email" maxLength={254} className={input} value={contactEmail} onChange={e=>setContactEmail(e.target.value)} placeholder="vendedor@exemplo.com" /></label>
           <label className="space-y-1 text-sm font-semibold sm:col-span-2">Local público de entrega (obrigatório)<input required minLength={5} maxLength={240} className={input} value={deliveryLocation} onChange={e=>setDeliveryLocation(e.target.value)} placeholder="Ex.: Luanda, jardim municipal, junto à entrada principal do banco..." /><span className="block text-xs font-normal text-muted-foreground">Indica um ponto público concreto. Não coloques moradas privadas.</span></label>
           <label className="space-y-1 text-sm font-semibold">Condição<select className={input} value={condition} onChange={e=>setCondition(e.target.value as "novo"|"usado")}><option value="novo">Novo</option><option value="usado">Usado</option></select></label>
           <label className="space-y-1 text-sm font-semibold">Fotografias (até 8)<input type="file" accept="image/jpeg,image/png,image/webp" multiple className={input+" pt-2"} onChange={e=>{const files=Array.from(e.target.files??[]);if(files.length>8){toast.error("Podes selecionar no máximo 8 imagens.");e.target.value="";setImages([]);return;}setImages(files);}} /></label>
@@ -132,7 +148,8 @@ function SellerDashboard() {
           <div className="sm:col-span-2"><button disabled={busy||!seller.can_publish} className={primary}><Upload className="h-4 w-4"/>{busy?"A processar…":"Enviar para aprovação"}</button></div>
         </form>
       </section>
-      <section className="space-y-3"><h2 className="font-display text-xl font-black">Os meus produtos</h2>{products.isLoading?<p>A carregar…</p>:!products.data?.length?<p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não publicaste produtos.</p>:<div className="grid gap-3 sm:grid-cols-2">{products.data.map(p=><article key={p.id} className="flex gap-3 rounded-2xl border border-border bg-card p-3"><div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{p.product_images[0]&&imageUrls?.[p.product_images[0].url]?<img src={imageUrls[p.product_images[0].url]} alt={p.name} className="h-full w-full object-cover"/>:<div className="grid h-full place-items-center"><Store className="h-6 w-6 text-muted-foreground"/></div>}</div><div className="min-w-0 flex-1"><h3 className="font-bold">{p.name}</h3><p className="text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{p.status} · {formatDate(p.created_at)}</p>{p.rejection_reason&&<p className="mt-1 text-xs text-destructive">{p.rejection_reason}</p>}{p.status==="aprovado"&&!p.delivery_location?.trim()&&<form onSubmit={e=>void updateDelivery(e,p.id)} className="mt-2 space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-2"><p className="text-xs font-semibold">Antes de receber compras, indica um local público de entrega.</p><input name="deliveryLocation" required minLength={5} maxLength={240} className={input} placeholder="Ex.: jardim municipal, junto ao banco..." /><input name="contactEmail" type="email" maxLength={254} defaultValue={p.contact_email??""} className={input} placeholder="Email de contacto (opcional)" /><button disabled={busy} className={primary+" w-full"}>Guardar local de entrega</button></form>}{(p.status==="aprovado"||p.status==="reservado")&&<button disabled={busy} onClick={()=>void sold(p)} className={primary+" mt-2"}><CheckCircle2 className="h-4 w-4"/> Registar venda</button>}</div></article>)}</div>}</section>
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3"><h2 className="font-display text-lg font-bold">Formas de pagamento aceites</h2><p className="text-sm text-muted-foreground">Indica como os compradores podem pagar-te. Só serão mostradas as opções selecionadas nos teus anúncios.</p><div className="grid gap-2 sm:grid-cols-3">{[["keche","Keche"],["iban","Transferência bancária (IBAN)"],["express","Multicaixa Express"]].map(([value,label])=><label key={value} className="flex items-center gap-2 rounded-xl border border-border p-3 text-sm font-semibold"><input type="checkbox" checked={paymentMethods.includes(value)} onChange={e=>setPaymentMethods(old=>e.target.checked?[...old,value]:old.filter(x=>x!==value))}/>{label}</label>)}</div>{paymentMethods.includes("keche")&&<label className="block space-y-1 text-sm font-semibold">Número/identificador Keche<input className={input} value={paymentDetails.keche} onChange={e=>setPaymentDetails({...paymentDetails,keche:e.target.value})} placeholder="Número associado ao Keche"/></label>}{paymentMethods.includes("iban")&&<label className="block space-y-1 text-sm font-semibold">IBAN<input className={input} value={paymentDetails.iban} onChange={e=>setPaymentDetails({...paymentDetails,iban:e.target.value})} placeholder="AO06..."/></label>}{paymentMethods.includes("express")&&<label className="block space-y-1 text-sm font-semibold">Número Multicaixa Express<input className={input} value={paymentDetails.express} onChange={e=>setPaymentDetails({...paymentDetails,express:e.target.value})} placeholder="Número associado ao Express"/></label>}<div><button type="button" disabled={busy} onClick={()=>void saveSellerPaymentSettings()} className={primary}>{busy?"A guardar…":"Guardar formas de pagamento"}</button></div></section>
+      <section className="space-y-3"><h2 className="font-display text-xl font-black">Os meus produtos</h2>{products.isLoading?<p>A carregar…</p>:!products.data?.length?<p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não publicaste produtos.</p>:<div className="grid gap-3 sm:grid-cols-2">{products.data.map(p=><article key={p.id} className="flex gap-3 rounded-2xl border border-border bg-card p-3"><div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{p.product_images[0]&&imageUrls?.[p.product_images[0].url]?<img src={imageUrls[p.product_images[0].url]} alt={p.name} className="h-full w-full object-cover"/>:<div className="grid h-full place-items-center"><Store className="h-6 w-6 text-muted-foreground"/></div>}</div><div className="min-w-0 flex-1"><h3 className="font-bold">{p.name}</h3><p className="text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{p.status} · {formatDate(p.created_at)}</p>{p.rejection_reason&&<p className="mt-1 text-xs text-destructive">{p.rejection_reason}</p>}{p.status==="aprovado"&&!p.delivery_location?.trim()&&<form onSubmit={e=>void updateDelivery(e,p.id)} className="mt-2 space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-2"><p className="text-xs font-semibold">Antes de receber compras, indica um local público de entrega.</p><input name="deliveryLocation" required minLength={5} maxLength={240} className={input} placeholder="Ex.: jardim municipal, junto ao banco..." /><button disabled={busy} className={primary+" w-full"}>Guardar local de entrega</button></form>}{(p.status==="aprovado"||p.status==="reservado")&&<button disabled={busy} onClick={()=>void sold(p)} className={primary+" mt-2"}><CheckCircle2 className="h-4 w-4"/> Registar venda</button>}</div></article>)}</div>}</section>
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><Wallet className="h-5 w-5 text-primary"/> Comissões e pagamentos</h2><p className="mt-1 text-sm text-muted-foreground">A comissão padrão é 5% do valor da venda. Envia o comprovativo para revisão.</p>
         <div className="mt-4 rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/10 via-card to-card p-4">
           <div className="flex items-start gap-3">
