@@ -31,28 +31,16 @@ export const createProduct = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => productInput.parse(data))
   .handler(async ({ data, context }) => {
     const seller = await getSellerContext(context.supabase, context.userId);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    const { data: pending } = await supabaseAdmin
-      .from("commissions")
-      .select("id")
-      .eq("seller_id", seller.id)
-      .eq("status", "pendente")
-      .limit(1);
-
-    const blockedByCommission = !seller.can_publish;
-    if (blockedByCommission) {
-      await supabaseAdmin.from("notifications").insert({
-        type: "tentativa_bloqueada",
-        message: `Tentativa de publicação por vendedor bloqueado: ${seller.store_name ?? seller.full_name}`,
-        metadata: { seller_id: seller.id },
-      });
+    if (!seller.can_publish) {
       throw new Error(
-        "Não é possível publicar novos produtos enquanto existir uma comissão pendente. Regularize o pagamento da comissão devida.",
+        "A tua conta está temporariamente impedida de publicar. Contacta o administrador para regularizar a situação.",
       );
     }
 
-    const { data: product, error } = await supabaseAdmin
+    // Use the authenticated seller session instead of a service-role key.
+    // The database INSERT policy guarantees that sellers can only create
+    // pending products under their own seller ID.
+    const { data: product, error } = await context.supabase
       .from("products")
       .insert({
         seller_id: seller.id,
@@ -69,19 +57,17 @@ export const createProduct = createServerFn({ method: "POST" })
       })
       .select("id")
       .single();
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(error.message || "Não foi possível guardar o produto.");
 
     if (data.imagePaths.length > 0) {
       const rows = data.imagePaths.map((url, i) => ({ product_id: product.id, url, position: i }));
-      const { error: imgError } = await supabaseAdmin.from("product_images").insert(rows);
-      if (imgError) throw new Error(imgError.message);
+      const { error: imgError } = await context.supabase.from("product_images").insert(rows);
+      if (imgError) {
+        // Avoid leaving an apparently submitted product with missing images.
+        await context.supabase.from("products").delete().eq("id", product.id);
+        throw new Error(imgError.message || "O produto foi criado, mas não foi possível guardar as fotografias.");
+      }
     }
-
-    await supabaseAdmin.from("notifications").insert({
-      type: "produto_para_aprovacao",
-      message: `Novo produto para aprovação: ${data.name} (${seller.store_name ?? seller.full_name})`,
-      metadata: { product_id: product.id, seller_id: seller.id, pending_commissions: pending?.length ?? 0 },
-    });
 
     return { id: product.id as string };
   });
