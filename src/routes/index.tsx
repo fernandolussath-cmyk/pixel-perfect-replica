@@ -210,9 +210,5 @@ function Index() {
       </main>
       <SiteFooter />
     </div>
-      </main>
-      <SiteFooter />
-    </div>
-
   );
 }
