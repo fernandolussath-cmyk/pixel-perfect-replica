@@ -212,6 +212,47 @@ export const reserveProduct = createServerFn({ method: "POST" })
     return { id: result.reservation_id as string, expiresAt: result.expires_at as string };
   });
 
+export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({
+      paymentMethods: z.array(z.enum(["keche", "iban", "express"])).min(1).max(3),
+      paymentDetails: z.object({
+        keche: z.string().trim().max(120).default(""),
+        iban: z.string().trim().max(120).default(""),
+        express: z.string().trim().max(120).default(""),
+      }),
+    }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const seller = await getSellerContext(context.supabase, context.userId);
+    const methods = [...new Set(data.paymentMethods)];
+    if (methods.includes("keche") && !data.paymentDetails.keche) {
+      throw new Error("Indica o número/identificador Keche.");
+    }
+    if (methods.includes("iban") && !data.paymentDetails.iban) {
+      throw new Error("Indica o IBAN para transferências.");
+    }
+    if (methods.includes("express") && !data.paymentDetails.express) {
+      throw new Error("Indica o número associado ao Multicaixa Express.");
+    }
+
+    const { data: updated, error } = await context.supabase
+      .from("sellers")
+      .update({
+        payment_methods: methods,
+        payment_details: data.paymentDetails,
+      })
+      .eq("id", seller.id)
+      .eq("user_id", context.userId)
+      .select("id")
+      .maybeSingle();
+
+    if (error) throw new Error(error.message || "Não foi possível guardar as formas de pagamento.");
+    if (!updated) throw new Error("Não foi possível confirmar a atualização do perfil do vendedor.");
+    return { ok: true };
+  });
+
 export const submitCommissionPayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
