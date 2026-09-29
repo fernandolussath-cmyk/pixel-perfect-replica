@@ -306,6 +306,57 @@ export type Database = {
           },
         ]
       }
+      product_reservations: {
+        Row: {
+          buyer_name: string
+          buyer_phone: string
+          created_at: string
+          expires_at: string
+          id: string
+          product_id: string
+          resolved_at: string | null
+          seller_id: string
+          status: string
+        }
+        Insert: {
+          buyer_name: string
+          buyer_phone: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          product_id: string
+          resolved_at?: string | null
+          seller_id: string
+          status?: string
+        }
+        Update: {
+          buyer_name?: string
+          buyer_phone?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          product_id?: string
+          resolved_at?: string | null
+          seller_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_reservations_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_reservations_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       products: {
         Row: {
           category_id: string | null
