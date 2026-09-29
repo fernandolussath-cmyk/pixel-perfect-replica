@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession, useMySeller } from "@/hooks/use-session";
 import { useCategories } from "@/lib/queries";
 import { uploadProductImage, uploadPaymentProof, useSignedImageUrls } from "@/lib/images";
-import { createProduct, markProductSold, submitCommissionPayment } from "@/lib/seller.functions";
+import { createProduct, markProductSold, submitCommissionPayment, updateProductDeliveryDetails } from "@/lib/seller.functions";
 import { formatDate, formatKz } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/painel")({
@@ -33,7 +33,7 @@ function SellerDashboard() {
   const [paymentFor,setPaymentFor]=useState(""); const [paymentAmount,setPaymentAmount]=useState(""); const [paymentMethod,setPaymentMethod]=useState("Transferência bancária"); const [paymentRef,setPaymentRef]=useState(""); const [paymentDate,setPaymentDate]=useState(new Date().toISOString().slice(0,10)); const [proof,setProof]=useState<File|null>(null);
 
   const products = useQuery({queryKey:["my-products",seller?.id],enabled:!!seller,queryFn:async()=>{
-    const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,created_at,rejection_reason,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
+    const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,created_at,rejection_reason,delivery_location,contact_email,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
     if(error)throw error; return data??[];
   }});
   const bankSettings = useQuery({queryKey:["bank-settings"],queryFn:async()=>{
@@ -50,7 +50,7 @@ function SellerDashboard() {
   }});
   const imagePaths=(products.data??[]).flatMap(p=>p.product_images.map(i=>i.url));
   const {data:imageUrls}=useSignedImageUrls(imagePaths);
-  const runCreate=useServerFn(createProduct); const runSold=useServerFn(markProductSold); const runPayment=useServerFn(submitCommissionPayment);
+  const runCreate=useServerFn(createProduct); const runSold=useServerFn(markProductSold); const runPayment=useServerFn(submitCommissionPayment); const runUpdateDelivery=useServerFn(updateProductDeliveryDetails);
 
   async function refresh() { await Promise.all([products.refetch(),commissions.refetch(),payments.refetch(),refetchSeller()]); }
   async function onCreate(e:FormEvent) {
@@ -66,6 +66,19 @@ function SellerDashboard() {
     } catch(err) { toast.error(err instanceof Error?err.message:"Não foi possível publicar o produto."); }
     finally {setBusy(false);}
   }
+  async function updateDelivery(e:FormEvent<HTMLFormElement>, productId:string) {
+    e.preventDefault();
+    const form=e.currentTarget;
+    const formData=new FormData(form);
+    setBusy(true);
+    try {
+      await runUpdateDelivery({data:{productId,deliveryLocation:String(formData.get("deliveryLocation")??""),contactEmail:String(formData.get("contactEmail")??"")}});
+      toast.success("Local público de entrega atualizado.");
+      await products.refetch();
+    } catch(err) { toast.error(err instanceof Error?err.message:"Não foi possível atualizar o local de entrega."); }
+    finally { setBusy(false); }
+  }
+
   async function sold(product:{id:string;name:string;price:number}) {
     const amountRaw=window.prompt(`Valor final da venda de "${product.name}" (Kz):`,String(product.price));
     if(!amountRaw)return; const amount=Number(amountRaw);
@@ -119,7 +132,7 @@ function SellerDashboard() {
           <div className="sm:col-span-2"><button disabled={busy||!seller.can_publish} className={primary}><Upload className="h-4 w-4"/>{busy?"A processar…":"Enviar para aprovação"}</button></div>
         </form>
       </section>
-      <section className="space-y-3"><h2 className="font-display text-xl font-black">Os meus produtos</h2>{products.isLoading?<p>A carregar…</p>:!products.data?.length?<p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não publicaste produtos.</p>:<div className="grid gap-3 sm:grid-cols-2">{products.data.map(p=><article key={p.id} className="flex gap-3 rounded-2xl border border-border bg-card p-3"><div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{p.product_images[0]&&imageUrls?.[p.product_images[0].url]?<img src={imageUrls[p.product_images[0].url]} alt={p.name} className="h-full w-full object-cover"/>:<div className="grid h-full place-items-center"><Store className="h-6 w-6 text-muted-foreground"/></div>}</div><div className="min-w-0 flex-1"><h3 className="font-bold">{p.name}</h3><p className="text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{p.status} · {formatDate(p.created_at)}</p>{p.rejection_reason&&<p className="mt-1 text-xs text-destructive">{p.rejection_reason}</p>}{(p.status==="aprovado"||p.status==="reservado")&&<button disabled={busy} onClick={()=>void sold(p)} className={primary+" mt-2"}><CheckCircle2 className="h-4 w-4"/> Registar venda</button>}</div></article>)}</div>}</section>
+      <section className="space-y-3"><h2 className="font-display text-xl font-black">Os meus produtos</h2>{products.isLoading?<p>A carregar…</p>:!products.data?.length?<p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não publicaste produtos.</p>:<div className="grid gap-3 sm:grid-cols-2">{products.data.map(p=><article key={p.id} className="flex gap-3 rounded-2xl border border-border bg-card p-3"><div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{p.product_images[0]&&imageUrls?.[p.product_images[0].url]?<img src={imageUrls[p.product_images[0].url]} alt={p.name} className="h-full w-full object-cover"/>:<div className="grid h-full place-items-center"><Store className="h-6 w-6 text-muted-foreground"/></div>}</div><div className="min-w-0 flex-1"><h3 className="font-bold">{p.name}</h3><p className="text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{p.status} · {formatDate(p.created_at)}</p>{p.rejection_reason&&<p className="mt-1 text-xs text-destructive">{p.rejection_reason}</p>}{p.status==="aprovado"&&!p.delivery_location?.trim()&&<form onSubmit={e=>void updateDelivery(e,p.id)} className="mt-2 space-y-2 rounded-xl border border-amber-500/30 bg-amber-500/5 p-2"><p className="text-xs font-semibold">Antes de receber compras, indica um local público de entrega.</p><input name="deliveryLocation" required minLength={5} maxLength={240} className={input} placeholder="Ex.: jardim municipal, junto ao banco..." /><input name="contactEmail" type="email" maxLength={254} defaultValue={p.contact_email??""} className={input} placeholder="Email de contacto (opcional)" /><button disabled={busy} className={primary+" w-full"}>Guardar local de entrega</button></form>}{(p.status==="aprovado"||p.status==="reservado")&&<button disabled={busy} onClick={()=>void sold(p)} className={primary+" mt-2"}><CheckCircle2 className="h-4 w-4"/> Registar venda</button>}</div></article>)}</div>}</section>
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><Wallet className="h-5 w-5 text-primary"/> Comissões e pagamentos</h2><p className="mt-1 text-sm text-muted-foreground">A comissão padrão é 5% do valor da venda. Envia o comprovativo para revisão.</p>
         <div className="mt-4 rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/10 via-card to-card p-4">
           <div className="flex items-start gap-3">
