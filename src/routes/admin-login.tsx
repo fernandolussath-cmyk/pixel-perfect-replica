@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ShieldCheck, Store, Copy, LogOut } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -18,7 +18,7 @@ function AdminLoginPage() {
   const [checked, setChecked] = useState(false);
   const checkedUser = useRef("");
 
-  async function verifySession() {
+  const verifySession = useCallback(async () => {
     setChecking(true);
     try {
       const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -40,7 +40,7 @@ function AdminLoginPage() {
     } finally {
       setChecking(false);
     }
-  }
+  }, [navigate]);
 
   useEffect(() => {
     void verifySession();
@@ -52,7 +52,7 @@ function AdminLoginPage() {
       }
     });
     return () => data.subscription.unsubscribe();
-  }, []);
+  }, [verifySession]);
 
   async function googleLogin() {
     setBusy(true);
