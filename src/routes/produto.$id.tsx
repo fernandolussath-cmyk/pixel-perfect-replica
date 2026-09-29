@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { MapPin, MessageCircle, Phone, Store } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -48,6 +48,7 @@ function ProductPage() {
   const [buyerAddress, setBuyerAddress] = useState("");
   const [publicLandmarks, setPublicLandmarks] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"keche"|"iban"|"express">("keche");
+  useEffect(() => { const methods = (product?.sellers?.payment_methods ?? []) as string[]; if (methods.length && !methods.includes(paymentMethod)) setPaymentMethod(methods[0] as "keche"|"iban"|"express"); }, [product?.sellers?.payment_methods, paymentMethod]);
   const [acceptPurchase, setAcceptPurchase] = useState(false);
   const [reserving, setReserving] = useState(false);
   const [reservationExpiresAt, setReservationExpiresAt] = useState<string | null>(null);
