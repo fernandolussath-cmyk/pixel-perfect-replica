@@ -35,7 +35,11 @@ function SellerDashboard() {
     const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,created_at,rejection_reason,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
     if(error)throw error; return data??[];
   }});
-  const bankSettings = useQuery({queryKey:["bank-settings"],queryFn:async()=>{\n    const {data,error}=await supabase.from("bank_settings").select("bank_name,account_holder,account_number,iban,notes").eq("id",true).maybeSingle();\n    if(error)throw error; return data;\n  }});\n  const commissions = useQuery({queryKey:["my-commissions",seller?.id],enabled:!!seller,queryFn:async()=>{
+  const bankSettings = useQuery({queryKey:["bank-settings"],queryFn:async()=>{
+    const {data,error}=await supabase.from("bank_settings").select("bank_name,account_holder,account_number,iban,notes").eq("id",true).maybeSingle();
+    if(error)throw error; return data;
+  }});
+  const commissions = useQuery({queryKey:["my-commissions",seller?.id],enabled:!!seller,queryFn:async()=>{
     const {data,error}=await supabase.from("commissions").select("id,amount,status,percent,created_at,paid_at,sale_id").eq("seller_id",seller!.id).order("created_at",{ascending:false});
     if(error)throw error; return data??[];
   }});
@@ -140,4 +144,6 @@ function SellerDashboard() {
   </main>;
 }
 
-function BankDetail({label,value,onCopy}:{label:string;value:string;onCopy?:()=>void}) { return <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-border/70 bg-background/80 p-3"><div className="min-w-0"><p className="text-xs font-semibold text-muted-foreground">{label}</p><p className="mt-1 break-all font-mono text-sm font-semibold">{value}</p></div>{onCopy&&<button type="button" onClick={onCopy} aria-label={`Copiar ${label}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border hover:bg-secondary"><Copy className="h-4 w-4"/></button>}</div> }\n\nfunction Stat({title,value}:{title:string;value:string|number}) { return <div className="rounded-2xl border border-border bg-card p-4"><p className="text-sm text-muted-foreground">{title}</p><p className="mt-2 font-display text-2xl font-black">{value}</p></div>; }
+function BankDetail({label,value,onCopy}:{label:string;value:string;onCopy?:()=>void}) { return <div className="flex min-w-0 items-center justify-between gap-2 rounded-xl border border-border/70 bg-background/80 p-3"><div className="min-w-0"><p className="text-xs font-semibold text-muted-foreground">{label}</p><p className="mt-1 break-all font-mono text-sm font-semibold">{value}</p></div>{onCopy&&<button type="button" onClick={onCopy} aria-label={`Copiar ${label}`} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-border hover:bg-secondary"><Copy className="h-4 w-4"/></button>}</div> }
+
+function Stat({title,value}:{title:string;value:string|number}) { return <div className="rounded-2xl border border-border bg-card p-4"><p className="text-sm text-muted-foreground">{title}</p><p className="mt-2 font-display text-2xl font-black">{value}</p></div>; }
