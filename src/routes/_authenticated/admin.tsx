@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, CircleAlert, LayoutDashboard, LogOut, MessageSquare, Package, RefreshCw, Settings, ShieldCheck, Store, Tags, Wallet, X } from "lucide-react";
+import { Bell, Check, CircleAlert, CreditCard, LayoutDashboard, LogOut, MessageSquare, Package, RefreshCw, Settings, ShieldCheck, Store, Tags, TrendingUp, Users, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
@@ -144,6 +144,22 @@ function AdminPage() {
   const pendingProducts = (products.data ?? []).filter(p => p.status === "pendente").length;
   const pendingPayments = (payments.data ?? []).filter(p => p.status === "em_analise").length;
   const unread = (notifications.data ?? []).filter(n => !n.read).length;
+  const weeklyProductActivity = Array.from({ length: 7 }, (_, index) => {
+    const day = new Date();
+    day.setHours(0, 0, 0, 0);
+    day.setDate(day.getDate() - (6 - index));
+    const count = (products.data ?? []).filter((product) => {
+      const created = new Date(product.created_at);
+      return created.getFullYear() === day.getFullYear() &&
+        created.getMonth() === day.getMonth() &&
+        created.getDate() === day.getDate();
+    }).length;
+    return { label: day.toLocaleDateString("pt-AO", { day: "2-digit", month: "2-digit" }), count };
+  });
+  const weeklyMax = Math.max(1, ...weeklyProductActivity.map((day) => day.count));
+  const recentProducts = (products.data ?? []).slice(0, 5);
+  const recentNotifications = (notifications.data ?? []).slice(0, 4);
+  const recentSellers = (sellers.data ?? []).slice(0, 3);
 
   return <main className="min-h-screen bg-background">
     <header className="sticky top-0 z-30 border-b border-border/80 bg-background/90 backdrop-blur-xl"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4">
@@ -157,9 +173,96 @@ function AdminPage() {
       </aside>
       <section className="min-w-0 space-y-5">
         {tab==="resumo" && <>
-          <div className="rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-7"><p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Centro de controlo</p><h1 className="mt-2 font-display text-2xl font-black sm:text-3xl">Visão geral</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Acompanha as operações do Bazar do Bié num só lugar. Revê publicações, acompanha pagamentos e mantém a comunidade organizada.</p><div className="mt-4 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span className="rounded-full border border-border bg-background/70 px-3 py-1.5">Gestão da plataforma</span><span className="rounded-full border border-border bg-background/70 px-3 py-1.5">Moderação e segurança</span></div></div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[[ "Produtos pendentes",pendingProducts ],["Vendedores",sellers.data?.length??0],["Pagamentos em análise",pendingPayments],["Notificações por ler",unread]].map(([label,value])=><div key={label} className="group rounded-2xl border border-border bg-card p-4 transition hover:-translate-y-0.5 hover:border-primary/30 hover:shadow-lg hover:shadow-black/10 sm:p-5"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-3 font-display text-3xl font-black tracking-tight">{value}</p><div className="mt-3 h-1 w-10 rounded-full bg-primary/60 transition-all group-hover:w-16"/></div>)}</div>
-          <div className="rounded-2xl border border-border bg-card p-4"><h2 className="font-display text-lg font-bold">Tarefas pendentes</h2><div className="mt-3 grid gap-2 sm:grid-cols-2"><button className={outline+" justify-between"} onClick={()=>setTab("produtos")}>Rever produtos <span>{pendingProducts}</span></button><button className={outline+" justify-between"} onClick={()=>setTab("pagamentos")}>Rever pagamentos <span>{pendingPayments}</span></button></div></div>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Painel de controlo</p>
+              <h1 className="mt-1 font-display text-2xl font-black sm:text-3xl">Olá, Administrador!</h1>
+              <p className="mt-1 text-sm text-muted-foreground">Aqui está o resumo da plataforma Bazar do Bié.</p>
+            </div>
+            <span className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground"><span className="h-2 w-2 rounded-full bg-emerald-500"/> Dados atualizados a partir da plataforma</span>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              { label: "Total de produtos", value: products.data?.length ?? 0, note: `${pendingProducts} pendentes de revisão`, Icon: Package, color: "bg-blue-50 text-blue-700" },
+              { label: "Vendedores", value: sellers.data?.length ?? 0, note: "Contas de vendedores registadas", Icon: Users, color: "bg-emerald-50 text-emerald-700" },
+              { label: "Pagamentos em análise", value: pendingPayments, note: "Aguardam validação", Icon: CreditCard, color: "bg-orange-50 text-orange-700" },
+              { label: "Notificações por ler", value: unread, note: "Alertas por consultar", Icon: Bell, color: "bg-violet-50 text-violet-700" },
+            ].map(({ label, value, note, Icon, color }) => (
+              <div key={label} className="rounded-2xl border border-border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:p-5">
+                <div className={`grid h-11 w-11 place-items-center rounded-xl ${color}`}><Icon className="h-5 w-5"/></div>
+                <p className="mt-4 text-sm font-medium text-muted-foreground">{label}</p>
+                <p className="mt-1 font-display text-3xl font-black tracking-tight">{value}</p>
+                <p className="mt-2 text-xs text-muted-foreground">{note}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-blue-100 bg-gradient-to-r from-blue-50 to-violet-50 p-4 sm:p-5">
+            <div className="flex items-center gap-3">
+              <span className="grid h-11 w-11 place-items-center rounded-full bg-blue-100 text-blue-700"><ShieldCheck className="h-5 w-5"/></span>
+              <div><p className="font-bold text-slate-800">Área administrativa protegida</p><p className="text-sm text-slate-600">As ações de gestão estão disponíveis para a conta autorizada.</p></div>
+            </div>
+            <span className="rounded-full border border-emerald-200 bg-white px-3 py-1.5 text-xs font-bold text-emerald-700">Acesso autorizado</span>
+          </div>
+
+          <div className="grid gap-4 xl:grid-cols-[1.15fr_0.85fr]">
+            <section className="min-w-0 rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-violet-50 text-violet-700"><Package className="h-4 w-4"/></span><h2 className="font-display text-lg font-bold">Produtos recentes</h2></div>
+                <button onClick={() => setTab("produtos")} className="text-xs font-bold text-primary hover:underline">Ver todos →</button>
+              </div>
+              <div className="mt-4 divide-y divide-border">
+                {recentProducts.length ? recentProducts.map((product) => (
+                  <div key={product.id} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                    <div className="min-w-0"><p className="truncate text-sm font-semibold">{product.name}</p><p className="mt-1 truncate text-xs text-muted-foreground">{product.sellers?.store_name || product.sellers?.full_name || "Vendedor"} · {formatKz(product.price)}</p></div>
+                    <span className={`shrink-0 rounded-full px-2.5 py-1 text-[10px] font-bold ${product.status === "aprovado" ? "bg-emerald-50 text-emerald-700" : product.status === "rejeitado" ? "bg-rose-50 text-rose-700" : "bg-amber-50 text-amber-700"}`}>{product.status === "aprovado" ? "Aprovado" : product.status === "rejeitado" ? "Rejeitado" : product.status === "vendido" ? "Vendido" : "Pendente"}</span>
+                  </div>
+                )) : <p className="py-5 text-sm text-muted-foreground">Ainda não existem produtos registados.</p>}
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+              <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-blue-50 text-blue-700"><TrendingUp className="h-4 w-4"/></span><h2 className="font-display text-lg font-bold">Novos produtos · 7 dias</h2></div>
+              <p className="mt-1 text-xs text-muted-foreground">Publicações registadas por dia</p>
+              <div className="mt-5 flex h-36 items-end justify-between gap-2 border-b border-border px-1">
+                {weeklyProductActivity.map((day) => (
+                  <div key={day.label} className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-2">
+                    <span className="text-[10px] font-semibold text-muted-foreground">{day.count}</span>
+                    <div className="flex w-full max-w-9 items-end justify-center" style={{ height: "78%" }}><div className="w-full rounded-t-md bg-violet-500/85 transition-all" style={{ height: `${Math.max(7, (day.count / weeklyMax) * 100)}%` }} /></div>
+                    <span className="pb-2 text-[9px] text-muted-foreground">{day.label}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-4 rounded-xl bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Total no período</p><p className="mt-1 font-display text-2xl font-black">{weeklyProductActivity.reduce((sum, day) => sum + day.count, 0)} <span className="text-sm font-medium text-muted-foreground">produtos</span></p></div>
+            </section>
+          </div>
+
+          <div className="grid gap-4 xl:grid-cols-2">
+            <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+              <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-orange-50 text-orange-700"><Wallet className="h-4 w-4"/></span><h2 className="font-display text-lg font-bold">Pagamentos de comissões</h2></div><button onClick={() => setTab("pagamentos")} className="text-xs font-bold text-primary hover:underline">Ver pagamentos →</button></div>
+              <div className="mt-4 space-y-3">
+                {(payments.data ?? []).filter((payment) => payment.status === "em_analise").slice(0, 3).map((payment) => (
+                  <div key={payment.id} className="flex items-center justify-between gap-3 rounded-xl bg-secondary/50 p-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{payment.sellers?.store_name || payment.sellers?.full_name || "Vendedor"}</p><p className="mt-1 text-xs text-muted-foreground">Pagamento submetido para revisão</p></div><p className="shrink-0 text-sm font-bold text-primary">{formatKz(payment.amount)}</p></div>
+                ))}
+                {pendingPayments === 0 && <p className="rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">Não há pagamentos pendentes de revisão.</p>}
+              </div>
+            </section>
+
+            <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+              <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-violet-50 text-violet-700"><Bell className="h-4 w-4"/></span><h2 className="font-display text-lg font-bold">Notificações recentes</h2></div><button onClick={() => setTab("notificacoes")} className="text-xs font-bold text-primary hover:underline">Ver todas →</button></div>
+              <div className="mt-4 space-y-3">
+                {recentNotifications.length ? recentNotifications.map((notification) => <div key={notification.id} className="flex gap-3"><span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${notification.read ? "bg-slate-300" : "bg-orange-500"}`}/><div className="min-w-0"><p className="text-sm leading-5">{notification.message}</p><p className="mt-1 text-xs text-muted-foreground">{formatDate(notification.created_at)}</p></div></div>) : <p className="text-sm text-muted-foreground">Ainda não há notificações.</p>}
+              </div>
+            </section>
+          </div>
+
+          <section className="rounded-2xl border border-border bg-card p-4 shadow-sm sm:p-5">
+            <div className="flex items-center justify-between gap-3"><div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-xl bg-emerald-50 text-emerald-700"><Users className="h-4 w-4"/></span><h2 className="font-display text-lg font-bold">Vendedores recentes</h2></div><button onClick={() => setTab("vendedores")} className="text-xs font-bold text-primary hover:underline">Ver vendedores →</button></div>
+            <div className="mt-4 grid gap-3 sm:grid-cols-3">
+              {recentSellers.length ? recentSellers.map((seller) => <div key={seller.id} className="flex items-center gap-3 rounded-xl border border-border p-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-emerald-50 text-emerald-700"><Store className="h-4 w-4"/></span><div className="min-w-0"><p className="truncate text-sm font-semibold">{seller.store_name || seller.full_name}</p><p className="mt-1 truncate text-xs text-muted-foreground">{seller.municipality || "Município não indicado"}</p></div></div>) : <p className="text-sm text-muted-foreground">Ainda não há vendedores registados.</p>}
+            </div>
+          </section>
         </>}
         {tab==="produtos" && <><h1 className="font-display text-2xl font-black">Moderação de produtos</h1>{products.isLoading?<p>A carregar produtos…</p>:<div className="space-y-3">{(products.data??[]).map(p=><article key={p.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h2 className="font-bold">{p.name}</h2><p className="mt-1 text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{(p.sellers as any)?.store_name || (p.sellers as any)?.full_name || "Vendedor"} · {p.location} · {formatDate(p.created_at)}</p><p className="mt-2 text-xs">Estado: <b>{p.status}</b>{p.rejection_reason? " · "+p.rejection_reason:""}</p></div><div className="flex flex-wrap gap-2">{p.status!=="aprovado"&&<button disabled={busyId===p.id} onClick={()=>void changeProduct(p.id,"aprovado")} className={primary}><Check className="h-4 w-4"/> Aprovar</button>}{p.status!=="rejeitado"&&<button disabled={busyId===p.id} onClick={()=>void changeProduct(p.id,"rejeitado")} className={outline}><X className="h-4 w-4"/> Rejeitar</button>}{p.status==="aprovado"&&<button disabled={busyId===p.id} onClick={()=>void changeProduct(p.id,"suspenso")} className={outline}>Suspender</button>}</div></div></article>)}</div>}</>}
         {tab==="vendedores" && <><h1 className="font-display text-2xl font-black">Gestão de vendedores</h1>{sellers.isLoading?<p>A carregar vendedores…</p>:<div className="space-y-3">{(sellers.data??[]).map(s=><article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"><div><h2 className="font-bold">{s.store_name||s.full_name}</h2><p className="text-sm text-muted-foreground">{s.phone} · {s.municipality}</p><p className="mt-1 text-xs">Conta: {s.account_status} · Publicação: {s.can_publish?"ativa":"bloqueada"}</p>{s.block_reason&&<p className="text-xs text-muted-foreground">{s.block_reason}</p>}</div><button disabled={busyId===s.id} onClick={()=>void toggleSeller(s)} className={s.can_publish?outline:primary}>{s.can_publish?"Bloquear":"Desbloquear"}</button></article>)}</div>}</>}
