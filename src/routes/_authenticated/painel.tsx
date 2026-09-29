@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession, useMySeller } from "@/hooks/use-session";
 import { useCategories, useMunicipalities } from "@/lib/queries";
 import { uploadProductImage, uploadPaymentProof, useSignedImageUrls } from "@/lib/images";
-import { createProduct, markProductSold, submitCommissionPayment, updateProductDeliveryDetails } from "@/lib/seller.functions";
+import { createProduct, markProductSold, saveSellerPaymentSettings as saveSellerPaymentSettingsFn, submitCommissionPayment, updateProductDeliveryDetails } from "@/lib/seller.functions";
 import { formatDate, formatKz } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/painel")({
@@ -55,7 +55,7 @@ function SellerDashboard() {
   }});
   const imagePaths=(products.data??[]).flatMap(p=>p.product_images.map(i=>i.url));
   const {data:imageUrls}=useSignedImageUrls(imagePaths);
-  const runCreate=useServerFn(createProduct); const runSold=useServerFn(markProductSold); const runPayment=useServerFn(submitCommissionPayment); const runUpdateDelivery=useServerFn(updateProductDeliveryDetails);
+  const runCreate=useServerFn(createProduct); const runSold=useServerFn(markProductSold); const runPayment=useServerFn(submitCommissionPayment); const runUpdateDelivery=useServerFn(updateProductDeliveryDetails); const runSavePaymentSettings=useServerFn(saveSellerPaymentSettingsFn);
 
   async function refresh() { await Promise.all([products.refetch(),commissions.refetch(),payments.refetch(),refetchSeller()]); }
   async function onCreate(e:FormEvent) {
@@ -91,9 +91,15 @@ function SellerDashboard() {
     if(paymentMethods.includes("iban")&&!paymentDetails.iban.trim()){toast.error("Indica o IBAN para transferências.");return;}
     if(paymentMethods.includes("express")&&!paymentDetails.express.trim()){toast.error("Indica o número associado ao Multicaixa Express.");return;}
     setBusy(true);
-    try{const {error}=await (supabase.from("sellers") as any).update({payment_methods:paymentMethods,payment_details:paymentDetails}).eq("id",seller.id);if(error)throw error;toast.success("Formas de pagamento guardadas.");await sellerPayments.refetch();}
-    catch(err){toast.error(err instanceof Error?err.message:"Não foi possível guardar as formas de pagamento.");}
-    finally{setBusy(false);}
+    try {
+      await runSavePaymentSettings({data:{paymentMethods,paymentDetails}});
+      toast.success("Formas de pagamento guardadas.");
+      await sellerPayments.refetch();
+    } catch(err) {
+      toast.error(err instanceof Error?err.message:"Não foi possível guardar as formas de pagamento.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function sold(product:{id:string;name:string;price:number}) {
