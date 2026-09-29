@@ -52,46 +52,118 @@ function Index() {
     },
   });
 
+  const categoryIcons = ["📱", "👕", "🏠", "🚗", "💄", "⚽", "🛒", "🌾"];
+
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-5">
-        <section className="glass rounded-3xl border border-border p-5">
-          <p className="text-xs font-semibold uppercase tracking-wider text-primary">Província do Bié</p>
-          <h1 className="mt-1 font-display text-2xl font-black leading-tight sm:text-3xl">
-            Compra e venda de diversos produtos.
-          </h1>
-          <p className="mt-2 text-sm text-muted-foreground">
-            Encontre o que precisa perto de si e fale diretamente com o vendedor.
-          </p>
-          <div className="mt-4 flex gap-2">
-            <Link to="/pesquisa" className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">
-              Ver produtos
-            </Link>
-            <Link to="/auth" className="rounded-xl border border-border px-4 py-2 text-sm font-semibold">
-              Quero vender
-            </Link>
+      <main className="mx-auto max-w-7xl space-y-8 px-3 py-4 sm:px-5 sm:py-6">
+        <section className="relative isolate overflow-hidden rounded-[1.75rem] border border-primary/20 bg-gradient-to-br from-primary/20 via-card to-card p-5 shadow-xl shadow-black/10 sm:p-8 lg:p-10">
+          <div className="pointer-events-none absolute -right-16 -top-20 -z-10 h-64 w-64 rounded-full bg-primary/15 blur-3xl" />
+          <div className="pointer-events-none absolute bottom-0 right-1/4 -z-10 h-36 w-36 rounded-full bg-cyan-400/10 blur-3xl" />
+          <div className="grid items-center gap-6 md:grid-cols-[1.3fr_0.7fr]">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-background/60 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.15em] text-primary">
+                <span className="h-2 w-2 rounded-full bg-primary" /> O mercado local, num só lugar
+              </span>
+              <h1 className="mt-4 max-w-xl font-display text-3xl font-black leading-[1.08] tracking-tight sm:text-4xl lg:text-5xl">
+                Descobre bons negócios <span className="text-primary">perto de ti.</span>
+              </h1>
+              <p className="mt-4 max-w-lg text-sm leading-6 text-muted-foreground sm:text-base">
+                Explora produtos, compara opções e fala diretamente com vendedores da província do Bié.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Link to="/pesquisa" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground shadow-lg shadow-primary/15 transition hover:-translate-y-0.5">
+                  Explorar produtos <span aria-hidden="true">→</span>
+                </Link>
+                <Link to="/auth" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-background/70 px-5 py-3 text-sm font-bold transition hover:border-primary/50">
+                  Anunciar um produto
+                </Link>
+              </div>
+              <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-muted-foreground sm:text-sm">
+                <span className="inline-flex items-center gap-2"><span className="text-primary">✓</span> Vendedores locais</span>
+                <span className="inline-flex items-center gap-2"><span className="text-primary">✓</span> Contacto direto</span>
+                <span className="inline-flex items-center gap-2"><span className="text-primary">✓</span> Compra e venda simples</span>
+              </div>
+            </div>
+            <div className="hidden md:block">
+              <div className="relative mx-auto max-w-xs rounded-3xl border border-border/80 bg-background/70 p-4 shadow-2xl backdrop-blur">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Bazar do Bié</span>
+                  <span className="rounded-full bg-primary/15 px-2 py-1 text-[10px] font-bold text-primary">LOCAL</span>
+                </div>
+                <div className="mt-4 grid grid-cols-2 gap-3">
+                  <div className="rounded-2xl border border-border bg-card p-4">
+                    <span className="text-3xl">🛍️</span>
+                    <p className="mt-3 text-sm font-bold">Descobrir</p>
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">Novos produtos e oportunidades</p>
+                  </div>
+                  <div className="mt-6 rounded-2xl border border-primary/20 bg-primary/10 p-4">
+                    <span className="text-3xl">🤝</span>
+                    <p className="mt-3 text-sm font-bold">Negociar</p>
+                    <p className="mt-1 text-xs leading-5 text-muted-foreground">Fala com quem vende</p>
+                  </div>
+                  <div className="col-span-2 flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
+                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/15 text-xl">📍</span>
+                    <div>
+                      <p className="text-sm font-bold">Perto de ti</p>
+                      <p className="text-xs text-muted-foreground">Feito para a comunidade do Bié</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
         </section>
 
-        <Section title="Categorias">
-          <div className="no-scrollbar -mx-4 flex gap-2 overflow-x-auto px-4">
-            {(categories ?? []).map((c) => (
-              <Link
-                key={c.id}
-                to="/pesquisa"
-                search={{ cat: c.slug }}
-                className="shrink-0 rounded-full border border-border bg-card px-4 py-2 text-sm font-medium hover:border-primary"
-              >
-                {c.name}
-              </Link>
-            ))}
+        <section className="space-y-4">
+          <div className="flex items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Explorar</p>
+              <h2 className="mt-1 font-display text-xl font-black sm:text-2xl">Comprar por categoria</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Encontra rapidamente o que procuras.</p>
+            </div>
+            <Link to="/pesquisa" className="shrink-0 text-xs font-bold text-primary hover:underline sm:text-sm">Ver tudo →</Link>
           </div>
-        </Section>
+          {(categories ?? []).length > 0 ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+              {(categories ?? []).map((c, i) => (
+                <Link
+                  key={c.id}
+                  to="/pesquisa"
+                  search={{ cat: c.slug }}
+                  className="group flex min-h-24 items-center gap-3 rounded-2xl border border-border bg-card/80 p-3 transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/[0.06] sm:min-h-28 sm:flex-col sm:items-start sm:justify-between sm:p-4"
+                >
+                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-secondary text-2xl transition group-hover:bg-primary/15">{categoryIcons[i % categoryIcons.length]}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block line-clamp-2 text-sm font-bold leading-snug">{c.name}</span>
+                    <span className="mt-1 hidden text-xs text-muted-foreground sm:block">Explorar produtos <span className="text-primary">↗</span></span>
+                  </span>
+                </Link>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-2xl border border-border bg-card/60 p-4 text-sm text-muted-foreground">As categorias vão aparecer aqui assim que estiverem disponíveis.</div>
+          )}
+        </section>
 
-        <Section title="Recém-chegados">
+        <section className="overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/10 via-card to-card p-4 sm:flex sm:items-center sm:justify-between sm:p-5">
+          <div className="flex items-start gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/15 text-xl">✨</span>
+            <div>
+              <h2 className="font-display font-extrabold">Tens algo para vender?</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Publica o teu produto e chega a pessoas que procuram comprar no Bié.</p>
+            </div>
+          </div>
+          <Link to="/auth" className="mt-4 inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-extrabold text-primary-foreground sm:mt-0">Começar a vender →</Link>
+        </section>
+
+        <Section
+          title="Acabaram de chegar"
+          action={<Link to="/pesquisa" className="text-xs font-bold text-primary hover:underline sm:text-sm">Ver todos →</Link>}
+        >
           {recent.isLoading ? (
-            <EmptyState>A carregar…</EmptyState>
+            <EmptyState>A carregar produtos…</EmptyState>
           ) : recent.data && recent.data.length > 0 ? (
             <ProductGrid products={recent.data} />
           ) : (
@@ -99,11 +171,14 @@ function Index() {
           )}
         </Section>
 
-        <Section title="Mais vendidos">
+        <Section
+          title="Em destaque"
+          action={<Link to="/pesquisa" className="text-xs font-bold text-primary hover:underline sm:text-sm">Explorar catálogo →</Link>}
+        >
           {best.data && best.data.length > 0 ? (
             <ProductGrid products={best.data} />
           ) : (
-            <EmptyState>Ainda estamos a construir os produtos mais vendidos.</EmptyState>
+            <EmptyState>Os produtos mais vendidos vão aparecer aqui à medida que a comunidade cresce.</EmptyState>
           )}
         </Section>
 
@@ -135,5 +210,8 @@ function Index() {
       </main>
       <SiteFooter />
     </div>
-  );
+      </main>
+      <SiteFooter />
+    </div>
+
 }
