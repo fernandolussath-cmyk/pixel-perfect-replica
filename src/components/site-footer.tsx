@@ -71,18 +71,15 @@ export function SiteFooter() {
           </div>
 
           <div className="order-1 flex items-center justify-center gap-3 lg:order-2 lg:justify-start">
-            <div className="relative h-14 w-14 shrink-0">
+            <div className="flex w-20 shrink-0 items-center justify-center">
               <img
                 src="/amandio-lussati.jpg"
-                alt="Fotografia de Amândio Lussati"
-                className="h-14 w-14 rounded-full border-2 border-primary object-cover shadow-md"
+                alt="Fotografia original de Amândio Lussati"
+                className="block h-auto max-h-24 w-full object-contain"
                 loading="lazy"
-                width={56}
-                height={56}
+                width={640}
+                height={640}
               />
-              <span className="absolute -bottom-1 -right-1 grid h-6 w-6 place-items-center rounded-full border-2 border-card bg-primary text-primary-foreground shadow-sm">
-                <Sparkles className="h-3 w-3" />
-              </span>
             </div>
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Desenvolvimento e inovação</p>
