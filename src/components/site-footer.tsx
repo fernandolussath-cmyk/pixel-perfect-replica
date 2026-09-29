@@ -13,8 +13,8 @@ export function SiteFooter() {
   const { data } = useSiteSettings();
   const whatsappNumber = (data?.whatsapp ?? "").replace(/\D/g, "");
   const instagramUrl = socialUrl(data?.instagram_url);
-  const facebookUrl = "https://www.facebook.com/search/top?q=Amandio%20Lusata";
-  const instagramSearchUrl = "https://www.google.com/search?q=site%3Ainstagram.com+%22Amandio+Lusata%22";
+  const facebookUrl = "https://www.facebook.com/search/top?q=Am%C3%A2ndio%20Lussati";
+  const instagramSearchUrl = "https://www.google.com/search?q=site%3Ainstagram.com+%22Am%C3%A2ndio+Lussati%22";
 
   return (
     <footer className="mt-16 border-t border-border bg-card">
@@ -51,7 +51,7 @@ export function SiteFooter() {
               </a>
             ) : (
               <a href={instagramSearchUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm font-semibold transition hover:border-primary/50 hover:text-primary">
-                <Instagram className="h-4 w-4" /> Instagram · Amandio Lusata
+                <Instagram className="h-4 w-4" /> Instagram · Amândio Lussati
               </a>
             )}
             <a href={facebookUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm font-semibold transition hover:border-primary/50 hover:text-primary">
@@ -76,16 +76,16 @@ export function SiteFooter() {
             </span>
             <div className="min-w-0">
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Desenvolvimento e inovação</p>
-              <p className="mt-0.5 font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">Amandio Lusata</p>
-              <p className="text-xs leading-5 text-muted-foreground">Especialista em Inteligência Artificial Generativa</p>
+              <p className="mt-0.5 font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">Amândio Lussati</p>
+              <p className="text-xs leading-5 text-muted-foreground">Especialista em IA Generativa, certificado pelo Google</p>
             </div>
           </div>
 
           <div className="order-2 flex flex-wrap items-center justify-center gap-2 lg:order-3 lg:justify-end">
-            <a href={facebookUrl} target="_blank" rel="noreferrer" aria-label="Facebook de Amandio Lusata" className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:text-primary">
+            <a href={facebookUrl} target="_blank" rel="noreferrer" aria-label="Facebook de Amândio Lussati" className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:text-primary">
               <Facebook className="h-4 w-4" /> Facebook
             </a>
-            <a href={instagramUrl || instagramSearchUrl} target="_blank" rel="noreferrer" aria-label="Instagram de Amandio Lusata" className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:text-primary">
+            <a href={instagramUrl || instagramSearchUrl} target="_blank" rel="noreferrer" aria-label="Instagram de Amândio Lussati" className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:text-primary">
               <Instagram className="h-4 w-4" /> Instagram
             </a>
             <Link to="/admin-login" className="rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground shadow-sm transition hover:opacity-90">Administração</Link>
