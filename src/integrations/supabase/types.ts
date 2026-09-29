@@ -525,6 +525,8 @@ export type Database = {
           logo_url: string | null
           municipality: string
           phone: string
+          payment_details: Json
+          payment_methods: string[]
           store_name: string | null
           user_id: string
         }
@@ -539,6 +541,8 @@ export type Database = {
           logo_url?: string | null
           municipality?: string
           phone?: string
+          payment_details?: Json
+          payment_methods?: string[]
           store_name?: string | null
           user_id: string
         }
