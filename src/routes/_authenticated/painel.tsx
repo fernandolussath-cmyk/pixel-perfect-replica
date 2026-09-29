@@ -1,12 +1,124 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useState, type FormEvent } from "react";
+import { LogOut, PackagePlus, Store, Wallet, Upload, CheckCircle2 } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useSession, useMySeller } from "@/hooks/use-session";
+import { useCategories } from "@/lib/queries";
+import { uploadProductImage, uploadPaymentProof, useSignedImageUrls } from "@/lib/images";
+import { createProduct, markProductSold, submitCommissionPayment } from "@/lib/seller.functions";
+import { formatDate, formatKz } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/painel")({
-  head: () => ({ meta: [{ title: "Painel — Bazar do Bié" }, { name: "robots", content: "noindex" }] }),
-  component: () => (
-    <div className="min-h-screen bg-background px-4 py-10 text-center">
-      <h1 className="font-display text-xl font-black">Painel em construção</h1>
-      <p className="mt-2 text-sm text-muted-foreground">Esta área ainda está a ser concluída.</p>
-      <Link to="/" className="mt-4 inline-block text-primary">Voltar ao início</Link>
-    </div>
-  ),
+  head: () => ({ meta: [{ title: "Painel do vendedor — Bazar do Bié" }, { name: "robots", content: "noindex" }] }),
+  component: SellerDashboard,
 });
+
+const input = "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary";
+const primary = "inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50";
+const outline = "inline-flex items-center justify-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-semibold disabled:opacity-50";
+
+function SellerDashboard() {
+  const qc = useQueryClient();
+  const { user } = useSession();
+  const { seller, loading: sellerLoading, refetch: refetchSeller } = useMySeller();
+  const { data: categories } = useCategories();
+  const [name,setName]=useState(""); const [description,setDescription]=useState(""); const [categoryId,setCategoryId]=useState("");
+  const [price,setPrice]=useState(""); const [quantity,setQuantity]=useState("1"); const [location,setLocation]=useState(seller?.municipality ?? "Kuito");
+  const [phone,setPhone]=useState(seller?.phone ?? ""); const [condition,setCondition]=useState<"novo"|"usado">("novo");
+  const [images,setImages]=useState<File[]>([]); const [busy,setBusy]=useState(false);
+  const [paymentFor,setPaymentFor]=useState(""); const [paymentAmount,setPaymentAmount]=useState(""); const [paymentMethod,setPaymentMethod]=useState("Transferência bancária"); const [paymentRef,setPaymentRef]=useState(""); const [paymentDate,setPaymentDate]=useState(new Date().toISOString().slice(0,10)); const [proof,setProof]=useState<File|null>(null);
+
+  const products = useQuery({queryKey:["my-products",seller?.id],enabled:!!seller,queryFn:async()=>{
+    const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,created_at,rejection_reason,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
+    if(error)throw error; return data??[];
+  }});
+  const commissions = useQuery({queryKey:["my-commissions",seller?.id],enabled:!!seller,queryFn:async()=>{
+    const {data,error}=await supabase.from("commissions").select("id,amount,status,percent,created_at,paid_at,sale_id").eq("seller_id",seller!.id).order("created_at",{ascending:false});
+    if(error)throw error; return data??[];
+  }});
+  const payments = useQuery({queryKey:["my-payments",seller?.id],enabled:!!seller,queryFn:async()=>{
+    const {data,error}=await supabase.from("commission_payments").select("id,amount,status,method,reference,paid_on,admin_note,created_at,commission_id").eq("seller_id",seller!.id).order("created_at",{ascending:false});
+    if(error)throw error; return data??[];
+  }});
+  const imagePaths=(products.data??[]).flatMap(p=>p.product_images.map(i=>i.url));
+  const {data:imageUrls}=useSignedImageUrls(imagePaths);
+  const runCreate=useServerFn(createProduct); const runSold=useServerFn(markProductSold); const runPayment=useServerFn(submitCommissionPayment);
+
+  async function refresh() { await Promise.all([products.refetch(),commissions.refetch(),payments.refetch(),refetchSeller()]); }
+  async function onCreate(e:FormEvent) {
+    e.preventDefault(); if(!user)return;
+    setBusy(true);
+    try {
+      const paths:string[]=[];
+      for(const file of images) paths.push(await uploadProductImage(user.id,file));
+      await runCreate({data:{name,categoryId:categoryId||null,description,price:Number(price),quantity:Number(quantity),location,contactPhone:phone,condition,imagePaths:paths}});
+      toast.success("Produto enviado para aprovação.");
+      setName("");setDescription("");setCategoryId("");setPrice("");setQuantity("1");setImages([]);
+      await products.refetch();
+    } catch(err) { toast.error(err instanceof Error?err.message:"Não foi possível publicar o produto."); }
+    finally {setBusy(false);}
+  }
+  async function sold(product:{id:string;name:string;price:number}) {
+    const amountRaw=window.prompt(`Valor final da venda de "${product.name}" (Kz):`,String(product.price));
+    if(!amountRaw)return; const amount=Number(amountRaw);
+    if(!Number.isFinite(amount)||amount<=0){toast.error("Indica um valor de venda válido.");return;}
+    const buyerName=window.prompt("Nome do comprador (opcional):")??"";
+    setBusy(true);
+    try { const result=await runSold({data:{productId:product.id,amount,buyerName}}); toast.success(`Venda registada. Comissão de ${formatKz(result.commissionAmount)} criada.`); await refresh(); }
+    catch(err){toast.error(err instanceof Error?err.message:"Não foi possível registar a venda.");}
+    finally{setBusy(false);}
+  }
+  async function onPayment(e:FormEvent) {
+    e.preventDefault(); if(!user||!paymentFor)return;
+    setBusy(true);
+    try {
+      const commission=commissions.data?.find(c=>c.id===paymentFor);
+      if(!commission)throw new Error("Comissão não encontrada.");
+      const proofPath=proof?await uploadPaymentProof(user.id,proof):null;
+      await runPayment({data:{commissionId:paymentFor,amount:Number(paymentAmount||commission.amount),paidOn:paymentDate,method:paymentMethod,reference:paymentRef,proofPath}});
+      toast.success("Pagamento enviado para análise do administrador.");setPaymentFor("");setPaymentAmount("");setPaymentRef("");setProof(null);await refresh();
+    } catch(err){toast.error(err instanceof Error?err.message:"Não foi possível enviar o pagamento.");}
+    finally{setBusy(false);}
+  }
+  async function signOut(){await supabase.auth.signOut();window.location.href="/auth";}
+
+  if(sellerLoading)return <main className="grid min-h-screen place-items-center"><p>A carregar painel…</p></main>;
+  if(!seller)return <main className="flex min-h-screen items-center justify-center px-4"><div className="max-w-md rounded-2xl border border-border bg-card p-6 text-center"><Store className="mx-auto h-8 w-8 text-primary"/><h1 className="mt-3 font-display text-xl font-black">Perfil de vendedor não encontrado</h1><p className="mt-2 text-sm text-muted-foreground">Termina a sessão e cria uma conta de vendedor na página de registo. Se já tens conta, contacta o administrador.</p><Link to="/auth" className={primary+" mt-4"}>Ir para a conta</Link></div></main>;
+
+  const pending=(products.data??[]).filter(p=>p.status==="pendente").length;
+  const due=(commissions.data??[]).filter(c=>c.status!=="pago").reduce((sum,c)=>sum+Number(c.amount),0);
+  return <main className="min-h-screen bg-background">
+    <header className="border-b border-border bg-card/80"><div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4"><Link to="/" className="font-display text-lg font-black">Bazar do <span className="text-primary">Bié</span></Link><div className="flex items-center gap-2"><span className="hidden text-sm text-muted-foreground sm:block">{seller.store_name||seller.full_name}</span><button onClick={()=>void signOut()} className={outline}><LogOut className="h-4 w-4"/> Sair</button></div></div></header>
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
+      <section><p className="text-xs font-bold uppercase tracking-widest text-primary">Área do vendedor</p><h1 className="mt-1 font-display text-2xl font-black">Olá, {seller.full_name||"vendedor"}!</h1><p className="mt-1 text-sm text-muted-foreground">Gere os teus produtos, regista vendas e acompanha as comissões.</p></section>
+      {!seller.can_publish&&<div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm"><b>Publicação temporariamente bloqueada.</b><p className="mt-1">{seller.block_reason||"Contacta o administrador para regularizar a tua conta."}</p></div>}
+      <div className="grid gap-3 sm:grid-cols-3"><Stat title="Produtos" value={products.data?.length??0}/><Stat title="Aguardam aprovação" value={pending}/><Stat title="Comissões por regularizar" value={formatKz(due)}/></div>
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><PackagePlus className="h-5 w-5 text-primary"/> Publicar produto</h2><p className="mt-1 text-sm text-muted-foreground">Os produtos novos ficam pendentes até serem aprovados pelo administrador. Até 8 imagens, máximo 5 MB cada.</p>
+        <form onSubmit={onCreate} className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1 text-sm font-semibold">Nome do produto<input required minLength={2} maxLength={120} className={input} value={name} onChange={e=>setName(e.target.value)} placeholder="Ex.: Telefone Samsung"/></label>
+          <label className="space-y-1 text-sm font-semibold">Categoria<select className={input} value={categoryId} onChange={e=>setCategoryId(e.target.value)}><option value="">Selecionar categoria</option>{(categories??[]).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+          <label className="space-y-1 text-sm font-semibold">Preço (Kz)<input required type="number" min="0" step="1" className={input} value={price} onChange={e=>setPrice(e.target.value)} /></label>
+          <label className="space-y-1 text-sm font-semibold">Quantidade<input required type="number" min="0" step="1" className={input} value={quantity} onChange={e=>setQuantity(e.target.value)} /></label>
+          <label className="space-y-1 text-sm font-semibold">Município / localização<input required minLength={2} maxLength={120} className={input} value={location} onChange={e=>setLocation(e.target.value)} /></label>
+          <label className="space-y-1 text-sm font-semibold">Telefone / WhatsApp<input required minLength={6} className={input} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="923 000 000" /></label>
+          <label className="space-y-1 text-sm font-semibold">Condição<select className={input} value={condition} onChange={e=>setCondition(e.target.value as "novo"|"usado")}><option value="novo">Novo</option><option value="usado">Usado</option></select></label>
+          <label className="space-y-1 text-sm font-semibold">Fotografias (até 8)<input type="file" accept="image/jpeg,image/png,image/webp" multiple className={input+" pt-2"} onChange={e=>{const files=Array.from(e.target.files??[]);if(files.length>8){toast.error("Podes selecionar no máximo 8 imagens.");e.target.value="";setImages([]);return;}setImages(files);}} /></label>
+          <label className="space-y-1 text-sm font-semibold sm:col-span-2">Descrição<textarea maxLength={2000} rows={3} className={input+" h-auto py-2"} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Detalhes do produto, estado, acessórios…"/></label>
+          {images.length>0&&<p className="text-xs text-muted-foreground sm:col-span-2">{images.length} imagem(ns) selecionada(s).</p>}
+          <div className="sm:col-span-2"><button disabled={busy||!seller.can_publish} className={primary}><Upload className="h-4 w-4"/>{busy?"A processar…":"Enviar para aprovação"}</button></div>
+        </form>
+      </section>
+      <section className="space-y-3"><h2 className="font-display text-xl font-black">Os meus produtos</h2>{products.isLoading?<p>A carregar…</p>:!products.data?.length?<p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não publicaste produtos.</p>:<div className="grid gap-3 sm:grid-cols-2">{products.data.map(p=><article key={p.id} className="flex gap-3 rounded-2xl border border-border bg-card p-3"><div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{p.product_images[0]&&imageUrls?.[p.product_images[0].url]?<img src={imageUrls[p.product_images[0].url]} alt={p.name} className="h-full w-full object-cover"/>:<div className="grid h-full place-items-center"><Store className="h-6 w-6 text-muted-foreground"/></div>}</div><div className="min-w-0 flex-1"><h3 className="font-bold">{p.name}</h3><p className="text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{p.status} · {formatDate(p.created_at)}</p>{p.rejection_reason&&<p className="mt-1 text-xs text-destructive">{p.rejection_reason}</p>}{p.status==="aprovado"&&<button disabled={busy} onClick={()=>void sold(p)} className={primary+" mt-2"}><CheckCircle2 className="h-4 w-4"/> Registar venda</button>}</div></article>)}</div>}</section>
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><Wallet className="h-5 w-5 text-primary"/> Comissões e pagamentos</h2><p className="mt-1 text-sm text-muted-foreground">A comissão padrão é 5% do valor da venda. Envia o comprovativo para revisão.</p>
+        <div className="mt-4 space-y-2">{(commissions.data??[]).map(c=><article key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3"><div><p className="font-semibold">{formatKz(c.amount)} <span className="text-xs font-normal text-muted-foreground">({c.percent}%)</span></p><p className="text-xs text-muted-foreground">{formatDate(c.created_at)} · {c.status}</p></div>{c.status!=="pago"&&<button onClick={()=>{setPaymentFor(c.id);setPaymentAmount(String(c.amount));}} className={outline}>Informar pagamento</button>}</article>)}{!commissions.data?.length&&<p className="text-sm text-muted-foreground">Ainda não há comissões registadas.</p>}</div>
+        {paymentFor&&<form onSubmit={onPayment} className="mt-4 grid gap-3 rounded-xl bg-secondary/60 p-3 sm:grid-cols-2"><h3 className="font-bold sm:col-span-2">Informar pagamento</h3><label className="space-y-1 text-sm">Valor pago (Kz)<input required type="number" min="1" className={input} value={paymentAmount} onChange={e=>setPaymentAmount(e.target.value)}/></label><label className="space-y-1 text-sm">Data do pagamento<input required type="date" className={input} value={paymentDate} onChange={e=>setPaymentDate(e.target.value)}/></label><label className="space-y-1 text-sm">Método<select className={input} value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)}><option>Transferência bancária</option><option>Multicaixa Express</option><option>Depósito bancário</option><option>Outro</option></select></label><label className="space-y-1 text-sm">Referência<input className={input} value={paymentRef} onChange={e=>setPaymentRef(e.target.value)} maxLength={120}/></label><label className="space-y-1 text-sm sm:col-span-2">Comprovativo (opcional)<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className={input+" pt-2"} onChange={e=>setProof(e.target.files?.[0]??null)}/></label><div className="flex gap-2 sm:col-span-2"><button disabled={busy} className={primary}>{busy?"A enviar…":"Enviar pagamento"}</button><button type="button" onClick={()=>setPaymentFor("")} className={outline}>Cancelar</button></div></form>}
+        <div className="mt-4 border-t border-border pt-4"><h3 className="font-semibold">Histórico de pagamentos</h3>{(payments.data??[]).map(p=><p key={p.id} className="mt-2 text-sm">{formatKz(p.amount)} · {p.method} · {p.status} · {formatDate(p.paid_on)}{p.admin_note?" — "+p.admin_note:""}</p>)}</div>
+      </section>
+    </div>
+  </main>;
+}
+
+function Stat({title,value}:{title:string;value:string|number}) { return <div className="rounded-2xl border border-border bg-card p-4"><p className="text-sm text-muted-foreground">{title}</p><p className="mt-2 font-display text-2xl font-black">{value}</p></div>; }
