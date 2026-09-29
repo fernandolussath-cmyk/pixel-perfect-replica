@@ -36,8 +36,9 @@ function AdminLoginPage() {
 
     if (error) throw error;
     if (!data) {
-      await supabase.auth.signOut();
-      throw new Error("Esta conta não tem permissões de administrador.");
+      throw new Error(
+        "O Google iniciou sessão, mas esta conta ainda não tem a função admin. Mantivemos a sessão ativa. No Supabase, atribui a função admin ao utilizador e depois toca em “Continuar como conta atual”.",
+      );
     }
     await navigate({ to: "/admin", replace: true });
   }, [navigate]);
