@@ -151,7 +151,10 @@ function ProductPage() {
               <p className="mt-1">O anúncio está temporariamente indisponível para outras compras.{reservationExpiresAt ? ` A tua reserva termina em ${new Date(reservationExpiresAt).toLocaleString("pt-PT")}.` : " Contacta o vendedor para confirmar os detalhes da entrega."}</p>
             </div>
           )}
-          {product.status === "aprovado" && (
+          {product.status === "aprovado" && !product.delivery_location?.trim() && (
+            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">Este anúncio ainda não tem um ponto público de entrega definido. O vendedor precisa de completar essa informação antes de poderes reservar o produto.</div>
+          )}
+          {product.status === "aprovado" && !!product.delivery_location?.trim() && (
             <form onSubmit={onReserve} className="space-y-3 rounded-2xl border border-primary/30 bg-card p-4">
               <div><h2 className="font-display text-lg font-black">Queres comprar este produto?</h2><p className="mt-1 text-sm text-muted-foreground">Ao confirmar, o produto fica reservado por 24 horas e deixa de estar disponível para outros compradores.</p></div>
               <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={buyerName} onChange={e=>setBuyerName(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="O teu nome" /></label>
