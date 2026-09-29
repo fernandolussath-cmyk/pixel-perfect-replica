@@ -5,8 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Bazar do Bié — direção visual "Kinetic glass".
- * Fundo escuro, cartões em vidro, destaque ciano.
+ * Bazar do Bié — tema claro de marketplace.
+ * Fundo branco, cartões leves, texto azul-escuro e detalhes quentes de comércio.
  * Todos os valores de cor vivem aqui como tokens semânticos.
  */
 
@@ -52,39 +52,36 @@
 }
 
 :root {
+  color-scheme: light;
   --radius: 0.875rem;
-  --background: oklch(0.17 0.031 262);
-  --foreground: oklch(0.98 0.005 250);
-  --card: oklch(0.23 0.036 262);
-  --card-foreground: oklch(0.98 0.005 250);
-  --popover: oklch(0.21 0.034 262);
-  --popover-foreground: oklch(0.98 0.005 250);
-  --primary: oklch(0.85 0.137 206);
-  --primary-foreground: oklch(0.17 0.031 262);
-  --secondary: oklch(0.27 0.035 262);
-  --secondary-foreground: oklch(0.98 0.005 250);
-  --muted: oklch(0.27 0.035 262);
-  --muted-foreground: oklch(0.72 0.027 255);
-  --accent: oklch(0.85 0.137 206);
-  --accent-foreground: oklch(0.17 0.031 262);
-  --destructive: oklch(0.63 0.21 25);
-  --destructive-foreground: oklch(0.98 0.005 250);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 16%);
-  --ring: oklch(0.85 0.137 206);
-  --frost: oklch(0.84 0.104 231);
-  --amber: oklch(0.81 0.158 75);
-  --mint: oklch(0.84 0.144 166);
-  --steel: oklch(0.23 0.036 262);
-  --chart-1: oklch(0.85 0.137 206);
-  --chart-2: oklch(0.84 0.144 166);
-  --chart-3: oklch(0.81 0.158 75);
-  --chart-4: oklch(0.84 0.104 231);
-  --chart-5: oklch(0.63 0.21 25);
-}
-
-.dark {
-  color-scheme: dark;
+  --background: oklch(0.99 0.003 250);
+  --foreground: oklch(0.25 0.035 255);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.25 0.035 255);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.25 0.035 255);
+  --primary: oklch(0.65 0.205 39);
+  --primary-foreground: oklch(1 0 0);
+  --secondary: oklch(0.965 0.008 255);
+  --secondary-foreground: oklch(0.29 0.035 255);
+  --muted: oklch(0.965 0.008 255);
+  --muted-foreground: oklch(0.52 0.025 255);
+  --accent: oklch(0.95 0.035 82);
+  --accent-foreground: oklch(0.31 0.06 45);
+  --destructive: oklch(0.58 0.22 27);
+  --destructive-foreground: oklch(1 0 0);
+  --border: oklch(0.91 0.012 255);
+  --input: oklch(0.90 0.012 255);
+  --ring: oklch(0.65 0.205 39);
+  --frost: oklch(0.72 0.12 235);
+  --amber: oklch(0.72 0.16 70);
+  --mint: oklch(0.63 0.15 158);
+  --steel: oklch(0.94 0.012 255);
+  --chart-1: oklch(0.65 0.205 39);
+  --chart-2: oklch(0.67 0.15 158);
+  --chart-3: oklch(0.72 0.16 70);
+  --chart-4: oklch(0.65 0.15 265);
+  --chart-5: oklch(0.58 0.22 27);
 }
 
 @layer base {
@@ -93,7 +90,7 @@
   }
 
   html {
-    color-scheme: dark;
+    color-scheme: light;
   }
 
   body {
@@ -105,7 +102,7 @@
 }
 
 @utility glass {
-  background-image: linear-gradient(115deg, rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.03));
+  background-image: linear-gradient(115deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.62));
 }
 
 @utility glow {
