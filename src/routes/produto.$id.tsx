@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useState } from "react";
+import { useState, type FormEvent } from "react";
 import { MapPin, MessageCircle, Phone, Store } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -11,7 +11,7 @@ import { EmptyState, ProductGrid, Section } from "@/components/product-grid";
 import { useSignedImageUrls } from "@/lib/images";
 import { PRODUCT_SELECT, sellerName, type ProductListItem } from "@/lib/queries";
 import { formatDate, formatKz, whatsappLink } from "@/lib/format";
-import { addComment } from "@/lib/seller.functions";
+import { addComment, reserveProduct } from "@/lib/seller.functions";
 
 export const Route = createFileRoute("/produto/$id")({
   head: () => ({
@@ -44,6 +44,13 @@ function ProductPage() {
   const images = [...(product?.product_images ?? [])].sort((a, b) => a.position - b.position).map((i) => i.url);
   const { data: urls } = useSignedImageUrls(images);
   const [active, setActive] = useState(0);
+  const [buyerName, setBuyerName] = useState("");
+  const [buyerPhone, setBuyerPhone] = useState("");
+  const [acceptPurchase, setAcceptPurchase] = useState(false);
+  const [reserving, setReserving] = useState(false);
+  const [reservationExpiresAt, setReservationExpiresAt] = useState<string | null>(null);
+  const runReserve = useServerFn(reserveProduct);
+  const qc = useQueryClient();
 
   const others = useQuery({
     queryKey: ["seller-others", product?.seller_id, id],
@@ -66,6 +73,31 @@ function ProductPage() {
   const phone = product.contact_phone || product.sellers?.phone || "";
   const msg = `Olá! Vi o seu produto "${product.name}" (${formatKz(product.price)}) no Bazar do Bié. Ainda está disponível?`;
   const mainUrl = images[active] ? urls?.[images[active]] : null;
+  const reservedMessage = `Olá, sou ${buyerName}. Reservei o produto "${product.name}" no Bazar do Bié por 24 horas. Gostaria de combinar a entrega no local público indicado: ${product.delivery_location || product.location}. Confirmo que o pagamento será feito apenas no ato da entrega.`;
+
+  async function onReserve(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!acceptPurchase) {
+      toast.error("Confirma que pretendes comprar antes de reservar.");
+      return;
+    }
+    setReserving(true);
+    let whatsappWindow: Window | null = null;
+    if (phone) whatsappWindow = window.open("about:blank", "_blank");
+    try {
+      const result = await runReserve({ data: { productId: id, buyerName, buyerPhone } });
+      setReservationExpiresAt(result.expiresAt);
+      await qc.invalidateQueries({ queryKey: ["product", id] });
+      toast.success("Produto reservado por 24 horas. Contacta agora o vendedor para combinar a entrega.");
+      if (whatsappWindow && phone) whatsappWindow.location.href = whatsappLink(phone, reservedMessage);
+      else if (whatsappWindow) whatsappWindow.close();
+    } catch (error) {
+      if (whatsappWindow) whatsappWindow.close();
+      toast.error(error instanceof Error ? error.message : "Não foi possível reservar o produto.");
+    } finally {
+      setReserving(false);
+    }
+  }
 
   return (
     <Shell>
@@ -91,7 +123,7 @@ function ProductPage() {
         <div className="space-y-4">
           {product.status !== "aprovado" && (
             <p className="rounded-xl bg-secondary px-3 py-2 text-sm">
-              {product.status === "vendido" ? "Este produto já foi vendido." : `Estado: ${product.status}`}
+              {product.status === "vendido" ? "Este produto já foi vendido." : product.status === "reservado" ? "Este produto está reservado e não pode ser comprado por outra pessoa neste momento." : `Estado: ${product.status}`}
             </p>
           )}
           <div>
@@ -105,7 +137,30 @@ function ProductPage() {
             <MapPin className="h-4 w-4" /> {product.location} · Quantidade: {product.quantity}
           </p>
           <p className="whitespace-pre-line text-sm leading-relaxed">{product.description || "Sem descrição."}</p>
-          {phone && product.status === "aprovado" && (
+          <div className="rounded-2xl border border-primary/25 bg-primary/5 p-4">
+            <p className="font-bold">Forma de pagamento</p>
+            <p className="mt-1 text-sm leading-6">O pagamento é feito <strong>exclusivamente no ato da entrega</strong>. Não faças transferências, depósitos ou pagamentos antecipados.</p>
+          </div>
+          <div className="rounded-2xl border border-border bg-card p-4">
+            <p className="flex items-center gap-2 font-bold"><MapPin className="h-4 w-4 text-primary" /> Local público de entrega</p>
+            <p className="mt-2 text-sm leading-6">{product.delivery_location || "O vendedor ainda não indicou um ponto de entrega específico."}</p>
+          </div>
+          {product.status === "reservado" && (
+            <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+              <p className="font-bold">Produto reservado durante 24 horas</p>
+              <p className="mt-1">O anúncio está temporariamente indisponível para outras compras.{reservationExpiresAt ? ` A tua reserva termina em ${new Date(reservationExpiresAt).toLocaleString("pt-PT")}.` : " Contacta o vendedor para confirmar os detalhes da entrega."}</p>
+            </div>
+          )}
+          {product.status === "aprovado" && (
+            <form onSubmit={onReserve} className="space-y-3 rounded-2xl border border-primary/30 bg-card p-4">
+              <div><h2 className="font-display text-lg font-black">Queres comprar este produto?</h2><p className="mt-1 text-sm text-muted-foreground">Ao confirmar, o produto fica reservado por 24 horas e deixa de estar disponível para outros compradores.</p></div>
+              <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={buyerName} onChange={e=>setBuyerName(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="O teu nome" /></label>
+              <label className="block space-y-1 text-sm font-semibold">Telefone / WhatsApp<input required minLength={6} maxLength={40} value={buyerPhone} onChange={e=>setBuyerPhone(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="923 000 000" /></label>
+              <label className="flex items-start gap-2 text-sm"><input required type="checkbox" checked={acceptPurchase} onChange={e=>setAcceptPurchase(e.target.checked)} className="mt-1" /><span>Confirmo que quero comprar este produto, que vou contactar o vendedor e que só pagarei no ato da entrega.</span></label>
+              <button disabled={reserving} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{reserving ? "A reservar produto…" : "Confirmar compra e reservar por 24 horas"}</button>
+            </form>
+          )}
+          {phone && ["aprovado", "reservado"].includes(product.status) && (
             <div className="grid grid-cols-2 gap-2">
               <a
                 href={whatsappLink(phone, msg)}
@@ -113,7 +168,7 @@ function ProductPage() {
                 rel="noreferrer"
                 className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary py-3 text-sm font-bold text-primary-foreground"
               >
-                <MessageCircle className="h-4 w-4" /> WhatsApp
+                <MessageCircle className="h-4 w-4" /> {product.status === "reservado" ? "Contactar vendedor" : "WhatsApp"}
               </a>
               <a
                 href={`tel:${phone}`}
@@ -131,13 +186,15 @@ function ProductPage() {
             >
               <Store className="h-5 w-5 text-primary" />
               <div>
-                <p className="font-semibold">{sellerName(product.sellers)}</p>
+                <p className="font-semibold">{product.sellers.full_name || "Vendedor"}</p>
+                {product.sellers.store_name && <p className="text-sm text-primary">{product.sellers.store_name}</p>}
                 <p className="text-xs text-muted-foreground">{product.sellers.municipality} · Ver todos os produtos</p>
+                {product.contact_email && <a href={`mailto:${product.contact_email}`} className="mt-1 block text-xs text-primary underline">{product.contact_email}</a>}
               </div>
             </Link>
           )}
           <p className="text-xs text-muted-foreground">
-            Entregas em locais públicos/combinados entre comprador e vendedor. Publicado em {formatDate(product.created_at)}.
+            A entrega deve ocorrer num local público indicado acima. Publicado em {formatDate(product.created_at)}.
           </p>
         </div>
       </div>
