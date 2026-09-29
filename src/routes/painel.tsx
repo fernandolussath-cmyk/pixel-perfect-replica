@@ -2,7 +2,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { LogOut, Plus, Store, Upload, Wallet, MessageCircle, Copy, Building2 } from "lucide-react";
+import { LogOut, Plus, Store, Upload, Wallet, MessageCircle, Building2 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useMySeller, useSession } from "@/hooks/use-session";
 import { useCategories } from "@/lib/queries";
@@ -129,7 +129,7 @@ function SellerPanel() {
               {!paymentDetails.data.bank.bank_name && !paymentDetails.data.bank.account_number && !paymentDetails.data.bank.iban && <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">O administrador ainda não configurou os dados bancários. Contacta-o pelo WhatsApp antes de efetuar o pagamento.</p>}
             </>}
             {(() => {
-              const phone = (paymentDetails.data?.whatsapp ?? "").replace(/\\D/g, "");
+              const phone = (paymentDetails.data?.whatsapp ?? "").replace(/\D/g, "");
               const message = encodeURIComponent("Olá, sou vendedor no Bazar do Bié. Gostaria de confirmar os dados para pagamento da minha comissão e enviar o comprovativo.");
               return phone ? <a href={`https://wa.me/${phone}?text=${message}`} target="_blank" rel="noreferrer" className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 text-sm font-bold text-white sm:w-auto"><MessageCircle className="h-4 w-4"/>Contactar pelo WhatsApp e enviar comprovativo</a> : <p className="text-sm text-muted-foreground">O WhatsApp do administrador ainda não foi configurado.</p>;
             })()}
