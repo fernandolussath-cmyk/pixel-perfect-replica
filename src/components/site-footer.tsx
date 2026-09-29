@@ -63,10 +63,10 @@ export function SiteFooter() {
         </div>
       </div>
 
-      <div className="border-t border-border/70 bg-gradient-to-r from-primary/[0.07] via-background to-primary/[0.04]">
+      <div className="border-t border-emerald-800/70 bg-gradient-to-r from-emerald-950 via-emerald-900 to-green-950 text-emerald-50">
         <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-6 sm:px-6 lg:flex-row lg:items-center lg:justify-between">
-          <div className="order-3 text-center text-xs leading-5 text-muted-foreground lg:order-1 lg:text-left">
-            <p>© {new Date().getFullYear()} <span className="font-semibold text-foreground">Bazar do Bié</span>. Todos os direitos reservados.</p>
+          <div className="order-3 text-center text-xs leading-5 text-emerald-100/70 lg:order-1 lg:text-left">
+            <p>© {new Date().getFullYear()} <span className="font-semibold text-emerald-50">Bazar do Bié</span>. Todos os direitos reservados.</p>
             <p className="mt-1">Feito para aproximar compradores e vendedores locais.</p>
           </div>
 
@@ -82,14 +82,14 @@ export function SiteFooter() {
               />
             </div>
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary">Desenvolvimento e inovação</p>
-              <p className="mt-0.5 font-display text-base font-extrabold tracking-tight text-foreground sm:text-lg">Amândio Lussati</p>
-              <p className="text-xs leading-5 text-muted-foreground">Especialista em IA Generativa, certificado pelo Google</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-300">Desenvolvimento e inovação</p>
+              <p className="mt-0.5 font-display text-base font-extrabold tracking-tight text-emerald-50 sm:text-lg">Amândio Lussati</p>
+              <p className="text-xs leading-5 text-emerald-100/70">Especialista em IA Generativa, certificado pelo Google</p>
             </div>
           </div>
 
           <div className="order-2 flex flex-wrap items-center justify-center gap-2 lg:order-3 lg:justify-end">
-            <a href={facebookUrl} target="_blank" rel="noreferrer" aria-label="Facebook de Amândio Lussati" className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:text-primary">
+            <a href={facebookUrl} target="_blank" rel="noreferrer" aria-label="Facebook de Amândio Lussati" className="inline-flex items-center gap-2 rounded-xl border border-emerald-100/20 bg-emerald-950/30 px-3 py-2 text-xs font-semibold text-emerald-50 transition hover:border-emerald-300/50 hover:text-emerald-200">
               <Facebook className="h-4 w-4" /> Facebook
             </a>
             <a href={instagramUrl || instagramSearchUrl} target="_blank" rel="noreferrer" aria-label="Instagram de Amândio Lussati" className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:text-primary">
