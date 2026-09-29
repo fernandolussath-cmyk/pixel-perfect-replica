@@ -77,5 +77,17 @@ $$;
 REVOKE ALL ON FUNCTION public.reserve_product(uuid, text, text, text, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION public.reserve_product(uuid, text, text, text, text, text) TO service_role;
 
+INSERT INTO public.municipalities (name, province, country, active) VALUES
+  ('Kuito', 'Bié', 'Angola', true),
+  ('Andulo', 'Bié', 'Angola', true),
+  ('Camacupa', 'Bié', 'Angola', true),
+  ('Catabola', 'Bié', 'Angola', true),
+  ('Chinguar', 'Bié', 'Angola', true),
+  ('Chitembo', 'Bié', 'Angola', true),
+  ('Cuemba', 'Bié', 'Angola', true),
+  ('Cunhinga', 'Bié', 'Angola', true),
+  ('Nharea', 'Bié', 'Angola', true)
+ON CONFLICT (name, province, country) DO UPDATE SET active = true;
+
 -- Refresh PostgREST's schema cache after the migration is run.
 NOTIFY pgrst, 'reload schema';
