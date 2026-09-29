@@ -37,7 +37,7 @@ function AdminLoginPage() {
     if (error) throw error;
     if (!data) {
       throw new Error(
-        "O Google iniciou sessão, mas esta conta ainda não tem a função admin. Mantivemos a sessão ativa. No Supabase, atribui a função admin ao utilizador e depois toca em “Continuar como conta atual”.",
+        "A autenticação funcionou, mas esta conta ainda não tem a função admin. No Supabase, abre Authentication → Users, confirma o UID desta conta e atribui-lhe o papel admin em public.user_roles. Depois volta aqui e toca em “Continuar como conta atual”. Consulta docs/ADMIN_GOOGLE_SETUP.md no GitHub para ver os passos.",
       );
     }
     await navigate({ to: "/admin", replace: true });
