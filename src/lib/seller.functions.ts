@@ -9,7 +9,9 @@ const productInput = z.object({
   price: z.number().nonnegative().max(1_000_000_000),
   quantity: z.number().int().min(0).max(100000),
   location: z.string().trim().min(2).max(120),
+  deliveryLocation: z.string().trim().min(5, "Indique um local público de entrega").max(240),
   contactPhone: z.string().trim().min(6).max(40),
+  contactEmail: z.string().trim().max(254).default(""),
   condition: z.enum(["novo", "usado"]),
   imagePaths: z.array(z.string().trim().min(1).max(300)).max(8).default([]),
 });
@@ -61,7 +63,9 @@ export const createProduct = createServerFn({ method: "POST" })
         price: data.price,
         quantity: data.quantity,
         location: data.location,
+        delivery_location: data.deliveryLocation,
         contact_phone: data.contactPhone,
+        contact_email: data.contactEmail,
         condition: data.condition,
         status: "pendente",
       })
@@ -106,7 +110,7 @@ export const markProductSold = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!product || product.seller_id !== seller.id) throw new Error("Produto não encontrado.");
-    if (product.status !== "aprovado") throw new Error("Só é possível registar a venda de um produto aprovado.");
+    if (!["aprovado", "reservado"].includes(product.status)) throw new Error("Só é possível registar a venda de um produto disponível ou reservado.");
 
     const { data: sale, error: saleError } = await supabaseAdmin
       .from("sales")
@@ -134,6 +138,11 @@ export const markProductSold = createServerFn({ method: "POST" })
       .from("products")
       .update({ status: "vendido", sold_count: (product.sold_count ?? 0) + 1, updated_at: new Date().toISOString() })
       .eq("id", product.id);
+    await supabaseAdmin
+      .from("product_reservations")
+      .update({ status: "confirmed", resolved_at: new Date().toISOString() })
+      .eq("product_id", product.id)
+      .eq("status", "active");
 
     await supabaseAdmin.from("notifications").insert([
       {
@@ -149,6 +158,35 @@ export const markProductSold = createServerFn({ method: "POST" })
     ]);
 
     return { saleId: sale.id as string, commissionAmount };
+  });
+
+
+export const reserveProduct = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) =>
+    z.object({
+      productId: z.string().uuid(),
+      buyerName: z.string().trim().min(2, "Indica o teu nome").max(120),
+      buyerPhone: z.string().trim().min(6, "Indica um telefone válido").max(40),
+    }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: reservation, error } = await (supabaseAdmin as any).rpc("reserve_product", {
+      _product_id: data.productId,
+      _buyer_name: data.buyerName,
+      _buyer_phone: data.buyerPhone,
+    });
+    if (error) {
+      if (error.message?.includes("já não está disponível")) {
+        throw new Error("Este produto já não está disponível. Atualiza a página para ver o estado atual.");
+      }
+      throw new Error(error.message || "Não foi possível reservar o produto.");
+    }
+    const result = Array.isArray(reservation) ? reservation[0] : reservation;
+    if (!result?.reservation_id || !result?.expires_at) {
+      throw new Error("A reserva não foi confirmada pelo sistema.");
+    }
+    return { id: result.reservation_id as string, expiresAt: result.expires_at as string };
   });
 
 export const submitCommissionPayment = createServerFn({ method: "POST" })
@@ -235,7 +273,9 @@ export const updateProduct = createServerFn({ method: "POST" })
         price: data.price,
         quantity: data.quantity,
         location: data.location,
+        delivery_location: data.deliveryLocation,
         contact_phone: data.contactPhone,
+        contact_email: data.contactEmail,
         condition: data.condition,
         status: "pendente",
         rejection_reason: null,
