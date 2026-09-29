@@ -313,6 +313,8 @@ export type Database = {
           contact_phone: string
           created_at: string
           description: string
+          delivery_location: string
+          contact_email: string
           id: string
           is_demo: boolean
           location: string
@@ -331,6 +333,8 @@ export type Database = {
           contact_phone?: string
           created_at?: string
           description?: string
+          delivery_location?: string
+          contact_email?: string
           id?: string
           is_demo?: boolean
           location?: string
