@@ -390,7 +390,7 @@ export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
       is_primary: methods[0] === method,
       is_active: true,
     }));
-    const { error: insertError } = await supabaseAdmin.from("payment_methods").insert(rows);
+    const { error: insertError } = await (supabaseAdmin as any).from("payment_methods").insert(rows);
     if (insertError) throw new Error(insertError.message || "Não foi possível registar os números de pagamento.");
 
     return { ok: true, paymentMethods: methods };
