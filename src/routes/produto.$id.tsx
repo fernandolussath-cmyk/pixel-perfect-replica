@@ -33,7 +33,7 @@ function ProductPage() {
     queryKey: ["product", id],
     queryFn: async () => {
       const { data, error } = await (supabase.from("products") as any)
-        .select("*, product_images(url, position), sellers(id, full_name, store_name, municipality, phone, payment_methods, payment_details), categories(name, slug)")
+        .select("*, product_images(url, position), sellers(id, full_name, store_name, municipality, phone), categories(name, slug)")
         .eq("id", id)
         .maybeSingle();
       if (error) throw error;
