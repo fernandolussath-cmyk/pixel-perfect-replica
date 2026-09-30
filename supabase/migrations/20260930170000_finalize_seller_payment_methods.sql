@@ -16,7 +16,7 @@ ALTER TABLE public.sellers
 
 -- Preserve compatible selections from the previous JSON representation
 -- when that legacy column exists. No financial account data is copied.
-DO $
+DO $$
 BEGIN
   IF EXISTS (
     SELECT 1
@@ -35,7 +35,7 @@ BEGIN
       AND jsonb_typeof(payment_details->'methods') = 'array';
   END IF;
 END
-$;
+$$;
 
 COMMENT ON COLUMN public.sellers.payment_methods IS
   'Accepted payment methods selected by the seller: keche, iban or express. Method names only.';
