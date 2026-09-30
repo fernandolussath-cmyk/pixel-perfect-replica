@@ -115,6 +115,22 @@ function ServicesPage() {
       toast.error("Inicia sessão e cria o teu perfil de vendedor antes de anunciar um serviço.");
       return;
     }
+    if (title.trim().length < 2) {
+      toast.error("Indica o nome do serviço com pelo menos 2 caracteres.");
+      return;
+    }
+    if (description.trim().length < 10) {
+      toast.error("A descrição deve ter pelo menos 10 caracteres. Explica os serviços que prestas e a tua experiência.");
+      return;
+    }
+    if (municipality.trim().length < 2) {
+      toast.error("Indica o município onde prestas o serviço.");
+      return;
+    }
+    if (contactPhone.trim().length < 6) {
+      toast.error("Indica um número de telefone ou WhatsApp válido.");
+      return;
+    }
     setBusy(true);
     try {
       const linkedPortfolio = portfolio.split("\n").map((url) => url.trim()).filter((url) => /^https?:\/\//i.test(url));
@@ -148,7 +164,30 @@ function ServicesPage() {
         qc.invalidateQueries({ queryKey: ["my-services", seller.id] }),
       ]);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Não foi possível publicar o serviço. Confirma se a migração de serviços foi aplicada no Supabase.");
+      const rawMessage = err instanceof Error ? err.message : "";
+      let message = rawMessage || "Não foi possível enviar o serviço para revisão.";
+      // TanStack Start may serialize Zod validation issues as JSON. Show a
+      // useful Portuguese message instead of exposing the raw validation object.
+      try {
+        const parsed = JSON.parse(rawMessage);
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const issue = parsed[0] as { message?: string; path?: unknown[] };
+          const field = String(issue.path?.[0] ?? "");
+          const fieldLabels: Record<string, string> = {
+            title: "Verifica o nome do serviço.",
+            category: "Seleciona uma área de serviço válida.",
+            description: "A descrição deve ter pelo menos 10 caracteres.",
+            priceFrom: "Verifica o preço indicado.",
+            municipality: "Indica o município onde prestas o serviço.",
+            contactPhone: "Indica um número de telefone ou WhatsApp válido.",
+            portfolioUrls: "Verifica os links e fotografias do portefólio.",
+          };
+          message = fieldLabels[field] ?? issue.message ?? message;
+        }
+      } catch {
+        // The error is not a serialized validation issue; keep the original.
+      }
+      toast.error(message);
     } finally {
       setBusy(false);
     }
