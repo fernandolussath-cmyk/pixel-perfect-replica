@@ -372,7 +372,24 @@ export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
       return { ok: true, paymentMethods: savedMethods as string[] };
     }
 
-    // Compatibility path for older databases that have not yet exposed the RPC.
+    // Compatibility path: write directly to the dedicated table when the RPC
+    // is not yet visible in the live PostgREST schema.
+    const { error: tableDeleteError } = await (supabaseAdmin as any)
+      .from("seller_payment_methods")
+      .delete()
+      .eq("seller_id", seller.id);
+    const { error: tableInsertError } = tableDeleteError
+      ? { error: tableDeleteError }
+      : await (supabaseAdmin as any)
+          .from("seller_payment_methods")
+          .insert(methods.map((method) => ({ seller_id: seller.id, method })));
+
+    if (!tableDeleteError && !tableInsertError) {
+      return { ok: true, paymentMethods: methods };
+    }
+
+    // Final compatibility path for an older live schema without the dedicated
+    // table. Keep the seller column synchronized when it exists.
     const { error } = await supabaseAdmin
       .from("sellers")
       .update({ payment_methods: methods })
@@ -384,21 +401,23 @@ export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
       error.code === "PGRST204" ||
       error.message?.includes("payment_methods")
     )) {
-      // Backwards compatibility for the existing JSON column used by older
-      // versions of the app; no account numbers or financial data are stored.
       const { error: legacyError } = await supabaseAdmin
         .from("sellers")
         .update({ payment_details: { methods } } as any)
         .eq("id", seller.id)
         .eq("user_id", context.userId);
       if (legacyError) {
-        const rpcMessage = rpcError?.message;
-        throw new Error(legacyError.message || rpcMessage || "Não foi possível guardar os métodos de pagamento.");
+        const messages = [rpcError?.message, tableInsertError?.message, tableDeleteError?.message, error.message, legacyError.message]
+          .filter(Boolean)
+          .join(" | ");
+        throw new Error(messages || "Não foi possível guardar os métodos de pagamento.");
       }
       return { ok: true, paymentMethods: methods };
     }
 
-    if (error) throw new Error(error.message || rpcError?.message || "Não foi possível guardar os métodos de pagamento.");
+    if (error) {
+      throw new Error(error.message || rpcError?.message || tableInsertError?.message || "Não foi possível guardar os métodos de pagamento.");
+    }
     return { ok: true, paymentMethods: methods };
   });
 
