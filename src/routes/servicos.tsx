@@ -9,6 +9,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { EmptyState } from "@/components/product-grid";
 import { useSession, useMySeller } from "@/hooks/use-session";
 import { formatKz } from "@/lib/format";
+import { uploadProductImage, useSignedImageUrls } from "@/lib/images";
 
 export const Route = createFileRoute("/servicos")({
   head: () => ({
@@ -63,6 +64,7 @@ function ServicesPage() {
   const [contactPhone, setContactPhone] = useState(seller?.phone ?? "");
   const [travelMode, setTravelMode] = useState<Service["travel_mode"]>("ambos");
   const [portfolio, setPortfolio] = useState("");
+  const [portfolioFiles, setPortfolioFiles] = useState<File[]>([]);
   const [isAvailable, setIsAvailable] = useState(true);
   const [availabilityNote, setAvailabilityNote] = useState("");
   const [workingDays, setWorkingDays] = useState<string[]>(["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira"]);
@@ -83,6 +85,11 @@ function ServicesPage() {
       return (data ?? []) as Service[];
     },
   });
+
+  const portfolioImagePaths = (services.data ?? []).flatMap((service) =>
+    service.portfolio_urls.filter((path) => !/^https?:\/\//i.test(path)),
+  );
+  const { data: portfolioImageUrls } = useSignedImageUrls(portfolioImagePaths);
 
   const myServices = useQuery({
     queryKey: ["my-services", seller?.id],
@@ -107,7 +114,10 @@ function ServicesPage() {
     }
     setBusy(true);
     try {
-      const portfolioUrls = portfolio.split("\n").map((url) => url.trim()).filter((url) => /^https?:\/\//i.test(url));
+      const linkedPortfolio = portfolio.split("\n").map((url) => url.trim()).filter((url) => /^https?:\/\//i.test(url));
+      if (portfolioFiles.length > 8) throw new Error("Podes anexar no máximo 8 fotografias aos trabalhos.");
+      const uploadedPortfolio = await Promise.all(portfolioFiles.map((file) => uploadProductImage(user.id, file)));
+      const portfolioUrls = [...linkedPortfolio, ...uploadedPortfolio];
       const { error } = await (supabase as any).from("services").insert({
         seller_id: seller.id,
         title: title.trim(),
@@ -129,7 +139,7 @@ function ServicesPage() {
       });
       if (error) throw error;
       toast.success("Serviço enviado para revisão. Ficará visível após aprovação.");
-      setTitle(""); setDescription(""); setPriceFrom(""); setPricingDetails(""); setPortfolio("");
+      setTitle(""); setDescription(""); setPriceFrom(""); setPricingDetails(""); setPortfolio(""); setPortfolioFiles([]);
       setAvailabilityNote(""); setWorkingDays(["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira"]);
       setWorkingHours("08:00–17:00"); setServiceArea(""); setContactEmail(""); setIsAvailable(true);
       setShowForm(false);
@@ -188,7 +198,8 @@ function ServicesPage() {
                 <fieldset className="space-y-2 sm:col-span-2"><legend className="text-sm font-semibold">Dias de atendimento habituais</legend><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{["Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado","Domingo"].map((day) => <label key={day} className="flex items-center gap-2 rounded-lg border border-border p-2 text-xs"><input type="checkbox" checked={workingDays.includes(day)} onChange={(e) => setWorkingDays((old) => e.target.checked ? [...old, day] : old.filter((v) => v !== day))} />{day}</label>)}</div></fieldset>
                 <label className="space-y-1.5 text-sm font-semibold">Horário habitual<input className={inputClass} value={workingHours} onChange={(e) => setWorkingHours(e.target.value)} placeholder="Ex.: 08:00–17:00" /></label>
                 <label className="space-y-1.5 text-sm font-semibold">Email de contacto (opcional)<input type="email" className={inputClass} value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="nome@email.com" /></label>
-                <label className="space-y-1.5 text-sm font-semibold sm:col-span-2">Portefólio — links públicos para fotos ou trabalhos feitos (um por linha)<textarea rows={3} className={inputClass} value={portfolio} onChange={(e) => setPortfolio(e.target.value)} placeholder="https://... (opcional)" /><span className="block text-xs font-normal text-muted-foreground">Usa links públicos para imagens ou trabalhos que queiras mostrar.</span></label>
+                <label className="space-y-1.5 text-sm font-semibold sm:col-span-2">Fotografias dos trabalhos realizados (até 8)<input type="file" accept="image/jpeg,image/png,image/webp" multiple className={inputClass+" pt-2"} onChange={(e) => { const files = Array.from(e.target.files ?? []); if (files.length > 8) { toast.error("Podes selecionar no máximo 8 fotografias."); e.target.value = ""; setPortfolioFiles([]); return; } setPortfolioFiles(files); }} /><span className="block text-xs font-normal text-muted-foreground">JPG, PNG ou WEBP, até 5 MB por fotografia. Selecionadas: {portfolioFiles.length}.</span></label>
+                <label className="space-y-1.5 text-sm font-semibold sm:col-span-2">Links adicionais para trabalhos (opcional)<textarea rows={2} className={inputClass} value={portfolio} onChange={(e) => setPortfolio(e.target.value)} placeholder="https://... (um link por linha)" /><span className="block text-xs font-normal text-muted-foreground">Também podes adicionar links públicos para portefólio ou redes sociais.</span></label>
                 <p className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs leading-5 text-muted-foreground sm:col-span-2">Por segurança e qualidade, cada serviço é revisto pela equipa antes de aparecer publicamente.</p>
                 <div className="sm:col-span-2"><button disabled={busy} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "A enviar…" : "Enviar serviço para revisão"}</button></div>
               </form>
@@ -210,7 +221,7 @@ function ServicesPage() {
                   <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><Wrench className="h-5 w-5" /></span><div className="min-w-0"><span className="text-xs font-bold uppercase tracking-wider text-primary">{service.category}</span><h3 className="mt-1 break-words font-display text-lg font-black">{service.title}</h3><p className="text-xs text-muted-foreground">{service.sellers?.store_name || service.sellers?.full_name || "Prestador local"}</p></div></div>
                   <p className="mt-3 line-clamp-4 flex-1 whitespace-pre-line text-sm leading-6 text-muted-foreground">{service.description}</p>
                   <div className="mt-4 space-y-2 text-sm"><p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" />{service.municipality || "Bié"}</p><p className="flex items-center gap-2"><UserRound className="h-4 w-4 text-primary" />{travelLabels[service.travel_mode]}</p><p className={"text-xs font-bold " + (service.is_available ? "text-emerald-600" : "text-amber-600")}>{service.is_available ? "Aceita novos clientes" : "Temporariamente indisponível"}</p>{service.working_days?.length > 0 && <p className="text-xs text-muted-foreground">Dias: {service.working_days.join(", ")}</p>}{service.working_hours && <p className="text-xs text-muted-foreground">Horário: {service.working_hours}</p>}{service.service_area && <p className="text-xs text-muted-foreground">Atende: {service.service_area}</p>}{service.availability_note && <p className="text-xs text-muted-foreground">{service.availability_note}</p>}{service.price_from !== null && <p className="font-display text-lg font-black text-primary">Desde {formatKz(service.price_from)}</p>}{service.pricing_details && <p className="text-xs text-muted-foreground">{service.pricing_details}</p>}</div>
-                  {service.portfolio_urls?.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{service.portfolio_urls.slice(0,3).map((url,i)=><a key={url} href={url} target="_blank" rel="noreferrer" className="rounded-lg border border-border px-2 py-1 text-xs font-semibold text-primary hover:bg-primary/10">Trabalho {i+1} ↗</a>)}</div>}
+                  {service.portfolio_urls?.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{service.portfolio_urls.slice(0,6).map((url,i) => /^https?:\/\//i.test(url) ? <a key={url} href={url} target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-center rounded-lg border border-border px-2 py-1 text-center text-xs font-semibold text-primary hover:bg-primary/10">Trabalho {i+1} ↗</a> : portfolioImageUrls?.[url] ? <a key={url} href={portfolioImageUrls[url]} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-lg border border-border"><img src={portfolioImageUrls[url]} alt={`Trabalho ${i+1} de ${service.title}`} className="h-full w-full object-cover" loading="lazy" /></a> : null)}</div>}
                   {service.contact_email && <a href={`mailto:${service.contact_email}`} className="mt-2 inline-flex min-h-9 items-center justify-center rounded-xl border border-border px-3 py-2 text-sm font-semibold">Enviar email</a>}
                   <a href={`tel:${service.contact_phone.replace(/[^+\d]/g, "")}`} className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground"><Phone className="h-4 w-4" /> Contactar {service.contact_phone}</a>
                 </article>
