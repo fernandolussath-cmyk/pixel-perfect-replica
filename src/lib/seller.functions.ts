@@ -373,7 +373,7 @@ export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
       throw new Error(sellerError.message || "Não foi possível guardar os dados de pagamento.");
     }
 
-    const { error: deleteError } = await supabaseAdmin
+    const { error: deleteError } = await (supabaseAdmin as any)
       .from("payment_methods")
       .delete()
       .eq("user_id", context.userId)
