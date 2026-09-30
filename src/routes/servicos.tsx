@@ -84,6 +84,21 @@ function ServicesPage() {
     },
   });
 
+  const myServices = useQuery({
+    queryKey: ["my-services", seller?.id],
+    enabled: !!seller,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("services")
+        .select("id,title,category,status,created_at")
+        .eq("seller_id", seller!.id)
+        .order("created_at", { ascending: false })
+        .limit(30);
+      if (error) throw error;
+      return (data ?? []) as Array<{ id: string; title: string; category: string; status: Service["status"]; created_at: string }>;
+    },
+  });
+
   async function submitService(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!user || !seller) {
@@ -177,6 +192,11 @@ function ServicesPage() {
             )}
           </section>
         )}
+
+        {seller && <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+          <h2 className="font-display text-lg font-black">Os meus anúncios de serviços</h2>
+          {myServices.isLoading ? <p className="text-sm text-muted-foreground">A carregar os teus anúncios…</p> : myServices.isError ? <p className="text-sm text-muted-foreground">Não foi possível carregar o estado dos teus anúncios.</p> : myServices.data?.length ? <div className="space-y-2">{myServices.data.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3"><div><p className="font-semibold">{item.title}</p><p className="text-xs text-muted-foreground">{item.category} · {new Date(item.created_at).toLocaleDateString("pt-AO")}</p></div><span className={"rounded-full px-3 py-1 text-xs font-bold " + (item.status === "aprovado" ? "bg-emerald-500/10 text-emerald-700" : item.status === "rejeitado" ? "bg-destructive/10 text-destructive" : "bg-amber-500/10 text-amber-700")}>{item.status === "aprovado" ? "Publicado" : item.status === "rejeitado" ? "Rejeitado" : "Em revisão"}</span></div>)}</div> : <p className="text-sm text-muted-foreground">Ainda não enviaste serviços para revisão.</p>}
+        </section>}
 
         <section className="space-y-4">
           <div><h2 className="font-display text-2xl font-black">Profissionais e serviços</h2><p className="mt-1 text-sm text-muted-foreground">Serviços anunciados pela comunidade.</p></div>
