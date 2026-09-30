@@ -55,7 +55,7 @@ function Index() {
   const categoryImageFor = (name: string, slug: string) => {
     const key = `${name} ${slug}`.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
     const photos: [RegExp, string, string][] = [
-      [/servic|barbe|cabeleire|beleza|costur|eletricista|canalizador|mecanico|profissional/, "photo-1503951914875-452162b0f3f1", "Profissional a prestar um serviço"],
+      [/servic|barbe|cabeleire|costur|eletricista|canalizador|mecanico|profissional/, "photo-1503951914875-452162b0f3f1", "Profissional a prestar um serviço"],
       [/telemovel|telefone|smartphone|mobile/, "photo-1511707171634-5f897ff02aa9", "Telemóvel"],
       [/computador|informatica|portatil|laptop/, "photo-1496181133206-80ce9b88a853", "Computador portátil"],
       [/eletronic|electron|audio|tv|televis|camera/, "photo-1519389950473-47ba0277781c", "Equipamentos eletrónicos"],
@@ -149,7 +149,7 @@ function Index() {
           </div>
           {(categories ?? []).length > 0 ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-              {(categories ?? []).map((c, i) => (
+              {(categories ?? []).map((c) => (
                 <Link
                   key={c.id}
                   to="/pesquisa"
