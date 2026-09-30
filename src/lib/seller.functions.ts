@@ -83,7 +83,7 @@ export const createProduct = createServerFn({ method: "POST" })
 const serviceInput = z.object({
   title: z.string().trim().min(2, "Indica o nome do serviço").max(120),
   category: z.string().trim().min(2).max(100),
-  description: z.string().trim().min(5, "Descreve o serviço").max(3000),
+  description: z.string().trim().min(10, "A descrição deve ter pelo menos 10 caracteres.").max(3000),
   priceFrom: z.number().nonnegative().max(1_000_000_000).nullable(),
   pricingDetails: z.string().trim().max(500).default(""),
   municipality: z.string().trim().min(2).max(120),
