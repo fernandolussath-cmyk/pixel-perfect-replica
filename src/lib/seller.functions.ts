@@ -80,6 +80,65 @@ export const createProduct = createServerFn({ method: "POST" })
     return { id: product.id as string };
   });
 
+const serviceInput = z.object({
+  title: z.string().trim().min(2, "Indica o nome do serviço").max(120),
+  category: z.string().trim().min(2).max(100),
+  description: z.string().trim().min(5, "Descreve o serviço").max(3000),
+  priceFrom: z.number().nonnegative().max(1_000_000_000).nullable(),
+  pricingDetails: z.string().trim().max(500).default(""),
+  municipality: z.string().trim().min(2).max(120),
+  contactPhone: z.string().trim().min(6).max(40),
+  travelMode: z.enum(["desloca", "recebe_clientes", "ambos"]),
+  portfolioUrls: z.array(z.string().trim().min(1).max(500)).max(8).default([]),
+  isAvailable: z.boolean().default(true),
+  availabilityNote: z.string().trim().max(500).default(""),
+  workingDays: z.array(z.string().trim().min(2).max(40)).max(7).default([]),
+  workingHours: z.string().trim().max(100).default(""),
+  serviceArea: z.string().trim().max(240).default(""),
+  contactEmail: z.string().trim().max(160).default(""),
+});
+
+export const createService = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => serviceInput.parse(data))
+  .handler(async ({ data, context }) => {
+    const seller = await getSellerContext(context.supabase, context.userId);
+    if (!seller.can_publish) {
+      throw new Error("A tua conta está temporariamente impedida de publicar. Contacta o administrador.");
+    }
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: service, error } = await (supabaseAdmin as any)
+      .from("services")
+      .insert({
+        seller_id: seller.id,
+        title: data.title,
+        category: data.category,
+        description: data.description,
+        price_from: data.priceFrom,
+        pricing_details: data.pricingDetails,
+        municipality: data.municipality,
+        contact_phone: data.contactPhone,
+        travel_mode: data.travelMode,
+        portfolio_urls: data.portfolioUrls,
+        is_available: data.isAvailable,
+        availability_note: data.availabilityNote,
+        working_days: data.workingDays,
+        working_hours: data.workingHours,
+        service_area: data.serviceArea,
+        contact_email: data.contactEmail,
+        status: "pendente",
+      })
+      .select("id")
+      .single();
+    if (error) throw new Error(error.message || "Não foi possível guardar o serviço.");
+    await supabaseAdmin.from("notifications").insert({
+      type: "servico_para_aprovacao",
+      message: `Novo serviço para aprovação: ${data.title} (${seller.store_name ?? seller.full_name})`,
+      metadata: { service_id: service.id, seller_id: seller.id },
+    });
+    return { id: service.id as string };
+  });
+
 export const markProductSold = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
