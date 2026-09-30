@@ -10,8 +10,8 @@ import { PRODUCT_SELECT, useCategories, useSiteSettings, type ProductListItem } 
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Bazar do Bié — Compra e venda no Bié" },
-      { name: "description", content: "Marketplace local da Província do Bié: compra e venda de diversos produtos." },
+      { title: "Bazar do Bié — Produtos e serviços no Bié" },
+      { name: "description", content: "Encontre produtos e profissionais independentes na Província do Bié." },
       { property: "og:title", content: "Bazar do Bié — Compra e venda no Bié" },
       { property: "og:description", content: "Marketplace local da Província do Bié: compra e venda de diversos produtos." },
       { property: "og:type", content: "website" },
@@ -70,14 +70,17 @@ function Index() {
                 Descobre bons negócios <span className="text-primary">perto de ti.</span>
               </h1>
               <p className="mt-4 max-w-lg text-sm leading-6 text-muted-foreground sm:text-base">
-                Explora produtos, compara opções e fala diretamente com vendedores da província do Bié.
+                Descobre produtos, encontra profissionais e fala diretamente com vendedores e prestadores de serviços da província do Bié.
               </p>
               <div className="mt-6 flex flex-wrap gap-3">
                 <Link to="/pesquisa" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground shadow-lg shadow-primary/15 transition hover:-translate-y-0.5">
                   Explorar produtos <span aria-hidden="true">→</span>
                 </Link>
+                <Link to="/servicos" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-background/70 px-5 py-3 text-sm font-bold transition hover:border-primary/50">
+                  Encontrar serviços
+                </Link>
                 <Link to="/auth" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-background/70 px-5 py-3 text-sm font-bold transition hover:border-primary/50">
-                  Anunciar um produto
+                  Anunciar
                 </Link>
               </div>
               <div className="mt-6 flex flex-wrap gap-x-5 gap-y-2 text-xs font-medium text-muted-foreground sm:text-sm">
@@ -156,6 +159,17 @@ function Index() {
             </div>
           </div>
           <Link to="/auth" className="mt-4 inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-extrabold text-primary-foreground sm:mt-0">Começar a vender →</Link>
+        </section>
+
+        <section className="overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-cyan-500/10 via-card to-card p-4 sm:flex sm:items-center sm:justify-between sm:p-5">
+          <div className="flex items-start gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/15 text-xl">🧰</span>
+            <div>
+              <h2 className="font-display font-extrabold">Também prestas serviços?</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Barbeiros, costureiras, técnicos, eletricistas e outros profissionais podem mostrar trabalhos, preços, contacto e se fazem deslocações.</p>
+            </div>
+          </div>
+          <Link to="/servicos" className="mt-4 inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-extrabold text-primary-foreground sm:mt-0">Explorar serviços →</Link>
         </section>
 
         <Section
