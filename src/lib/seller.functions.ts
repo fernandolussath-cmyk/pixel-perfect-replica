@@ -355,6 +355,18 @@ export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
     const methods = [...new Set(data.paymentMethods)];
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    // Prefer the dedicated RPC: it performs the ownership check on the
+    // database and writes the selection in one operation.
+    const { data: savedMethods, error: rpcError } = await (supabaseAdmin as any).rpc(
+      "save_seller_payment_methods",
+      { _seller_id: seller.id, _methods: methods },
+    );
+
+    if (!rpcError && Array.isArray(savedMethods)) {
+      return { ok: true, paymentMethods: savedMethods as string[] };
+    }
+
+    // Compatibility path for older databases that have not yet exposed the RPC.
     const { error } = await supabaseAdmin
       .from("sellers")
       .update({ payment_methods: methods })
@@ -373,11 +385,14 @@ export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
         .update({ payment_details: { methods } } as any)
         .eq("id", seller.id)
         .eq("user_id", context.userId);
-      if (legacyError) throw new Error(legacyError.message || "Não foi possível guardar os métodos de pagamento.");
+      if (legacyError) {
+        const rpcMessage = rpcError?.message;
+        throw new Error(legacyError.message || rpcMessage || "Não foi possível guardar os métodos de pagamento.");
+      }
       return { ok: true, paymentMethods: methods };
     }
 
-    if (error) throw new Error(error.message || "Não foi possível guardar os métodos de pagamento.");
+    if (error) throw new Error(error.message || rpcError?.message || "Não foi possível guardar os métodos de pagamento.");
     return { ok: true, paymentMethods: methods };
   });
 
