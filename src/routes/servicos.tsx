@@ -133,7 +133,10 @@ function ServicesPage() {
       setAvailabilityNote(""); setWorkingDays(["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira"]);
       setWorkingHours("08:00–17:00"); setServiceArea(""); setContactEmail(""); setIsAvailable(true);
       setShowForm(false);
-      await qc.invalidateQueries({ queryKey: ["public-services"] });
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["public-services"] }),
+        qc.invalidateQueries({ queryKey: ["my-services", seller.id] }),
+      ]);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível publicar o serviço. Confirma se a migração de serviços foi aplicada no Supabase.");
     } finally {
@@ -208,6 +211,7 @@ function ServicesPage() {
                   <p className="mt-3 line-clamp-4 flex-1 whitespace-pre-line text-sm leading-6 text-muted-foreground">{service.description}</p>
                   <div className="mt-4 space-y-2 text-sm"><p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" />{service.municipality || "Bié"}</p><p className="flex items-center gap-2"><UserRound className="h-4 w-4 text-primary" />{travelLabels[service.travel_mode]}</p><p className={"text-xs font-bold " + (service.is_available ? "text-emerald-600" : "text-amber-600")}>{service.is_available ? "Aceita novos clientes" : "Temporariamente indisponível"}</p>{service.working_days?.length > 0 && <p className="text-xs text-muted-foreground">Dias: {service.working_days.join(", ")}</p>}{service.working_hours && <p className="text-xs text-muted-foreground">Horário: {service.working_hours}</p>}{service.service_area && <p className="text-xs text-muted-foreground">Atende: {service.service_area}</p>}{service.availability_note && <p className="text-xs text-muted-foreground">{service.availability_note}</p>}{service.price_from !== null && <p className="font-display text-lg font-black text-primary">Desde {formatKz(service.price_from)}</p>}{service.pricing_details && <p className="text-xs text-muted-foreground">{service.pricing_details}</p>}</div>
                   {service.portfolio_urls?.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{service.portfolio_urls.slice(0,3).map((url,i)=><a key={url} href={url} target="_blank" rel="noreferrer" className="rounded-lg border border-border px-2 py-1 text-xs font-semibold text-primary hover:bg-primary/10">Trabalho {i+1} ↗</a>)}</div>}
+                  {service.contact_email && <a href={`mailto:${service.contact_email}`} className="mt-2 inline-flex min-h-9 items-center justify-center rounded-xl border border-border px-3 py-2 text-sm font-semibold">Enviar email</a>}
                   <a href={`tel:${service.contact_phone.replace(/[^+\d]/g, "")}`} className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground"><Phone className="h-4 w-4" /> Contactar {service.contact_phone}</a>
                 </article>
               ))}
