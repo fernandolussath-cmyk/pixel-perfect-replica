@@ -341,7 +341,7 @@ export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
       accountHolder: z.string().trim().max(120).default(""),
     }).superRefine((value, ctx) => {
       if (value.paymentMethods.some((method) => method === "keche" || method === "express") &&
-          value.paymentNumber.replace(/\\D/g, "").length < 9) {
+          value.paymentNumber.replace(/\D/g, "").length < 9) {
         ctx.addIssue({ code: "custom", path: ["paymentNumber"], message: "Indica um número de pagamento válido para Keche/Multicaixa Express." });
       }
       if (value.paymentMethods.includes("iban") && value.iban.trim().length < 10) {
