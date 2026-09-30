@@ -252,7 +252,7 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
 
     const [imagesResult, sellerResult, categoryResult] = await Promise.all([
       supabaseAdmin.from("product_images").select("url, position").eq("product_id", product.id).order("position"),
-      supabaseAdmin.from("sellers").select("id, full_name, store_name, municipality, phone, payment_details").eq("id", product.seller_id).maybeSingle(),
+      supabaseAdmin.from("sellers").select("id, full_name, store_name, municipality, phone").eq("id", product.seller_id).maybeSingle(),
       product.category_id
         ? supabaseAdmin.from("categories").select("name, slug").eq("id", product.category_id).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
@@ -261,10 +261,26 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
     if (sellerResult.error) throw new Error(sellerResult.error.message);
     if (categoryResult.error) throw new Error(categoryResult.error.message);
 
-    const settings = sellerResult.data?.payment_details;
-    const paymentMethods = settings && typeof settings === "object" && !Array.isArray(settings) && Array.isArray((settings as Record<string, unknown>).methods)
-      ? (settings as Record<string, unknown>).methods as string[]
-      : [];
+    // Payment settings are optional for displaying a public listing. Read the
+    // canonical payment_methods column separately so a lagging database schema
+    // cannot make the entire product detail page fail.
+    let paymentMethods: string[] = [];
+    if (sellerResult.data) {
+      const { data: paymentSettings, error: paymentSettingsError } = await supabaseAdmin
+        .from("sellers")
+        .select("payment_methods")
+        .eq("id", product.seller_id)
+        .maybeSingle();
+      if (paymentSettingsError) {
+        const missingOptionalColumn =
+          paymentSettingsError.code === "42703" ||
+          paymentSettingsError.code === "PGRST204" ||
+          paymentSettingsError.message?.includes("payment_methods");
+        if (!missingOptionalColumn) throw new Error(paymentSettingsError.message);
+      } else if (Array.isArray(paymentSettings?.payment_methods)) {
+        paymentMethods = paymentSettings.payment_methods.filter((method: unknown): method is string => typeof method === "string");
+      }
+    }
 
     return {
       ...product,
@@ -326,25 +342,19 @@ export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
     const seller = await getSellerContext(context.supabase, context.userId);
     const methods = [...new Set(data.paymentMethods)];
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    // The live database may not have the newer payment_methods column.
-    // Store only the selected method names in the existing JSON settings column.
-    const { data: current, error: readError } = await supabaseAdmin
-      .from("sellers")
-      .select("payment_details")
-      .eq("id", seller.id)
-      .eq("user_id", context.userId)
-      .maybeSingle();
-    if (readError) throw new Error(readError.message || "Não foi possível ler as formas de pagamento.");
-    if (!current) throw new Error("Conta de vendedor não encontrada.");
-    const existing = current.payment_details && typeof current.payment_details === "object" && !Array.isArray(current.payment_details)
-      ? current.payment_details as Record<string, unknown>
-      : {};
+    // Store selected methods in the dedicated column added by the payment
+    // settings migration. Never require payment_details just to save methods.
     const { error } = await supabaseAdmin
       .from("sellers")
-      .update({ payment_details: { ...existing, methods } })
+      .update({ payment_methods: methods })
       .eq("id", seller.id)
       .eq("user_id", context.userId);
-    if (error) throw new Error(error.message || "Não foi possível guardar as formas de pagamento.");
+    if (error) {
+      if (error.code === "42703" || error.code === "PGRST204" || error.message?.includes("payment_methods")) {
+        throw new Error("A base de dados ainda não tem a coluna payment_methods. Executa a migração de reparação do Bazar do Bié no Supabase e tenta novamente.");
+      }
+      throw new Error(error.message || "Não foi possível guardar as formas de pagamento.");
+    }
     return { ok: true, paymentMethods: methods };
   });
 
