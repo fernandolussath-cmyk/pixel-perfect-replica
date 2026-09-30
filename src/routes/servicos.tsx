@@ -1,0 +1,171 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState, type FormEvent } from "react";
+import { BriefcaseBusiness, MapPin, Phone, PlusCircle, UserRound, Wrench } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
+import { EmptyState } from "@/components/product-grid";
+import { useSession, useMySeller } from "@/hooks/use-session";
+import { formatKz } from "@/lib/format";
+
+export const Route = createFileRoute("/servicos")({
+  head: () => ({
+    meta: [
+      { title: "Serviços — Bazar do Bié" },
+      { name: "description", content: "Encontre barbeiros, canalizadores, eletricistas, técnicos e outros prestadores de serviços no Bié." },
+    ],
+  }),
+  component: ServicesPage,
+});
+
+type Service = {
+  id: string;
+  title: string;
+  category: string;
+  description: string;
+  price_from: number | null;
+  pricing_details: string;
+  municipality: string;
+  contact_phone: string;
+  travel_mode: "desloca" | "recebe_clientes" | "ambos";
+  portfolio_urls: string[];
+  sellers: { full_name: string; store_name: string | null } | null;
+};
+
+const inputClass = "min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
+const travelLabels = {
+  desloca: "Desloca-se até ao cliente",
+  recebe_clientes: "Recebe clientes no seu local",
+  ambos: "Desloca-se e também recebe clientes",
+};
+
+function ServicesPage() {
+  const qc = useQueryClient();
+  const { user } = useSession();
+  const { seller } = useMySeller();
+  const [showForm, setShowForm] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [title, setTitle] = useState("");
+  const [category, setCategory] = useState("Barbearia");
+  const [description, setDescription] = useState("");
+  const [priceFrom, setPriceFrom] = useState("");
+  const [pricingDetails, setPricingDetails] = useState("");
+  const [municipality, setMunicipality] = useState(seller?.municipality ?? "Kuito");
+  const [contactPhone, setContactPhone] = useState(seller?.phone ?? "");
+  const [travelMode, setTravelMode] = useState<Service["travel_mode"]>("ambos");
+  const [portfolio, setPortfolio] = useState("");
+
+  const services = useQuery({
+    queryKey: ["public-services"],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("services")
+        .select("id,title,category,description,price_from,pricing_details,municipality,contact_phone,travel_mode,portfolio_urls,sellers(full_name,store_name)")
+        .eq("status", "aprovado")
+        .order("created_at", { ascending: false })
+        .limit(100);
+      if (error) throw error;
+      return (data ?? []) as Service[];
+    },
+  });
+
+  async function submitService(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!user || !seller) {
+      toast.error("Inicia sessão e cria o teu perfil de vendedor antes de anunciar um serviço.");
+      return;
+    }
+    setBusy(true);
+    try {
+      const portfolioUrls = portfolio.split("\n").map((url) => url.trim()).filter((url) => /^https?:\/\//i.test(url));
+      const { error } = await (supabase as any).from("services").insert({
+        seller_id: seller.id,
+        title: title.trim(),
+        category,
+        description: description.trim(),
+        price_from: priceFrom.trim() ? Number(priceFrom) : null,
+        pricing_details: pricingDetails.trim(),
+        municipality: municipality.trim(),
+        contact_phone: contactPhone.trim(),
+        travel_mode: travelMode,
+        portfolio_urls: portfolioUrls,
+        status: "aprovado",
+      });
+      if (error) throw error;
+      toast.success("Serviço publicado com sucesso!");
+      setTitle(""); setDescription(""); setPriceFrom(""); setPricingDetails(""); setPortfolio("");
+      setShowForm(false);
+      await qc.invalidateQueries({ queryKey: ["public-services"] });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível publicar o serviço. Confirma se a migração de serviços foi aplicada no Supabase.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-background">
+      <SiteHeader />
+      <main className="mx-auto max-w-6xl space-y-6 px-4 py-5 sm:py-7">
+        <section className="overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/15 via-card to-card p-5 sm:p-8">
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="max-w-2xl">
+              <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-background/70 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-primary"><BriefcaseBusiness className="h-4 w-4" /> Serviços locais</span>
+              <h1 className="mt-4 font-display text-3xl font-black leading-tight sm:text-4xl">O teu talento também tem lugar no Bazar.</h1>
+              <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base">Encontra profissionais, vê os seus trabalhos, compara preços e contacta diretamente. De barbeiros e costureiras a eletricistas, canalizadores e técnicos.</p>
+            </div>
+            <button onClick={() => setShowForm((v) => !v)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground">
+              <PlusCircle className="h-4 w-4" /> {showForm ? "Fechar formulário" : "Anunciar um serviço"}
+            </button>
+          </div>
+        </section>
+
+        {showForm && (
+          <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
+            <h2 className="font-display text-xl font-black">Perfil do prestador de serviços</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Preenche os dados para os clientes saberem o que fazes, os teus preços e onde trabalhas.</p>
+            {!user ? (
+              <div className="mt-4 rounded-xl border border-border p-4 text-sm">Para anunciar, primeiro <Link to="/auth" className="font-bold text-primary underline">inicia sessão ou cria uma conta</Link>.</div>
+            ) : !seller ? (
+              <div className="mt-4 rounded-xl border border-border p-4 text-sm">Ainda não tens perfil de vendedor associado à tua conta. Abre o <Link to="/painel" className="font-bold text-primary underline">teu painel</Link> para concluir o perfil e volta aqui.</div>
+            ) : (
+              <form onSubmit={submitService} className="mt-5 grid gap-4 sm:grid-cols-2">
+                <label className="space-y-1.5 text-sm font-semibold">Nome do serviço ou profissional<input required maxLength={100} className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Barbeiro Domingos" /></label>
+                <label className="space-y-1.5 text-sm font-semibold">Área de serviço<select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)}>{["Barbearia","Beleza e estética","Canalização","Electricidade","Costura","Reparação de telemóveis","Informática e tecnologia","Construção","Limpeza","Transporte","Fotografia e vídeo","Explicações","Outro"].map((v) => <option key={v}>{v}</option>)}</select></label>
+                <label className="space-y-1.5 text-sm font-semibold sm:col-span-2">Descrição e experiência<textarea required minLength={10} rows={4} className={inputClass} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Descreve os serviços que prestas, a tua experiência e o que te distingue." /></label>
+                <label className="space-y-1.5 text-sm font-semibold">Preço inicial (Kz, opcional)<input type="number" min="0" className={inputClass} value={priceFrom} onChange={(e) => setPriceFrom(e.target.value)} placeholder="Ex.: 2500" /></label>
+                <label className="space-y-1.5 text-sm font-semibold">Detalhes dos preços<input className={inputClass} value={pricingDetails} onChange={(e) => setPricingDetails(e.target.value)} placeholder="Ex.: corte normal 2.500 Kz; barba 1.000 Kz" /></label>
+                <label className="space-y-1.5 text-sm font-semibold">Município<input required className={inputClass} value={municipality} onChange={(e) => setMunicipality(e.target.value)} placeholder="Ex.: Kuito" /></label>
+                <label className="space-y-1.5 text-sm font-semibold">Contacto telefónico / WhatsApp<input required type="tel" className={inputClass} value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="+244 ..." /></label>
+                <label className="space-y-1.5 text-sm font-semibold sm:col-span-2">Deslocação<select className={inputClass} value={travelMode} onChange={(e) => setTravelMode(e.target.value as Service["travel_mode"])}><option value="desloca">Desloca-se até ao cliente</option><option value="recebe_clientes">Recebe clientes no seu local</option><option value="ambos">Faz os dois</option></select></label>
+                <label className="space-y-1.5 text-sm font-semibold sm:col-span-2">Portefólio — links para fotos ou trabalhos feitos (um link por linha)<textarea rows={3} className={inputClass} value={portfolio} onChange={(e) => setPortfolio(e.target.value)} placeholder="https://... (opcional)" /><span className="block text-xs font-normal text-muted-foreground">Usa links públicos para imagens ou trabalhos que queiras mostrar.</span></label>
+                <div className="sm:col-span-2"><button disabled={busy} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "A publicar…" : "Publicar serviço"}</button></div>
+              </form>
+            )}
+          </section>
+        )}
+
+        <section className="space-y-4">
+          <div><h2 className="font-display text-2xl font-black">Profissionais e serviços</h2><p className="mt-1 text-sm text-muted-foreground">Serviços anunciados pela comunidade.</p></div>
+          {services.isLoading ? <EmptyState>A carregar serviços…</EmptyState> : services.isError ? <EmptyState>Não foi possível carregar os serviços. A estrutura de serviços precisa de estar criada no Supabase para ativar esta secção.</EmptyState> : services.data?.length ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {services.data.map((service) => (
+                <article key={service.id} className="flex flex-col rounded-2xl border border-border bg-card p-4 transition hover:border-primary/40">
+                  <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><Wrench className="h-5 w-5" /></span><div className="min-w-0"><span className="text-xs font-bold uppercase tracking-wider text-primary">{service.category}</span><h3 className="mt-1 break-words font-display text-lg font-black">{service.title}</h3><p className="text-xs text-muted-foreground">{service.sellers?.store_name || service.sellers?.full_name || "Prestador local"}</p></div></div>
+                  <p className="mt-3 line-clamp-4 flex-1 whitespace-pre-line text-sm leading-6 text-muted-foreground">{service.description}</p>
+                  <div className="mt-4 space-y-2 text-sm"><p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" />{service.municipality || "Bié"}</p><p className="flex items-center gap-2"><UserRound className="h-4 w-4 text-primary" />{travelLabels[service.travel_mode]}</p>{service.price_from !== null && <p className="font-display text-lg font-black text-primary">Desde {formatKz(service.price_from)}</p>}{service.pricing_details && <p className="text-xs text-muted-foreground">{service.pricing_details}</p>}</div>
+                  {service.portfolio_urls?.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{service.portfolio_urls.slice(0,3).map((url,i)=><a key={url} href={url} target="_blank" rel="noreferrer" className="rounded-lg border border-border px-2 py-1 text-xs font-semibold text-primary hover:bg-primary/10">Trabalho {i+1} ↗</a>)}</div>}
+                  <a href={`tel:${service.contact_phone.replace(/[^+\d]/g, "")}`} className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground"><Phone className="h-4 w-4" /> Contactar {service.contact_phone}</a>
+                </article>
+              ))}
+            </div>
+          ) : <EmptyState>Ainda não há serviços anunciados. Sê o primeiro profissional a apresentar o teu trabalho!</EmptyState>}
+        </section>
+        <section className="rounded-2xl border border-border bg-card/60 p-4 text-sm text-muted-foreground"><strong className="text-foreground">És profissional independente?</strong> Não precisas de ter uma loja nem produtos. Podes divulgar o teu talento, mostrar trabalhos anteriores e explicar se te deslocas até ao cliente.</section>
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
