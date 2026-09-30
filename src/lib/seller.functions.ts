@@ -175,15 +175,7 @@ export const updateProductDeliveryDetails = createServerFn({ method: "POST" })
     if (!["aprovado", "pendente"].includes(product.status)) {
       throw new Error("Só podes atualizar o local de entrega de produtos aprovados ou pendentes.");
     }
-    const { error } = await supabaseAdmin
-      .from("products")
-      .update({
-        delivery_location: data.deliveryLocation,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", product.id);
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    throw new Error("O armazenamento do local de entrega não está disponível na estrutura atual da base de dados.");
   });
 
 export const reserveProduct = createServerFn({ method: "POST" })
@@ -345,7 +337,6 @@ export const updateProduct = createServerFn({ method: "POST" })
         price: data.price,
         quantity: data.quantity,
         location: data.location,
-        delivery_location: data.deliveryLocation,
         contact_phone: data.contactPhone,
         condition: data.condition,
         status: "pendente",
