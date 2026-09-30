@@ -266,19 +266,31 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
     // cannot make the entire product detail page fail.
     let paymentMethods: string[] = [];
     if (sellerResult.data) {
+      // Keep compatibility with projects where the Lovable/Supabase schema
+      // still stores seller selections in payment_details.methods.
       const { data: paymentSettings, error: paymentSettingsError } = await supabaseAdmin
         .from("sellers")
         .select("payment_methods")
         .eq("id", product.seller_id)
         .maybeSingle();
-      if (paymentSettingsError) {
-        const missingOptionalColumn =
+      if (!paymentSettingsError && Array.isArray(paymentSettings?.payment_methods)) {
+        paymentMethods = paymentSettings.payment_methods.filter((method: unknown): method is string => typeof method === "string");
+      } else {
+        const { data: legacySettings, error: legacyError } = await supabaseAdmin
+          .from("sellers")
+          .select("payment_details")
+          .eq("id", product.seller_id)
+          .maybeSingle();
+        if (!legacyError && Array.isArray((legacySettings?.payment_details as any)?.methods)) {
+          paymentMethods = (legacySettings!.payment_details as any).methods
+            .filter((method: unknown): method is string => typeof method === "string");
+        } else if (paymentSettingsError && !(
           paymentSettingsError.code === "42703" ||
           paymentSettingsError.code === "PGRST204" ||
-          paymentSettingsError.message?.includes("payment_methods");
-        if (!missingOptionalColumn) throw new Error(paymentSettingsError.message);
-      } else if (Array.isArray(paymentSettings?.payment_methods)) {
-        paymentMethods = paymentSettings.payment_methods.filter((method: unknown): method is string => typeof method === "string");
+          paymentSettingsError.message?.includes("payment_methods")
+        )) {
+          throw new Error(paymentSettingsError.message);
+        }
       }
     }
 
@@ -345,20 +357,27 @@ export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
 
     const { error } = await supabaseAdmin
       .from("sellers")
-      .update({
-        payment_methods: methods,
-      })
+      .update({ payment_methods: methods })
       .eq("id", seller.id)
       .eq("user_id", context.userId);
 
-    if (error) {
-      if (error.code === "42703" || error.code === "PGRST204" ||
-          error.message?.includes("payment_methods") || error.message?.includes("payment_details")) {
-        throw new Error("A estrutura dos métodos de pagamento ainda não está aplicada à base de dados. Aplica a migração de métodos aceites e tenta novamente.");
-      }
-      throw new Error(error.message || "Não foi possível guardar os métodos de pagamento.");
+    if (error && (
+      error.code === "42703" ||
+      error.code === "PGRST204" ||
+      error.message?.includes("payment_methods")
+    )) {
+      // Backwards compatibility for the existing JSON column used by older
+      // versions of the app; no account numbers or financial data are stored.
+      const { error: legacyError } = await supabaseAdmin
+        .from("sellers")
+        .update({ payment_details: { methods } } as any)
+        .eq("id", seller.id)
+        .eq("user_id", context.userId);
+      if (legacyError) throw new Error(legacyError.message || "Não foi possível guardar os métodos de pagamento.");
+      return { ok: true, paymentMethods: methods };
     }
 
+    if (error) throw new Error(error.message || "Não foi possível guardar os métodos de pagamento.");
     return { ok: true, paymentMethods: methods };
   });
 
