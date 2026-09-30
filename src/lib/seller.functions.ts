@@ -53,7 +53,6 @@ export const createProduct = createServerFn({ method: "POST" })
         price: data.price,
         quantity: data.quantity,
         location: data.location,
-        delivery_location: data.deliveryLocation,
         contact_phone: data.contactPhone,
         condition: data.condition,
         status: "pendente",
