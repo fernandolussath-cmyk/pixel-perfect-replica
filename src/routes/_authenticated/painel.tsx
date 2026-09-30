@@ -32,14 +32,17 @@ function SellerDashboard() {
   const [phone,setPhone]=useState(seller?.phone ?? ""); const [condition,setCondition]=useState<"novo"|"usado">("novo");
   const [images,setImages]=useState<File[]>([]); const [busy,setBusy]=useState(false);
   const [paymentMethods,setPaymentMethods]=useState<string[]>([]);
+  const [paymentNumber,setPaymentNumber]=useState("");
+  const [paymentIban,setPaymentIban]=useState("");
+  const [paymentAccountHolder,setPaymentAccountHolder]=useState("");
   const [paymentFor,setPaymentFor]=useState(""); const [paymentAmount,setPaymentAmount]=useState(""); const [paymentMethod,setPaymentMethod]=useState("Transferência bancária"); const [paymentRef,setPaymentRef]=useState(""); const [paymentDate,setPaymentDate]=useState(new Date().toISOString().slice(0,10)); const [proof,setProof]=useState<File|null>(null);
 
   const products = useQuery({queryKey:["my-products",seller?.id],enabled:!!seller,queryFn:async()=>{
     const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,created_at,rejection_reason,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
     if(error)throw error; return data??[];
   }});
-  const sellerPayments = useQuery({queryKey:["seller-payment-settings",seller?.id],enabled:!!seller,queryFn:async()=>{const {data,error}=await (supabase.from("sellers") as any).select("payment_details").eq("id",seller!.id).single();if(error)throw error;const settings=data?.payment_details;return {payment_methods:Array.isArray(settings?.methods)?settings.methods as string[]:[]};}});
-  useEffect(()=>{if(!sellerPayments.data)return;setPaymentMethods(sellerPayments.data.payment_methods??[]);},[sellerPayments.data]);
+  const sellerPayments = useQuery({queryKey:["seller-payment-settings",seller?.id],enabled:!!seller,queryFn:async()=>{const {data,error}=await (supabase.from("sellers") as any).select("payment_details,payment_methods").eq("id",seller!.id).single();if(error)throw error;const settings=data?.payment_details??{};return {payment_methods:Array.isArray(data?.payment_methods)&&data.payment_methods.length?data.payment_methods:Array.isArray(settings?.methods)?settings.methods as string[]:[],payment_number:typeof settings?.phone_number==="string"?settings.phone_number:"",iban:typeof settings?.iban==="string"?settings.iban:"",account_holder:typeof settings?.account_holder==="string"?settings.account_holder:""};}});
+  useEffect(()=>{if(!sellerPayments.data)return;setPaymentMethods(sellerPayments.data.payment_methods??[]);setPaymentNumber(sellerPayments.data.payment_number??"");setPaymentIban(sellerPayments.data.iban??"");setPaymentAccountHolder(sellerPayments.data.account_holder??"");},[sellerPayments.data]);
   const bankSettings = useQuery({queryKey:["bank-settings"],queryFn:async()=>{
     const {data,error}=await supabase.from("bank_settings").select("bank_name,account_holder,account_number,iban,notes").eq("id",true).maybeSingle();
     if(error)throw error; return data;
@@ -88,7 +91,7 @@ function SellerDashboard() {
     if(paymentMethods.length===0){toast.error("Seleciona pelo menos uma forma de pagamento.");return;}
     setBusy(true);
     try {
-      await runSavePaymentSettings({data:{paymentMethods}});
+      await runSavePaymentSettings({data:{paymentMethods,paymentNumber,paymentIban:undefined,iban:paymentIban,accountHolder:paymentAccountHolder}});
       toast.success("Formas de pagamento guardadas.");
       await sellerPayments.refetch();
     } catch(err) {
@@ -164,7 +167,14 @@ function SellerDashboard() {
           <div className="sm:col-span-2"><button disabled={busy||!seller.can_publish} className={primary}><Upload className="h-4 w-4"/>{busy?"A processar…":"Enviar para aprovação"}</button></div>
         </form>
       </section>
-      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3"><h2 className="font-display text-lg font-bold">Formas de pagamento aceites</h2><p className="text-sm text-muted-foreground">Marca apenas os métodos que aceitas. Não precisas de inserir IBAN, números de conta ou outros dados; o pagamento é combinado diretamente com o comprador, fora da plataforma.</p><div className="grid gap-2 sm:grid-cols-3">{[["keche","Keche"],["iban","Transferência bancária"],["express","Multicaixa Express"]].map(([value,label])=><label key={value} className="flex items-center gap-2 rounded-xl border border-border p-3 text-sm font-semibold"><input type="checkbox" checked={paymentMethods.includes(value)} onChange={e=>setPaymentMethods(old=>e.target.checked?[...old,value]:old.filter(x=>x!==value))}/>{label}</label>)}</div><div><button type="button" disabled={busy} onClick={()=>void saveSellerPaymentSettings()} className={primary}>{busy?"A guardar…":"Guardar formas de pagamento"}</button></div></section>
+      <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3">
+        <h2 className="font-display text-lg font-bold">Métodos e números de pagamento</h2>
+        <p className="text-sm text-muted-foreground">Seleciona os métodos que aceitas e regista os números correspondentes. Os dados ficam associados à tua conta; não partilhes palavras-passe nem códigos de confirmação.</p>
+        <div className="grid gap-2 sm:grid-cols-3">{[["keche","Keche"],["iban","Transferência bancária"],["express","Multicaixa Express"]].map(([value,label])=><label key={value} className="flex items-center gap-2 rounded-xl border border-border p-3 text-sm font-semibold"><input type="checkbox" checked={paymentMethods.includes(value)} onChange={e=>setPaymentMethods(old=>e.target.checked?[...old,value]:old.filter(x=>x!==value))}/>{label}</label>)}</div>
+        {paymentMethods.some(method=>method==="keche"||method==="express")&&<label className="block space-y-1 text-sm font-semibold">Número de pagamento (Keche / Multicaixa Express)<input type="tel" inputMode="tel" maxLength={40} className={input} placeholder="Ex.: +244 923 000 000" value={paymentNumber} onChange={e=>setPaymentNumber(e.target.value)}/><span className="block text-xs font-normal text-muted-foreground">Usa o número associado à tua conta de pagamento.</span></label>}
+        {paymentMethods.includes("iban")&&<div className="grid gap-3 sm:grid-cols-2"><label className="block space-y-1 text-sm font-semibold">IBAN<input maxLength={80} className={input} placeholder="AO06..." value={paymentIban} onChange={e=>setPaymentIban(e.target.value)}/></label><label className="block space-y-1 text-sm font-semibold">Titular da conta<input maxLength={120} className={input} placeholder="Nome do titular" value={paymentAccountHolder} onChange={e=>setPaymentAccountHolder(e.target.value)}/></label></div>}
+        <div><button type="button" disabled={busy} onClick={()=>void saveSellerPaymentSettings()} className={primary}>{busy?"A guardar…":"Guardar dados de pagamento"}</button></div>
+      </section>
       <section className="space-y-3"><h2 className="font-display text-xl font-black">Os meus produtos</h2>{products.isLoading?<p>A carregar…</p>:!products.data?.length?<p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não publicaste produtos.</p>:<div className="grid gap-3 sm:grid-cols-2">{products.data.map(p=><article key={p.id} className="flex gap-3 rounded-2xl border border-border bg-card p-3"><div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{p.product_images[0]&&imageUrls?.[p.product_images[0].url]?<img src={imageUrls[p.product_images[0].url]} alt={p.name} className="h-full w-full object-cover"/>:<div className="grid h-full place-items-center"><Store className="h-6 w-6 text-muted-foreground"/></div>}</div><div className="min-w-0 flex-1"><h3 className="font-bold">{p.name}</h3><p className="text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{p.status} · {formatDate(p.created_at)}</p>{p.rejection_reason&&<p className="mt-1 text-xs text-destructive">{p.rejection_reason}</p>}{(p.status==="aprovado"||p.status==="reservado")&&<button disabled={busy} onClick={()=>void sold(p)} className={primary+" mt-2"}><CheckCircle2 className="h-4 w-4"/> Registar venda</button>}</div></article>)}</div>}</section>
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><Wallet className="h-5 w-5 text-primary"/> Comissões e pagamentos</h2><p className="mt-1 text-sm text-muted-foreground">A comissão padrão é 5% do valor da venda. Envia o comprovativo para revisão.</p>
         <div className="mt-4 rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/10 via-card to-card p-4">
