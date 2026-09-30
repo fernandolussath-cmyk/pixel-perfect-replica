@@ -10,6 +10,8 @@ import { EmptyState } from "@/components/product-grid";
 import { useSession, useMySeller } from "@/hooks/use-session";
 import { formatKz } from "@/lib/format";
 import { uploadProductImage, useSignedImageUrls } from "@/lib/images";
+import { useServerFn } from "@tanstack/react-start";
+import { createService } from "@/lib/seller.functions";
 
 export const Route = createFileRoute("/servicos")({
   head: () => ({
@@ -53,6 +55,7 @@ function ServicesPage() {
   const qc = useQueryClient();
   const { user } = useSession();
   const { seller } = useMySeller();
+  const runCreateService = useServerFn(createService);
   const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState("");
@@ -118,26 +121,23 @@ function ServicesPage() {
       if (portfolioFiles.length > 8) throw new Error("Podes anexar no máximo 8 fotografias aos trabalhos.");
       const uploadedPortfolio = await Promise.all(portfolioFiles.map((file) => uploadProductImage(user.id, file)));
       const portfolioUrls = [...linkedPortfolio, ...uploadedPortfolio];
-      const { error } = await (supabase as any).from("services").insert({
-        seller_id: seller.id,
+      await runCreateService({ data: {
         title: title.trim(),
         category,
         description: description.trim(),
-        price_from: priceFrom.trim() ? Number(priceFrom) : null,
-        pricing_details: pricingDetails.trim(),
+        priceFrom: priceFrom.trim() ? Number(priceFrom) : null,
+        pricingDetails: pricingDetails.trim(),
         municipality: municipality.trim(),
-        contact_phone: contactPhone.trim(),
-        travel_mode: travelMode,
-        portfolio_urls: portfolioUrls,
-        is_available: isAvailable,
-        availability_note: availabilityNote.trim(),
-        working_days: workingDays,
-        working_hours: workingHours.trim(),
-        service_area: serviceArea.trim(),
-        contact_email: contactEmail.trim(),
-        status: "pendente",
-      });
-      if (error) throw error;
+        contactPhone: contactPhone.trim(),
+        travelMode,
+        portfolioUrls,
+        isAvailable,
+        availabilityNote: availabilityNote.trim(),
+        workingDays,
+        workingHours: workingHours.trim(),
+        serviceArea: serviceArea.trim(),
+        contactEmail: contactEmail.trim(),
+      } });
       toast.success("Serviço enviado para revisão. Ficará visível após aprovação.");
       setTitle(""); setDescription(""); setPriceFrom(""); setPricingDetails(""); setPortfolio(""); setPortfolioFiles([]);
       setAvailabilityNote(""); setWorkingDays(["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira"]);
