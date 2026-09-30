@@ -31,7 +31,7 @@ function SellerDashboard() {
   const [deliveryLocation,setDeliveryLocation]=useState("");
   const [phone,setPhone]=useState(seller?.phone ?? ""); const [condition,setCondition]=useState<"novo"|"usado">("novo");
   const [images,setImages]=useState<File[]>([]); const [busy,setBusy]=useState(false);
-  const [paymentMethods,setPaymentMethods]=useState<string[]>([]);
+  const [paymentMethods,setPaymentMethods]=useState<string[]>([]); const [savingPaymentMethods,setSavingPaymentMethods]=useState(false);
   const [paymentFor,setPaymentFor]=useState(""); const [paymentAmount,setPaymentAmount]=useState(""); const [paymentMethod,setPaymentMethod]=useState("Transferência bancária"); const [paymentRef,setPaymentRef]=useState(""); const [paymentDate,setPaymentDate]=useState(new Date().toISOString().slice(0,10)); const [proof,setProof]=useState<File|null>(null);
 
   const products = useQuery({queryKey:["my-products",seller?.id],enabled:!!seller,queryFn:async()=>{
@@ -83,18 +83,20 @@ function SellerDashboard() {
     finally { setBusy(false); }
   }
 
-  async function saveSellerPaymentSettings() {
-    if(!seller)return;
-    if(paymentMethods.length===0){toast.error("Seleciona pelo menos uma forma de pagamento.");return;}
-    setBusy(true);
+  async function togglePaymentMethod(method:string, checked:boolean) {
+    if(!seller || savingPaymentMethods)return;
+    const nextMethods=checked?[...new Set([...paymentMethods,method])]:paymentMethods.filter(item=>item!==method);
+    setPaymentMethods(nextMethods);
+    setSavingPaymentMethods(true);
     try {
-      await runSavePaymentSettings({data:{paymentMethods}});
-      toast.success("Métodos de pagamento guardados.");
+      await runSavePaymentSettings({data:{paymentMethods:nextMethods}});
+      toast.success(checked?"Método de pagamento ativado automaticamente.":"Método de pagamento removido.");
       await sellerPayments.refetch();
     } catch(err) {
-      toast.error(err instanceof Error?err.message:"Não foi possível guardar as formas de pagamento.");
+      setPaymentMethods(paymentMethods);
+      toast.error(err instanceof Error?err.message:"Não foi possível guardar este método de pagamento.");
     } finally {
-      setBusy(false);
+      setSavingPaymentMethods(false);
     }
   }
 
@@ -167,8 +169,8 @@ function SellerDashboard() {
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3">
         <h2 className="font-display text-lg font-bold">Métodos de pagamento aceites</h2>
         <p className="text-sm text-muted-foreground">Marca apenas as formas de pagamento que aceitas. Não precisas de inserir números de telefone, IBAN ou dados bancários. Os métodos selecionados serão apresentados nos detalhes dos teus produtos para os compradores saberem como podem pagar.</p>
-        <div className="grid gap-2 sm:grid-cols-3">{[["keche","Keche"],["iban","Transferência bancária"],["express","Multicaixa Express"]].map(([value,label])=><label key={value} className="flex items-center gap-2 rounded-xl border border-border p-3 text-sm font-semibold"><input type="checkbox" checked={paymentMethods.includes(value)} onChange={e=>setPaymentMethods(old=>e.target.checked?[...old,value]:old.filter(x=>x!==value))}/>{label}</label>)}</div>
-        <div><button type="button" disabled={busy} onClick={()=>void saveSellerPaymentSettings()} className={primary}>{busy?"A guardar…":"Guardar métodos aceites"}</button></div>
+        <div className="grid gap-2 sm:grid-cols-3">{[["keche","Keche"],["iban","Transferência bancária"],["express","Multicaixa Express"]].map(([value,label])=><label key={value} className="flex items-center gap-2 rounded-xl border border-border p-3 text-sm font-semibold"><input type="checkbox" disabled={savingPaymentMethods} checked={paymentMethods.includes(value)} onChange={e=>void togglePaymentMethod(value,e.target.checked)}/>{label}</label>)}</div>
+        <p aria-live="polite" className="text-xs text-muted-foreground">{savingPaymentMethods?"A guardar automaticamente…":"As alterações são guardadas automaticamente ao marcar ou desmarcar um método."}</p>
       </section>
       <section className="space-y-3"><h2 className="font-display text-xl font-black">Os meus produtos</h2>{products.isLoading?<p>A carregar…</p>:!products.data?.length?<p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não publicaste produtos.</p>:<div className="grid gap-3 sm:grid-cols-2">{products.data.map(p=><article key={p.id} className="flex gap-3 rounded-2xl border border-border bg-card p-3"><div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{p.product_images[0]&&imageUrls?.[p.product_images[0].url]?<img src={imageUrls[p.product_images[0].url]} alt={p.name} className="h-full w-full object-cover"/>:<div className="grid h-full place-items-center"><Store className="h-6 w-6 text-muted-foreground"/></div>}</div><div className="min-w-0 flex-1"><h3 className="font-bold">{p.name}</h3><p className="text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{p.status} · {formatDate(p.created_at)}</p>{p.rejection_reason&&<p className="mt-1 text-xs text-destructive">{p.rejection_reason}</p>}{(p.status==="aprovado"||p.status==="reservado")&&<button disabled={busy} onClick={()=>void sold(p)} className={primary+" mt-2"}><CheckCircle2 className="h-4 w-4"/> Registar venda</button>}</div></article>)}</div>}</section>
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><Wallet className="h-5 w-5 text-primary"/> Comissões e pagamentos</h2><p className="mt-1 text-sm text-muted-foreground">A comissão padrão é 5% do valor da venda. Envia o comprovativo para revisão.</p>
