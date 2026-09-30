@@ -75,8 +75,6 @@ export interface FileRoutesByFullPath {
   '/auth': typeof AuthRoute
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
-  '/servicos': typeof ServicosRoute
-  '/servicos': typeof ServicosRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/produto/$id': typeof ProdutoIdRoute
@@ -87,6 +85,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
   '/pesquisa': typeof PesquisaRoute
+  '/servicos': typeof ServicosRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/produto/$id': typeof ProdutoIdRoute
@@ -99,6 +98,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
   '/pesquisa': typeof PesquisaRoute
+  '/servicos': typeof ServicosRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
   '/produto/$id': typeof ProdutoIdRoute
@@ -122,6 +122,7 @@ export interface FileRouteTypes {
     | '/'
     | '/auth'
     | '/pesquisa'
+    | '/servicos'
     | '/admin'
     | '/painel'
     | '/produto/$id'
@@ -133,6 +134,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/auth'
     | '/pesquisa'
+    | '/servicos'
     | '/_authenticated/admin'
     | '/_authenticated/painel'
     | '/produto/$id'
