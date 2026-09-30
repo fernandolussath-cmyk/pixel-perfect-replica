@@ -71,7 +71,7 @@ function ProductPage() {
   const phone = product.contact_phone || product.sellers?.phone || "";
   const msg = `Olá! Vi o seu produto "${product.name}" (${formatKz(product.price)}) no Bazar do Bié. Ainda está disponível?`;
   const mainUrl = images[active] ? urls?.[images[active]] : null;
-  const reservedMessage = `Olá, sou ${buyerName}. Confirmei a compra do produto "${product.name}" no Bazar do Bié. O vendedor tem 24 horas para entregar. Morada: ${buyerAddress}. Referências públicas: ${publicLandmarks}. Forma de pagamento acordada: ${paymentMethod}. Local de entrega proposto: ${product.delivery_location || product.location}.`;
+  const reservedMessage = `Olá, sou ${buyerName}. Confirmei a compra do produto "${product.name}" no Bazar do Bié. O vendedor tem 24 horas para entregar. Morada: ${buyerAddress}. Referências públicas: ${publicLandmarks}. Forma de pagamento acordada: ${paymentMethod}. Local de entrega proposto: ${product.location}.`;
 
   async function onReserve(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -141,7 +141,7 @@ function ProductPage() {
           </div>
           <div className="rounded-2xl border border-border bg-card p-4">
             <p className="flex items-center gap-2 font-bold"><MapPin className="h-4 w-4 text-primary" /> Local público de entrega</p>
-            <p className="mt-2 text-sm leading-6">{product.delivery_location || product.location || "Combina um local público de entrega diretamente com o vendedor."}</p>
+            <p className="mt-2 text-sm leading-6">{product.location || "Combina um local público de entrega diretamente com o vendedor."}</p>
           </div>
           {product.status === "reservado" && (
             <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
