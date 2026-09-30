@@ -261,7 +261,8 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
     if (sellerResult.error) throw new Error(sellerResult.error.message);
     if (categoryResult.error) throw new Error(categoryResult.error.message);
 
-    // The dedicated table is the source of truth for seller payment-method selections.
+    // Payment settings are optional marketplace metadata. Never let a missing
+    // payment table/column prevent the product details page from loading.
     let paymentMethods: string[] = [];
     if (sellerResult.data) {
       const { data: tableMethods, error: tableError } = await (supabaseAdmin as any)
@@ -269,20 +270,20 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
         .select("method")
         .eq("seller_id", product.seller_id)
         .order("method");
+
       if (!tableError && Array.isArray(tableMethods)) {
         paymentMethods = tableMethods
           .map((row: any) => row.method)
           .filter((method: unknown): method is string => typeof method === "string");
       } else {
-        // Compatibility with an older deployment where the migration has not
-        // reached the active database schema yet.
-        const { data: paymentSettings, error: paymentSettingsError } = await supabaseAdmin
+        const { data: sellerMethods, error: sellerMethodsError } = await supabaseAdmin
           .from("sellers")
           .select("payment_methods")
           .eq("id", product.seller_id)
           .maybeSingle();
-        if (!paymentSettingsError && Array.isArray(paymentSettings?.payment_methods)) {
-          paymentMethods = paymentSettings.payment_methods
+
+        if (!sellerMethodsError && Array.isArray(sellerMethods?.payment_methods)) {
+          paymentMethods = sellerMethods.payment_methods
             .filter((method: unknown): method is string => typeof method === "string");
         } else {
           const { data: legacySettings, error: legacyError } = await supabaseAdmin
@@ -290,11 +291,10 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
             .select("payment_details")
             .eq("id", product.seller_id)
             .maybeSingle();
+
           if (!legacyError && Array.isArray((legacySettings?.payment_details as any)?.methods)) {
             paymentMethods = (legacySettings!.payment_details as any).methods
               .filter((method: unknown): method is string => typeof method === "string");
-          } else if (tableError) {
-            throw new Error(tableError.message || paymentSettingsError?.message || legacyError?.message || "Não foi possível carregar os métodos de pagamento.");
           }
         }
       }
