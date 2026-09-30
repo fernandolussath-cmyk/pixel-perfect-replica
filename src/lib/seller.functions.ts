@@ -261,35 +261,41 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
     if (sellerResult.error) throw new Error(sellerResult.error.message);
     if (categoryResult.error) throw new Error(categoryResult.error.message);
 
-    // Payment settings are optional for displaying a public listing. Read the
-    // canonical payment_methods column separately so a lagging database schema
-    // cannot make the entire product detail page fail.
+    // The dedicated table is the source of truth for seller payment-method selections.
     let paymentMethods: string[] = [];
     if (sellerResult.data) {
-      // Keep compatibility with projects where the Lovable/Supabase schema
-      // still stores seller selections in payment_details.methods.
-      const { data: paymentSettings, error: paymentSettingsError } = await supabaseAdmin
-        .from("sellers")
-        .select("payment_methods")
-        .eq("id", product.seller_id)
-        .maybeSingle();
-      if (!paymentSettingsError && Array.isArray(paymentSettings?.payment_methods)) {
-        paymentMethods = paymentSettings.payment_methods.filter((method: unknown): method is string => typeof method === "string");
+      const { data: tableMethods, error: tableError } = await (supabaseAdmin as any)
+        .from("seller_payment_methods")
+        .select("method")
+        .eq("seller_id", product.seller_id)
+        .order("method");
+      if (!tableError && Array.isArray(tableMethods)) {
+        paymentMethods = tableMethods
+          .map((row: any) => row.method)
+          .filter((method: unknown): method is string => typeof method === "string");
       } else {
-        const { data: legacySettings, error: legacyError } = await supabaseAdmin
+        // Compatibility with an older deployment where the migration has not
+        // reached the active database schema yet.
+        const { data: paymentSettings, error: paymentSettingsError } = await supabaseAdmin
           .from("sellers")
-          .select("payment_details")
+          .select("payment_methods")
           .eq("id", product.seller_id)
           .maybeSingle();
-        if (!legacyError && Array.isArray((legacySettings?.payment_details as any)?.methods)) {
-          paymentMethods = (legacySettings!.payment_details as any).methods
+        if (!paymentSettingsError && Array.isArray(paymentSettings?.payment_methods)) {
+          paymentMethods = paymentSettings.payment_methods
             .filter((method: unknown): method is string => typeof method === "string");
-        } else if (paymentSettingsError && !(
-          paymentSettingsError.code === "42703" ||
-          paymentSettingsError.code === "PGRST204" ||
-          paymentSettingsError.message?.includes("payment_methods")
-        )) {
-          throw new Error(paymentSettingsError.message);
+        } else {
+          const { data: legacySettings, error: legacyError } = await supabaseAdmin
+            .from("sellers")
+            .select("payment_details")
+            .eq("id", product.seller_id)
+            .maybeSingle();
+          if (!legacyError && Array.isArray((legacySettings?.payment_details as any)?.methods)) {
+            paymentMethods = (legacySettings!.payment_details as any).methods
+              .filter((method: unknown): method is string => typeof method === "string");
+          } else if (tableError) {
+            throw new Error(tableError.message || paymentSettingsError?.message || legacyError?.message || "Não foi possível carregar os métodos de pagamento.");
+          }
         }
       }
     }
