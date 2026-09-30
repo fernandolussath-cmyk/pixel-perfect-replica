@@ -65,6 +65,7 @@ function ProductPage() {
   });
 
   if (isLoading) return <Shell><EmptyState>A carregar…</EmptyState></Shell>;
+  if (productError) return <Shell><EmptyState>Erro ao carregar o produto: {productError instanceof Error ? productError.message : "erro desconhecido"}</EmptyState></Shell>;
   if (!product) return <Shell><EmptyState>Produto não encontrado ou ainda não aprovado.</EmptyState></Shell>;
 
   const phone = product.contact_phone || product.sellers?.phone || "";
