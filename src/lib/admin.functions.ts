@@ -53,6 +53,25 @@ export const setProductStatus = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const setServiceStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) =>
+    z.object({
+      serviceId: z.string().uuid(),
+      status: z.enum(["aprovado", "rejeitado"]),
+    }).parse(d),
+  )
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await supabaseAdmin
+      .from("services")
+      .update({ status: data.status, updated_at: new Date().toISOString() })
+      .eq("id", data.serviceId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
 export const setSellerBlock = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
