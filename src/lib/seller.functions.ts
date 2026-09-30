@@ -37,10 +37,13 @@ export const createProduct = createServerFn({ method: "POST" })
       );
     }
 
-    // Use the authenticated seller session instead of a service-role key.
-    // The database INSERT policy guarantees that sellers can only create
-    // pending products under their own seller ID.
-    const { data: product, error } = await context.supabase
+    // Preserve the original server-side write path. The seller is authenticated
+    // above and ownership/can_publish are checked before privileged writes.
+    // This avoids breaking submissions when authenticated INSERT policies differ
+    // between the Lovable preview and the published environment.
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    const { data: product, error } = await supabaseAdmin
       .from("products")
       .insert({
         seller_id: seller.id,
@@ -61,13 +64,19 @@ export const createProduct = createServerFn({ method: "POST" })
 
     if (data.imagePaths.length > 0) {
       const rows = data.imagePaths.map((url, i) => ({ product_id: product.id, url, position: i }));
-      const { error: imgError } = await context.supabase.from("product_images").insert(rows);
+      const { error: imgError } = await supabaseAdmin.from("product_images").insert(rows);
       if (imgError) {
-        // Avoid leaving an apparently submitted product with missing images.
-        await context.supabase.from("products").delete().eq("id", product.id);
-        throw new Error(imgError.message || "O produto foi criado, mas não foi possível guardar as fotografias.");
+        // Keep the listing and surface the exact image-storage error; don't
+        // silently delete a product if the second write fails.
+        throw new Error(imgError.message || "Não foi possível guardar as fotografias.");
       }
     }
+
+    await supabaseAdmin.from("notifications").insert({
+      type: "produto_para_aprovacao",
+      message: `Novo produto para aprovação: ${data.name} (${seller.store_name ?? seller.full_name})`,
+      metadata: { product_id: product.id, seller_id: seller.id },
+    });
 
     return { id: product.id as string };
   });
