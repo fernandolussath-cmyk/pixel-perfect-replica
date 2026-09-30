@@ -99,8 +99,9 @@ BEGIN
     RAISE EXCEPTION 'Conta de vendedor não encontrada.';
   END IF;
 
-  IF auth.uid() IS NULL
-     OR (auth.uid() IS DISTINCT FROM v_owner AND NOT public.has_role(auth.uid(), 'admin')) THEN
+  IF coalesce(auth.role(), '') <> 'service_role'
+     AND (auth.uid() IS NULL
+       OR (auth.uid() IS DISTINCT FROM v_owner AND NOT public.has_role(auth.uid(), 'admin'))) THEN
     RAISE EXCEPTION 'Não tens permissão para alterar estes métodos de pagamento.';
   END IF;
 
