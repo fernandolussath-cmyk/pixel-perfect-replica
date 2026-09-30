@@ -347,7 +347,6 @@ export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
       .from("sellers")
       .update({
         payment_methods: methods,
-        payment_details: { methods },
       })
       .eq("id", seller.id)
       .eq("user_id", context.userId);
