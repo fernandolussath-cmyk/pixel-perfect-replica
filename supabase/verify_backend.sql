@@ -16,6 +16,12 @@ WHERE table_schema = 'public'
     (table_name = 'sellers' AND column_name IN ('payment_methods', 'payment_details', 'user_id', 'can_publish'))
     OR (table_name = 'products' AND column_name IN ('seller_id', 'status', 'delivery_location', 'contact_email'))
     OR (table_name = 'product_images' AND column_name IN ('product_id', 'url', 'position'))
+    OR (table_name = 'services' AND column_name IN (
+      'seller_id', 'title', 'category', 'description', 'price_from',
+      'pricing_details', 'municipality', 'contact_phone', 'travel_mode',
+      'portfolio_urls', 'is_available', 'availability_note', 'working_days',
+      'working_hours', 'service_area', 'contact_email', 'status', 'rejection_reason'
+    ))
   )
 ORDER BY table_name, ordinal_position;
 
@@ -23,7 +29,7 @@ ORDER BY table_name, ordinal_position;
 SELECT schemaname, tablename, policyname, permissive, roles, cmd, qual, with_check
 FROM pg_policies
 WHERE schemaname = 'public'
-  AND tablename IN ('sellers', 'products', 'product_images')
+  AND tablename IN ('sellers', 'products', 'product_images', 'services')
 ORDER BY tablename, cmd, policyname;
 
 -- 4) Check whether the protection triggers are installed.
