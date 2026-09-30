@@ -175,26 +175,34 @@ function Index() {
           )}
         </section>
 
-        <section className="overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-primary/10 via-card to-card p-4 sm:flex sm:items-center sm:justify-between sm:p-5">
-          <div className="flex items-start gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/15 text-xl">✨</span>
-            <div>
-              <h2 className="font-display font-extrabold">Tens algo para vender?</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Publica o teu produto e chega a pessoas que procuram comprar no Bié.</p>
-            </div>
-          </div>
-          <Link to="/auth" className="mt-4 inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-extrabold text-primary-foreground sm:mt-0">Começar a vender →</Link>
-        </section>
+        <section className="grid gap-4 md:grid-cols-2">
+          <article className="group relative isolate flex min-h-[270px] flex-col justify-end overflow-hidden rounded-3xl border border-border bg-slate-950 p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:min-h-[320px] sm:p-7">
+            <img
+              src="https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?auto=format&fit=crop&w=1200&q=85"
+              alt="Atendimento presencial numa loja, com vendedor a ajudar um cliente"
+              loading="lazy"
+              className="absolute inset-0 -z-20 h-full w-full object-cover transition duration-700 group-hover:scale-105"
+            />
+            <div className="absolute inset-0 -z-10 bg-gradient-to-t from-slate-950/95 via-slate-950/55 to-slate-950/10" />
+            <span className="mb-3 inline-flex w-fit items-center rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-bold text-white backdrop-blur-sm">PARA VENDEDORES</span>
+            <h2 className="max-w-md font-display text-2xl font-extrabold leading-tight text-white sm:text-3xl">Tens algo para vender?</h2>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-white/85 sm:text-base">Mostra os teus produtos, encontra compradores e faz crescer o teu negócio no Bié.</p>
+            <Link to="/auth" className="mt-5 inline-flex min-h-11 w-fit items-center justify-center rounded-xl bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground shadow-lg transition hover:brightness-110">Começar a vender <span className="ml-2" aria-hidden="true">→</span></Link>
+          </article>
 
-        <section className="overflow-hidden rounded-2xl border border-primary/20 bg-gradient-to-r from-cyan-500/10 via-card to-card p-4 sm:flex sm:items-center sm:justify-between sm:p-5">
-          <div className="flex items-start gap-3">
-            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/15 text-xl">🧰</span>
-            <div>
-              <h2 className="font-display font-extrabold">Também prestas serviços?</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Barbeiros, costureiras, técnicos, eletricistas e outros profissionais podem mostrar trabalhos, preços, contacto e se fazem deslocações.</p>
-            </div>
-          </div>
-          <Link to="/servicos" className="mt-4 inline-flex min-h-10 shrink-0 items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-extrabold text-primary-foreground sm:mt-0">Explorar serviços →</Link>
+          <article className="group relative isolate flex min-h-[270px] flex-col justify-end overflow-hidden rounded-3xl border border-border bg-slate-950 p-5 shadow-sm transition duration-300 hover:-translate-y-1 hover:shadow-xl sm:min-h-[320px] sm:p-7">
+            <img
+              src="https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=1200&q=85"
+              alt="Barbeiro a prestar um serviço a um cliente dentro de uma barbearia"
+              loading="lazy"
+              className="absolute inset-0 -z-20 h-full w-full object-cover object-center transition duration-700 group-hover:scale-105"
+            />
+            <div className="absolute inset-0 -z-10 bg-gradient-to-t from-slate-950/95 via-slate-950/55 to-slate-950/10" />
+            <span className="mb-3 inline-flex w-fit items-center rounded-full border border-white/25 bg-white/15 px-3 py-1 text-xs font-bold text-white backdrop-blur-sm">PARA PRESTADORES DE SERVIÇOS</span>
+            <h2 className="max-w-md font-display text-2xl font-extrabold leading-tight text-white sm:text-3xl">Também prestas serviços?</h2>
+            <p className="mt-2 max-w-md text-sm leading-relaxed text-white/85 sm:text-base">Apresenta o teu trabalho, os preços, os contactos e informa se fazes deslocações.</p>
+            <Link to="/servicos" className="mt-5 inline-flex min-h-11 w-fit items-center justify-center rounded-xl bg-white px-5 py-3 text-sm font-extrabold text-slate-950 shadow-lg transition hover:bg-white/90">Ver serviços <span className="ml-2" aria-hidden="true">→</span></Link>
+          </article>
         </section>
 
         <Section
