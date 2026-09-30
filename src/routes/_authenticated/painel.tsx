@@ -38,7 +38,7 @@ function SellerDashboard() {
     const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,created_at,rejection_reason,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
     if(error)throw error; return data??[];
   }});
-  const sellerPayments = useQuery({queryKey:["seller-payment-settings",seller?.id],enabled:!!seller,queryFn:async()=>{const {data,error}=await (supabase.from("sellers") as any).select("payment_details,payment_methods").eq("id",seller!.id).single();if(error)throw error;const settings=data?.payment_details??{};return {payment_methods:Array.isArray(data?.payment_methods)?data.payment_methods:Array.isArray(settings?.methods)?settings.methods as string[]:[]};}});
+  const sellerPayments = useQuery({queryKey:["seller-payment-settings",seller?.id],enabled:!!seller,queryFn:async()=>{const {data,error}=await (supabase.from("sellers") as any).select("payment_methods").eq("id",seller!.id).single();if(error)throw error;return {payment_methods:Array.isArray(data?.payment_methods)?data.payment_methods:[]};}});
   useEffect(()=>{if(!sellerPayments.data)return;setPaymentMethods(sellerPayments.data.payment_methods??[]);},[sellerPayments.data]);
   const bankSettings = useQuery({queryKey:["bank-settings"],queryFn:async()=>{
     const {data,error}=await supabase.from("bank_settings").select("bank_name,account_holder,account_number,iban,notes").eq("id",true).maybeSingle();
