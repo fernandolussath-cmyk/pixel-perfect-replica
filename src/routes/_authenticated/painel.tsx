@@ -91,7 +91,7 @@ function SellerDashboard() {
     if(paymentMethods.length===0){toast.error("Seleciona pelo menos uma forma de pagamento.");return;}
     setBusy(true);
     try {
-      await runSavePaymentSettings({data:{paymentMethods,paymentNumber,paymentIban:undefined,iban:paymentIban,accountHolder:paymentAccountHolder}});
+      await runSavePaymentSettings({data:{paymentMethods,paymentNumber,iban:paymentIban,accountHolder:paymentAccountHolder}});
       toast.success("Formas de pagamento guardadas.");
       await sellerPayments.refetch();
     } catch(err) {
