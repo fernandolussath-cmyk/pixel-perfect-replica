@@ -11,7 +11,7 @@ import { EmptyState, ProductGrid, Section } from "@/components/product-grid";
 import { useSignedImageUrls } from "@/lib/images";
 import { PRODUCT_SELECT, type ProductListItem } from "@/lib/queries";
 import { formatDate, formatKz, whatsappLink } from "@/lib/format";
-import { addComment, reserveProduct } from "@/lib/seller.functions";
+import { addComment, getPublicProductDetail, reserveProduct } from "@/lib/seller.functions";
 
 export const Route = createFileRoute("/produto/$id")({
   head: () => ({
@@ -29,16 +29,10 @@ export const Route = createFileRoute("/produto/$id")({
 
 function ProductPage() {
   const { id } = Route.useParams();
-  const { data: product, isLoading } = useQuery({
+  const runGetProductDetail = useServerFn(getPublicProductDetail);
+  const { data: product, isLoading, error: productError } = useQuery({
     queryKey: ["product", id],
-    queryFn: async () => {
-      const { data, error } = await (supabase.from("products") as any)
-        .select("*, product_images(url, position), sellers(id, full_name, store_name, municipality, phone, payment_details), categories(name, slug)")
-        .eq("id", id)
-        .maybeSingle();
-      if (error) throw error;
-      return data;
-    },
+    queryFn: async () => runGetProductDetail({ data: { productId: id } }),
   });
   const images = [...(product?.product_images ?? [])].sort((a, b) => a.position - b.position).map((i) => i.url);
   const { data: urls } = useSignedImageUrls(images);
@@ -48,8 +42,7 @@ function ProductPage() {
   const [buyerAddress, setBuyerAddress] = useState("");
   const [publicLandmarks, setPublicLandmarks] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"keche"|"iban"|"express">("keche");
-  useEffect(() => { const paymentSettings = product?.sellers?.payment_details as { methods?: unknown } | null;
-    const methods = Array.isArray(paymentSettings?.methods) ? paymentSettings.methods as string[] : []; if (methods.length && !methods.includes(paymentMethod)) setPaymentMethod(methods[0] as "keche"|"iban"|"express"); }, [product?.sellers?.payment_details, paymentMethod]);
+  useEffect(() => { const methods = (product?.sellers?.payment_methods ?? []) as string[]; if (methods.length && !methods.includes(paymentMethod)) setPaymentMethod(methods[0] as "keche"|"iban"|"express"); }, [product?.sellers?.payment_methods, paymentMethod]);
   const [acceptPurchase, setAcceptPurchase] = useState(false);
   const [reserving, setReserving] = useState(false);
   const [reservationExpiresAt, setReservationExpiresAt] = useState<string | null>(null);
@@ -143,7 +136,7 @@ function ProductPage() {
           <p className="whitespace-pre-line text-sm leading-relaxed">{product.description || "Sem descrição."}</p>
           <div className="rounded-2xl border border-primary/25 bg-primary/5 p-4">
             <p className="font-bold">Métodos de pagamento aceites</p>
-            <p className="mt-1 text-sm leading-6">O pagamento é combinado diretamente com o vendedor, fora da plataforma. Não são publicados IBAN, números de conta ou outros dados financeiros.</p>{(Array.isArray((product.sellers?.payment_details as {methods?:unknown}|null)?.methods)?((product.sellers.payment_details as {methods:string[]}).methods):[]).length>0?<div className="mt-3 flex flex-wrap gap-2">{((product.sellers.payment_details as {methods:string[]}).methods).map((method:string)=><span key={method} className="rounded-lg bg-background px-3 py-2 text-sm font-semibold">{method==="keche"?"Keche":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</span>)}</div>:<p className="mt-2 text-sm text-amber-700">O vendedor ainda não selecionou os métodos de pagamento. Contacta-o para combinar.</p>}
+            <p className="mt-1 text-sm leading-6">O pagamento é combinado diretamente com o vendedor, fora da plataforma. Não são publicados IBAN, números de conta ou outros dados financeiros.</p>{(product.sellers?.payment_methods??[]).length>0?<div className="mt-3 flex flex-wrap gap-2">{(product.sellers.payment_methods as string[]).map((method:string)=><span key={method} className="rounded-lg bg-background px-3 py-2 text-sm font-semibold">{method==="keche"?"Keche":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</span>)}</div>:<p className="mt-2 text-sm text-amber-700">O vendedor ainda não selecionou os métodos de pagamento. Contacta-o para combinar.</p>}
           </div>
           <div className="rounded-2xl border border-border bg-card p-4">
             <p className="flex items-center gap-2 font-bold"><MapPin className="h-4 w-4 text-primary" /> Local público de entrega</p>
