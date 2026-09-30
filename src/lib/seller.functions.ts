@@ -107,36 +107,78 @@ export const createService = createServerFn({ method: "POST" })
       throw new Error("A tua conta está temporariamente impedida de publicar. Contacta o administrador.");
     }
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: service, error } = await (supabaseAdmin as any)
+    const fullPayload = {
+      seller_id: seller.id,
+      title: data.title,
+      category: data.category,
+      description: data.description,
+      price_from: data.priceFrom,
+      pricing_details: data.pricingDetails,
+      municipality: data.municipality,
+      contact_phone: data.contactPhone,
+      travel_mode: data.travelMode,
+      portfolio_urls: data.portfolioUrls,
+      is_available: data.isAvailable,
+      availability_note: data.availabilityNote,
+      working_days: data.workingDays,
+      working_hours: data.workingHours,
+      service_area: data.serviceArea,
+      contact_email: data.contactEmail,
+      status: "pendente",
+    };
+
+    let service: { id: string } | null = null;
+    const first = await (supabaseAdmin as any)
       .from("services")
-      .insert({
-        seller_id: seller.id,
-        title: data.title,
-        category: data.category,
-        description: data.description,
-        price_from: data.priceFrom,
-        pricing_details: data.pricingDetails,
-        municipality: data.municipality,
-        contact_phone: data.contactPhone,
-        travel_mode: data.travelMode,
-        portfolio_urls: data.portfolioUrls,
-        is_available: data.isAvailable,
-        availability_note: data.availabilityNote,
-        working_days: data.workingDays,
-        working_hours: data.workingHours,
-        service_area: data.serviceArea,
-        contact_email: data.contactEmail,
-        status: "pendente",
-      })
+      .insert(fullPayload)
       .select("id")
       .single();
-    if (error) throw new Error(error.message || "Não foi possível guardar o serviço.");
+
+    if (!first.error) {
+      service = first.data;
+    } else {
+      // Some Lovable deployments still have the original services schema
+      // without the later profile columns. Retry using only the original fields.
+      const message = String(first.error.message ?? "");
+      const isSchemaMismatch =
+        ["PGRST204", "42703", "42P01"].includes(first.error.code) ||
+        /column .* does not exist|could not find the table|schema cache|relation .* does not exist/i.test(message);
+
+      if (!isSchemaMismatch) {
+        throw new Error(message || "Não foi possível guardar o serviço.");
+      }
+
+      const fallback = await (supabaseAdmin as any)
+        .from("services")
+        .insert({
+          seller_id: seller.id,
+          title: data.title,
+          category: data.category,
+          description: data.description,
+          price_from: data.priceFrom,
+          pricing_details: data.pricingDetails,
+          municipality: data.municipality,
+          contact_phone: data.contactPhone,
+          travel_mode: data.travelMode,
+          portfolio_urls: data.portfolioUrls,
+          status: "pendente",
+        })
+        .select("id")
+        .single();
+
+      if (fallback.error) {
+        throw new Error(`${fallback.error.message || "Não foi possível guardar o serviço."} (estrutura de serviços incompleta no Supabase)`);
+      }
+      service = fallback.data;
+    }
+
     await supabaseAdmin.from("notifications").insert({
       type: "servico_para_aprovacao",
       message: `Novo serviço para aprovação: ${data.title} (${seller.store_name ?? seller.full_name})`,
       metadata: { service_id: service.id, seller_id: seller.id },
     });
-    return { id: service.id as string };
+
+    return { id: service.id };
   });
 
 export const markProductSold = createServerFn({ method: "POST" })
