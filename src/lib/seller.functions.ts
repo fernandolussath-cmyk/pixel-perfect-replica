@@ -335,63 +335,30 @@ export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
     z.object({
-      paymentMethods: z.array(z.enum(["keche", "iban", "express"])).min(1).max(3),
-      paymentNumber: z.string().trim().max(40).default(""),
-      iban: z.string().trim().max(80).default(""),
-      accountHolder: z.string().trim().max(120).default(""),
-    }).superRefine((value, ctx) => {
-      if (value.paymentMethods.some((method) => method === "keche" || method === "express") &&
-          value.paymentNumber.replace(/\D/g, "").length < 9) {
-        ctx.addIssue({ code: "custom", path: ["paymentNumber"], message: "Indica um número de pagamento válido para Keche/Multicaixa Express." });
-      }
-      if (value.paymentMethods.includes("iban") && value.iban.trim().length < 10) {
-        ctx.addIssue({ code: "custom", path: ["iban"], message: "Indica um IBAN válido para transferência bancária." });
-      }
+      paymentMethods: z.array(z.enum(["keche", "iban", "express"])).max(3),
     }).parse(data),
   )
   .handler(async ({ data, context }) => {
     const seller = await getSellerContext(context.supabase, context.userId);
     const methods = [...new Set(data.paymentMethods)];
-    const paymentDetails = {
-      methods,
-      phone_number: data.paymentNumber.trim(),
-      iban: data.iban.trim(),
-      account_holder: data.accountHolder.trim(),
-    };
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { error: sellerError } = await supabaseAdmin
+    const { error } = await supabaseAdmin
       .from("sellers")
-      .update({ payment_methods: methods, payment_details: paymentDetails })
+      .update({
+        payment_methods: methods,
+        payment_details: { methods },
+      })
       .eq("id", seller.id)
       .eq("user_id", context.userId);
-    if (sellerError) {
-      if (sellerError.code === "42703" || sellerError.code === "PGRST204" ||
-          sellerError.message?.includes("payment_methods") || sellerError.message?.includes("payment_details")) {
-        throw new Error("A estrutura de pagamentos ainda não foi aplicada à base de dados. Executa a migração de métodos de pagamento e tenta novamente.");
+
+    if (error) {
+      if (error.code === "42703" || error.code === "PGRST204" ||
+          error.message?.includes("payment_methods") || error.message?.includes("payment_details")) {
+        throw new Error("A estrutura dos métodos de pagamento ainda não está aplicada à base de dados. Aplica a migração de métodos aceites e tenta novamente.");
       }
-      throw new Error(sellerError.message || "Não foi possível guardar os dados de pagamento.");
+      throw new Error(error.message || "Não foi possível guardar os métodos de pagamento.");
     }
-
-    const { error: deleteError } = await (supabaseAdmin as any)
-      .from("payment_methods")
-      .delete()
-      .eq("user_id", context.userId)
-      .in("owner_type", ["seller", "both"]);
-    if (deleteError) throw new Error(deleteError.message || "Não foi possível atualizar os números de pagamento.");
-
-    const rows = methods.map((method) => ({
-      user_id: context.userId,
-      owner_type: "seller",
-      method_type: method,
-      phone_number: method === "keche" || method === "express" ? data.paymentNumber.trim() : null,
-      iban: method === "iban" ? data.iban.trim() : null,
-      account_holder: data.accountHolder.trim() || seller.full_name,
-      is_primary: methods[0] === method,
-      is_active: true,
-    }));
-    const { error: insertError } = await (supabaseAdmin as any).from("payment_methods").insert(rows);
-    if (insertError) throw new Error(insertError.message || "Não foi possível registar os números de pagamento.");
 
     return { ok: true, paymentMethods: methods };
   });
