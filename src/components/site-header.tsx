@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Search, Store, Shield } from "lucide-react";
+import { Search, Store, Shield, BriefcaseBusiness } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 
@@ -27,6 +27,9 @@ export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
             </span>
           </Link>
           <div className="flex items-center gap-2">
+            <Link to="/servicos" className="inline-flex items-center gap-1 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold">
+              <BriefcaseBusiness className="h-4 w-4" /> Serviços
+            </Link>
             {isAdmin && (
               <Link
                 to="/admin"
@@ -48,7 +51,7 @@ export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
           <input
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Procurar produtos, vendedores, municípios…"
+            placeholder="Procurar produtos, serviços, vendedores, municípios…"
             className="h-11 w-full rounded-xl border border-border bg-card pl-9 pr-3 text-sm outline-none focus:border-primary"
             aria-label="Pesquisar"
           />
