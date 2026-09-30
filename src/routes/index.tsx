@@ -52,7 +52,30 @@ function Index() {
     },
   });
 
-  const categoryIcons = ["📱", "👕", "🏠", "🚗", "💄", "⚽", "🛒", "🌾"];
+  const categoryImageFor = (name: string, slug: string) => {
+    const key = `${name} ${slug}`.normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
+    const photos: [RegExp, string, string][] = [
+      [/servic|barbe|cabeleire|beleza|costur|eletricista|canalizador|mecanico|profissional/, "photo-1503951914875-452162b0f3f1", "Profissional a prestar um serviço"],
+      [/telemovel|telefone|smartphone|mobile/, "photo-1511707171634-5f897ff02aa9", "Telemóvel"],
+      [/computador|informatica|portatil|laptop/, "photo-1496181133206-80ce9b88a853", "Computador portátil"],
+      [/eletronic|electron|audio|tv|televis|camera/, "photo-1519389950473-47ba0277781c", "Equipamentos eletrónicos"],
+      [/roupa|vestuario|moda|calcado|sapato|tenis|camisa/, "photo-1521572163474-6864f9cf17ab", "Roupa"],
+      [/eletrodomest|cozinha|frigorifico|fogao|maquina de lavar/, "photo-1556911220-e15b29be8c8f", "Eletrodomésticos e cozinha"],
+      [/automovel|carro|moto|motociclo|veiculo|pecas auto/, "photo-1492144534655-ae79c964c9d7", "Automóvel"],
+      [/acessorio|relogio|joia|bijuteria|bolsa|mala|oculos/, "photo-1523275335684-37898b6baf30", "Acessórios"],
+      [/beleza|cosmet|maquilhagem|perfume|cuidados pessoais/, "photo-1596462502278-27bfdc403348", "Produtos de beleza"],
+      [/agric|fazenda|pecuaria|sement|ferramentas agricolas/, "photo-1500382017468-9049fed747ef", "Agricultura e campos"],
+      [/casa|mobili|decor|moveis|jardim/, "photo-1555041469-a586c61ea9bc", "Mobiliário para casa"],
+      [/desporto|esporte|fitness|ginastica|futebol/, "photo-1461896836934-ffe607ba8211", "Desporto"],
+      [/alimento|comida|mercearia|bebida|supermercado/, "photo-1546069901-ba9599a7e63c", "Alimentos"],
+      [/livro|papelaria|escolar|educa/, "photo-1544947950-fa07a98d237f", "Livros e material escolar"],
+      [/construc|obra|material de construc|ferramenta/, "photo-1504307651254-35680f356dfd", "Construção e ferramentas"],
+      [/crianca|bebe|brinquedo|infantil/, "photo-1516627145497-ae6968895b74", "Artigos infantis"],
+    ];
+    const match = photos.find(([pattern]) => pattern.test(key));
+    const photo = match ?? [/./, "photo-1472851294608-062f824d29cc", "Produtos variados"] as [RegExp, string, string];
+    return { src: `https://images.unsplash.com/${photo[1]}?auto=format&fit=crop&w=720&q=82`, alt: photo[2] };
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -131,12 +154,18 @@ function Index() {
                   key={c.id}
                   to="/pesquisa"
                   search={{ cat: c.slug }}
-                  className="group flex min-h-24 items-center gap-3 rounded-2xl border border-border bg-card/80 p-3 transition duration-200 hover:-translate-y-0.5 hover:border-primary/50 hover:bg-primary/[0.06] sm:min-h-28 sm:flex-col sm:items-start sm:justify-between sm:p-4"
+                  className="group relative isolate min-h-36 overflow-hidden rounded-2xl border border-border bg-card text-left shadow-sm transition duration-300 hover:-translate-y-1 hover:border-primary/50 hover:shadow-xl sm:min-h-44"
                 >
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-secondary text-2xl transition group-hover:bg-primary/15">{categoryIcons[i % categoryIcons.length]}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block line-clamp-2 text-sm font-bold leading-snug">{c.name}</span>
-                    <span className="mt-1 hidden text-xs text-muted-foreground sm:block">Explorar produtos <span className="text-primary">↗</span></span>
+                  <img
+                    src={categoryImageFor(c.name, c.slug).src}
+                    alt={categoryImageFor(c.name, c.slug).alt}
+                    loading="lazy"
+                    className="absolute inset-0 -z-20 h-full w-full object-cover transition duration-500 group-hover:scale-105"
+                  />
+                  <span className="absolute inset-0 -z-10 bg-gradient-to-t from-slate-950/90 via-slate-950/25 to-slate-950/5 transition group-hover:from-slate-950/95" />
+                  <span className="absolute inset-x-3 bottom-3 text-white sm:inset-x-4 sm:bottom-4">
+                    <span className="block line-clamp-2 text-sm font-extrabold leading-snug drop-shadow sm:text-base">{c.name}</span>
+                    <span className="mt-1 block text-[11px] font-semibold text-white/80 sm:text-xs">Explorar categoria ↗</span>
                   </span>
                 </Link>
               ))}
