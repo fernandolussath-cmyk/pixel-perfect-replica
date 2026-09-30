@@ -12,8 +12,8 @@ export const Route = createFileRoute("/")({
     meta: [
       { title: "Bazar do Bié — Produtos e serviços no Bié" },
       { name: "description", content: "Encontre produtos e profissionais independentes na Província do Bié." },
-      { property: "og:title", content: "Bazar do Bié — Compra e venda no Bié" },
-      { property: "og:description", content: "Marketplace local da Província do Bié: compra e venda de diversos produtos." },
+      { property: "og:title", content: "Bazar do Bié — Produtos e serviços no Bié" },
+      { property: "og:description", content: "Encontre produtos e profissionais independentes na Província do Bié." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
