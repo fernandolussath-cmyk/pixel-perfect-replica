@@ -92,7 +92,7 @@ function Index() {
             <div className="relative min-w-0">
               <div className="group relative aspect-[4/3] overflow-hidden rounded-[1.5rem] border border-white/20 bg-slate-900 shadow-2xl shadow-black/25 sm:rounded-[2rem]">
                 <img
-                  src="/images/praca-central-bie.jpg"
+                  src="/images/praca-central-bie.webp"
                   alt="Vista da praça central e dos edifícios da cidade do Bié, Angola"
                   className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.03]"
                   loading="eager"
