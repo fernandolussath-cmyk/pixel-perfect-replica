@@ -237,6 +237,50 @@ export const updateProductDeliveryDetails = createServerFn({ method: "POST" })
     throw new Error("O armazenamento do local de entrega não está disponível na estrutura atual da base de dados.");
   });
 
+export const getPublicProductDetail = createServerFn({ method: "GET" })
+  .inputValidator((data: unknown) => z.object({ productId: z.string().uuid() }).parse(data))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: product, error } = await supabaseAdmin
+      .from("products")
+      .select("id, seller_id, category_id, name, description, price, quantity, location, contact_phone, condition, status, sold_count, created_at, is_demo")
+      .eq("id", data.productId)
+      .in("status", ["aprovado", "reservado"])
+      .maybeSingle();
+    if (error) throw new Error(error.message || "Não foi possível carregar o produto.");
+    if (!product) return null;
+
+    const [imagesResult, sellerResult, categoryResult] = await Promise.all([
+      supabaseAdmin.from("product_images").select("url, position").eq("product_id", product.id).order("position"),
+      supabaseAdmin.from("sellers").select("id, full_name, store_name, municipality, phone, payment_details").eq("id", product.seller_id).maybeSingle(),
+      product.category_id
+        ? supabaseAdmin.from("categories").select("name, slug").eq("id", product.category_id).maybeSingle()
+        : Promise.resolve({ data: null, error: null }),
+    ]);
+    if (imagesResult.error) throw new Error(imagesResult.error.message);
+    if (sellerResult.error) throw new Error(sellerResult.error.message);
+    if (categoryResult.error) throw new Error(categoryResult.error.message);
+
+    const settings = sellerResult.data?.payment_details;
+    const paymentMethods = settings && typeof settings === "object" && !Array.isArray(settings) && Array.isArray((settings as Record<string, unknown>).methods)
+      ? (settings as Record<string, unknown>).methods as string[]
+      : [];
+
+    return {
+      ...product,
+      product_images: imagesResult.data ?? [],
+      sellers: sellerResult.data ? {
+        id: sellerResult.data.id,
+        full_name: sellerResult.data.full_name,
+        store_name: sellerResult.data.store_name,
+        municipality: sellerResult.data.municipality,
+        phone: sellerResult.data.phone,
+        payment_methods: paymentMethods,
+      } : null,
+      categories: categoryResult.data,
+    };
+  });
+
 export const reserveProduct = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z.object({
