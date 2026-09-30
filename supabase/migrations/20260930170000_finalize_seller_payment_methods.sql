@@ -14,16 +14,28 @@ $$;
 ALTER TABLE public.sellers
   ADD COLUMN IF NOT EXISTS payment_methods text[] NOT NULL DEFAULT ARRAY[]::text[];
 
--- Preserve any previously saved selections that were temporarily kept in
--- payment_details.methods while moving to the dedicated column.
-UPDATE public.sellers
-SET payment_methods = ARRAY(
-  SELECT method
-  FROM jsonb_array_elements_text(COALESCE(payment_details->'methods', '[]'::jsonb)) AS item(method)
-  WHERE method IN ('keche', 'iban', 'express')
-)
-WHERE COALESCE(array_length(payment_methods, 1), 0) = 0
-  AND jsonb_typeof(payment_details->'methods') = 'array';
+-- Preserve compatible selections from the previous JSON representation
+-- when that legacy column exists. No financial account data is copied.
+DO $
+BEGIN
+  IF EXISTS (
+    SELECT 1
+    FROM information_schema.columns
+    WHERE table_schema = 'public'
+      AND table_name = 'sellers'
+      AND column_name = 'payment_details'
+  ) THEN
+    UPDATE public.sellers
+    SET payment_methods = ARRAY(
+      SELECT method
+      FROM jsonb_array_elements_text(COALESCE(payment_details->'methods', '[]'::jsonb)) AS item(method)
+      WHERE method IN ('keche', 'iban', 'express')
+    )
+    WHERE COALESCE(array_length(payment_methods, 1), 0) = 0
+      AND jsonb_typeof(payment_details->'methods') = 'array';
+  END IF;
+END
+$;
 
 COMMENT ON COLUMN public.sellers.payment_methods IS
   'Accepted payment methods selected by the seller: keche, iban or express. Method names only.';
