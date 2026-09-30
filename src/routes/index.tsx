@@ -61,7 +61,7 @@ function Index() {
         <section className="relative isolate overflow-hidden rounded-[1.75rem] border border-primary/20 bg-gradient-to-br from-primary/20 via-card to-card p-5 shadow-xl shadow-black/10 sm:p-8 lg:p-10">
           <div className="pointer-events-none absolute -right-16 -top-20 -z-10 h-64 w-64 rounded-full bg-primary/15 blur-3xl" />
           <div className="pointer-events-none absolute bottom-0 right-1/4 -z-10 h-36 w-36 rounded-full bg-cyan-400/10 blur-3xl" />
-          <div className="grid items-center gap-6 md:grid-cols-[1.3fr_0.7fr]">
+          <div className="grid items-center gap-6 md:grid-cols-[1.05fr_0.95fr] lg:gap-8">
             <div className="max-w-2xl">
               <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-background/60 px-3 py-1.5 text-xs font-bold uppercase tracking-[0.15em] text-primary">
                 <span className="h-2 w-2 rounded-full bg-primary" /> O mercado local, num só lugar
@@ -89,32 +89,28 @@ function Index() {
                 <span className="inline-flex items-center gap-2"><span className="text-primary">✓</span> Compra e venda simples</span>
               </div>
             </div>
-            <div className="hidden md:block">
-              <div className="relative mx-auto max-w-xs rounded-3xl border border-border/80 bg-background/70 p-4 shadow-2xl backdrop-blur">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Bazar do Bié</span>
-                  <span className="rounded-full bg-primary/15 px-2 py-1 text-[10px] font-bold text-primary">LOCAL</span>
+            <div className="relative min-w-0">
+              <div className="group relative aspect-[4/3] overflow-hidden rounded-[1.5rem] border border-white/20 bg-slate-900 shadow-2xl shadow-black/25 sm:rounded-[2rem]">
+                <img
+                  src="/images/praca-central-bie.webp"
+                  alt="Vista da praça central e dos edifícios da cidade do Bié, Angola"
+                  className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.03]"
+                  loading="eager"
+                  fetchPriority="high"
+                />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/10 to-slate-950/10" />
+                <div className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full border border-white/25 bg-slate-950/45 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white shadow-lg backdrop-blur-md sm:left-5 sm:top-5 sm:text-xs">
+                  <span className="h-2 w-2 rounded-full bg-emerald-400" /> Bié, Angola
                 </div>
-                <div className="mt-4 grid grid-cols-2 gap-3">
-                  <div className="rounded-2xl border border-border bg-card p-4">
-                    <span className="text-3xl">🛍️</span>
-                    <p className="mt-3 text-sm font-bold">Descobrir</p>
-                    <p className="mt-1 text-xs leading-5 text-muted-foreground">Novos produtos e oportunidades</p>
+                <div className="absolute inset-x-4 bottom-4 flex items-end justify-between gap-3 sm:inset-x-5 sm:bottom-5">
+                  <div className="max-w-xs text-white">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.2em] text-white/75 sm:text-xs">A nossa terra. As nossas oportunidades.</p>
+                    <p className="mt-1 font-display text-xl font-black leading-tight sm:text-2xl">O Bié mais perto de ti.</p>
                   </div>
-                  <div className="mt-6 rounded-2xl border border-primary/20 bg-primary/10 p-4">
-                    <span className="text-3xl">🤝</span>
-                    <p className="mt-3 text-sm font-bold">Negociar</p>
-                    <p className="mt-1 text-xs leading-5 text-muted-foreground">Fala com quem vende</p>
-                  </div>
-                  <div className="col-span-2 flex items-center gap-3 rounded-2xl border border-border bg-card p-3">
-                    <span className="grid h-10 w-10 place-items-center rounded-xl bg-primary/15 text-xl">📍</span>
-                    <div>
-                      <p className="text-sm font-bold">Perto de ti</p>
-                      <p className="text-xs text-muted-foreground">Feito para a comunidade do Bié</p>
-                    </div>
-                  </div>
+                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-white/25 bg-white/15 text-xl text-white backdrop-blur-md transition group-hover:translate-x-1">↗</span>
                 </div>
               </div>
+              <div className="pointer-events-none absolute -bottom-3 -right-2 -z-10 h-24 w-24 rounded-full bg-primary/25 blur-2xl sm:-bottom-5 sm:-right-4 sm:h-32 sm:w-32" />
             </div>
           </div>
         </section>
