@@ -1,6 +1,7 @@
 -- Security hardening for Bazar do Bié.
 -- Bank account settings must not be readable or writable by arbitrary signed-in users.
--- The policy is admin-only; this migration is idempotent.
+-- Admin-only access; existing policies are removed so permissive policies cannot OR
+-- with this policy. This migration is safe to re-run.
 
 ALTER TABLE public.bank_settings ENABLE ROW LEVEL SECURITY;
 
@@ -13,11 +14,6 @@ DO $$
 DECLARE
   policy_row record;
 BEGIN
-  IF to_regclass('public.bank_settings') IS NULL THEN
-    RAISE NOTICE 'public.bank_settings does not exist; skipping policy creation.';
-    RETURN;
-  END IF;
-
   FOR policy_row IN
     SELECT policyname
     FROM pg_policies
@@ -27,12 +23,14 @@ BEGIN
     EXECUTE format('DROP POLICY IF EXISTS %I ON public.bank_settings', policy_row.policyname);
   END LOOP;
 
-  CREATE POLICY "Only admins manage bank settings"
-    ON public.bank_settings
-    FOR ALL
-    TO authenticated
-    USING (public.has_role(auth.uid(), 'admin'))
-    WITH CHECK (public.has_role(auth.uid(), 'admin'));
+  EXECUTE $policy$
+    CREATE POLICY "Only admins manage bank settings"
+      ON public.bank_settings
+      FOR ALL
+      TO authenticated
+      USING (public.has_role(auth.uid(), 'admin'))
+      WITH CHECK (public.has_role(auth.uid(), 'admin'))
+  $policy$;
 END
 $$;
 
