@@ -6,7 +6,7 @@ import { Bell, Check, CircleAlert, CreditCard, LayoutDashboard, LogOut, MessageS
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
-import { setProductStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, deleteComment } from "@/lib/admin.functions";
+import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, deleteComment } from "@/lib/admin.functions";
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
 import { formatKz, formatDate } from "@/lib/format";
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: AdminPage,
 });
 
-type Tab = "resumo" | "produtos" | "vendedores" | "pagamentos" | "categorias" | "comentarios" | "definicoes" | "notificacoes";
+type Tab = "resumo" | "produtos" | "servicos" | "vendedores" | "pagamentos" | "categorias" | "comentarios" | "definicoes" | "notificacoes";
 
 const btn = "inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition disabled:opacity-50";
 const primary = btn + " bg-primary text-primary-foreground";
@@ -39,6 +39,10 @@ function AdminPage() {
 
   const products = useQuery({ queryKey: ["admin-products"], enabled: isAdmin, queryFn: async () => {
     const { data, error } = await supabase.from("products").select("id,name,price,status,created_at,location,rejection_reason,seller_id,sellers(full_name,store_name,phone)").order("created_at", {ascending:false}).limit(200);
+    if (error) throw error; return data ?? [];
+  }});
+  const services = useQuery({ queryKey: ["admin-services"], enabled: isAdmin, queryFn: async () => {
+    const { data, error } = await (supabase as any).from("services").select("id,title,category,description,price_from,pricing_details,municipality,contact_phone,travel_mode,service_area,is_available,working_days,working_hours,status,created_at,sellers(full_name,store_name)").order("created_at", {ascending:false}).limit(200);
     if (error) throw error; return data ?? [];
   }});
   const sellers = useQuery({ queryKey: ["admin-sellers"], enabled: isAdmin, queryFn: async () => {
@@ -71,6 +75,7 @@ function AdminPage() {
     if (error) throw error; return data ?? [];
   }});
   const runProductStatus = useServerFn(setProductStatus);
+  const runServiceStatus = useServerFn(setServiceStatus);
   const runSellerBlock = useServerFn(setSellerBlock);
   const runReviewPayment = useServerFn(reviewCommissionPayment);
   const runSaveCategory = useServerFn(saveCategory);
@@ -93,13 +98,22 @@ function AdminPage() {
   }, [settings.data]);
 
   async function refresh() {
-    await Promise.all([products.refetch(), sellers.refetch(), payments.refetch(), categories.refetch(), notifications.refetch(), comments.refetch(), settings.refetch()]);
+    await Promise.all([products.refetch(), services.refetch(), sellers.refetch(), payments.refetch(), categories.refetch(), notifications.refetch(), comments.refetch(), settings.refetch()]);
   }
   async function changeProduct(id: string, status: "aprovado" | "rejeitado" | "suspenso") {
     const reason = status === "rejeitado" ? window.prompt("Motivo da rejeição (opcional):") ?? "" : "";
     setBusyId(id);
     try { await runProductStatus({ data: { productId: id, status, reason } }); toast.success("Estado do produto atualizado."); await refresh(); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Falha ao atualizar produto."); }
+    finally { setBusyId(""); }
+  }
+  async function changeService(id: string, status: "aprovado" | "rejeitado") {
+    setBusyId(id);
+    try {
+      await runServiceStatus({ data: { serviceId: id, status } });
+      toast.success(status === "aprovado" ? "Serviço aprovado e publicado." : "Serviço rejeitado.");
+      await services.refetch();
+    } catch (e) { toast.error(e instanceof Error ? e.message : "Falha ao rever serviço."); }
     finally { setBusyId(""); }
   }
   async function toggleSeller(s: {id:string;can_publish:boolean}) {
@@ -174,6 +188,7 @@ function AdminPage() {
   if (!isAdmin) return <main className="flex min-h-screen items-center justify-center px-4 py-10"><section className="max-w-md rounded-2xl border border-border bg-card p-6 text-center"><ShieldCheck className="mx-auto h-10 w-10 text-primary"/><h1 className="mt-3 font-display text-xl font-black">Acesso reservado</h1><p className="mt-2 text-sm text-muted-foreground">A tua conta está autenticada, mas ainda não tem a função de administrador.</p><Link to="/admin-login" className={primary + " mt-5"}>Configurar acesso de administrador</Link></section></main>;
 
   const pendingProducts = (products.data ?? []).filter(p => p.status === "pendente").length;
+  const pendingServices = (services.data ?? []).filter((s: any) => s.status === "pendente").length;
   const pendingPayments = (payments.data ?? []).filter(p => p.status === "em_analise").length;
   const unread = (notifications.data ?? []).filter(n => !n.read).length;
   const weeklyProductActivity = Array.from({ length: 7 }, (_, index) => {
@@ -201,7 +216,7 @@ function AdminPage() {
     <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8 lg:py-8">
       <aside className="space-y-2 lg:sticky lg:top-24 lg:self-start">
         <div className="mb-4 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-sm"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary"><ShieldCheck className="h-5 w-5"/></div><p className="mt-3 font-display font-bold">Painel administrativo</p><p className="mt-1 break-all text-xs text-muted-foreground">{user.email}</p><span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400"/> Acesso autorizado</span></div>
-        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["vendedores","Vendedores",Store],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
+        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
       </aside>
       <section className="min-w-0 space-y-5">
         {tab==="resumo" && <>
@@ -297,7 +312,8 @@ function AdminPage() {
           </section>
         </>}
         {tab==="produtos" && <><h1 className="font-display text-2xl font-black">Moderação de produtos</h1>{products.isLoading?<p>A carregar produtos…</p>:<div className="space-y-3">{(products.data??[]).map(p=><article key={p.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h2 className="font-bold">{p.name}</h2><p className="mt-1 text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{(p.sellers as any)?.store_name || (p.sellers as any)?.full_name || "Vendedor"} · {p.location} · {formatDate(p.created_at)}</p><p className="mt-2 text-xs">Estado: <b>{p.status}</b>{p.rejection_reason? " · "+p.rejection_reason:""}</p></div><div className="flex flex-wrap gap-2">{p.status!=="aprovado"&&<button disabled={busyId===p.id} onClick={()=>void changeProduct(p.id,"aprovado")} className={primary}><Check className="h-4 w-4"/> Aprovar</button>}{p.status!=="rejeitado"&&<button disabled={busyId===p.id} onClick={()=>void changeProduct(p.id,"rejeitado")} className={outline}><X className="h-4 w-4"/> Rejeitar</button>}{p.status==="aprovado"&&<button disabled={busyId===p.id} onClick={()=>void changeProduct(p.id,"suspenso")} className={outline}>Suspender</button>}</div></div></article>)}</div>}</>}
-        {tab==="vendedores" && <><h1 className="font-display text-2xl font-black">Gestão de vendedores</h1>{sellers.isLoading?<p>A carregar vendedores…</p>:<div className="space-y-3">{(sellers.data??[]).map(s=><article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"><div><h2 className="font-bold">{s.store_name||s.full_name}</h2><p className="text-sm text-muted-foreground">{s.phone} · {s.municipality}</p><p className="mt-1 text-xs">Conta: {s.account_status} · Publicação: {s.can_publish?"ativa":"bloqueada"}</p>{s.block_reason&&<p className="text-xs text-muted-foreground">{s.block_reason}</p>}</div><button disabled={busyId===s.id} onClick={()=>void toggleSeller(s)} className={s.can_publish?outline:primary}>{s.can_publish?"Bloquear":"Desbloquear"}</button></article>)}</div>}</>}
+        {tab==="servicos" && <><h1 className="font-display text-2xl font-black">Moderação de serviços</h1><p className="text-sm text-muted-foreground">Revê a especialidade, o preço, a zona de atendimento e a disponibilidade antes de publicar um serviço.</p>{services.isLoading?<p>A carregar serviços…</p>:services.isError?<p className="rounded-xl border border-amber-500/30 p-4 text-sm">Não foi possível carregar os serviços. Confirma se a migração de serviços foi aplicada no Supabase.</p>:<div className="space-y-3">{(services.data??[]).map((s:any)=><article key={s.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wider text-primary">{s.category}</p><h2 className="mt-1 font-display text-lg font-black">{s.title}</h2><p className="text-sm text-muted-foreground">{s.sellers?.store_name||s.sellers?.full_name||"Prestador"} · {s.municipality} · {s.contact_phone}</p><p className="mt-2 text-sm">{s.description}</p><p className="mt-2 text-xs text-muted-foreground">Estado: <b>{s.status}</b> · {s.is_available?"Aceita clientes":"Indisponível"} · {s.travel_mode==="desloca"?"Desloca-se":s.travel_mode==="recebe_clientes"?"Recebe no local":"Desloca-se e recebe clientes"}{s.service_area?" · Zona: "+s.service_area:""}{s.working_days?.length?" · Dias: "+s.working_days.join(", "):""}{s.working_hours?" · Horário: "+s.working_hours:""}</p>{s.price_from!==null&&s.price_from!==undefined&&<p className="mt-1 font-bold text-primary">Desde {formatKz(s.price_from)}</p>}</div><div className="flex flex-wrap gap-2">{s.status!=="aprovado"&&<button disabled={busyId===s.id} onClick={()=>void changeService(s.id,"aprovado")} className={primary}><Check className="h-4 w-4"/> Aprovar</button>}{s.status!=="rejeitado"&&<button disabled={busyId===s.id} onClick={()=>void changeService(s.id,"rejeitado")} className={outline}><X className="h-4 w-4"/> Rejeitar</button>}</div></div></article>)}</div>}</>}
+         {tab==="vendedores" && <><h1 className="font-display text-2xl font-black">Gestão de vendedores</h1>{sellers.isLoading?<p>A carregar vendedores…</p>:<div className="space-y-3">{(sellers.data??[]).map(s=><article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"><div><h2 className="font-bold">{s.store_name||s.full_name}</h2><p className="text-sm text-muted-foreground">{s.phone} · {s.municipality}</p><p className="mt-1 text-xs">Conta: {s.account_status} · Publicação: {s.can_publish?"ativa":"bloqueada"}</p>{s.block_reason&&<p className="text-xs text-muted-foreground">{s.block_reason}</p>}</div><button disabled={busyId===s.id} onClick={()=>void toggleSeller(s)} className={s.can_publish?outline:primary}>{s.can_publish?"Bloquear":"Desbloquear"}</button></article>)}</div>}</>}
         {tab==="pagamentos" && <><h1 className="font-display text-2xl font-black">Revisão de pagamentos</h1>{payments.isLoading?<p>A carregar pagamentos…</p>:<div className="space-y-3">{(payments.data??[]).map(p=><article key={p.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-bold">{formatKz(p.amount)}</h2><p className="text-sm text-muted-foreground">{(p.sellers as any)?.store_name||(p.sellers as any)?.full_name||"Vendedor"} · {p.method} · {p.paid_on}</p><p className="mt-1 text-xs">Estado: {p.status}{p.reference?" · Referência: "+p.reference:""}</p>{p.proof_path&&<button className={outline+" mt-2"} onClick={async()=>{const url=await signedProofUrl(p.proof_path!);if(url)window.open(url,"_blank","noopener,noreferrer");else toast.error("Não foi possível abrir o comprovativo.");}}>Abrir comprovativo</button>}{p.admin_note&&<p className="text-xs">Nota: {p.admin_note}</p>}</div>{p.status==="em_analise"&&<div className="flex gap-2"><button disabled={busyId===p.id} onClick={()=>void reviewPayment(p.id,true)} className={primary}><Check className="h-4 w-4"/> Confirmar</button><button disabled={busyId===p.id} onClick={()=>void reviewPayment(p.id,false)} className={outline}><X className="h-4 w-4"/> Rejeitar</button></div>}</div></article>)}</div>}</>}
         {tab==="categorias" && <><h1 className="font-display text-2xl font-black">Categorias</h1><form onSubmit={addCategory} className="grid gap-2 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]"><input required minLength={2} maxLength={60} value={categoryName} onChange={e=>setCategoryName(e.target.value)} placeholder="Nome da categoria" className="h-11 rounded-xl border border-border bg-background px-3 text-sm"/><input maxLength={200} value={categoryDescription} onChange={e=>setCategoryDescription(e.target.value)} placeholder="Descrição (opcional)" className="h-11 rounded-xl border border-border bg-background px-3 text-sm"/><button disabled={categoryBusy} className={primary}>Adicionar</button></form><div className="space-y-2">{(categories.data??[]).map(c=><article key={c.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3"><div><p className="font-semibold">{c.name}</p><p className="text-xs text-muted-foreground">{c.slug} · {c.active?"ativa":"inativa"}</p></div><button onClick={()=>void removeCategory(c.id)} className={outline}>Eliminar</button></article>)}</div></>}
         {tab==="comentarios" && <><h1 className="font-display text-2xl font-black">Moderação de comentários</h1>{comments.isLoading?<p>A carregar comentários…</p>:<div className="space-y-3">{(comments.data??[]).map(c=><article key={c.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="font-bold">{c.author_name}</p><p className="mt-1 text-sm">{c.text}</p><p className="mt-1 text-xs text-muted-foreground">Produto: {(c.products as any)?.name||"Produto removido"} · {formatDate(c.created_at)} · {c.status}</p></div><div className="flex flex-wrap gap-2">{c.status!=="publicado"&&<button className={primary} onClick={()=>void moderateComment(c.id,"publicado")}>Publicar</button>}{c.status==="publicado"&&<button className={outline} onClick={()=>void moderateComment(c.id,"oculto")}>Ocultar</button>}<button className={outline} onClick={()=>void removeComment(c.id)}>Eliminar</button></div></div></article>)}</div>}</>}
