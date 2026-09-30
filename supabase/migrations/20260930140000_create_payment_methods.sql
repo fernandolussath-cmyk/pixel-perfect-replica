@@ -2,7 +2,8 @@
 -- Keeps payment numbers as TEXT so leading zeroes and country prefixes are preserved.
 
 ALTER TABLE IF EXISTS public.sellers
-  ADD COLUMN IF NOT EXISTS payment_details jsonb NOT NULL DEFAULT '{}'::jsonb;
+  ADD COLUMN IF NOT EXISTS payment_details jsonb NOT NULL DEFAULT '{}'::jsonb,
+  ADD COLUMN IF NOT EXISTS payment_methods text[] NOT NULL DEFAULT '{}'::text[];
 
 CREATE TABLE IF NOT EXISTS public.payment_methods (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -14,6 +15,9 @@ CREATE TABLE IF NOT EXISTS public.payment_methods (
       'multicaixa_express',
       'unitel_money',
       'bank_transfer',
+      'keche',
+      'iban',
+      'express',
       'cash',
       'other'
     )),
