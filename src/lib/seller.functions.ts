@@ -282,13 +282,26 @@ export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
     const seller = await getSellerContext(context.supabase, context.userId);
     const methods = [...new Set(data.paymentMethods)];
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // The live database may not have the newer payment_methods column.
+    // Store only the selected method names in the existing JSON settings column.
+    const { data: current, error: readError } = await supabaseAdmin
+      .from("sellers")
+      .select("payment_details")
+      .eq("id", seller.id)
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message || "Não foi possível ler as formas de pagamento.");
+    if (!current) throw new Error("Conta de vendedor não encontrada.");
+    const existing = current.payment_details && typeof current.payment_details === "object" && !Array.isArray(current.payment_details)
+      ? current.payment_details as Record<string, unknown>
+      : {};
     const { error } = await supabaseAdmin
       .from("sellers")
-      .update({ payment_methods: methods })
+      .update({ payment_details: { ...existing, methods } })
       .eq("id", seller.id)
       .eq("user_id", context.userId);
     if (error) throw new Error(error.message || "Não foi possível guardar as formas de pagamento.");
-    return { ok: true };
+    return { ok: true, paymentMethods: methods };
   });
 
 export const submitCommissionPayment = createServerFn({ method: "POST" })
