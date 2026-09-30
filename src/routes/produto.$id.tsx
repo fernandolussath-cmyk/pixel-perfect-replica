@@ -33,7 +33,7 @@ function ProductPage() {
     queryKey: ["product", id],
     queryFn: async () => {
       const { data, error } = await (supabase.from("products") as any)
-        .select("*, product_images(url, position), sellers(id, full_name, store_name, municipality, phone), categories(name, slug)")
+        .select("*, product_images(url, position), sellers(id, full_name, store_name, municipality, phone, payment_methods), categories(name, slug)")
         .eq("id", id)
         .maybeSingle();
       if (error) throw error;
@@ -141,32 +141,29 @@ function ProductPage() {
           </p>
           <p className="whitespace-pre-line text-sm leading-relaxed">{product.description || "Sem descrição."}</p>
           <div className="rounded-2xl border border-primary/25 bg-primary/5 p-4">
-            <p className="font-bold">Forma de pagamento</p>
-            <p className="mt-1 text-sm leading-6">Escolhe uma forma de pagamento aceite pelo vendedor. Confirma os dados diretamente com o vendedor antes de pagar e nunca partilhes códigos secretos ou PINs.</p>{(product.sellers?.payment_methods??[]).length>0?<div className="mt-3 space-y-2">{(product.sellers.payment_methods as string[]).map((method:string)=><div key={method} className="rounded-lg bg-background p-2 text-sm"><b>{method==="keche"?"Keche":method==="iban"?"Transferência bancária (IBAN)":method==="express"?"Multicaixa Express":method}</b><p className="break-all text-muted-foreground">{(product.sellers.payment_details as unknown as Record<string, string> | null)?.[method]||"Confirma os dados com o vendedor."}</p></div>)}</div>:<p className="mt-2 text-sm text-amber-700">O vendedor ainda não configurou formas de pagamento; contacta-o antes de reservar.</p>}
+            <p className="font-bold">Métodos de pagamento aceites</p>
+            <p className="mt-1 text-sm leading-6">O pagamento é combinado diretamente com o vendedor, fora da plataforma. Não são publicados IBAN, números de conta ou outros dados financeiros.</p>{(product.sellers?.payment_methods??[]).length>0?<div className="mt-3 flex flex-wrap gap-2">{(product.sellers.payment_methods as string[]).map((method:string)=><span key={method} className="rounded-lg bg-background px-3 py-2 text-sm font-semibold">{method==="keche"?"Keche":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</span>)}</div>:<p className="mt-2 text-sm text-amber-700">O vendedor ainda não selecionou os métodos de pagamento. Contacta-o para combinar.</p>}
           </div>
           <div className="rounded-2xl border border-border bg-card p-4">
             <p className="flex items-center gap-2 font-bold"><MapPin className="h-4 w-4 text-primary" /> Local público de entrega</p>
-            <p className="mt-2 text-sm leading-6">{product.delivery_location || "O vendedor ainda não indicou um ponto de entrega específico."}</p>
+            <p className="mt-2 text-sm leading-6">{product.delivery_location || product.location || "Combina um local público de entrega diretamente com o vendedor."}</p>
           </div>
           {product.status === "reservado" && (
             <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
-              <p className="font-bold">Produto reservado durante 24 horas</p>
-              <p className="mt-1">O anúncio está temporariamente indisponível para outras compras.{reservationExpiresAt ? ` A tua reserva termina em ${new Date(reservationExpiresAt).toLocaleString("pt-PT")}.` : " Contacta o vendedor para confirmar os detalhes da entrega."}</p>
+              <p className="font-bold">Compra confirmada — entrega em 24 horas</p>
+              <p className="mt-1">O produto está reservado para ti e indisponível para outros compradores. O vendedor deve combinar contigo e concluir a entrega dentro do prazo de 24 horas.{reservationExpiresAt ? ` Prazo indicado: ${new Date(reservationExpiresAt).toLocaleString("pt-PT")}.` : ""}</p>
             </div>
           )}
-          {product.status === "aprovado" && !product.delivery_location?.trim() && (
-            <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">Este anúncio ainda não tem um ponto público de entrega definido. O vendedor precisa de completar essa informação antes de poderes reservar o produto.</div>
-          )}
-          {product.status === "aprovado" && !!product.delivery_location?.trim() && (
+          {product.status === "aprovado" && (
             <form onSubmit={onReserve} className="space-y-3 rounded-2xl border border-primary/30 bg-card p-4">
-              <div><h2 className="font-display text-lg font-black">Queres comprar este produto?</h2><p className="mt-1 text-sm text-muted-foreground">Ao confirmar, o produto fica reservado por 24 horas e deixa de estar disponível para outros compradores.</p></div>
+              <div><h2 className="font-display text-lg font-black">Queres comprar este produto?</h2><p className="mt-1 text-sm text-muted-foreground">Ao confirmar a compra, o vendedor terá 24 horas para combinar e entregar o produto. O pagamento será feito diretamente entre vocês, através de um dos métodos indicados, e não dentro do Bazar do Bié.</p></div>
               <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={buyerName} onChange={e=>setBuyerName(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="O teu nome" /></label>
               <label className="block space-y-1 text-sm font-semibold">Telefone / WhatsApp<input required minLength={6} maxLength={40} value={buyerPhone} onChange={e=>setBuyerPhone(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="923 000 000" /></label>
               <label className="block space-y-1 text-sm font-semibold">Morada de entrega<input required minLength={3} maxLength={240} value={buyerAddress} onChange={e=>setBuyerAddress(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Bairro, rua e número da casa" /></label>
               <label className="block space-y-1 text-sm font-semibold">Pontos de referência públicos<textarea required minLength={3} maxLength={240} value={publicLandmarks} onChange={e=>setPublicLandmarks(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" placeholder="Ex.: perto do hospital, mercado ou jardim municipal" /></label>
               <label className="block space-y-1 text-sm font-semibold">Forma de pagamento<select required value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as "keche"|"iban"|"express")} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">{(product.sellers?.payment_methods??[]).map((method:string)=><option key={method} value={method}>{method==="keche"?"Keche":method==="iban"?"Transferência bancária (IBAN)":method==="express"?"Multicaixa Express":method}</option>)}</select></label>
-              <label className="flex items-start gap-2 text-sm"><input required type="checkbox" checked={acceptPurchase} onChange={e=>setAcceptPurchase(e.target.checked)} className="mt-1" /><span>Confirmo que quero comprar este produto, que vou contactar o vendedor e que só pagarei no ato da entrega.</span></label>
-              <button disabled={reserving || !(product.sellers?.payment_methods??[]).length} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{reserving ? "A reservar produto…" : "Confirmar compra e reservar por 24 horas"}</button>
+              <label className="flex items-start gap-2 text-sm"><input required type="checkbox" checked={acceptPurchase} onChange={e=>setAcceptPurchase(e.target.checked)} className="mt-1" /><span>Confirmo que quero comprar este produto, aceito combinar o pagamento diretamente com o vendedor usando um dos métodos indicados e compreendo que a entrega deve ocorrer em até 24 horas. Não farei pagamentos através da plataforma.</span></label>
+              <button disabled={reserving || !(product.sellers?.payment_methods??[]).length} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{reserving ? "A confirmar compra…" : "Confirmar compra"}</button>
             </form>
           )}
           {phone && ["aprovado", "reservado"].includes(product.status) && (
