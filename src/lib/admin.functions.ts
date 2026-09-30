@@ -132,22 +132,35 @@ export const reviewCommissionPayment = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (!payment) throw new Error("Pagamento não encontrado.");
 
-    await supabaseAdmin
+    const reviewedAt = new Date().toISOString();
+    const { error: paymentUpdateError } = await supabaseAdmin
       .from("commission_payments")
       .update({
         status: data.approve ? "confirmado" : "rejeitado",
         admin_note: data.note,
-        confirmed_at: new Date().toISOString(),
+        confirmed_at: reviewedAt,
       })
       .eq("id", payment.id);
+    if (paymentUpdateError) {
+      throw new Error(`Não foi possível atualizar o pagamento: ${paymentUpdateError.message}`);
+    }
 
-    await supabaseAdmin
+    const { error: commissionUpdateError } = await supabaseAdmin
       .from("commissions")
       .update({
         status: data.approve ? "pago" : "pendente",
-        paid_at: data.approve ? new Date().toISOString() : null,
+        paid_at: data.approve ? reviewedAt : null,
       })
       .eq("id", payment.commission_id);
+    if (commissionUpdateError) {
+      // Do not leave the payment looking confirmed if its commission update failed.
+      const { error: rollbackError } = await supabaseAdmin
+        .from("commission_payments")
+        .update({ status: "em_analise", confirmed_at: null })
+        .eq("id", payment.id);
+      const rollbackNote = rollbackError ? ` A reversão também falhou: ${rollbackError.message}` : "";
+      throw new Error(`O pagamento não foi concluído porque a comissão não foi atualizada: ${commissionUpdateError.message}.${rollbackNote}`);
+    }
 
     if (data.approve) await refreshSellerBlock(supabaseAdmin, payment.seller_id);
     return { ok: true };
