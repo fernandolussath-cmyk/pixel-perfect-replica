@@ -8,7 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useSession, useMySeller } from "@/hooks/use-session";
 import { useCategories, useMunicipalities } from "@/lib/queries";
 import { uploadProductImage, uploadPaymentProof, useSignedImageUrls } from "@/lib/images";
-import { createProduct, markProductSold, saveSellerPaymentSettings as saveSellerPaymentSettingsFn, submitCommissionPayment, updateProductDeliveryDetails } from "@/lib/seller.functions";
+import { confirmProductReservation, createProduct, getSellerPendingProductReservations, markProductSold, saveSellerPaymentSettings as saveSellerPaymentSettingsFn, submitCommissionPayment, updateProductDeliveryDetails } from "@/lib/seller.functions";
 import { formatDate, formatKz } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/painel")({
@@ -41,6 +41,7 @@ function SellerDashboard() {
   const [saleLandmarks,setSaleLandmarks]=useState("");
   const [salePaymentMethod,setSalePaymentMethod]=useState<"keche"|"iban"|"express"|"outro">("express");
   const [saleAmount,setSaleAmount]=useState("");
+  const [confirmingReservationId,setConfirmingReservationId]=useState<string|null>(null);
 
   const products = useQuery({queryKey:["my-products",seller?.id],enabled:!!seller,queryFn:async()=>{
     const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,sold_count,created_at,rejection_reason,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
@@ -63,8 +64,30 @@ function SellerDashboard() {
   const imagePaths=(products.data??[]).flatMap(p=>p.product_images.map(i=>i.url));
   const {data:imageUrls}=useSignedImageUrls(imagePaths);
   const runCreate=useServerFn(createProduct); const runSold=useServerFn(markProductSold); const runPayment=useServerFn(submitCommissionPayment); const runUpdateDelivery=useServerFn(updateProductDeliveryDetails); const runSavePaymentSettings=useServerFn(saveSellerPaymentSettingsFn);
+  const runGetPendingReservations=useServerFn(getSellerPendingProductReservations);
+  const runConfirmReservation=useServerFn(confirmProductReservation);
+  const pendingReservations=useQuery({
+    queryKey:["seller-pending-product-reservations",seller?.id],
+    enabled:!!seller,
+    refetchInterval:30000,
+    queryFn:()=>runGetPendingReservations(),
+  });
 
-  async function refresh() { await Promise.all([products.refetch(),commissions.refetch(),payments.refetch(),refetchSeller()]); }
+  async function refresh() { await Promise.all([products.refetch(),commissions.refetch(),payments.refetch(),pendingReservations.refetch(),refetchSeller()]); }
+  async function onConfirmReservation(reservationId:string) {
+    if(confirmingReservationId)return;
+    setConfirmingReservationId(reservationId);
+    try {
+      const result=await runConfirmReservation({data:{reservationId}});
+      toast.success(`Venda confirmada. Restam ${result.remainingQuantity} unidade(s). Comissão de ${formatKz(result.commissionAmount)} registada.`);
+      await refresh();
+    } catch(err) {
+      toast.error(err instanceof Error?err.message:"Não foi possível confirmar esta venda.");
+      await pendingReservations.refetch();
+    } finally {
+      setConfirmingReservationId(null);
+    }
+  }
   async function onCreate(e:FormEvent) {
     e.preventDefault(); if(!user)return;
     setBusy(true);
@@ -214,6 +237,30 @@ function SellerDashboard() {
         <p className="text-sm text-muted-foreground">Marca apenas as formas de pagamento que aceitas. Não precisas de inserir números de telefone, IBAN ou dados bancários. Os métodos selecionados serão apresentados nos detalhes dos teus produtos para os compradores saberem como podem pagar.</p>
         <div className="grid gap-2 sm:grid-cols-3">{([["keche","Keche"],["iban","Transferência bancária"],["express","Multicaixa Express"]] as const).map(([value,label])=><label key={value} className="flex items-center gap-2 rounded-xl border border-border p-3 text-sm font-semibold"><input type="checkbox" disabled={savingPaymentMethods} checked={paymentMethods.includes(value)} onChange={e=>void togglePaymentMethod(value,e.target.checked)}/>{label}</label>)}</div>
         <p aria-live="polite" className="text-xs text-muted-foreground">{savingPaymentMethods?"A guardar automaticamente…":"As alterações são guardadas automaticamente ao marcar ou desmarcar um método."}</p>
+      </section>
+      <section className="space-y-3 rounded-2xl border border-primary/30 bg-card p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h2 className="font-display text-xl font-black">Pedidos de compra por confirmar</h2><p className="mt-1 text-sm text-muted-foreground">O stock e a comissão só são atualizados depois de confirmares a venda.</p></div>
+          <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-bold">{pendingReservations.data?.length??0} pendente(s)</span>
+        </div>
+        {pendingReservations.isLoading?<p className="text-sm text-muted-foreground">A carregar pedidos…</p>:pendingReservations.error?<p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">Não foi possível carregar os pedidos. Atualiza o painel.</p>:!pendingReservations.data?.length?<p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">Ainda não tens pedidos de compra à espera de confirmação.</p>:<div className="grid gap-3 lg:grid-cols-2">
+          {pendingReservations.data.map((request:any)=><article key={request.id} className="space-y-3 rounded-xl border border-border p-3 sm:p-4">
+            <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="font-bold">{request.product?.name??"Produto"}</h3><p className="text-sm text-muted-foreground">{formatDate(request.created_at)}</p></div><span className="shrink-0 rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-700">A aguardar</span></div>
+            <div className="grid gap-2 rounded-lg bg-secondary/50 p-3 text-sm sm:grid-cols-2">
+              <p><span className="text-muted-foreground">Comprador: </span><strong>{request.buyer_name}</strong></p>
+              <p><span className="text-muted-foreground">Telefone: </span>{request.buyer_phone}</p>
+              <p><span className="text-muted-foreground">Quantidade: </span><strong>{request.requested_quantity}</strong></p>
+              <p><span className="text-muted-foreground">Total estimado: </span><strong>{formatKz(Number(request.product?.price??0)*Number(request.requested_quantity??1))}</strong></p>
+              <p className="sm:col-span-2"><span className="text-muted-foreground">Morada/localização: </span>{request.buyer_address||"Não indicada"}</p>
+              <p className="sm:col-span-2"><span className="text-muted-foreground">Pontos de referência: </span>{request.public_landmarks||"Não indicados"}</p>
+              <p><span className="text-muted-foreground">Pagamento: </span>{request.payment_method==="keche"?"Keche":request.payment_method==="iban"?"Transferência bancária":"Multicaixa Express"}</p>
+              <p><span className="text-muted-foreground">Comissão prevista (5%): </span><strong>{formatKz(Number(request.product?.price??0)*Number(request.requested_quantity??1)*0.05)}</strong></p>
+            </div>
+            <button disabled={!!confirmingReservationId||busy} onClick={()=>void onConfirmReservation(request.id)} className={primary+" w-full"}>
+              <CheckCircle2 className="h-4 w-4"/>{confirmingReservationId===request.id?"A confirmar…":"Confirmar venda"}
+            </button>
+          </article>)}
+        </div>}
       </section>
       <section className="space-y-3"><h2 className="font-display text-xl font-black">Os meus produtos</h2>{products.isLoading?<p>A carregar…</p>:!products.data?.length?<p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não publicaste produtos.</p>:<div className="grid gap-3 sm:grid-cols-2">{products.data.map(p=><article key={p.id} className="flex gap-3 rounded-2xl border border-border bg-card p-3"><div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{p.product_images[0]&&imageUrls?.[p.product_images[0].url]?<img src={imageUrls[p.product_images[0].url]} alt={p.name} className="h-full w-full object-cover"/>:<div className="grid h-full place-items-center"><Store className="h-6 w-6 text-muted-foreground"/></div>}</div><div className="min-w-0 flex-1"><h3 className="font-bold">{p.name}</h3><p className="text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{p.status} · Disponível: {p.quantity} · Vendidas: {p.sold_count ?? 0} · {formatDate(p.created_at)}</p>{p.rejection_reason&&<p className="mt-1 text-xs text-destructive">{p.rejection_reason}</p>}{p.status==="aprovado"&&p.quantity>0&&<button disabled={busy} onClick={()=>void sold(p)} className={primary+" mt-2"}><CheckCircle2 className="h-4 w-4"/> Registar venda</button>}</div></article>)}</div>}</section>
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><Wallet className="h-5 w-5 text-primary"/> Comissões e pagamentos</h2><p className="mt-1 text-sm text-muted-foreground">A comissão padrão é 5% do valor da venda. Envia o comprovativo para revisão.</p>
