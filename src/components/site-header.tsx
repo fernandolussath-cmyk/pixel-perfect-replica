@@ -19,9 +19,11 @@ export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3">
         <div className="flex items-center justify-between gap-3">
           <Link to="/" className="flex items-center gap-2">
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-primary font-display text-lg font-black text-primary-foreground">
-              B
-            </span>
+            <img
+              src="/bazar-do-bie-logo.svg"
+              alt="Logótipo Bazar do Bié"
+              className="h-14 w-14 shrink-0 rounded-xl object-contain"
+            />
             <span className="font-display text-lg font-black leading-none">
               Bazar do <span className="text-primary">Bié</span>
             </span>
