@@ -35,7 +35,7 @@ function SellerDashboard() {
   const [paymentFor,setPaymentFor]=useState(""); const [paymentAmount,setPaymentAmount]=useState(""); const [paymentMethod,setPaymentMethod]=useState("Transferência bancária"); const [paymentRef,setPaymentRef]=useState(""); const [paymentDate,setPaymentDate]=useState(new Date().toISOString().slice(0,10)); const [proof,setProof]=useState<File|null>(null);
 
   const products = useQuery({queryKey:["my-products",seller?.id],enabled:!!seller,queryFn:async()=>{
-    const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,created_at,rejection_reason,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
+    const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,sold_count,created_at,rejection_reason,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
     if(error)throw error; return data??[];
   }});
   const sellerPayments = useQuery({queryKey:["seller-payment-settings",seller?.id],enabled:!!seller,queryFn:async()=>{const table=await (supabase.from("seller_payment_methods") as any).select("method").eq("seller_id",seller!.id).order("method");if(!table.error&&Array.isArray(table.data))return {payment_methods:table.data.map((row:any)=>row.method)};const {data,error}=await (supabase.from("sellers") as any).select("payment_methods").eq("id",seller!.id).single();if(!error&&Array.isArray(data?.payment_methods))return {payment_methods:data.payment_methods};const legacy=await (supabase.from("sellers") as any).select("payment_details").eq("id",seller!.id).single();if(legacy.error)throw (error??legacy.error);const methods=legacy.data?.payment_details?.methods;return {payment_methods:Array.isArray(methods)?methods:[]};}});
@@ -100,14 +100,25 @@ function SellerDashboard() {
     }
   }
 
-  async function sold(product:{id:string;name:string;price:number}) {
-    const amountRaw=window.prompt(`Valor final da venda de "${product.name}" (Kz):`,String(product.price));
-    if(!amountRaw)return; const amount=Number(amountRaw);
-    if(!Number.isFinite(amount)||amount<=0){toast.error("Indica um valor de venda válido.");return;}
+  async function sold(product:{id:string;name:string;price:number;quantity:number}) {
+    const quantityRaw=window.prompt(`Quantas unidades de "${product.name}" foram vendidas? Disponíveis: ${product.quantity}`, "1");
+    if(!quantityRaw)return;
+    const soldQuantity=Number(quantityRaw);
+    if(!Number.isInteger(soldQuantity)||soldQuantity<1||soldQuantity>product.quantity){
+      toast.error(`Indica uma quantidade entre 1 e ${product.quantity}.`);
+      return;
+    }
+    const amountRaw=window.prompt(`Valor total desta venda (${soldQuantity} unidade(s)), em Kz:`,String(product.price*soldQuantity));
+    if(!amountRaw)return;
+    const amount=Number(amountRaw);
+    if(!Number.isFinite(amount)||amount<=0){toast.error("Indica um valor total de venda válido.");return;}
     const buyerName=window.prompt("Nome do comprador (opcional):")??"";
     setBusy(true);
-    try { const result=await runSold({data:{productId:product.id,amount,buyerName}}); toast.success(`Venda registada. Comissão de ${formatKz(result.commissionAmount)} criada.`); await refresh(); }
-    catch(err){toast.error(err instanceof Error?err.message:"Não foi possível registar a venda.");}
+    try {
+      const result=await runSold({data:{productId:product.id,quantity:soldQuantity,amount,buyerName}});
+      toast.success(`${soldQuantity} unidade(s) vendida(s). Restam ${result.remainingQuantity}. Comissão de ${formatKz(result.commissionAmount)} criada.`);
+      await refresh();
+    } catch(err){toast.error(err instanceof Error?err.message:"Não foi possível registar a venda.");}
     finally{setBusy(false);}
   }
   async function onPayment(e:FormEvent) {
@@ -172,7 +183,7 @@ function SellerDashboard() {
         <div className="grid gap-2 sm:grid-cols-3">{([["keche","Keche"],["iban","Transferência bancária"],["express","Multicaixa Express"]] as const).map(([value,label])=><label key={value} className="flex items-center gap-2 rounded-xl border border-border p-3 text-sm font-semibold"><input type="checkbox" disabled={savingPaymentMethods} checked={paymentMethods.includes(value)} onChange={e=>void togglePaymentMethod(value,e.target.checked)}/>{label}</label>)}</div>
         <p aria-live="polite" className="text-xs text-muted-foreground">{savingPaymentMethods?"A guardar automaticamente…":"As alterações são guardadas automaticamente ao marcar ou desmarcar um método."}</p>
       </section>
-      <section className="space-y-3"><h2 className="font-display text-xl font-black">Os meus produtos</h2>{products.isLoading?<p>A carregar…</p>:!products.data?.length?<p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não publicaste produtos.</p>:<div className="grid gap-3 sm:grid-cols-2">{products.data.map(p=><article key={p.id} className="flex gap-3 rounded-2xl border border-border bg-card p-3"><div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{p.product_images[0]&&imageUrls?.[p.product_images[0].url]?<img src={imageUrls[p.product_images[0].url]} alt={p.name} className="h-full w-full object-cover"/>:<div className="grid h-full place-items-center"><Store className="h-6 w-6 text-muted-foreground"/></div>}</div><div className="min-w-0 flex-1"><h3 className="font-bold">{p.name}</h3><p className="text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{p.status} · {formatDate(p.created_at)}</p>{p.rejection_reason&&<p className="mt-1 text-xs text-destructive">{p.rejection_reason}</p>}{(p.status==="aprovado"||p.status==="reservado")&&<button disabled={busy} onClick={()=>void sold(p)} className={primary+" mt-2"}><CheckCircle2 className="h-4 w-4"/> Registar venda</button>}</div></article>)}</div>}</section>
+      <section className="space-y-3"><h2 className="font-display text-xl font-black">Os meus produtos</h2>{products.isLoading?<p>A carregar…</p>:!products.data?.length?<p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não publicaste produtos.</p>:<div className="grid gap-3 sm:grid-cols-2">{products.data.map(p=><article key={p.id} className="flex gap-3 rounded-2xl border border-border bg-card p-3"><div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{p.product_images[0]&&imageUrls?.[p.product_images[0].url]?<img src={imageUrls[p.product_images[0].url]} alt={p.name} className="h-full w-full object-cover"/>:<div className="grid h-full place-items-center"><Store className="h-6 w-6 text-muted-foreground"/></div>}</div><div className="min-w-0 flex-1"><h3 className="font-bold">{p.name}</h3><p className="text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{p.status} · Disponível: {p.quantity} · Vendidas: {p.sold_count ?? 0} · {formatDate(p.created_at)}</p>{p.rejection_reason&&<p className="mt-1 text-xs text-destructive">{p.rejection_reason}</p>}{p.status==="aprovado"&&p.quantity>0&&<button disabled={busy} onClick={()=>void sold(p)} className={primary+" mt-2"}><CheckCircle2 className="h-4 w-4"/> Registar venda</button>}</div></article>)}</div>}</section>
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><Wallet className="h-5 w-5 text-primary"/> Comissões e pagamentos</h2><p className="mt-1 text-sm text-muted-foreground">A comissão padrão é 5% do valor da venda. Envia o comprovativo para revisão.</p>
         <div className="mt-4 rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/10 via-card to-card p-4">
           <div className="flex items-start gap-3">
