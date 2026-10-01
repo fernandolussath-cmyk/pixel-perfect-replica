@@ -601,3 +601,40 @@ export const addComment = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+
+const serviceRequestInput = z.object({
+  serviceId: z.string().uuid(),
+  buyerName: z.string().trim().min(2, "Indica o teu nome").max(120),
+  buyerPhone: z.string().trim().min(6, "Indica um telefone válido").max(40),
+  buyerAddress: z.string().trim().min(3, "Indica a morada/endereço").max(240),
+  publicLandmarks: z.string().trim().max(240).default(""),
+  paymentMethod: z.enum(["keche", "iban", "express"]),
+  preferredDate: z.string().trim().regex(/^\\d{4}-\\d{2}-\\d{2}$/, "Indica uma data válida").nullable().default(null),
+  preferredTime: z.string().trim().max(80).default(""),
+  notes: z.string().trim().max(1000).default(""),
+});
+
+export const requestService = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => serviceRequestInput.parse(data))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: requestId, error } = await (supabaseAdmin as any).rpc("request_service", {
+      _service_id: data.serviceId,
+      _buyer_name: data.buyerName,
+      _buyer_phone: data.buyerPhone,
+      _buyer_address: data.buyerAddress,
+      _public_landmarks: data.publicLandmarks,
+      _payment_method: data.paymentMethod,
+      _preferred_date: data.preferredDate,
+      _preferred_time: data.preferredTime,
+      _notes: data.notes,
+    });
+    if (error) {
+      throw new Error(error.message || "Não foi possível enviar o pedido de serviço.");
+    }
+    if (typeof requestId !== "string") {
+      throw new Error("O pedido de serviço não foi confirmado pelo sistema.");
+    }
+    return { id: requestId };
+  });
