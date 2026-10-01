@@ -13,7 +13,7 @@ function AdminLoginPage() {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(true);
-  const [user, setUser] = useState<{id:string; email?:string} | null>(null);
+  const [user, setUser] = useState<{id:string; email?: string | undefined} | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
   const [checked, setChecked] = useState(false);
   const checkedUser = useRef("");

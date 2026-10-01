@@ -322,13 +322,13 @@ export type Database = {
           status: string
         }
         Insert: {
-          buyer_address?: string
+          buyer_address: string
           buyer_name: string
           buyer_phone: string
           created_at?: string
-          expires_at?: string
+          expires_at: string
           id?: string
-          payment_method?: string
+          payment_method: string
           product_id: string
           public_landmarks?: string
           resolved_at?: string | null
@@ -370,11 +370,11 @@ export type Database = {
         Row: {
           category_id: string | null
           condition: string
+          contact_email: string
           contact_phone: string
           created_at: string
-          description: string
           delivery_location: string
-          contact_email: string
+          description: string
           id: string
           is_demo: boolean
           location: string
@@ -390,11 +390,11 @@ export type Database = {
         Insert: {
           category_id?: string | null
           condition?: string
+          contact_email?: string
           contact_phone?: string
           created_at?: string
-          description?: string
           delivery_location?: string
-          contact_email?: string
+          description?: string
           id?: string
           is_demo?: boolean
           location?: string
@@ -410,11 +410,11 @@ export type Database = {
         Update: {
           category_id?: string | null
           condition?: string
+          contact_email?: string
           contact_phone?: string
           created_at?: string
-          description?: string
           delivery_location?: string
-          contact_email?: string
+          description?: string
           id?: string
           is_demo?: boolean
           location?: string
@@ -522,6 +522,35 @@ export type Database = {
           },
         ]
       }
+      seller_payment_methods: {
+        Row: {
+          created_at: string
+          id: string
+          method: string
+          seller_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          method: string
+          seller_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          method?: string
+          seller_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seller_payment_methods_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sellers: {
         Row: {
           account_status: string
@@ -533,9 +562,9 @@ export type Database = {
           id: string
           logo_url: string | null
           municipality: string
-          phone: string
           payment_details: Json
           payment_methods: string[]
+          phone: string
           store_name: string | null
           user_id: string
         }
@@ -549,9 +578,9 @@ export type Database = {
           id?: string
           logo_url?: string | null
           municipality?: string
-          phone?: string
           payment_details?: Json
           payment_methods?: string[]
+          phone?: string
           store_name?: string | null
           user_id: string
         }
@@ -565,13 +594,93 @@ export type Database = {
           id?: string
           logo_url?: string | null
           municipality?: string
-          phone?: string
           payment_details?: Json
           payment_methods?: string[]
+          phone?: string
           store_name?: string | null
           user_id?: string
         }
         Relationships: []
+      }
+      services: {
+        Row: {
+          availability_note: string
+          category: string
+          contact_email: string
+          contact_phone: string
+          created_at: string
+          description: string
+          id: string
+          is_available: boolean
+          municipality: string
+          portfolio_urls: string[]
+          price_from: number | null
+          pricing_details: string
+          rejection_reason: string | null
+          seller_id: string
+          service_area: string
+          status: string
+          title: string
+          travel_mode: string
+          updated_at: string
+          working_days: string[]
+          working_hours: string
+        }
+        Insert: {
+          availability_note?: string
+          category?: string
+          contact_email?: string
+          contact_phone?: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_available?: boolean
+          municipality?: string
+          portfolio_urls?: string[]
+          price_from?: number | null
+          pricing_details?: string
+          rejection_reason?: string | null
+          seller_id: string
+          service_area?: string
+          status?: string
+          title: string
+          travel_mode?: string
+          updated_at?: string
+          working_days?: string[]
+          working_hours?: string
+        }
+        Update: {
+          availability_note?: string
+          category?: string
+          contact_email?: string
+          contact_phone?: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_available?: boolean
+          municipality?: string
+          portfolio_urls?: string[]
+          price_from?: number | null
+          pricing_details?: string
+          rejection_reason?: string | null
+          seller_id?: string
+          service_area?: string
+          status?: string
+          title?: string
+          travel_mode?: string
+          updated_at?: string
+          working_days?: string[]
+          working_hours?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "services_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       site_settings: {
         Row: {
@@ -635,6 +744,21 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      reserve_product: {
+        Args: {
+          _buyer_address: string
+          _buyer_name: string
+          _buyer_phone: string
+          _payment_method: string
+          _product_id: string
+          _public_landmarks: string
+        }
+        Returns: Json
+      }
+      save_seller_payment_methods: {
+        Args: { _methods: string[]; _seller_id: string }
+        Returns: string[]
       }
     }
     Enums: {

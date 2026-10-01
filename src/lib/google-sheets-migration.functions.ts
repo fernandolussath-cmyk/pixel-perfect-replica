@@ -64,7 +64,7 @@ export const migrateSupabaseDataToGoogleSheets = createServerFn({ method: "POST"
         sourceCount += records.length;
         const newRows: (string | number | boolean)[][] = [];
         for (const record of records) {
-          const id = String(record.id ?? "");
+          const id = String(record["id"] ?? "");
           if (!id) throw new Error(`Migração interrompida: foi encontrado um registo sem ID na tabela ${table}.`);
           if (existingIds.has(id)) {
             presentCount++;
