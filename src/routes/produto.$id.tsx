@@ -117,7 +117,7 @@ function ProductPage() {
       const result = await runReserve({ data: { productId: id, buyerName, buyerPhone, buyerAddress, publicLandmarks, paymentMethod, quantity: purchaseQuantity } });
       setReservationExpiresAt(result.expiresAt);
       await qc.invalidateQueries({ queryKey: ["product", id] });
-      toast.success(`Compra confirmada: ${purchaseQuantity} unidade(s). O vendedor tem 24 horas para combinar e concluir a entrega.`);
+      toast.success(`Pedido enviado ao vendedor para confirmação: ${purchaseQuantity} unidade(s). O stock e a comissão só serão atualizados quando o vendedor confirmar a venda.`);
       if (whatsappWindow && phone) whatsappWindow.location.href = whatsappLink(phone, reservedMessage);
       else if (whatsappWindow) whatsappWindow.close();
     } catch (error) {
