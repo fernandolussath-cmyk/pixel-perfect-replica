@@ -186,41 +186,158 @@ export const createService = createServerFn({ method: "POST" })
 export const markProductSold = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
-    z
-      .object({
-        productId: z.string().uuid(),
-        quantity: z.number().int().min(1).max(100000),
-        amount: z.number().positive().max(1_000_000_000),
-        buyerName: z.string().trim().max(120).optional().default(""),
-      })
-      .parse(data),
+    z.object({
+      productId: z.string().uuid(),
+      quantity: z.number().int().min(1).max(100000),
+      amount: z.number().positive().max(1_000_000_000),
+      buyerName: z.string().trim().min(2, "Indica o nome do comprador").max(120),
+      buyerPhone: z.string().trim().max(40).optional().default(""),
+      buyerAddress: z.string().trim().max(240).optional().default(""),
+      publicLandmarks: z.string().trim().max(240).optional().default(""),
+      paymentMethod: z.enum(["keche", "iban", "express", "outro"]),
+    }).parse(data),
   )
   .handler(async ({ data, context }) => {
     const seller = await getSellerContext(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: result, error } = await (supabaseAdmin as any).rpc("register_product_sale", {
+    const rpcArgs = {
       _product_id: data.productId,
       _seller_id: seller.id,
       _quantity: data.quantity,
       _amount: data.amount,
       _buyer_name: data.buyerName,
+      _buyer_phone: data.buyerPhone,
+      _buyer_address: data.buyerAddress,
+      _public_landmarks: data.publicLandmarks,
+      _payment_method: data.paymentMethod,
+    };
+    const { data: result, error: rpcError } = await (supabaseAdmin as any).rpc("register_product_sale", rpcArgs);
+    if (!rpcError) {
+      const row = Array.isArray(result) ? result[0] : result;
+      if (!row?.sale_id) throw new Error("A venda não foi confirmada pelo sistema.");
+      return {
+        saleId: row.sale_id as string,
+        commissionAmount: Number(row.commission_amount),
+        remainingQuantity: Number(row.remaining_quantity ?? 0),
+      };
+    }
+
+    // Compatibility fallback for deployments where the new RPC migration has
+    // not reached the database yet. The conditional stock update prevents two
+    // simultaneous registrations from selling the same units.
+    const missingRpc =
+      rpcError.code === "PGRST202" ||
+      rpcError.code === "42883" ||
+      /register_product_sale|could not find the function|function .* does not exist/i.test(rpcError.message ?? "");
+    if (!missingRpc) throw new Error(rpcError.message || "Não foi possível registar a venda.");
+
+    const { data: product, error: productError } = await supabaseAdmin
+      .from("products")
+      .select("id,name,price,quantity,sold_count,status")
+      .eq("id", data.productId)
+      .eq("seller_id", seller.id)
+      .maybeSingle();
+    if (productError) throw new Error(productError.message);
+    if (!product) throw new Error("Produto não encontrado na tua conta.");
+    if (product.status !== "aprovado") throw new Error("Só podes registar vendas de produtos aprovados e disponíveis.");
+    if (!Number.isInteger(product.quantity) || product.quantity < data.quantity) {
+      throw new Error(`Stock insuficiente. Estão disponíveis ${product.quantity ?? 0} unidade(s).`);
+    }
+
+    const remaining = product.quantity - data.quantity;
+    const nextSoldCount = Number(product.sold_count ?? 0) + data.quantity;
+    const { data: updated, error: stockError } = await supabaseAdmin
+      .from("products")
+      .update({
+        quantity: remaining,
+        sold_count: nextSoldCount,
+        status: remaining === 0 ? "vendido" : "aprovado",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", product.id)
+      .eq("seller_id", seller.id)
+      .eq("quantity", product.quantity)
+      .eq("status", "aprovado")
+      .select("id")
+      .maybeSingle();
+    if (stockError) throw new Error(stockError.message);
+    if (!updated) throw new Error("O stock foi alterado por outra operação. Atualiza a página e tenta novamente.");
+
+    const salePayload = {
+      product_id: product.id,
+      seller_id: seller.id,
+      buyer_name: data.buyerName,
+      buyer_phone: data.buyerPhone || null,
+      buyer_address: data.buyerAddress || null,
+      public_landmarks: data.publicLandmarks || null,
+      payment_method: data.paymentMethod,
+      amount: data.amount,
+      quantity: data.quantity,
+      sold_at: new Date().toISOString(),
+      status: "registada",
+    };
+    let sale: any = null;
+    let saleError: any = null;
+    const firstInsert = await (supabaseAdmin as any).from("sales").insert(salePayload).select("id").single();
+    sale = firstInsert.data;
+    saleError = firstInsert.error;
+    if (saleError && (saleError.code === "42703" || saleError.code === "PGRST204" || /column .* does not exist|could not find .* column/i.test(saleError.message ?? ""))) {
+      const legacyInsert = await (supabaseAdmin as any).from("sales").insert({
+        product_id: product.id,
+        seller_id: seller.id,
+        buyer_name: data.buyerName,
+        amount: data.amount,
+        sold_at: new Date().toISOString(),
+        status: "registada",
+      }).select("id").single();
+      sale = legacyInsert.data;
+      saleError = legacyInsert.error;
+    }
+    if (saleError || !sale?.id) {
+      await supabaseAdmin.from("products").update({
+        quantity: product.quantity,
+        sold_count: Number(product.sold_count ?? 0),
+        status: "aprovado",
+        updated_at: new Date().toISOString(),
+      }).eq("id", product.id).eq("quantity", remaining);
+      throw new Error(saleError?.message || "Não foi possível guardar a venda.");
+    }
+
+    const commissionAmount = Math.round(data.amount * 5) / 100;
+    const { error: commissionError } = await supabaseAdmin.from("commissions").insert({
+      sale_id: sale.id,
+      seller_id: seller.id,
+      percent: 5,
+      amount: commissionAmount,
+      status: "pendente",
+    });
+    if (commissionError) {
+      await supabaseAdmin.from("sales").delete().eq("id", sale.id);
+      await supabaseAdmin.from("products").update({
+        quantity: product.quantity,
+        sold_count: Number(product.sold_count ?? 0),
+        status: "aprovado",
+        updated_at: new Date().toISOString(),
+      }).eq("id", product.id).eq("quantity", remaining);
+      throw new Error(commissionError.message || "Não foi possível registar a comissão da venda.");
+    }
+
+    await supabaseAdmin.from("notifications").insert({
+      type: "produto_vendido",
+      message: `Venda registada: ${data.quantity} unidade(s) de ${product.name}`,
+      metadata: {
+        product_id: product.id,
+        sale_id: sale.id,
+        seller_id: seller.id,
+        buyer_name: data.buyerName,
+        quantity: data.quantity,
+        amount: data.amount,
+        remaining_quantity: remaining,
+      },
     });
 
-    if (error) {
-      throw new Error(error.message || "Não foi possível registar a venda.");
-    }
-
-    const row = Array.isArray(result) ? result[0] : result;
-    if (!row?.sale_id) {
-      throw new Error("A venda não foi confirmada pelo sistema.");
-    }
-
-    return {
-      saleId: row.sale_id as string,
-      commissionAmount: Number(row.commission_amount),
-      remainingQuantity: Number(row.remaining_quantity ?? 0),
-    };
+    return { saleId: sale.id as string, commissionAmount, remainingQuantity: remaining };
   });
 
 
