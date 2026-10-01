@@ -306,66 +306,6 @@ export type Database = {
           },
         ]
       }
-      product_reservations: {
-        Row: {
-          buyer_address: string
-          buyer_name: string
-          buyer_phone: string
-          created_at: string
-          expires_at: string
-          id: string
-          payment_method: string
-          product_id: string
-          public_landmarks: string
-          resolved_at: string | null
-          seller_id: string
-          status: string
-        }
-        Insert: {
-          buyer_address?: string
-          buyer_name: string
-          buyer_phone: string
-          created_at?: string
-          expires_at?: string
-          id?: string
-          payment_method?: string
-          product_id: string
-          public_landmarks?: string
-          resolved_at?: string | null
-          seller_id: string
-          status?: string
-        }
-        Update: {
-          buyer_address?: string
-          buyer_name?: string
-          buyer_phone?: string
-          created_at?: string
-          expires_at?: string
-          id?: string
-          payment_method?: string
-          product_id?: string
-          public_landmarks?: string
-          resolved_at?: string | null
-          seller_id?: string
-          status?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "product_reservations_product_id_fkey"
-            columns: ["product_id"]
-            isOneToOne: false
-            referencedRelation: "products"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "product_reservations_seller_id_fkey"
-            columns: ["seller_id"]
-            isOneToOne: false
-            referencedRelation: "sellers"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       products: {
         Row: {
           category_id: string | null
@@ -373,8 +313,6 @@ export type Database = {
           contact_phone: string
           created_at: string
           description: string
-          delivery_location: string
-          contact_email: string
           id: string
           is_demo: boolean
           location: string
@@ -393,8 +331,6 @@ export type Database = {
           contact_phone?: string
           created_at?: string
           description?: string
-          delivery_location?: string
-          contact_email?: string
           id?: string
           is_demo?: boolean
           location?: string
@@ -413,8 +349,6 @@ export type Database = {
           contact_phone?: string
           created_at?: string
           description?: string
-          delivery_location?: string
-          contact_email?: string
           id?: string
           is_demo?: boolean
           location?: string
@@ -534,8 +468,6 @@ export type Database = {
           logo_url: string | null
           municipality: string
           phone: string
-          payment_details: Json
-          payment_methods: string[]
           store_name: string | null
           user_id: string
         }
@@ -550,8 +482,6 @@ export type Database = {
           logo_url?: string | null
           municipality?: string
           phone?: string
-          payment_details?: Json
-          payment_methods?: string[]
           store_name?: string | null
           user_id: string
         }
@@ -566,12 +496,90 @@ export type Database = {
           logo_url?: string | null
           municipality?: string
           phone?: string
-          payment_details?: Json
-          payment_methods?: string[]
           store_name?: string | null
           user_id?: string
         }
         Relationships: []
+      }
+      services: {
+        Row: {
+          availability_note: string
+          category: string
+          contact_email: string
+          contact_phone: string
+          created_at: string
+          description: string
+          id: string
+          is_available: boolean
+          municipality: string
+          portfolio_urls: string[]
+          price_from: number | null
+          pricing_details: string
+          rejection_reason: string | null
+          seller_id: string
+          service_area: string
+          status: string
+          title: string
+          travel_mode: string
+          updated_at: string
+          working_days: string[]
+          working_hours: string
+        }
+        Insert: {
+          availability_note?: string
+          category?: string
+          contact_email?: string
+          contact_phone?: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_available?: boolean
+          municipality?: string
+          portfolio_urls?: string[]
+          price_from?: number | null
+          pricing_details?: string
+          rejection_reason?: string | null
+          seller_id: string
+          service_area?: string
+          status?: string
+          title: string
+          travel_mode?: string
+          updated_at?: string
+          working_days?: string[]
+          working_hours?: string
+        }
+        Update: {
+          availability_note?: string
+          category?: string
+          contact_email?: string
+          contact_phone?: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_available?: boolean
+          municipality?: string
+          portfolio_urls?: string[]
+          price_from?: number | null
+          pricing_details?: string
+          rejection_reason?: string | null
+          seller_id?: string
+          service_area?: string
+          status?: string
+          title?: string
+          travel_mode?: string
+          updated_at?: string
+          working_days?: string[]
+          working_hours?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "services_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       site_settings: {
         Row: {
