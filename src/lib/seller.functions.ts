@@ -189,6 +189,7 @@ export const markProductSold = createServerFn({ method: "POST" })
     z
       .object({
         productId: z.string().uuid(),
+        quantity: z.number().int().min(1).max(100000),
         amount: z.number().positive().max(1_000_000_000),
         buyerName: z.string().trim().max(120).optional().default(""),
       })
@@ -198,63 +199,29 @@ export const markProductSold = createServerFn({ method: "POST" })
     const seller = await getSellerContext(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
-    const { data: product, error } = await supabaseAdmin
-      .from("products")
-      .select("id, name, seller_id, status, sold_count")
-      .eq("id", data.productId)
-      .maybeSingle();
-    if (error) throw new Error(error.message);
-    if (!product || product.seller_id !== seller.id) throw new Error("Produto não encontrado.");
-    if (!["aprovado", "reservado"].includes(product.status)) throw new Error("Só é possível registar a venda de um produto disponível ou reservado.");
-
-    const { data: sale, error: saleError } = await supabaseAdmin
-      .from("sales")
-      .insert({
-        product_id: product.id,
-        seller_id: seller.id,
-        buyer_name: data.buyerName || null,
-        amount: data.amount,
-      })
-      .select("id")
-      .single();
-    if (saleError) throw new Error(saleError.message);
-
-    const commissionAmount = Math.round(data.amount * 0.05 * 100) / 100;
-    const { error: commError } = await supabaseAdmin.from("commissions").insert({
-      sale_id: sale.id,
-      seller_id: seller.id,
-      percent: 5,
-      amount: commissionAmount,
-      status: "pendente",
+    const { data: result, error } = await (supabaseAdmin as any).rpc("register_product_sale", {
+      _product_id: data.productId,
+      _seller_id: seller.id,
+      _quantity: data.quantity,
+      _amount: data.amount,
+      _buyer_name: data.buyerName,
     });
-    if (commError) throw new Error(commError.message);
 
-    await supabaseAdmin
-      .from("products")
-      .update({ status: "vendido", sold_count: (product.sold_count ?? 0) + 1, updated_at: new Date().toISOString() })
-      .eq("id", product.id);
-    await supabaseAdmin
-      .from("product_reservations")
-      .update({ status: "confirmed", resolved_at: new Date().toISOString() })
-      .eq("product_id", product.id)
-      .eq("status", "active");
+    if (error) {
+      throw new Error(error.message || "Não foi possível registar a venda.");
+    }
 
-    await supabaseAdmin.from("notifications").insert([
-      {
-        type: "produto_vendido",
-        message: `Produto vendido: ${product.name} por ${data.amount} Kz (${seller.store_name ?? seller.full_name})`,
-        metadata: { product_id: product.id, sale_id: sale.id, amount: data.amount },
-      },
-      {
-        type: "comissao_pendente",
-        message: `Comissão pendente de ${commissionAmount} Kz — ${seller.store_name ?? seller.full_name}`,
-        metadata: { sale_id: sale.id, amount: commissionAmount },
-      },
-    ]);
+    const row = Array.isArray(result) ? result[0] : result;
+    if (!row?.sale_id) {
+      throw new Error("A venda não foi confirmada pelo sistema.");
+    }
 
-    return { saleId: sale.id as string, commissionAmount };
+    return {
+      saleId: row.sale_id as string,
+      commissionAmount: Number(row.commission_amount),
+      remainingQuantity: Number(row.remaining_quantity ?? 0),
+    };
   });
-
 
 
 export const updateProductDeliveryDetails = createServerFn({ method: "POST" })
