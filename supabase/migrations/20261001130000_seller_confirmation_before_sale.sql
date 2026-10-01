@@ -235,9 +235,7 @@ BEGIN
   UPDATE public.product_reservations pr
   SET status = 'cancelled', resolved_at = now()
   FROM expired e
-  WHERE pr.id = e.id
-  RETURNING pr.id
-  INTO v_count;
+  WHERE pr.id = e.id;
 
   GET DIAGNOSTICS v_count = ROW_COUNT;
   RETURN v_count;
