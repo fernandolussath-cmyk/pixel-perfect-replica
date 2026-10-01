@@ -71,7 +71,7 @@ function ProductPage() {
   const phone = product.contact_phone || product.sellers?.phone || "";
   const msg = `Olá! Vi o seu produto "${product.name}" (${formatKz(product.price)}) no Bazar do Bié. Ainda está disponível?`;
   const mainUrl = images[active] ? urls?.[images[active]] : null;
-  const reservedMessage = `Olá, sou ${buyerName}. Confirmei a compra do produto "${product.name}" no Bazar do Bié. O vendedor tem 24 horas para entregar. Morada: ${buyerAddress}. Referências públicas: ${publicLandmarks}. Forma de pagamento acordada: ${paymentMethod}. Local de entrega proposto: ${product.location}.`;
+  const sellerPaymentMethods = product.sellers?.payment_methods ?? [];
 
   async function onReserve(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
