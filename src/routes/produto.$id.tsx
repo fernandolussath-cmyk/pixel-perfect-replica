@@ -84,7 +84,25 @@ function ProductPage() {
   const msg = `Olá! Vi o seu produto "${product.name}" (${formatKz(product.price)}) no Bazar do Bié. Ainda está disponível?`;
   const mainUrl = images[active] ? urls?.[images[active]] : null;
   const sellerPaymentMethods = product.sellers?.payment_methods ?? [];
-  const reservedMessage = `Olá, sou ${buyerName}. Confirmei a compra de ${purchaseQuantity} unidade(s) do produto "${product.name}" no Bazar do Bié. O vendedor tem 24 horas para concluir a entrega. Morada: ${buyerAddress}. Referências públicas: ${publicLandmarks}. Forma de pagamento: ${paymentMethod}. Local de entrega: ${product.location}.`;
+  const paymentMethodLabel = paymentMethod === "keche" ? "Keche" : paymentMethod === "iban" ? "Transferência bancária" : "Multicaixa Express";
+  const reservedMessage = [
+    "Olá! Recebeste um novo pedido de compra através do Bazar do Bié.",
+    "",
+    `Produto: ${product.name}`,
+    `Quantidade pretendida: ${purchaseQuantity} unidade(s)`,
+    `Preço unitário: ${formatKz(product.price)}`,
+    `Total estimado: ${formatKz(product.price * purchaseQuantity)}`,
+    "",
+    "DADOS DO COMPRADOR",
+    `Nome: ${buyerName}`,
+    `Telefone: ${buyerPhone}`,
+    `Morada/localização: ${buyerAddress}`,
+    `Pontos de referência: ${publicLandmarks}`,
+    `Forma de pagamento escolhida: ${paymentMethodLabel}`,
+    "",
+    `Local de entrega indicado no anúncio: ${product.delivery_location || product.location}`,
+    "Por favor, contacta o comprador para confirmar os detalhes e combinar a entrega."
+  ].join("\n");
 
   async function onReserve(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
