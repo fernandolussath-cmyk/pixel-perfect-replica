@@ -340,6 +340,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
       buyerAddress: z.string().trim().min(3, "Indica a morada de entrega").max(240),
       publicLandmarks: z.string().trim().min(3, "Indica pontos de referência públicos").max(240),
       paymentMethod: z.enum(["keche", "iban", "express"]),
+      quantity: z.number().int().min(1).max(100000),
     }).parse(data),
   )
   .handler(async ({ data }) => {
@@ -351,6 +352,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
       _buyer_address: data.buyerAddress,
       _public_landmarks: data.publicLandmarks,
       _payment_method: data.paymentMethod,
+      _quantity: data.quantity,
     });
     if (error) {
       if (error.message?.includes("já não está disponível")) {
@@ -362,7 +364,11 @@ export const reserveProduct = createServerFn({ method: "POST" })
     if (!result?.reservation_id || !result?.expires_at) {
       throw new Error("A reserva não foi confirmada pelo sistema.");
     }
-    return { id: result.reservation_id as string, expiresAt: result.expires_at as string };
+    return {
+      id: result.reservation_id as string,
+      expiresAt: result.expires_at as string,
+      remainingQuantity: Number(result.remaining_quantity ?? 0),
+    };
   });
 
 export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
