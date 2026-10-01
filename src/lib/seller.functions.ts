@@ -488,6 +488,56 @@ export const reserveProduct = createServerFn({ method: "POST" })
     };
   });
 
+export const getSellerPendingProductReservations = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const seller = await getSellerContext(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: reservations, error } = await (supabaseAdmin as any)
+      .from("product_reservations")
+      .select("id,product_id,buyer_name,buyer_phone,buyer_address,public_landmarks,payment_method,requested_quantity,created_at,expires_at,status")
+      .eq("seller_id", seller.id)
+      .eq("status", "active")
+      .gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false });
+    if (error) throw new Error(error.message || "Não foi possível carregar os pedidos de compra.");
+    const rows = reservations ?? [];
+    if (!rows.length) return [];
+    const productIds = [...new Set(rows.map((row: any) => row.product_id))];
+    const { data: products, error: productsError } = await supabaseAdmin
+      .from("products")
+      .select("id,name,price,quantity")
+      .in("id", productIds);
+    if (productsError) throw new Error(productsError.message || "Não foi possível carregar os produtos dos pedidos.");
+    const byId = new Map((products ?? []).map((product: any) => [product.id, product]));
+    return rows.map((row: any) => ({
+      ...row,
+      product: byId.get(row.product_id) ?? null,
+    }));
+  });
+
+export const confirmProductReservation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({ reservationId: z.string().uuid() }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const seller = await getSellerContext(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: result, error } = await (supabaseAdmin as any).rpc(
+      "confirm_product_reservation",
+      { _reservation_id: data.reservationId, _seller_id: seller.id },
+    );
+    if (error) throw new Error(error.message || "Não foi possível confirmar a venda.");
+    const row = Array.isArray(result) ? result[0] : result;
+    if (!row?.sale_id) throw new Error("O sistema não confirmou o registo da venda.");
+    return {
+      saleId: row.sale_id as string,
+      commissionAmount: Number(row.commission_amount ?? 0),
+      remainingQuantity: Number(row.remaining_quantity ?? 0),
+    };
+  });
+
 export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
