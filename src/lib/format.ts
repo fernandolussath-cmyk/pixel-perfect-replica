@@ -40,6 +40,11 @@ export const COMMISSION_STATUS_LABEL: Record<string, string> = {
 };
 
 export function whatsappLink(phone: string, message: string): string {
-  const digits = phone.replace(/\D/g, "");
+  let digits = phone.replace(/\D/g, "");
+  if (digits.startsWith("00")) digits = digits.slice(2);
+  if (digits.startsWith("0")) digits = digits.slice(1);
+  // Most Angolan mobile numbers are stored locally as 9 digits; WhatsApp
+  // requires the international country code when opening a wa.me link.
+  if (digits.length === 9 && digits.startsWith("9")) digits = `244${digits}`;
   return `https://wa.me/${digits}?text=${encodeURIComponent(message)}`;
 }
