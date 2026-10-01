@@ -185,12 +185,13 @@ export async function ensureBazarSheetTabs(schema: Record<string, string[]>): Pr
 
   for (const [tab, headers] of Object.entries(schema)) {
     const values = await getSheetValues(tab, "A1:ZZ1");
-    if (values.length === 0 || values[0].every((cell) => cell === "")) {
+    const existingHeaders = values[0];
+    if (!existingHeaders || existingHeaders.every((cell) => cell === "")) {
       await sheetsRequest(
         `/values/${encodeURIComponent(`${quoteTab(tab)}!A1`)}?valueInputOption=RAW`,
         { method: "PUT", body: JSON.stringify({ majorDimension: "ROWS", values: [headers] }) },
       );
-    } else if (headers.some((header, index) => values[0][index] !== header)) {
+    } else if (headers.some((header, index) => existingHeaders[index] !== header)) {
       throw new Error(
         `O separador "${tab}" já tem cabeçalhos diferentes dos esperados. Não foram alterados dados existentes.`,
       );
@@ -203,7 +204,7 @@ export function rowsToObjects<T extends Record<string, unknown>>(
   rows: string[][],
 ): (T & { _rowNumber: number })[] {
   if (!rows.length) return [];
-  const headers = rows[0];
+  const headers = rows[0] ?? [];
   return rows.slice(1).map((row, index) => {
     const item: Record<string, unknown> = { _rowNumber: index + 2, _tab: tab };
     headers.forEach((header, col) => {

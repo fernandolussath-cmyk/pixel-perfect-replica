@@ -53,6 +53,7 @@ export const createProduct = createServerFn({ method: "POST" })
         price: data.price,
         quantity: data.quantity,
         location: data.location,
+        delivery_location: data.deliveryLocation,
         contact_phone: data.contactPhone,
         condition: data.condition,
         status: "pendente",
@@ -171,6 +172,7 @@ export const createService = createServerFn({ method: "POST" })
       }
       service = fallback.data;
     }
+    if (!service) throw new Error("Não foi possível guardar o serviço.");
 
     await supabaseAdmin.from("notifications").insert({
       type: "servico_para_aprovacao",
@@ -276,7 +278,12 @@ export const updateProductDeliveryDetails = createServerFn({ method: "POST" })
     if (!["aprovado", "pendente"].includes(product.status)) {
       throw new Error("Só podes atualizar o local de entrega de produtos aprovados ou pendentes.");
     }
-    throw new Error("O armazenamento do local de entrega não está disponível na estrutura atual da base de dados.");
+    const { error } = await supabaseAdmin
+      .from("products")
+      .update({ delivery_location: data.deliveryLocation, updated_at: new Date().toISOString() })
+      .eq("id", data.productId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
   });
 
 export const getPublicProductDetail = createServerFn({ method: "GET" })
@@ -285,7 +292,7 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: product, error } = await supabaseAdmin
       .from("products")
-      .select("id, seller_id, category_id, name, description, price, quantity, location, contact_phone, condition, status, sold_count, created_at, is_demo")
+      .select("id, seller_id, category_id, name, description, price, quantity, location, delivery_location, contact_phone, condition, status, sold_count, created_at, is_demo")
       .eq("id", data.productId)
       .in("status", ["aprovado", "reservado"])
       .maybeSingle();
@@ -547,6 +554,7 @@ export const updateProduct = createServerFn({ method: "POST" })
         price: data.price,
         quantity: data.quantity,
         location: data.location,
+        delivery_location: data.deliveryLocation,
         contact_phone: data.contactPhone,
         condition: data.condition,
         status: "pendente",
