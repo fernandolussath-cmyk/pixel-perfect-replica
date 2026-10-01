@@ -638,3 +638,34 @@ export const requestService = createServerFn({ method: "POST" })
     }
     return { id: requestId };
   });
+
+
+const publicServicePaymentMethodsInput = z.object({
+  sellerIds: z.array(z.string().uuid()).max(100),
+});
+
+export const getPublicServicePaymentMethods = createServerFn({ method: "GET" })
+  .inputValidator((data: unknown) => publicServicePaymentMethodsInput.parse(data))
+  .handler(async ({ data }) => {
+    if (data.sellerIds.length === 0) return [];
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: approvedServices, error: servicesError } = await supabaseAdmin
+      .from("services")
+      .select("seller_id")
+      .in("seller_id", data.sellerIds)
+      .eq("status", "aprovado");
+    if (servicesError) throw new Error(servicesError.message);
+
+    const approvedSellerIds = [...new Set((approvedServices ?? []).map((row) => row.seller_id))];
+    if (approvedSellerIds.length === 0) return [];
+
+    const { data: methods, error } = await (supabaseAdmin as any)
+      .from("seller_payment_methods")
+      .select("seller_id, method")
+      .in("seller_id", approvedSellerIds)
+      .order("method");
+    if (error) throw new Error(error.message);
+    return (methods ?? []).filter(
+      (row: any) => row && typeof row.seller_id === "string" && typeof row.method === "string",
+    );
+  });
