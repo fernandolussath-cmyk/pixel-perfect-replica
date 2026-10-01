@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { BriefcaseBusiness, MapPin, Phone, PlusCircle, UserRound, Wrench } from "lucide-react";
+import { BriefcaseBusiness, CalendarDays, Clock3, MapPin, Phone, PlusCircle, UserRound, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
@@ -11,7 +11,7 @@ import { useSession, useMySeller } from "@/hooks/use-session";
 import { formatKz } from "@/lib/format";
 import { uploadProductImage, useSignedImageUrls } from "@/lib/images";
 import { useServerFn } from "@tanstack/react-start";
-import { createService } from "@/lib/seller.functions";
+import { createService, getPublicServicePaymentMethods, requestService } from "@/lib/seller.functions";
 
 export const Route = createFileRoute("/servicos")({
   head: () => ({
@@ -25,6 +25,7 @@ export const Route = createFileRoute("/servicos")({
 
 type Service = {
   id: string;
+  seller_id: string;
   title: string;
   category: string;
   description: string;
@@ -40,22 +41,100 @@ type Service = {
   working_hours: string;
   service_area: string;
   contact_email: string;
+  payment_methods: string[];
   status: "pendente" | "aprovado" | "rejeitado";
   sellers: { full_name: string; store_name: string | null } | null;
 };
 
 const inputClass = "min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
+const paymentLabels: Record<"keche" | "iban" | "express", string> = {
+  keche: "Keche",
+  iban: "Transferência bancária",
+  express: "Multicaixa Express",
+};
+
+function paymentLabel(method: string) {
+  return paymentLabels[method as keyof typeof paymentLabels] ?? method;
+}
+
 const travelLabels = {
   desloca: "Desloca-se até ao cliente",
   recebe_clientes: "Recebe clientes no seu local",
   ambos: "Desloca-se e também recebe clientes",
 };
 
+function ServiceRequestForm({ service, onDone }: { service: Service; onDone: () => void }) {
+  const runRequestService = useServerFn(requestService);
+  const [buyerName, setBuyerName] = useState("");
+  const [buyerPhone, setBuyerPhone] = useState("");
+  const [buyerAddress, setBuyerAddress] = useState("");
+  const [publicLandmarks, setPublicLandmarks] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState<"keche" | "iban" | "express">(
+    (service.payment_methods[0] as "keche" | "iban" | "express") ?? "keche",
+  );
+  const [preferredDate, setPreferredDate] = useState("");
+  const [preferredTime, setPreferredTime] = useState("");
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!service.payment_methods.includes(paymentMethod)) {
+      toast.error("Seleciona uma forma de pagamento aceite pelo vendedor.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await runRequestService({
+        data: {
+          serviceId: service.id,
+          buyerName,
+          buyerPhone,
+          buyerAddress,
+          publicLandmarks,
+          paymentMethod,
+          preferredDate: preferredDate || null,
+          preferredTime,
+          notes,
+        },
+      });
+      toast.success("Pedido de serviço enviado. O prestador poderá entrar em contacto para combinar os detalhes.");
+      onDone();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível enviar o pedido de serviço.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="mt-4 space-y-3 rounded-xl border border-border bg-background/60 p-3">
+      <div>
+        <p className="font-bold">Solicitar este serviço</p>
+        <p className="mt-1 text-xs leading-5 text-muted-foreground">Preenche os dados básicos para o profissional poder combinar o serviço contigo. O pagamento é feito diretamente entre comprador e prestador.</p>
+      </div>
+      <label className="block space-y-1 text-xs font-semibold">Nome completo<input required minLength={2} maxLength={120} value={buyerName} onChange={(e) => setBuyerName(e.target.value)} className={inputClass} placeholder="O teu nome" /></label>
+      <label className="block space-y-1 text-xs font-semibold">Telefone / WhatsApp<input required minLength={6} maxLength={40} value={buyerPhone} onChange={(e) => setBuyerPhone(e.target.value)} className={inputClass} placeholder="+244 ..." /></label>
+      <label className="block space-y-1 text-xs font-semibold">Morada / endereço<input required minLength={3} maxLength={240} value={buyerAddress} onChange={(e) => setBuyerAddress(e.target.value)} className={inputClass} placeholder="Bairro, rua e número" /></label>
+      <label className="block space-y-1 text-xs font-semibold">Ponto de referência público<input maxLength={240} value={publicLandmarks} onChange={(e) => setPublicLandmarks(e.target.value)} className={inputClass} placeholder="Ex.: perto do mercado ou jardim municipal" /></label>
+      <label className="block space-y-1 text-xs font-semibold">Forma de pagamento<select required value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as "keche" | "iban" | "express")} className={inputClass}>{service.payment_methods.map((method) => <option key={method} value={method}>{paymentLabel(method)}</option>)}</select></label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block space-y-1 text-xs font-semibold"><span className="flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5 text-primary" /> Data preferida</span><input type="date" min={new Date().toISOString().slice(0, 10)} value={preferredDate} onChange={(e) => setPreferredDate(e.target.value)} className={inputClass} /></label>
+        <label className="block space-y-1 text-xs font-semibold"><span className="flex items-center gap-1"><Clock3 className="h-3.5 w-3.5 text-primary" /> Horário preferido</span><input type="time" value={preferredTime} onChange={(e) => setPreferredTime(e.target.value)} className={inputClass} /></label>
+      </div>
+      <label className="block space-y-1 text-xs font-semibold">Observações adicionais<textarea rows={3} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass + " h-auto py-2"} placeholder="Explica o que precisas, detalhes do trabalho ou alguma preferência." /></label>
+      <div className="flex gap-2"><button type="submit" disabled={busy || !service.payment_methods.length} className="inline-flex min-h-10 flex-1 items-center justify-center rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "A enviar…" : "Enviar pedido"}</button><button type="button" onClick={onDone} disabled={busy} className="inline-flex min-h-10 items-center justify-center rounded-xl border border-border px-3 py-2 text-sm font-semibold">Cancelar</button></div>
+      <p className="text-[11px] leading-4 text-muted-foreground">Não introduzas dados bancários, IBAN, PIN ou credenciais neste formulário. Apenas o nome do método de pagamento é guardado.</p>
+    </form>
+  );
+}
+
 function ServicesPage() {
   const qc = useQueryClient();
   const { user } = useSession();
   const { seller } = useMySeller();
   const runCreateService = useServerFn(createService);
+  const runGetPublicServicePaymentMethods = useServerFn(getPublicServicePaymentMethods);
   const [showForm, setShowForm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState("");
@@ -74,18 +153,29 @@ function ServicesPage() {
   const [workingHours, setWorkingHours] = useState("08:00–17:00");
   const [serviceArea, setServiceArea] = useState("");
   const [contactEmail, setContactEmail] = useState("");
+  const [requestingServiceId, setRequestingServiceId] = useState<string | null>(null);
 
   const services = useQuery({
     queryKey: ["public-services"],
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("services")
-        .select("id,title,category,description,price_from,pricing_details,municipality,contact_phone,travel_mode,portfolio_urls,is_available,availability_note,working_days,working_hours,service_area,contact_email,status,sellers(full_name,store_name)")
+        .select("id,seller_id,title,category,description,price_from,pricing_details,municipality,contact_phone,travel_mode,portfolio_urls,is_available,availability_note,working_days,working_hours,service_area,contact_email,status,sellers(full_name,store_name)")
         .eq("status", "aprovado")
         .order("created_at", { ascending: false })
         .limit(100);
       if (error) throw error;
-      return (data ?? []) as Service[];
+      const rows = (data ?? []) as Omit<Service, "payment_methods">[];
+      const sellerIds = [...new Set(rows.map((service) => service.seller_id))];
+      const methods = await runGetPublicServicePaymentMethods({ data: { sellerIds } });
+      const bySeller = methods.reduce<Record<string, string[]>>((acc, row: { seller_id: string; method: string }) => {
+        (acc[row.seller_id] ??= []).push(row.method);
+        return acc;
+      }, {});
+      return rows.map((service) => ({
+        ...service,
+        payment_methods: bySeller[service.seller_id] ?? [],
+      })) as Service[];
     },
   });
 
@@ -260,9 +350,13 @@ function ServicesPage() {
                   <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><Wrench className="h-5 w-5" /></span><div className="min-w-0"><span className="text-xs font-bold uppercase tracking-wider text-primary">{service.category}</span><h3 className="mt-1 break-words font-display text-lg font-black">{service.title}</h3><p className="text-xs text-muted-foreground">{service.sellers?.store_name || service.sellers?.full_name || "Prestador local"}</p></div></div>
                   <p className="mt-3 line-clamp-4 flex-1 whitespace-pre-line text-sm leading-6 text-muted-foreground">{service.description}</p>
                   <div className="mt-4 space-y-2 text-sm"><p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" />{service.municipality || "Bié"}</p><p className="flex items-center gap-2"><UserRound className="h-4 w-4 text-primary" />{travelLabels[service.travel_mode]}</p><p className={"text-xs font-bold " + (service.is_available ? "text-emerald-600" : "text-amber-600")}>{service.is_available ? "Aceita novos clientes" : "Temporariamente indisponível"}</p>{service.working_days?.length > 0 && <p className="text-xs text-muted-foreground">Dias: {service.working_days.join(", ")}</p>}{service.working_hours && <p className="text-xs text-muted-foreground">Horário: {service.working_hours}</p>}{service.service_area && <p className="text-xs text-muted-foreground">Atende: {service.service_area}</p>}{service.availability_note && <p className="text-xs text-muted-foreground">{service.availability_note}</p>}{service.price_from !== null && <p className="font-display text-lg font-black text-primary">Desde {formatKz(service.price_from)}</p>}{service.pricing_details && <p className="text-xs text-muted-foreground">{service.pricing_details}</p>}</div>
+                  <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 p-3"><p className="text-xs font-bold uppercase tracking-wide text-primary">Métodos de pagamento aceites</p>{service.payment_methods.length ? <div className="mt-2 flex flex-wrap gap-2">{service.payment_methods.map((method) => <span key={method} className="rounded-full border border-primary/20 bg-background px-2.5 py-1 text-xs font-semibold">{paymentLabel(method)}</span>)}</div> : <p className="mt-1 text-xs text-muted-foreground">O vendedor ainda não indicou métodos de pagamento.</p>}</div>
+
                   {service.portfolio_urls?.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{service.portfolio_urls.slice(0,6).map((url,i) => /^https?:\/\//i.test(url) ? <a key={url} href={url} target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-center rounded-lg border border-border px-2 py-1 text-center text-xs font-semibold text-primary hover:bg-primary/10">Trabalho {i+1} ↗</a> : portfolioImageUrls?.[url] ? <a key={url} href={portfolioImageUrls[url]} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-lg border border-border"><img src={portfolioImageUrls[url]} alt={`Trabalho ${i+1} de ${service.title}`} className="h-full w-full object-cover" loading="lazy" /></a> : null)}</div>}
                   {service.contact_email && <a href={`mailto:${service.contact_email}`} className="mt-2 inline-flex min-h-9 items-center justify-center rounded-xl border border-border px-3 py-2 text-sm font-semibold">Enviar email</a>}
-                  <a href={`tel:${service.contact_phone.replace(/[^+\d]/g, "")}`} className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground"><Phone className="h-4 w-4" /> Contactar {service.contact_phone}</a>
+                  <button type="button" disabled={!service.payment_methods.length || !service.is_available} onClick={() => setRequestingServiceId((current) => current === service.id ? null : service.id)} className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-primary px-3 py-2 text-sm font-bold text-primary disabled:opacity-50">{requestingServiceId === service.id ? "Fechar pedido" : "Pedir este serviço"}</button>
+                  {requestingServiceId === service.id && <ServiceRequestForm service={service} onDone={() => setRequestingServiceId(null)} />}
+                  <a href={`tel:${service.contact_phone.replace(/[^+\d]/g, "")}`} className="mt-2 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground"><Phone className="h-4 w-4" /> Contactar {service.contact_phone}</a>
                 </article>
               ))}
             </div>
