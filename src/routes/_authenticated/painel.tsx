@@ -33,6 +33,14 @@ function SellerDashboard() {
   const [images,setImages]=useState<File[]>([]); const [busy,setBusy]=useState(false);
   const [paymentMethods,setPaymentMethods]=useState<string[]>([]); const [savingPaymentMethods,setSavingPaymentMethods]=useState(false);
   const [paymentFor,setPaymentFor]=useState(""); const [paymentAmount,setPaymentAmount]=useState(""); const [paymentMethod,setPaymentMethod]=useState("Transferência bancária"); const [paymentRef,setPaymentRef]=useState(""); const [paymentDate,setPaymentDate]=useState(new Date().toISOString().slice(0,10)); const [proof,setProof]=useState<File|null>(null);
+  const [saleProduct,setSaleProduct]=useState<{id:string;name:string;price:number;quantity:number}|null>(null);
+  const [saleQuantity,setSaleQuantity]=useState("1");
+  const [saleBuyerName,setSaleBuyerName]=useState("");
+  const [saleBuyerPhone,setSaleBuyerPhone]=useState("");
+  const [saleBuyerAddress,setSaleBuyerAddress]=useState("");
+  const [saleLandmarks,setSaleLandmarks]=useState("");
+  const [salePaymentMethod,setSalePaymentMethod]=useState<"keche"|"iban"|"express"|"outro">("express");
+  const [saleAmount,setSaleAmount]=useState("");
 
   const products = useQuery({queryKey:["my-products",seller?.id],enabled:!!seller,queryFn:async()=>{
     const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,sold_count,created_at,rejection_reason,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
@@ -100,26 +108,50 @@ function SellerDashboard() {
     }
   }
 
-  async function sold(product:{id:string;name:string;price:number;quantity:number}) {
-    const quantityRaw=window.prompt(`Quantas unidades de "${product.name}" foram vendidas? Disponíveis: ${product.quantity}`, "1");
-    if(!quantityRaw)return;
-    const soldQuantity=Number(quantityRaw);
-    if(!Number.isInteger(soldQuantity)||soldQuantity<1||soldQuantity>product.quantity){
-      toast.error(`Indica uma quantidade entre 1 e ${product.quantity}.`);
+  function sold(product:{id:string;name:string;price:number;quantity:number}) {
+    setSaleProduct(product);
+    setSaleQuantity("1");
+    setSaleBuyerName("");
+    setSaleBuyerPhone("");
+    setSaleBuyerAddress("");
+    setSaleLandmarks("");
+    setSalePaymentMethod("express");
+    setSaleAmount(String(product.price));
+  }
+
+  async function onSoldSubmit(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if(!saleProduct)return;
+    const soldQuantity=Number(saleQuantity);
+    const amount=Number(saleAmount);
+    if(!Number.isInteger(soldQuantity)||soldQuantity<1||soldQuantity>saleProduct.quantity){
+      toast.error(`Indica uma quantidade entre 1 e ${saleProduct.quantity}.`);
       return;
     }
-    const amountRaw=window.prompt(`Valor total desta venda (${soldQuantity} unidade(s)), em Kz:`,String(product.price*soldQuantity));
-    if(!amountRaw)return;
-    const amount=Number(amountRaw);
-    if(!Number.isFinite(amount)||amount<=0){toast.error("Indica um valor total de venda válido.");return;}
-    const buyerName=window.prompt("Nome do comprador (opcional):")??"";
+    if(!Number.isFinite(amount)||amount<=0){
+      toast.error("Indica um valor total de venda válido.");
+      return;
+    }
     setBusy(true);
     try {
-      const result=await runSold({data:{productId:product.id,quantity:soldQuantity,amount,buyerName}});
-      toast.success(`${soldQuantity} unidade(s) vendida(s). Restam ${result.remainingQuantity}. Comissão de ${formatKz(result.commissionAmount)} criada.`);
+      const result=await runSold({data:{
+        productId:saleProduct.id,
+        quantity:soldQuantity,
+        amount,
+        buyerName:saleBuyerName.trim(),
+        buyerPhone:saleBuyerPhone.trim(),
+        buyerAddress:saleBuyerAddress.trim(),
+        publicLandmarks:saleLandmarks.trim(),
+        paymentMethod:salePaymentMethod,
+      }});
+      toast.success(`Venda registada: ${soldQuantity} unidade(s). Restam ${result.remainingQuantity}. Comissão de ${formatKz(result.commissionAmount)} criada.`);
+      setSaleProduct(null);
       await refresh();
-    } catch(err){toast.error(err instanceof Error?err.message:"Não foi possível registar a venda.");}
-    finally{setBusy(false);}
+    } catch(err){
+      toast.error(err instanceof Error?err.message:"Não foi possível registar a venda. Confirma a ligação e tenta novamente.");
+    } finally {
+      setBusy(false);
+    }
   }
   async function onPayment(e:FormEvent) {
     e.preventDefault(); if(!user||!paymentFor)return;
@@ -209,6 +241,46 @@ function SellerDashboard() {
         <div className="mt-4 border-t border-border pt-4"><h3 className="font-semibold">Histórico de pagamentos</h3>{(payments.data??[]).map(p=><p key={p.id} className="mt-2 text-sm">{formatKz(p.amount)} · {p.method} · {p.status} · {formatDate(p.paid_on)}{p.admin_note?" — "+p.admin_note:""}</p>)}</div>
       </section>
     </div>
+      {saleProduct&&<div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="sale-dialog-title">
+        <form onSubmit={onSoldSubmit} className="my-auto w-full max-w-2xl space-y-4 rounded-2xl border border-border bg-card p-4 shadow-2xl sm:p-6">
+          <div className="flex items-start justify-between gap-3">
+            <div><p className="text-xs font-bold uppercase tracking-wider text-primary">Registo de venda</p><h2 id="sale-dialog-title" className="mt-1 font-display text-xl font-black sm:text-2xl">{saleProduct.name}</h2><p className="mt-1 text-sm text-muted-foreground">Stock disponível: {saleProduct.quantity} unidade(s) · Preço anunciado: {formatKz(saleProduct.price)} por unidade</p></div>
+            <button type="button" onClick={()=>setSaleProduct(null)} className={outline} aria-label="Fechar formulário">Fechar</button>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-sm font-semibold">Quantidade vendida
+              <input required autoFocus type="number" min="1" max={saleProduct.quantity} step="1" className={input} value={saleQuantity} onChange={e=>{const next=e.target.value;setSaleQuantity(next);const q=Number(next);if(Number.isInteger(q)&&q>0)setSaleAmount(String(Math.round(saleProduct.price*q*100)/100));}} />
+              <span className="block text-xs font-normal text-muted-foreground">Só serão descontadas estas unidades.</span>
+            </label>
+            <label className="space-y-1 text-sm font-semibold">Valor total recebido (Kz)
+              <input required type="number" min="0.01" step="0.01" className={input} value={saleAmount} onChange={e=>setSaleAmount(e.target.value)} />
+              <span className="block text-xs font-normal text-muted-foreground">Podes ajustar o total se houve desconto.</span>
+            </label>
+            <label className="space-y-1 text-sm font-semibold">Nome do cliente
+              <input required minLength={2} maxLength={120} className={input} value={saleBuyerName} onChange={e=>setSaleBuyerName(e.target.value)} placeholder="Nome completo do comprador" />
+            </label>
+            <label className="space-y-1 text-sm font-semibold">Telefone do cliente (opcional)
+              <input type="tel" maxLength={40} className={input} value={saleBuyerPhone} onChange={e=>setSaleBuyerPhone(e.target.value)} placeholder="+244 9xx xxx xxx" />
+            </label>
+            <label className="space-y-1 text-sm font-semibold sm:col-span-2">Morada ou localização do cliente (opcional)
+              <input maxLength={240} className={input} value={saleBuyerAddress} onChange={e=>setSaleBuyerAddress(e.target.value)} placeholder="Bairro, município, rua ou local de entrega" />
+            </label>
+            <label className="space-y-1 text-sm font-semibold">Pontos de referência (opcional)
+              <input maxLength={240} className={input} value={saleLandmarks} onChange={e=>setSaleLandmarks(e.target.value)} placeholder="Escola, mercado, igreja…" />
+            </label>
+            <label className="space-y-1 text-sm font-semibold">Forma de pagamento
+              <select required className={input} value={salePaymentMethod} onChange={e=>setSalePaymentMethod(e.target.value as "keche"|"iban"|"express"|"outro")}>
+                <option value="express">Multicaixa Express</option><option value="keche">Keche</option><option value="iban">Transferência bancária</option><option value="outro">Dinheiro / Outro</option>
+              </select>
+            </label>
+          </div>
+          <div className="rounded-xl bg-secondary/70 p-3 text-sm"><p className="font-semibold">Resumo da venda</p><p className="mt-1 text-muted-foreground">{saleQuantity||"0"} unidade(s) · Total {formatKz(Number(saleAmount)||0)} · Comissão de 5%: {formatKz(Math.round((Number(saleAmount)||0)*0.05*100)/100)}</p></div>
+          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+            <button type="button" disabled={busy} onClick={()=>setSaleProduct(null)} className={outline}>Cancelar</button>
+            <button type="submit" disabled={busy} className={primary}><CheckCircle2 className="h-4 w-4"/>{busy?"A registar venda…":"Confirmar e registar venda"}</button>
+          </div>
+        </form>
+      </div>}
   </main>;
 }
 
