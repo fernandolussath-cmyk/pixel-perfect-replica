@@ -306,12 +306,74 @@ export type Database = {
           },
         ]
       }
+      product_reservations: {
+        Row: {
+          buyer_address: string
+          buyer_name: string
+          buyer_phone: string
+          created_at: string
+          expires_at: string
+          id: string
+          payment_method: string
+          product_id: string
+          public_landmarks: string
+          resolved_at: string | null
+          seller_id: string
+          status: string
+        }
+        Insert: {
+          buyer_address: string
+          buyer_name: string
+          buyer_phone: string
+          created_at?: string
+          expires_at: string
+          id?: string
+          payment_method: string
+          product_id: string
+          public_landmarks?: string
+          resolved_at?: string | null
+          seller_id: string
+          status?: string
+        }
+        Update: {
+          buyer_address?: string
+          buyer_name?: string
+          buyer_phone?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          payment_method?: string
+          product_id?: string
+          public_landmarks?: string
+          resolved_at?: string | null
+          seller_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_reservations_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_reservations_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       products: {
         Row: {
           category_id: string | null
           condition: string
+          contact_email: string
           contact_phone: string
           created_at: string
+          delivery_location: string
           description: string
           id: string
           is_demo: boolean
@@ -328,8 +390,10 @@ export type Database = {
         Insert: {
           category_id?: string | null
           condition?: string
+          contact_email?: string
           contact_phone?: string
           created_at?: string
+          delivery_location?: string
           description?: string
           id?: string
           is_demo?: boolean
@@ -346,8 +410,10 @@ export type Database = {
         Update: {
           category_id?: string | null
           condition?: string
+          contact_email?: string
           contact_phone?: string
           created_at?: string
+          delivery_location?: string
           description?: string
           id?: string
           is_demo?: boolean
@@ -456,6 +522,35 @@ export type Database = {
           },
         ]
       }
+      seller_payment_methods: {
+        Row: {
+          created_at: string
+          id: string
+          method: string
+          seller_id: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          method: string
+          seller_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          method?: string
+          seller_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "seller_payment_methods_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sellers: {
         Row: {
           account_status: string
@@ -467,6 +562,8 @@ export type Database = {
           id: string
           logo_url: string | null
           municipality: string
+          payment_details: Json
+          payment_methods: string[]
           phone: string
           store_name: string | null
           user_id: string
@@ -481,6 +578,8 @@ export type Database = {
           id?: string
           logo_url?: string | null
           municipality?: string
+          payment_details?: Json
+          payment_methods?: string[]
           phone?: string
           store_name?: string | null
           user_id: string
@@ -495,6 +594,8 @@ export type Database = {
           id?: string
           logo_url?: string | null
           municipality?: string
+          payment_details?: Json
+          payment_methods?: string[]
           phone?: string
           store_name?: string | null
           user_id?: string
@@ -643,6 +744,21 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      reserve_product: {
+        Args: {
+          _buyer_address: string
+          _buyer_name: string
+          _buyer_phone: string
+          _payment_method: string
+          _product_id: string
+          _public_landmarks: string
+        }
+        Returns: Json
+      }
+      save_seller_payment_methods: {
+        Args: { _methods: string[]; _seller_id: string }
+        Returns: string[]
       }
     }
     Enums: {
