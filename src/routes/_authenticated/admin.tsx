@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
-import { Bell, Check, CircleAlert, CreditCard, LayoutDashboard, LogOut, MessageSquare, Package, RefreshCw, Settings, ShieldCheck, Store, Tags, TrendingUp, Users, Wallet, X } from "lucide-react";
+import { Bell, Check, CircleAlert, CreditCard, LayoutDashboard, LogOut, MessageSquare, Package, RefreshCw, Settings, ShieldCheck, ShoppingCart, Store, Tags, TrendingUp, Users, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: AdminPage,
 });
 
-type Tab = "resumo" | "produtos" | "servicos" | "vendedores" | "pagamentos" | "categorias" | "comentarios" | "definicoes" | "notificacoes";
+type Tab = "resumo" | "produtos" | "compras" | "servicos" | "vendedores" | "pagamentos" | "categorias" | "comentarios" | "definicoes" | "notificacoes";
 
 const btn = "inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition disabled:opacity-50";
 const primary = btn + " bg-primary text-primary-foreground";
@@ -38,8 +38,17 @@ function AdminPage() {
   const [settingsForm, setSettingsForm] = useState({contactEmail:"",adminEmail:"",whatsapp:"",instagramUrl:"",deliveryNote:"",bankName:"",accountHolder:"",accountNumber:"",iban:"",bankNotes:""});
 
   const products = useQuery({ queryKey: ["admin-products"], enabled: isAdmin, queryFn: async () => {
-    const { data, error } = await supabase.from("products").select("id,name,price,status,created_at,location,rejection_reason,seller_id,sellers(full_name,store_name,phone)").order("created_at", {ascending:false}).limit(200);
+    const { data, error } = await supabase.from("products").select("id,name,price,quantity,sold_count,status,created_at,location,rejection_reason,seller_id,sellers(full_name,store_name,phone)").order("created_at", {ascending:false}).limit(200);
     if (error) throw error; return data ?? [];
+  }});
+  const purchases = useQuery({ queryKey: ["admin-purchases"], enabled: isAdmin, queryFn: async () => {
+    const { data, error } = await (supabase as any)
+      .from("product_reservations")
+      .select("id,product_id,seller_id,buyer_name,buyer_phone,buyer_address,public_landmarks,payment_method,requested_quantity,status,created_at,expires_at,products(name,price),sellers(full_name,store_name,phone)")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (error) throw error;
+    return data ?? [];
   }});
   const services = useQuery({ queryKey: ["admin-services"], enabled: isAdmin, queryFn: async () => {
     const { data, error } = await (supabase as any).from("services").select("id,title,category,description,price_from,pricing_details,municipality,contact_phone,travel_mode,service_area,is_available,working_days,working_hours,status,created_at,sellers(full_name,store_name)").order("created_at", {ascending:false}).limit(200);
@@ -98,7 +107,7 @@ function AdminPage() {
   }, [settings.data]);
 
   async function refresh() {
-    await Promise.all([products.refetch(), services.refetch(), sellers.refetch(), payments.refetch(), categories.refetch(), notifications.refetch(), comments.refetch(), settings.refetch()]);
+    await Promise.all([products.refetch(), purchases.refetch(), services.refetch(), sellers.refetch(), payments.refetch(), categories.refetch(), notifications.refetch(), comments.refetch(), settings.refetch()]);
   }
   async function changeProduct(id: string, status: "aprovado" | "rejeitado" | "suspenso") {
     const reason = status === "rejeitado" ? window.prompt("Motivo da rejeição (opcional):") ?? "" : "";
@@ -188,6 +197,7 @@ function AdminPage() {
   if (!isAdmin) return <main className="flex min-h-screen items-center justify-center px-4 py-10"><section className="max-w-md rounded-2xl border border-border bg-card p-6 text-center"><ShieldCheck className="mx-auto h-10 w-10 text-primary"/><h1 className="mt-3 font-display text-xl font-black">Acesso reservado</h1><p className="mt-2 text-sm text-muted-foreground">A tua conta está autenticada, mas ainda não tem a função de administrador.</p><Link to="/admin-login" className={primary + " mt-5"}>Configurar acesso de administrador</Link></section></main>;
 
   const pendingProducts = (products.data ?? []).filter(p => p.status === "pendente").length;
+  const pendingPurchases = (purchases.data ?? []).filter((purchase: any) => purchase.status === "active").length;
   const pendingServices = (services.data ?? []).filter((s: any) => s.status === "pendente").length;
   const pendingPayments = (payments.data ?? []).filter(p => p.status === "em_analise").length;
   const unread = (notifications.data ?? []).filter(n => !n.read).length;
@@ -205,6 +215,7 @@ function AdminPage() {
   });
   const weeklyMax = Math.max(1, ...weeklyProductActivity.map((day) => day.count));
   const recentProducts = (products.data ?? []).slice(0, 5);
+  const recentPurchases = (purchases.data ?? []).slice(0, 4);
   const recentNotifications = (notifications.data ?? []).slice(0, 4);
   const recentSellers = (sellers.data ?? []).slice(0, 3);
 
@@ -216,7 +227,7 @@ function AdminPage() {
     <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8 lg:py-8">
       <aside className="space-y-2 lg:sticky lg:top-24 lg:self-start">
         <div className="mb-4 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-sm"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary"><ShieldCheck className="h-5 w-5"/></div><p className="mt-3 font-display font-bold">Painel administrativo</p><p className="mt-1 break-all text-xs text-muted-foreground">{user.email}</p><span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400"/> Acesso autorizado</span></div>
-        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
+        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["compras","Compras",ShoppingCart],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="compras"&&pendingPurchases>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPurchases}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
       </aside>
       <section className="min-w-0 space-y-5">
         {tab==="resumo" && <>
@@ -312,6 +323,48 @@ function AdminPage() {
           </section>
         </>}
         {tab==="produtos" && <><h1 className="font-display text-2xl font-black">Moderação de produtos</h1>{products.isLoading?<p>A carregar produtos…</p>:<div className="space-y-3">{(products.data??[]).map(p=><article key={p.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h2 className="font-bold">{p.name}</h2><p className="mt-1 text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{(p.sellers as any)?.store_name || (p.sellers as any)?.full_name || "Vendedor"} · {p.location} · {formatDate(p.created_at)}</p><p className="mt-2 text-xs">Estado: <b>{p.status}</b>{p.rejection_reason? " · "+p.rejection_reason:""}</p></div><div className="flex flex-wrap gap-2">{p.status!=="aprovado"&&<button disabled={busyId===p.id} onClick={()=>void changeProduct(p.id,"aprovado")} className={primary}><Check className="h-4 w-4"/> Aprovar</button>}{p.status!=="rejeitado"&&<button disabled={busyId===p.id} onClick={()=>void changeProduct(p.id,"rejeitado")} className={outline}><X className="h-4 w-4"/> Rejeitar</button>}{p.status==="aprovado"&&<button disabled={busyId===p.id} onClick={()=>void changeProduct(p.id,"suspenso")} className={outline}>Suspender</button>}</div></div></article>)}</div>}</>}
+        {tab==="compras" && <>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Histórico de compras</p>
+              <h1 className="mt-1 font-display text-2xl font-black">Compras de produtos</h1>
+              <p className="mt-1 text-sm text-muted-foreground">Aqui aparecem as compras confirmadas pelos compradores, incluindo a quantidade solicitada e a forma de pagamento escolhida.</p>
+            </div>
+            <div className="rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold">{pendingPurchases} compra(s) com reserva ativa</div>
+          </div>
+          {purchases.isLoading ? <p>A carregar compras…</p> : purchases.error ? <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm">Não foi possível carregar as compras. Confirma a migration de controlo de quantidade no Supabase.</p> : (purchases.data ?? []).length ? (
+            <div className="space-y-3">
+              {(purchases.data ?? []).map((purchase: any) => {
+                const product = purchase.products;
+                const seller = purchase.sellers;
+                const statusLabel = purchase.status === "active" ? "Reserva ativa" : purchase.status === "expired_sold" ? "Compra concluída" : purchase.status === "confirmed" ? "Confirmada" : purchase.status === "cancelled" ? "Cancelada" : purchase.status;
+                const paymentLabel = purchase.payment_method === "keche" ? "Keche" : purchase.payment_method === "iban" ? "Transferência bancária" : purchase.payment_method === "express" ? "Multicaixa Express" : purchase.payment_method;
+                return <article key={purchase.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h2 className="font-display text-lg font-black">{product?.name || "Produto"}</h2>
+                        <span className={"rounded-full px-2.5 py-1 text-[10px] font-bold " + (purchase.status === "active" ? "bg-amber-50 text-amber-700" : purchase.status === "expired_sold" ? "bg-emerald-50 text-emerald-700" : "bg-secondary text-foreground")}>{statusLabel}</span>
+                      </div>
+                      <p className="mt-1 text-sm text-muted-foreground">{seller?.store_name || seller?.full_name || "Vendedor"} · {formatKz(Number(product?.price || 0))} por unidade · {formatDate(purchase.created_at)}</p>
+                    </div>
+                    <div className="rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-right">
+                      <p className="text-xs text-muted-foreground">Quantidade</p>
+                      <p className="font-display text-xl font-black text-primary">{purchase.requested_quantity}</p>
+                    </div>
+                  </div>
+                  <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                    <div><p className="text-xs font-semibold text-muted-foreground">Comprador</p><p className="mt-1 text-sm font-semibold">{purchase.buyer_name}</p><p className="text-xs text-muted-foreground">{purchase.buyer_phone}</p></div>
+                    <div><p className="text-xs font-semibold text-muted-foreground">Morada</p><p className="mt-1 text-sm">{purchase.buyer_address}</p>{purchase.public_landmarks && <p className="mt-1 text-xs text-muted-foreground">Ref.: {purchase.public_landmarks}</p>}</div>
+                    <div><p className="text-xs font-semibold text-muted-foreground">Pagamento</p><p className="mt-1 text-sm font-semibold">{paymentLabel}</p></div>
+                    <div><p className="text-xs font-semibold text-muted-foreground">Prazo da reserva</p><p className="mt-1 text-sm">{purchase.expires_at ? formatDate(purchase.expires_at) : "—"}</p></div>
+                  </div>
+                </article>;
+              })}
+            </div>
+          ) : <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não existem compras registadas.</p>}
+        </>}
+
         {tab==="servicos" && <><h1 className="font-display text-2xl font-black">Moderação de serviços</h1><p className="text-sm text-muted-foreground">Revê a especialidade, o preço, a zona de atendimento e a disponibilidade antes de publicar um serviço.</p>{services.isLoading?<p>A carregar serviços…</p>:services.isError?<p className="rounded-xl border border-amber-500/30 p-4 text-sm">Não foi possível carregar os serviços. Confirma se a migração de serviços foi aplicada no Supabase.</p>:<div className="space-y-3">{(services.data??[]).map((s:any)=><article key={s.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wider text-primary">{s.category}</p><h2 className="mt-1 font-display text-lg font-black">{s.title}</h2><p className="text-sm text-muted-foreground">{s.sellers?.store_name||s.sellers?.full_name||"Prestador"} · {s.municipality} · {s.contact_phone}</p><p className="mt-2 text-sm">{s.description}</p><p className="mt-2 text-xs text-muted-foreground">Estado: <b>{s.status}</b> · {s.is_available?"Aceita clientes":"Indisponível"} · {s.travel_mode==="desloca"?"Desloca-se":s.travel_mode==="recebe_clientes"?"Recebe no local":"Desloca-se e recebe clientes"}{s.service_area?" · Zona: "+s.service_area:""}{s.working_days?.length?" · Dias: "+s.working_days.join(", "):""}{s.working_hours?" · Horário: "+s.working_hours:""}</p>{s.price_from!==null&&s.price_from!==undefined&&<p className="mt-1 font-bold text-primary">Desde {formatKz(s.price_from)}</p>}</div><div className="flex flex-wrap gap-2">{s.status!=="aprovado"&&<button disabled={busyId===s.id} onClick={()=>void changeService(s.id,"aprovado")} className={primary}><Check className="h-4 w-4"/> Aprovar</button>}{s.status!=="rejeitado"&&<button disabled={busyId===s.id} onClick={()=>void changeService(s.id,"rejeitado")} className={outline}><X className="h-4 w-4"/> Rejeitar</button>}</div></div></article>)}</div>}</>}
          {tab==="vendedores" && <><h1 className="font-display text-2xl font-black">Gestão de vendedores</h1>{sellers.isLoading?<p>A carregar vendedores…</p>:<div className="space-y-3">{(sellers.data??[]).map(s=><article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"><div><h2 className="font-bold">{s.store_name||s.full_name}</h2><p className="text-sm text-muted-foreground">{s.phone} · {s.municipality}</p><p className="mt-1 text-xs">Conta: {s.account_status} · Publicação: {s.can_publish?"ativa":"bloqueada"}</p>{s.block_reason&&<p className="text-xs text-muted-foreground">{s.block_reason}</p>}</div><button disabled={busyId===s.id} onClick={()=>void toggleSeller(s)} className={s.can_publish?outline:primary}>{s.can_publish?"Bloquear":"Desbloquear"}</button></article>)}</div>}</>}
         {tab==="pagamentos" && <><h1 className="font-display text-2xl font-black">Revisão de pagamentos</h1>{payments.isLoading?<p>A carregar pagamentos…</p>:<div className="space-y-3">{(payments.data??[]).map(p=><article key={p.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-bold">{formatKz(p.amount)}</h2><p className="text-sm text-muted-foreground">{(p.sellers as any)?.store_name||(p.sellers as any)?.full_name||"Vendedor"} · {p.method} · {p.paid_on}</p><p className="mt-1 text-xs">Estado: {p.status}{p.reference?" · Referência: "+p.reference:""}</p>{p.proof_path&&<button className={outline+" mt-2"} onClick={async()=>{const url=await signedProofUrl(p.proof_path!);if(url)window.open(url,"_blank","noopener,noreferrer");else toast.error("Não foi possível abrir o comprovativo.");}}>Abrir comprovativo</button>}{p.admin_note&&<p className="text-xs">Nota: {p.admin_note}</p>}</div>{p.status==="em_analise"&&<div className="flex gap-2"><button disabled={busyId===p.id} onClick={()=>void reviewPayment(p.id,true)} className={primary}><Check className="h-4 w-4"/> Confirmar</button><button disabled={busyId===p.id} onClick={()=>void reviewPayment(p.id,false)} className={outline}><X className="h-4 w-4"/> Rejeitar</button></div>}</div></article>)}</div>}</>}
