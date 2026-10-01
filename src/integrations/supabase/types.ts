@@ -274,6 +274,27 @@ export type Database = {
         }
         Relationships: []
       }
+      payment_methods: {
+        Row: {
+          active: boolean
+          code: string
+          name: string
+          sort_order: number
+        }
+        Insert: {
+          active?: boolean
+          code: string
+          name: string
+          sort_order?: number
+        }
+        Update: {
+          active?: boolean
+          code?: string
+          name?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
       product_images: {
         Row: {
           created_at: string
@@ -542,6 +563,13 @@ export type Database = {
           seller_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "seller_payment_methods_method_fkey"
+            columns: ["method"]
+            isOneToOne: false
+            referencedRelation: "payment_methods"
+            referencedColumns: ["code"]
+          },
           {
             foreignKeyName: "seller_payment_methods_seller_id_fkey"
             columns: ["seller_id"]
