@@ -41,8 +41,20 @@ function ProductPage() {
   const [buyerPhone, setBuyerPhone] = useState("");
   const [buyerAddress, setBuyerAddress] = useState("");
   const [publicLandmarks, setPublicLandmarks] = useState("");
+  const [purchaseQuantity, setPurchaseQuantity] = useState(1);
   const [paymentMethod, setPaymentMethod] = useState<"keche"|"iban"|"express">("keche");
-  useEffect(() => { const methods = (product?.sellers?.payment_methods ?? []) as string[]; if (methods.length && !methods.includes(paymentMethod)) setPaymentMethod(methods[0] as "keche"|"iban"|"express"); }, [product?.sellers?.payment_methods, paymentMethod]);
+  useEffect(() => {
+    const methods = (product?.sellers?.payment_methods ?? []) as string[];
+    if (methods.length && !methods.includes(paymentMethod)) {
+      setPaymentMethod(methods[0] as "keche"|"iban"|"express");
+    }
+    if (product?.quantity && purchaseQuantity > product.quantity) {
+      setPurchaseQuantity(product.quantity);
+    }
+    if (product?.quantity === 0) {
+      setPurchaseQuantity(1);
+    }
+  }, [product?.sellers?.payment_methods, product?.quantity, paymentMethod, purchaseQuantity]);
   const [acceptPurchase, setAcceptPurchase] = useState(false);
   const [reserving, setReserving] = useState(false);
   const [reservationExpiresAt, setReservationExpiresAt] = useState<string | null>(null);
@@ -72,7 +84,7 @@ function ProductPage() {
   const msg = `Olá! Vi o seu produto "${product.name}" (${formatKz(product.price)}) no Bazar do Bié. Ainda está disponível?`;
   const mainUrl = images[active] ? urls?.[images[active]] : null;
   const sellerPaymentMethods = product.sellers?.payment_methods ?? [];
-  const reservedMessage = `Olá, sou ${buyerName}. Confirmei a compra do produto "${product.name}" no Bazar do Bié. O vendedor tem 24 horas para entregar. Morada: ${buyerAddress}. Referências públicas: ${publicLandmarks}. Forma de pagamento acordada: ${paymentMethod}. Local de entrega proposto: ${product.location}.`;
+  const reservedMessage = `Olá, sou ${buyerName}. Confirmei a compra de ${purchaseQuantity} unidade(s) do produto "${product.name}" no Bazar do Bié. O vendedor tem 24 horas para concluir a entrega. Morada: ${buyerAddress}. Referências públicas: ${publicLandmarks}. Forma de pagamento: ${paymentMethod}. Local de entrega: ${product.location}.`;
 
   async function onReserve(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -84,10 +96,10 @@ function ProductPage() {
     let whatsappWindow: Window | null = null;
     if (phone) whatsappWindow = window.open("about:blank", "_blank");
     try {
-      const result = await runReserve({ data: { productId: id, buyerName, buyerPhone, buyerAddress, publicLandmarks, paymentMethod } });
+      const result = await runReserve({ data: { productId: id, buyerName, buyerPhone, buyerAddress, publicLandmarks, paymentMethod, quantity: purchaseQuantity } });
       setReservationExpiresAt(result.expiresAt);
       await qc.invalidateQueries({ queryKey: ["product", id] });
-      toast.success("Compra confirmada. O vendedor tem 24 horas para combinar e concluir a entrega.");
+      toast.success(`Compra confirmada: ${purchaseQuantity} unidade(s). O vendedor tem 24 horas para combinar e concluir a entrega.`);
       if (whatsappWindow && phone) whatsappWindow.location.href = whatsappLink(phone, reservedMessage);
       else if (whatsappWindow) whatsappWindow.close();
     } catch (error) {
@@ -122,7 +134,12 @@ function ProductPage() {
         <div className="space-y-4">
           {product.status !== "aprovado" && (
             <p className="rounded-xl bg-secondary px-3 py-2 text-sm">
-              {product.status === "vendido" ? "Este produto já foi vendido." : product.status === "reservado" ? "Este produto está reservado e não pode ser comprado por outra pessoa neste momento." : `Estado: ${product.status}`}
+              {product.status === "vendido" ? "Este produto já foi vendido." : product.status === "reservado" ? "Não há unidades disponíveis neste momento; as unidades restantes estão reservadas." : `Estado: ${product.status}`}
+            </p>
+          )}
+          {product.status === "aprovado" && (
+            <p className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-sm">
+              <span className="font-bold">Disponível agora:</span> {product.quantity} unidade(s)
             </p>
           )}
           <div>
@@ -154,13 +171,14 @@ function ProductPage() {
             <form onSubmit={onReserve} className="space-y-3 rounded-2xl border border-primary/30 bg-card p-4">
               <div><h2 className="font-display text-lg font-black">Queres comprar este produto?</h2><p className="mt-1 text-sm text-muted-foreground">Ao confirmar a compra, o vendedor terá 24 horas para combinar e entregar o produto. O pagamento será feito diretamente entre vocês, através de um dos métodos indicados, e não dentro do Bazar do Bié.</p></div>
               <div className="rounded-xl border border-border bg-secondary/40 p-3"><p className="text-sm font-bold">Métodos de pagamento aceites pelo vendedor</p>{(product.sellers?.payment_methods??[]).length ? <div className="mt-2 flex flex-wrap gap-2">{(product.sellers?.payment_methods??[]).map((method:string)=><span key={method} className="rounded-full border border-primary/25 bg-primary/5 px-3 py-1 text-xs font-semibold">{method==="keche"?"Keche":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</span>)}</div> : <p className="mt-1 text-sm text-muted-foreground">O vendedor ainda não indicou os métodos de pagamento aceites.</p>}</div>
+              <label className="block space-y-1 text-sm font-semibold">Quantidade pretendida<input required type="number" min="1" max={product.quantity} step="1" value={purchaseQuantity} onChange={e=>setPurchaseQuantity(Math.max(1, Math.min(product.quantity, Number(e.target.value))))} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /><span className="block text-xs font-normal text-muted-foreground">Disponíveis: {product.quantity} unidade(s).</span></label>
               <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={buyerName} onChange={e=>setBuyerName(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="O teu nome" /></label>
               <label className="block space-y-1 text-sm font-semibold">Telefone / WhatsApp para contacto<input required minLength={6} maxLength={40} value={buyerPhone} onChange={e=>setBuyerPhone(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="+244 923 000 000" /></label>
               <label className="block space-y-1 text-sm font-semibold">Morada de entrega<input required minLength={3} maxLength={240} value={buyerAddress} onChange={e=>setBuyerAddress(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Bairro, rua e número da casa" /></label>
               <label className="block space-y-1 text-sm font-semibold">Pontos de referência públicos<textarea required minLength={3} maxLength={240} value={publicLandmarks} onChange={e=>setPublicLandmarks(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" placeholder="Ex.: perto do hospital, mercado ou jardim municipal" /></label>
               <label className="block space-y-1 text-sm font-semibold">Forma de pagamento<select required value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as "keche"|"iban"|"express")} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">{(product.sellers?.payment_methods??[]).map((method:string)=><option key={method} value={method}>{method==="keche"?"Keche":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</option>)}</select></label>
               <label className="flex items-start gap-2 text-sm"><input required type="checkbox" checked={acceptPurchase} onChange={e=>setAcceptPurchase(e.target.checked)} className="mt-1" /><span>Confirmo que quero comprar este produto, aceito combinar o pagamento diretamente com o vendedor usando um dos métodos indicados e compreendo que a entrega deve ocorrer em até 24 horas. Não farei pagamentos através da plataforma.</span></label>
-              <button disabled={reserving || !(product.sellers?.payment_methods??[]).length} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{reserving ? "A confirmar compra…" : "Confirmar compra"}</button>
+              <button disabled={reserving || !(product.sellers?.payment_methods??[]).length || product.quantity < 1} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{reserving ? "A confirmar compra…" : `Comprar ${purchaseQuantity} unidade(s)`}</button>
             </form>
           )}
           {phone && ["aprovado", "reservado"].includes(product.status) && (
