@@ -221,7 +221,7 @@ function AdminPage() {
 
   return <main className="min-h-screen bg-background">
     <header className="sticky top-0 z-30 border-b border-border/80 bg-background/90 backdrop-blur-xl"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4">
-      <Link to="/" className="flex items-center gap-3 font-display text-lg font-black"><span className="grid h-10 w-10 place-items-center rounded-2xl bg-primary text-xl text-primary-foreground shadow-lg shadow-primary/15">B</span><span>Bazar do <span className="text-primary">Bié</span><span className="mt-0.5 block font-sans text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Centro de gestão</span></span></Link>
+      <Link to="/" className="flex items-center gap-3 font-display text-lg font-black"><img src="/bazar-do-bie-logo.svg" alt="Logótipo Bazar do Bié" className="h-10 w-10 shrink-0 rounded-2xl object-contain" /><span>Bazar do <span className="text-primary">Bié</span><span className="mt-0.5 block font-sans text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Centro de gestão</span></span></Link>
       <div className="flex items-center gap-2"><button onClick={() => void refresh()} className={outline}><RefreshCw className="h-4 w-4"/> Atualizar</button><button onClick={() => void signOut()} className={outline}><LogOut className="h-4 w-4"/> Sair</button></div>
     </div></header>
     <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8 lg:py-8">
