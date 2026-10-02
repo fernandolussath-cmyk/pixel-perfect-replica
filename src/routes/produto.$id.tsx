@@ -27,6 +27,14 @@ export const Route = createFileRoute("/produto/$id")({
   component: ProductPage,
 });
 
+function googleMapsSearchUrl(location: string) {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(location)}`;
+}
+
+function googleMapsDirectionsUrl(origin: string, destination: string) {
+  return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
+}
+
 function ProductPage() {
   const { id } = Route.useParams();
   const runGetProductDetail = useServerFn(getPublicProductDetail);
@@ -85,6 +93,10 @@ function ProductPage() {
   const mainUrl = images[active] ? urls?.[images[active]] : null;
   const sellerPaymentMethods = product.sellers?.payment_methods ?? [];
   const paymentMethodLabel = paymentMethod === "keche" ? "Keche" : paymentMethod === "iban" ? "Transferência bancária" : "Multicaixa Express";
+  const sellerLocation = product.delivery_location || product.location || product.sellers?.municipality || "";
+  const sellerMapsUrl = sellerLocation ? googleMapsSearchUrl(sellerLocation) : "";
+  const buyerMapsUrl = buyerAddress.trim() ? googleMapsSearchUrl(buyerAddress.trim()) : "";
+  const directionsUrl = sellerLocation && buyerAddress.trim() ? googleMapsDirectionsUrl(buyerAddress.trim(), sellerLocation) : "";
   const reservedMessage = [
     "Olá! Recebeste um novo pedido de compra através do Bazar do Bié.",
     "",
@@ -176,8 +188,9 @@ function ProductPage() {
             <p className="mt-1 text-sm leading-6">O pagamento é combinado diretamente com o vendedor, fora da plataforma. Não são publicados IBAN, números de conta ou outros dados financeiros.</p>{sellerPaymentMethods.length>0?<div className="mt-3 flex flex-wrap gap-2">{sellerPaymentMethods.map((method:string)=><span key={method} className="rounded-lg bg-background px-3 py-2 text-sm font-semibold">{method==="keche"?"Keche":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</span>)}</div>:<p className="mt-2 text-sm text-amber-700">O vendedor ainda não selecionou os métodos de pagamento. Contacta-o para combinar.</p>}
           </div>
           <div className="rounded-2xl border border-border bg-card p-4">
-            <p className="flex items-center gap-2 font-bold"><MapPin className="h-4 w-4 text-primary" /> Local público de entrega</p>
-            <p className="mt-2 text-sm leading-6">{product.location || "Combina um local público de entrega diretamente com o vendedor."}</p>
+            <p className="flex items-center gap-2 font-bold"><MapPin className="h-4 w-4 text-primary" /> Localização do vendedor</p>
+            <p className="mt-2 text-sm leading-6">{sellerLocation || "Combina um local público de entrega diretamente com o vendedor."}</p>
+            {sellerMapsUrl && <a href={sellerMapsUrl} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center rounded-xl border border-border px-3 py-2 text-sm font-semibold">Ver localização no Google Maps</a>}
           </div>
           {product.status === "reservado" && (
             <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
@@ -193,6 +206,23 @@ function ProductPage() {
               <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={buyerName} onChange={e=>setBuyerName(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="O teu nome" /></label>
               <label className="block space-y-1 text-sm font-semibold">Telefone / WhatsApp para contacto<input required minLength={6} maxLength={40} value={buyerPhone} onChange={e=>setBuyerPhone(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="+244 923 000 000" /></label>
               <label className="block space-y-1 text-sm font-semibold">Morada de entrega<input required minLength={3} maxLength={240} value={buyerAddress} onChange={e=>setBuyerAddress(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Bairro, rua e número da casa" /></label>
+              <div className="rounded-2xl border border-primary/20 bg-primary/5 p-3">
+                <p className="flex items-center gap-2 text-sm font-bold"><MapPin className="h-4 w-4 text-primary" /> Localização no Google Maps</p>
+                <div className="mt-3 grid gap-2 sm:grid-cols-2">
+                  <a href={sellerMapsUrl || "#"} target="_blank" rel="noreferrer" aria-disabled={!sellerMapsUrl} onClick={e=>{if(!sellerMapsUrl)e.preventDefault();}} className="rounded-xl border border-border bg-background p-3 text-left text-sm hover:border-primary/40">
+                    <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Vendedor / entrega</span>
+                    <span className="mt-1 block font-semibold">{sellerLocation || "Localização não indicada"}</span>
+                    <span className="mt-2 block text-xs text-primary">Abrir no Google Maps →</span>
+                  </a>
+                  <a href={buyerMapsUrl || "#"} target="_blank" rel="noreferrer" aria-disabled={!buyerMapsUrl} onClick={e=>{if(!buyerMapsUrl)e.preventDefault();}} className="rounded-xl border border-border bg-background p-3 text-left text-sm hover:border-primary/40">
+                    <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Comprador</span>
+                    <span className="mt-1 block font-semibold">{buyerAddress.trim() || "Preenche a tua morada acima"}</span>
+                    <span className="mt-2 block text-xs text-primary">{buyerMapsUrl ? "Abrir no Google Maps →" : "Aguardando morada"}</span>
+                  </a>
+                </div>
+                {directionsUrl && <a href={directionsUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex w-full items-center justify-center rounded-xl bg-primary px-3 py-2.5 text-sm font-bold text-primary-foreground">Ver rota do comprador até ao vendedor no Google Maps</a>}
+                <p className="mt-2 text-xs text-muted-foreground">O Bazar do Bié usa o Google Maps para abrir os dois locais e a rota. A localização do comprador só é usada depois de ele preencher a morada.</p>
+              </div>
               <label className="block space-y-1 text-sm font-semibold">Pontos de referência públicos<textarea required minLength={3} maxLength={240} value={publicLandmarks} onChange={e=>setPublicLandmarks(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" placeholder="Ex.: perto do hospital, mercado ou jardim municipal" /></label>
               <label className="block space-y-1 text-sm font-semibold">Forma de pagamento<select required value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as "keche"|"iban"|"express")} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">{(product.sellers?.payment_methods??[]).map((method:string)=><option key={method} value={method}>{method==="keche"?"Keche":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</option>)}</select></label>
               <label className="flex items-start gap-2 text-sm"><input required type="checkbox" checked={acceptPurchase} onChange={e=>setAcceptPurchase(e.target.checked)} className="mt-1" /><span>Confirmo que quero comprar este produto, aceito combinar o pagamento diretamente com o vendedor usando um dos métodos indicados e compreendo que a entrega deve ocorrer em até 24 horas. Não farei pagamentos através da plataforma.</span></label>
