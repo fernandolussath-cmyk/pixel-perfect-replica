@@ -267,14 +267,14 @@ function ProductPage() {
               <button disabled={reserving || !(product.sellers?.payment_methods??[]).length || product.quantity < 1} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{reserving ? "A confirmar compra…" : `Comprar ${purchaseQuantity} unidade(s)`}</button>
               <div className="border-t border-border pt-3">
                 <p className="text-sm font-bold">Ou pague já online com cartão (Stripe)</p>
-                <p className="mt-1 text-xs text-muted-foreground">Pagamento seguro processado pelo Stripe. Como o Stripe não suporta kwanzas, o valor é cobrado em dólares (conversão aproximada). O vendedor é notificado automaticamente.</p>
+                <p className="mt-1 text-xs text-muted-foreground">Pagamento seguro processado pelo Stripe. Como o Stripe não suporta kwanzas, o valor é cobrado em dólares (conversão aproximada). Depois do pagamento, o pedido aparece no painel do vendedor e só a confirmação do vendedor atualiza o stock e a comissão.</p>
                 <button
                   type="button"
-                  disabled={payingOnline || buyerName.trim().length < 2 || buyerPhone.trim().length < 6 || product.quantity < 1}
+                  disabled={payingOnline || buyerName.trim().length < 2 || buyerPhone.trim().length < 6 || buyerAddress.trim().length < 3 || publicLandmarks.trim().length < 3 || !acceptPurchase || product.quantity < 1}
                   onClick={async () => {
                     setPayingOnline(true);
                     try {
-                      const { url } = await runStripeCheckout({ data: { productId: id, buyerName: buyerName.trim(), buyerPhone: buyerPhone.trim(), quantity: purchaseQuantity } });
+                      const { url } = await runStripeCheckout({ data: { productId: id, buyerName: buyerName.trim(), buyerPhone: buyerPhone.trim(), buyerAddress: buyerAddress.trim(), publicLandmarks: publicLandmarks.trim(), quantity: purchaseQuantity } });
                       window.location.href = url;
                     } catch (err) {
                       toast.error(err instanceof Error ? err.message : "Não foi possível iniciar o pagamento online.");
@@ -285,7 +285,7 @@ function ProductPage() {
                 >
                   {payingOnline ? "A abrir o pagamento…" : `Pagar online ${formatKz(product.price * purchaseQuantity)}`}
                 </button>
-                <p className="mt-1 text-xs text-muted-foreground">Preenche o teu nome e telefone acima antes de pagar online.</p>
+                <p className="mt-1 text-xs text-muted-foreground">Preenche os teus dados, a morada e os pontos de referência acima e confirma a compra antes de pagar online.</p>
               </div>
             </form>
           )}
