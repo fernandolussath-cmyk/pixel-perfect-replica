@@ -36,7 +36,7 @@ function googleMapsDirectionsUrl(origin: string, destination: string) {
 }
 
 function GoogleMapsLocationPreview({ sellerLocation, buyerLocation }: { sellerLocation: string; buyerLocation: string }) {
-  const apiKey = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY as string | undefined;
+  const apiKey = import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"] as string | undefined;
   const hasBuyer = buyerLocation.trim().length >= 3;
   const location = sellerLocation.trim();
   if (!location) return null;
