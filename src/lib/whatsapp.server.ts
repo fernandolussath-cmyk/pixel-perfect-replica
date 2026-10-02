@@ -13,7 +13,7 @@ export type WhatsAppOrderNotification = {
 };
 
 function normalizeWhatsAppNumber(value: string): string {
-  const digits = value.replace(/\\D/g, "");
+  const digits = value.replace(/\D/g, "");
   if (!digits) return "";
   if (digits.startsWith("00")) return digits.slice(2);
   if (digits.startsWith("244")) return digits;
@@ -40,6 +40,19 @@ export async function sendWhatsAppOrderNotification(
   }
   if (!recipient) {
     return { sent: false, reason: "O vendedor não tem um número de WhatsApp válido." };
+  }
+  if (!data.reservationId) {
+    return { sent: false, reason: "O pedido não tem um identificador de reserva para proteger contra mensagens duplicadas." };
+  }
+
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const { data: claimed, error: claimError } = await (supabaseAdmin as any).rpc(
+    "claim_whatsapp_order_notification",
+    { _reservation_id: data.reservationId },
+  );
+  if (claimError) throw new Error(claimError.message || "Não foi possível preparar a notificação WhatsApp.");
+  if (!claimed) {
+    return { sent: false, reason: "A notificação WhatsApp deste pedido já foi processada ou está a ser enviada." };
   }
 
   const paymentLabel = data.onlinePaymentConfirmed
@@ -98,11 +111,23 @@ export async function sendWhatsAppOrderNotification(
 
   if (!response.ok) {
     const detail = result.error?.error_data?.details || result.error?.message || `HTTP ${response.status}`;
+    await (supabaseAdmin as any).rpc("complete_whatsapp_order_notification", {
+      _reservation_id: data.reservationId,
+      _status: "failed",
+      _error_message: detail,
+    });
     throw new Error(`WhatsApp Business: ${detail}`);
   }
 
+  const messageId = result.messages?.[0]?.id;
+  await (supabaseAdmin as any).rpc("complete_whatsapp_order_notification", {
+    _reservation_id: data.reservationId,
+    _status: "sent",
+    _message_id: messageId || null,
+  });
+
   return {
     sent: true,
-    messageId: result.messages?.[0]?.id,
+    messageId,
   };
 }
