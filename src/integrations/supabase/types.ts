@@ -758,6 +758,69 @@ export type Database = {
         }
         Relationships: []
       }
+      stripe_checkout_sessions: {
+        Row: {
+          amount_total: number
+          buyer_name: string
+          buyer_phone: string
+          created_at: string
+          currency: string
+          id: string
+          paid_at: string | null
+          product_id: string
+          quantity: number
+          seller_id: string
+          status: string
+          stripe_session_id: string
+          unit_price_kz: number
+        }
+        Insert: {
+          amount_total: number
+          buyer_name: string
+          buyer_phone?: string
+          created_at?: string
+          currency?: string
+          id?: string
+          paid_at?: string | null
+          product_id: string
+          quantity?: number
+          seller_id: string
+          status?: string
+          stripe_session_id: string
+          unit_price_kz: number
+        }
+        Update: {
+          amount_total?: number
+          buyer_name?: string
+          buyer_phone?: string
+          created_at?: string
+          currency?: string
+          id?: string
+          paid_at?: string | null
+          product_id?: string
+          quantity?: number
+          seller_id?: string
+          status?: string
+          stripe_session_id?: string
+          unit_price_kz?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stripe_checkout_sessions_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stripe_checkout_sessions_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       user_roles: {
         Row: {
           created_at: string
