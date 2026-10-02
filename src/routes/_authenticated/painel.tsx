@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { LogOut, PackagePlus, Store, Wallet, Upload, CheckCircle2, Landmark, Copy } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -19,6 +19,43 @@ export const Route = createFileRoute("/_authenticated/painel")({
 const input = "h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary";
 const primary = "inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50";
 const outline = "inline-flex items-center justify-center gap-2 rounded-xl border border-border px-3 py-2 text-sm font-semibold disabled:opacity-50";
+
+let reservationAudioContext: AudioContext | null = null;
+
+function playReservationNotificationSound() {
+  if (typeof window === "undefined") return;
+  const AudioContextCtor = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!AudioContextCtor) return;
+  reservationAudioContext ??= new AudioContextCtor();
+  const context = reservationAudioContext;
+  const play = () => {
+    const now = context.currentTime;
+    const master = context.createGain();
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.exponentialRampToValueAtTime(0.16, now + 0.02);
+    master.gain.exponentialRampToValueAtTime(0.0001, now + 0.55);
+    master.connect(context.destination);
+
+    const first = context.createOscillator();
+    first.type = "sine";
+    first.frequency.setValueAtTime(880, now);
+    first.connect(master);
+    first.start(now);
+    first.stop(now + 0.18);
+
+    const second = context.createOscillator();
+    second.type = "sine";
+    second.frequency.setValueAtTime(1175, now + 0.16);
+    second.connect(master);
+    second.start(now + 0.16);
+    second.stop(now + 0.55);
+  };
+  if (context.state === "suspended") {
+    void context.resume().then(play).catch(() => undefined);
+  } else {
+    play();
+  }
+}
 
 function SellerDashboard() {
   const qc = useQueryClient();
@@ -42,6 +79,8 @@ function SellerDashboard() {
   const [salePaymentMethod,setSalePaymentMethod]=useState<"keche"|"iban"|"express"|"outro">("express");
   const [saleAmount,setSaleAmount]=useState("");
   const [confirmingReservationId,setConfirmingReservationId]=useState<string|null>(null);
+  const [notificationSoundEnabled,setNotificationSoundEnabled]=useState(false);
+  const pendingReservationIdsRef=useRef<Set<string>|null>(null);
 
   const products = useQuery({queryKey:["my-products",seller?.id],enabled:!!seller,queryFn:async()=>{
     const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,sold_count,created_at,rejection_reason,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
@@ -72,6 +111,44 @@ function SellerDashboard() {
     refetchInterval:30000,
     queryFn:()=>runGetPendingReservations(),
   });
+
+  useEffect(()=>{
+    if(typeof window==="undefined")return;
+    setNotificationSoundEnabled(window.localStorage.getItem("bazar-do-bie-notification-sound")==="on");
+  },[]);
+
+  useEffect(()=>{
+    const currentIds=new Set((pendingReservations.data??[]).map((request:any)=>String(request.id)));
+    const previousIds=pendingReservationIdsRef.current;
+    pendingReservationIdsRef.current=currentIds;
+    if(!previousIds)return;
+    const hasNewReservation=[...currentIds].some(id=>!previousIds.has(id));
+    if(hasNewReservation){
+      if(notificationSoundEnabled){
+        playReservationNotificationSound();
+      } else {
+        toast.info("Novo pedido de compra recebido. Ativa o som de notificações no painel para ouvir o alerta.", { duration: 5000 });
+      }
+    }
+  },[pendingReservations.data,notificationSoundEnabled]);
+
+  function enableNotificationSound(){
+    if(typeof window==="undefined")return;
+    try{
+      reservationAudioContext ??= new (window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)();
+      const context=reservationAudioContext;
+      void context.resume().then(()=>{
+        window.localStorage.setItem("bazar-do-bie-notification-sound","on");
+        setNotificationSoundEnabled(true);
+        playReservationNotificationSound();
+        toast.success("Som de novos pedidos ativado.");
+      }).catch(()=>{
+        toast.error("O navegador bloqueou o som. Toca novamente no botão para ativar.");
+      });
+    }catch{
+      toast.error("Este navegador não suporta o som de notificações.");
+    }
+  }
 
   async function refresh() { await Promise.all([products.refetch(),commissions.refetch(),payments.refetch(),pendingReservations.refetch(),refetchSeller()]); }
   async function onConfirmReservation(reservationId:string) {
@@ -241,7 +318,10 @@ function SellerDashboard() {
       <section className="space-y-3 rounded-2xl border border-primary/30 bg-card p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><h2 className="font-display text-xl font-black">Pedidos de compra por confirmar</h2><p className="mt-1 text-sm text-muted-foreground">O stock e a comissão só são atualizados depois de confirmares a venda.</p></div>
-          <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-bold">{pendingReservations.data?.length??0} pendente(s)</span>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={enableNotificationSound} className={outline+" text-xs"} aria-pressed={notificationSoundEnabled}>{notificationSoundEnabled?"🔔 Som ativo":"🔕 Ativar som"}</button>
+            <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-bold">{pendingReservations.data?.length??0} pendente(s)</span>
+          </div>
         </div>
         {pendingReservations.isLoading?<p className="text-sm text-muted-foreground">A carregar pedidos…</p>:pendingReservations.error?<p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">Não foi possível carregar os pedidos. Atualiza o painel.</p>:!pendingReservations.data?.length?<p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">Ainda não tens pedidos de compra à espera de confirmação.</p>:<div className="grid gap-3 lg:grid-cols-2">
           {pendingReservations.data.map((request:any)=><article key={request.id} className="space-y-3 rounded-xl border border-border p-3 sm:p-4">
