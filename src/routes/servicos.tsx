@@ -167,7 +167,7 @@ function ServicesPage() {
       if (error) throw error;
       const rows = (data ?? []) as Omit<Service, "payment_methods">[];
       const sellerIds = [...new Set(rows.map((service) => service.seller_id))];
-      const methods = await runGetPublicServicePaymentMethods({ data: { sellerIds } });
+      const methods = (await runGetPublicServicePaymentMethods({ data: { sellerIds } })) as { seller_id: string; method: string }[];
       const bySeller = methods.reduce<Record<string, string[]>>((acc, row: { seller_id: string; method: string }) => {
         (acc[row.seller_id] ??= []).push(row.method);
         return acc;

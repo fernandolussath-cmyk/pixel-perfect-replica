@@ -503,7 +503,7 @@ export const getSellerPendingProductReservations = createServerFn({ method: "GET
     if (error) throw new Error(error.message || "Não foi possível carregar os pedidos de compra.");
     const rows = reservations ?? [];
     if (!rows.length) return [];
-    const productIds = [...new Set(rows.map((row: any) => row.product_id))];
+    const productIds = [...new Set<string>(rows.map((row: any) => row.product_id as string))];
     const { data: products, error: productsError } = await supabaseAdmin
       .from("products")
       .select("id,name,price,quantity")
