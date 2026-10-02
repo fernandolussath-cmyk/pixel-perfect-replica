@@ -57,6 +57,25 @@ function playReservationNotificationSound() {
   }
 }
 
+function showReservationSystemNotification(reservationId: string, productName: string, buyerName: string, quantity: number) {
+  if (typeof window === "undefined" || !("Notification" in window) || Notification.permission !== "granted") return;
+  const title = "Novo pedido de compra — Bazar do Bié";
+  const body = `${productName} · ${quantity} unidade(s) · ${buyerName}`;
+  try {
+    const notification = new Notification(title, {
+      body,
+      tag: `bazar-do-bie-reservation-${reservationId}`,
+      requireInteraction: true,
+    });
+    notification.onclick = () => {
+      window.focus();
+      notification.close();
+    };
+  } catch {
+    // Some mobile browsers require a service worker for system notifications.
+  }
+}
+
 function SellerDashboard() {
   const qc = useQueryClient();
   const { user } = useSession();
@@ -81,6 +100,8 @@ function SellerDashboard() {
   const [confirmingReservationId,setConfirmingReservationId]=useState<string|null>(null);
   const [notificationSoundEnabled,setNotificationSoundEnabled]=useState(false);
   const pendingReservationIdsRef=useRef<Set<string>|null>(null);
+  const alertedReservationIdsRef=useRef<Set<string>>(new Set());
+  const notificationSoundEnabledRef=useRef(false);
 
   const products = useQuery({queryKey:["my-products",seller?.id],enabled:!!seller,queryFn:async()=>{
     const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,sold_count,created_at,rejection_reason,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
@@ -114,34 +135,86 @@ function SellerDashboard() {
 
   useEffect(()=>{
     if(typeof window==="undefined")return;
-    setNotificationSoundEnabled(window.localStorage.getItem("bazar-do-bie-notification-sound")==="on");
+    const enabled=window.localStorage.getItem("bazar-do-bie-notification-sound")==="on";
+    setNotificationSoundEnabled(enabled);
+    notificationSoundEnabledRef.current=enabled;
   },[]);
 
   useEffect(()=>{
-    const currentIds=new Set((pendingReservations.data??[]).map((request:any)=>String(request.id)));
+    notificationSoundEnabledRef.current=notificationSoundEnabled;
+  },[notificationSoundEnabled]);
+
+  function alertForReservation(reservationId:string, productName:string, buyerName:string, quantity:number){
+    if(alertedReservationIdsRef.current.has(reservationId))return;
+    alertedReservationIdsRef.current.add(reservationId);
+    if(notificationSoundEnabledRef.current){
+      playReservationNotificationSound();
+    } else {
+      toast.info("Novo pedido de compra recebido. Ativa os alertas no painel para ouvir o som.", { duration: 5000 });
+    }
+    showReservationSystemNotification(reservationId,productName,buyerName,quantity);
+  }
+
+  useEffect(()=>{
+    const currentRequests=pendingReservations.data??[];
+    const currentIds=new Set(currentRequests.map((request:any)=>String(request.id)));
     const previousIds=pendingReservationIdsRef.current;
     pendingReservationIdsRef.current=currentIds;
     if(!previousIds)return;
-    const hasNewReservation=[...currentIds].some(id=>!previousIds.has(id));
-    if(hasNewReservation){
-      if(notificationSoundEnabled){
-        playReservationNotificationSound();
-      } else {
-        toast.info("Novo pedido de compra recebido. Ativa o som de notificações no painel para ouvir o alerta.", { duration: 5000 });
-      }
-    }
-  },[pendingReservations.data,notificationSoundEnabled]);
+    currentRequests.forEach((request:any)=>{
+      const id=String(request.id);
+      if(previousIds.has(id))return;
+      alertForReservation(
+        id,
+        String(request.product?.name??"Novo pedido"),
+        String(request.buyer_name??"Comprador"),
+        Number(request.requested_quantity??1),
+      );
+    });
+  },[pendingReservations.data]);
+
+  useEffect(()=>{
+    if(!seller?.id)return;
+    const channel=supabase
+      .channel(`seller-reservations-${seller.id}`)
+      .on("postgres_changes",{
+        event:"INSERT",
+        schema:"public",
+        table:"product_reservations",
+        filter:`seller_id=eq.${seller.id}`,
+      },(payload)=>{
+        const reservation=payload.new as {id?:string;status?:string;buyer_name?:string;requested_quantity?:number};
+        if(!reservation.id || (reservation.status && reservation.status!=="active"))return;
+        alertForReservation(
+          String(reservation.id),
+          "Novo pedido de compra",
+          String(reservation.buyer_name??"Comprador"),
+          Number(reservation.requested_quantity??1),
+        );
+        void pendingReservations.refetch();
+      })
+      .subscribe((status,err)=>{
+        if((status==="CHANNEL_ERROR" || status==="TIMED_OUT") && err){
+          console.warn("Falha na ligação de notificações em tempo real.",err);
+        }
+      });
+    return ()=>{void supabase.removeChannel(channel);};
+  },[seller?.id]);
 
   function enableNotificationSound(){
     if(typeof window==="undefined")return;
     try{
       reservationAudioContext ??= new (window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext)();
       const context=reservationAudioContext;
-      void context.resume().then(()=>{
+      void context.resume().then(async()=>{
+        if("Notification" in window && Notification.permission==="default"){
+          try{ await Notification.requestPermission(); }catch{}
+        }
         window.localStorage.setItem("bazar-do-bie-notification-sound","on");
         setNotificationSoundEnabled(true);
+        notificationSoundEnabledRef.current=true;
         playReservationNotificationSound();
-        toast.success("Som de novos pedidos ativado.");
+        toast.success("Alertas de novos pedidos ativados.");
       }).catch(()=>{
         toast.error("O navegador bloqueou o som. Toca novamente no botão para ativar.");
       });
@@ -319,7 +392,7 @@ function SellerDashboard() {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><h2 className="font-display text-xl font-black">Pedidos de compra por confirmar</h2><p className="mt-1 text-sm text-muted-foreground">O stock e a comissão só são atualizados depois de confirmares a venda.</p></div>
           <div className="flex items-center gap-2">
-            <button type="button" onClick={enableNotificationSound} className={outline+" text-xs"} aria-pressed={notificationSoundEnabled}>{notificationSoundEnabled?"🔔 Som ativo":"🔕 Ativar som"}</button>
+            <button type="button" onClick={enableNotificationSound} className={outline+" text-xs"} aria-pressed={notificationSoundEnabled}>{notificationSoundEnabled?"🔔 Alertas ativos":"🔕 Ativar alertas"}</button>
             <span className="rounded-full bg-primary/10 px-3 py-1 text-sm font-bold">{pendingReservations.data?.length??0} pendente(s)</span>
           </div>
         </div>
