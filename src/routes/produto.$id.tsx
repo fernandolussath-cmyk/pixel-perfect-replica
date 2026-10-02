@@ -35,6 +35,40 @@ function googleMapsDirectionsUrl(origin: string, destination: string) {
   return `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(origin)}&destination=${encodeURIComponent(destination)}`;
 }
 
+function GoogleMapsLocationPreview({ sellerLocation, buyerLocation }: { sellerLocation: string; buyerLocation: string }) {
+  const apiKey = import.meta.env.VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY as string | undefined;
+  const hasBuyer = buyerLocation.trim().length >= 3;
+  const location = sellerLocation.trim();
+  if (!location) return null;
+
+  const embedUrl = apiKey
+    ? hasBuyer
+      ? `https://www.google.com/maps/embed/v1/directions?key=${encodeURIComponent(apiKey)}&origin=${encodeURIComponent(buyerLocation.trim())}&destination=${encodeURIComponent(location)}&language=pt&region=AO`
+      : `https://www.google.com/maps/embed/v1/place?key=${encodeURIComponent(apiKey)}&q=${encodeURIComponent(location)}&language=pt&region=AO`
+    : "";
+
+  return (
+    <div className="mt-3 overflow-hidden rounded-xl border border-border bg-background">
+      {embedUrl ? (
+        <iframe
+          title={hasBuyer ? "Rota entre comprador e vendedor no Google Maps" : "Localização do vendedor no Google Maps"}
+          src={embedUrl}
+          className="h-64 w-full border-0 sm:h-72"
+          loading="lazy"
+          allowFullScreen
+          referrerPolicy="strict-origin-when-cross-origin"
+        />
+      ) : (
+        <div className="p-4 text-sm text-muted-foreground">Google Maps ainda não está configurado para este projeto.</div>
+      )}
+      <div className="flex flex-wrap gap-2 border-t border-border p-3">
+        <a href={googleMapsSearchUrl(location)} target="_blank" rel="noreferrer" className="rounded-lg border border-border px-3 py-2 text-xs font-semibold">Abrir vendedor no Google Maps</a>
+        {hasBuyer && <a href={googleMapsDirectionsUrl(buyerLocation.trim(), location)} target="_blank" rel="noreferrer" className="rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground">Ver rota comprador → vendedor</a>}
+      </div>
+    </div>
+  );
+}
+
 function ProductPage() {
   const { id } = Route.useParams();
   const runGetProductDetail = useServerFn(getPublicProductDetail);
@@ -220,8 +254,9 @@ function ProductPage() {
                     <span className="mt-2 block text-xs text-primary">{buyerMapsUrl ? "Abrir no Google Maps →" : "Aguardando morada"}</span>
                   </a>
                 </div>
+                <GoogleMapsLocationPreview sellerLocation={sellerLocation} buyerLocation={buyerAddress} />
                 {directionsUrl && <a href={directionsUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex w-full items-center justify-center rounded-xl bg-primary px-3 py-2.5 text-sm font-bold text-primary-foreground">Ver rota do comprador até ao vendedor no Google Maps</a>}
-                <p className="mt-2 text-xs text-muted-foreground">O Bazar do Bié usa o Google Maps para abrir os dois locais e a rota. A localização do comprador só é usada depois de ele preencher a morada.</p>
+                <p className="mt-2 text-xs text-muted-foreground">O mapa mostra a localização pública do vendedor. Depois de preencheres a tua morada, passa a mostrar a rota entre o comprador e o vendedor. A localização do comprador não é usada antes de ser preenchida.</p>
               </div>
               <label className="block space-y-1 text-sm font-semibold">Pontos de referência públicos<textarea required minLength={3} maxLength={240} value={publicLandmarks} onChange={e=>setPublicLandmarks(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" placeholder="Ex.: perto do hospital, mercado ou jardim municipal" /></label>
               <label className="block space-y-1 text-sm font-semibold">Forma de pagamento<select required value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as "keche"|"iban"|"express")} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">{(product.sellers?.payment_methods??[]).map((method:string)=><option key={method} value={method}>{method==="keche"?"Keche":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</option>)}</select></label>
