@@ -17,8 +17,10 @@ import { Route as PesquisaRouteImport } from './routes/pesquisa'
 import { Route as ServicosRouteImport } from './routes/servicos'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
+import { Route as PagamentoSucessoRouteImport } from './routes/pagamento.sucesso'
 import { Route as ProdutoIdRouteImport } from './routes/produto.$id'
 import { Route as VendedorIdRouteImport } from './routes/vendedor.$id'
+import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -59,6 +61,11 @@ const AuthenticatedPainelRoute = AuthenticatedPainelRouteImport.update({
   path: '/painel',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const PagamentoSucessoRoute = PagamentoSucessoRouteImport.update({
+  id: '/pagamento/sucesso',
+  path: '/pagamento/sucesso',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProdutoIdRoute = ProdutoIdRouteImport.update({
   id: '/produto/$id',
   path: '/produto/$id',
@@ -67,6 +74,11 @@ const ProdutoIdRoute = ProdutoIdRouteImport.update({
 const VendedorIdRoute = VendedorIdRouteImport.update({
   id: '/vendedor/$id',
   path: '/vendedor/$id',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
+  id: '/api/public/stripe-webhook',
+  path: '/api/public/stripe-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
 
@@ -78,8 +90,10 @@ export interface FileRoutesByFullPath {
   '/servicos': typeof ServicosRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/painel': typeof AuthenticatedPainelRoute
+  '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
   '/vendedor/$id': typeof VendedorIdRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -89,8 +103,10 @@ export interface FileRoutesByTo {
   '/servicos': typeof ServicosRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/painel': typeof AuthenticatedPainelRoute
+  '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
   '/vendedor/$id': typeof VendedorIdRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -102,8 +118,10 @@ export interface FileRoutesById {
   '/servicos': typeof ServicosRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
+  '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
   '/vendedor/$id': typeof VendedorIdRoute
+  '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -115,8 +133,10 @@ export interface FileRouteTypes {
     | '/servicos'
     | '/admin'
     | '/painel'
+    | '/pagamento/sucesso'
     | '/produto/$id'
     | '/vendedor/$id'
+    | '/api/public/stripe-webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -126,8 +146,10 @@ export interface FileRouteTypes {
     | '/servicos'
     | '/admin'
     | '/painel'
+    | '/pagamento/sucesso'
     | '/produto/$id'
     | '/vendedor/$id'
+    | '/api/public/stripe-webhook'
   id:
     | '__root__'
     | '/'
@@ -138,8 +160,10 @@ export interface FileRouteTypes {
     | '/servicos'
     | '/_authenticated/admin'
     | '/_authenticated/painel'
+    | '/pagamento/sucesso'
     | '/produto/$id'
     | '/vendedor/$id'
+    | '/api/public/stripe-webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -149,8 +173,10 @@ export interface RootRouteChildren {
   AuthRoute: typeof AuthRoute
   PesquisaRoute: typeof PesquisaRoute
   ServicosRoute: typeof ServicosRoute
+  PagamentoSucessoRoute: typeof PagamentoSucessoRoute
   ProdutoIdRoute: typeof ProdutoIdRoute
   VendedorIdRoute: typeof VendedorIdRoute
+  ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -211,6 +237,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPainelRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/pagamento/sucesso': {
+      id: '/pagamento/sucesso'
+      path: '/pagamento/sucesso'
+      fullPath: '/pagamento/sucesso'
+      preLoaderRoute: typeof PagamentoSucessoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/produto/$id': {
       id: '/produto/$id'
       path: '/produto/$id'
@@ -223,6 +256,13 @@ declare module '@tanstack/react-router' {
       path: '/vendedor/$id'
       fullPath: '/vendedor/$id'
       preLoaderRoute: typeof VendedorIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/stripe-webhook': {
+      id: '/api/public/stripe-webhook'
+      path: '/api/public/stripe-webhook'
+      fullPath: '/api/public/stripe-webhook'
+      preLoaderRoute: typeof ApiPublicStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
   }
@@ -248,8 +288,10 @@ const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRoute,
   PesquisaRoute: PesquisaRoute,
   ServicosRoute: ServicosRoute,
+  PagamentoSucessoRoute: PagamentoSucessoRoute,
   ProdutoIdRoute: ProdutoIdRoute,
   VendedorIdRoute: VendedorIdRoute,
+  ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
