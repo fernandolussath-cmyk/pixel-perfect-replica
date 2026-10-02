@@ -160,17 +160,16 @@ function ProductPage() {
       return;
     }
     setReserving(true);
-    let whatsappWindow: Window | null = null;
-    if (phone) whatsappWindow = window.open("about:blank", "_blank");
     try {
       const result = await runReserve({ data: { productId: id, buyerName, buyerPhone, buyerAddress, publicLandmarks, paymentMethod, quantity: purchaseQuantity } });
       setReservationExpiresAt(result.expiresAt);
       await qc.invalidateQueries({ queryKey: ["product", id] });
-      toast.success(`Pedido enviado ao vendedor para confirmação: ${purchaseQuantity} unidade(s). O stock e a comissão só serão atualizados quando o vendedor confirmar a venda.`);
-      if (whatsappWindow && phone) whatsappWindow.location.href = whatsappLink(phone, reservedMessage);
-      else if (whatsappWindow) whatsappWindow.close();
+      toast.success(
+        result.whatsappSent
+          ? `Pedido enviado e notificação automática enviada ao WhatsApp do vendedor: ${purchaseQuantity} unidade(s).`
+          : `Pedido enviado ao vendedor para confirmação: ${purchaseQuantity} unidade(s). O stock e a comissão só serão atualizados quando o vendedor confirmar a venda.`,
+      );
     } catch (error) {
-      if (whatsappWindow) whatsappWindow.close();
       toast.error(error instanceof Error ? error.message : "Não foi possível reservar o produto.");
     } finally {
       setReserving(false);
