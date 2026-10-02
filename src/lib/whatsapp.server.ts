@@ -1,0 +1,108 @@
+export type WhatsAppOrderNotification = {
+  recipientPhone: string;
+  productName: string;
+  buyerName: string;
+  buyerPhone: string;
+  quantity: number;
+  totalKz: number;
+  buyerAddress: string;
+  publicLandmarks: string;
+  paymentMethod: string;
+  reservationId?: string;
+  onlinePaymentConfirmed?: boolean;
+};
+
+function normalizeWhatsAppNumber(value: string): string {
+  const digits = value.replace(/\\D/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("00")) return digits.slice(2);
+  if (digits.startsWith("244")) return digits;
+  if (digits.length === 9 && digits.startsWith("9")) return `244${digits}`;
+  return digits;
+}
+
+function text(value: unknown): string {
+  return String(value ?? "").trim();
+}
+
+export async function sendWhatsAppOrderNotification(
+  data: WhatsAppOrderNotification,
+): Promise<{ sent: boolean; messageId?: string; reason?: string }> {
+  const accessToken = process.env["WHATSAPP_ACCESS_TOKEN"];
+  const phoneNumberId = process.env["WHATSAPP_PHONE_NUMBER_ID"];
+  const apiVersion = process.env["WHATSAPP_API_VERSION"] || "v23.0";
+  const templateName = process.env["WHATSAPP_ORDER_TEMPLATE_NAME"] || "bazar_do_bie_novo_pedido";
+  const templateLanguage = process.env["WHATSAPP_ORDER_TEMPLATE_LANGUAGE"] || "pt_PT";
+
+  const recipient = normalizeWhatsAppNumber(data.recipientPhone);
+  if (!accessToken || !phoneNumberId) {
+    return { sent: false, reason: "WhatsApp Business Cloud API ainda não está configurado no servidor." };
+  }
+  if (!recipient) {
+    return { sent: false, reason: "O vendedor não tem um número de WhatsApp válido." };
+  }
+
+  const paymentLabel = data.onlinePaymentConfirmed
+    ? "Stripe — pagamento online confirmado"
+    : data.paymentMethod === "keche"
+      ? "Keche"
+      : data.paymentMethod === "iban"
+        ? "Transferência bancária"
+        : data.paymentMethod === "express"
+          ? "Multicaixa Express"
+          : text(data.paymentMethod);
+
+  const parameters = [
+    data.productName,
+    data.buyerName,
+    data.buyerPhone,
+    String(data.quantity),
+    `${data.totalKz.toLocaleString("pt-PT")} Kz`,
+    data.buyerAddress,
+    data.publicLandmarks,
+    paymentLabel,
+    data.reservationId || "—",
+  ].map((value) => ({ type: "text", text: text(value) }));
+
+  const response = await fetch(
+    `https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`,
+    {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        recipient_type: "individual",
+        to: recipient,
+        type: "template",
+        template: {
+          name: templateName,
+          language: { code: templateLanguage },
+          components: [
+            {
+              type: "body",
+              parameters,
+            },
+          ],
+        },
+      }),
+    },
+  );
+
+  const result = (await response.json()) as {
+    messages?: Array<{ id?: string }>;
+    error?: { message?: string; code?: number; error_data?: { details?: string } };
+  };
+
+  if (!response.ok) {
+    const detail = result.error?.error_data?.details || result.error?.message || `HTTP ${response.status}`;
+    throw new Error(`WhatsApp Business: ${detail}`);
+  }
+
+  return {
+    sent: true,
+    messageId: result.messages?.[0]?.id,
+  };
+}
