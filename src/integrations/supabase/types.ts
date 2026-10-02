@@ -338,6 +338,7 @@ export type Database = {
           payment_method: string
           product_id: string
           public_landmarks: string
+          requested_quantity: number
           resolved_at: string | null
           seller_id: string
           status: string
@@ -352,6 +353,7 @@ export type Database = {
           payment_method: string
           product_id: string
           public_landmarks?: string
+          requested_quantity?: number
           resolved_at?: string | null
           seller_id: string
           status?: string
@@ -366,6 +368,7 @@ export type Database = {
           payment_method?: string
           product_id?: string
           public_landmarks?: string
+          requested_quantity?: number
           resolved_at?: string | null
           seller_id?: string
           status?: string
@@ -498,30 +501,45 @@ export type Database = {
       sales: {
         Row: {
           amount: number
+          buyer_address: string | null
           buyer_name: string | null
+          buyer_phone: string | null
           created_at: string
           id: string
+          payment_method: string | null
           product_id: string
+          public_landmarks: string | null
+          quantity: number
           seller_id: string
           sold_at: string
           status: string
         }
         Insert: {
           amount: number
+          buyer_address?: string | null
           buyer_name?: string | null
+          buyer_phone?: string | null
           created_at?: string
           id?: string
+          payment_method?: string | null
           product_id: string
+          public_landmarks?: string | null
+          quantity?: number
           seller_id: string
           sold_at?: string
           status?: string
         }
         Update: {
           amount?: number
+          buyer_address?: string | null
           buyer_name?: string | null
+          buyer_phone?: string | null
           created_at?: string
           id?: string
+          payment_method?: string | null
           product_id?: string
+          public_landmarks?: string | null
+          quantity?: number
           seller_id?: string
           sold_at?: string
           status?: string
@@ -766,6 +784,15 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      confirm_product_reservation: {
+        Args: { _reservation_id: string; _seller_id: string }
+        Returns: {
+          commission_amount: number
+          remaining_quantity: number
+          sale_id: string
+        }[]
+      }
+      expire_product_reservations: { Args: never; Returns: number }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
@@ -773,17 +800,52 @@ export type Database = {
         }
         Returns: boolean
       }
-      reserve_product: {
+      register_product_sale: {
         Args: {
+          _amount: number
           _buyer_address: string
           _buyer_name: string
           _buyer_phone: string
           _payment_method: string
           _product_id: string
           _public_landmarks: string
+          _quantity: number
+          _seller_id: string
         }
-        Returns: Json
+        Returns: {
+          commission_amount: number
+          remaining_quantity: number
+          sale_id: string
+        }[]
       }
+      reserve_product:
+        | {
+            Args: {
+              _buyer_address: string
+              _buyer_name: string
+              _buyer_phone: string
+              _payment_method: string
+              _product_id: string
+              _public_landmarks: string
+            }
+            Returns: Json
+          }
+        | {
+            Args: {
+              _buyer_address: string
+              _buyer_name: string
+              _buyer_phone: string
+              _payment_method: string
+              _product_id: string
+              _public_landmarks: string
+              _quantity: number
+            }
+            Returns: {
+              expires_at: string
+              remaining_quantity: number
+              reservation_id: string
+            }[]
+          }
       save_seller_payment_methods: {
         Args: { _methods: string[]; _seller_id: string }
         Returns: string[]
