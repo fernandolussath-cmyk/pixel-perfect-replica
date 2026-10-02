@@ -12,6 +12,7 @@ import { useSignedImageUrls } from "@/lib/images";
 import { PRODUCT_SELECT, type ProductListItem } from "@/lib/queries";
 import { formatDate, formatKz, whatsappLink } from "@/lib/format";
 import { addComment, getPublicProductDetail, reserveProduct } from "@/lib/seller.functions";
+import { createStripeCheckout } from "@/lib/stripe.functions";
 
 export const Route = createFileRoute("/produto/$id")({
   head: () => ({
@@ -100,7 +101,9 @@ function ProductPage() {
   const [acceptPurchase, setAcceptPurchase] = useState(false);
   const [reserving, setReserving] = useState(false);
   const [reservationExpiresAt, setReservationExpiresAt] = useState<string | null>(null);
+  const [payingOnline, setPayingOnline] = useState(false);
   const runReserve = useServerFn(reserveProduct);
+  const runStripeCheckout = useServerFn(createStripeCheckout);
   const qc = useQueryClient();
 
   const others = useQuery({
@@ -262,6 +265,28 @@ function ProductPage() {
               <label className="block space-y-1 text-sm font-semibold">Forma de pagamento<select required value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as "keche"|"iban"|"express")} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">{(product.sellers?.payment_methods??[]).map((method:string)=><option key={method} value={method}>{method==="keche"?"Keche":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</option>)}</select></label>
               <label className="flex items-start gap-2 text-sm"><input required type="checkbox" checked={acceptPurchase} onChange={e=>setAcceptPurchase(e.target.checked)} className="mt-1" /><span>Confirmo que quero comprar este produto, aceito combinar o pagamento diretamente com o vendedor usando um dos métodos indicados e compreendo que a entrega deve ocorrer em até 24 horas. Não farei pagamentos através da plataforma.</span></label>
               <button disabled={reserving || !(product.sellers?.payment_methods??[]).length || product.quantity < 1} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{reserving ? "A confirmar compra…" : `Comprar ${purchaseQuantity} unidade(s)`}</button>
+              <div className="border-t border-border pt-3">
+                <p className="text-sm font-bold">Ou pague já online com cartão (Stripe)</p>
+                <p className="mt-1 text-xs text-muted-foreground">Pagamento seguro processado pelo Stripe. Como o Stripe não suporta kwanzas, o valor é cobrado em dólares (conversão aproximada). O vendedor é notificado automaticamente.</p>
+                <button
+                  type="button"
+                  disabled={payingOnline || buyerName.trim().length < 2 || buyerPhone.trim().length < 6 || product.quantity < 1}
+                  onClick={async () => {
+                    setPayingOnline(true);
+                    try {
+                      const { url } = await runStripeCheckout({ data: { productId: id, buyerName: buyerName.trim(), buyerPhone: buyerPhone.trim(), quantity: purchaseQuantity } });
+                      window.location.href = url;
+                    } catch (err) {
+                      toast.error(err instanceof Error ? err.message : "Não foi possível iniciar o pagamento online.");
+                      setPayingOnline(false);
+                    }
+                  }}
+                  className="mt-2 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary/10 px-4 py-3 text-sm font-bold text-primary disabled:opacity-50"
+                >
+                  {payingOnline ? "A abrir o pagamento…" : `Pagar online ${formatKz(product.price * purchaseQuantity)}`}
+                </button>
+                <p className="mt-1 text-xs text-muted-foreground">Preenche o teu nome e telefone acima antes de pagar online.</p>
+              </div>
             </form>
           )}
           {phone && ["aprovado", "reservado"].includes(product.status) && (
