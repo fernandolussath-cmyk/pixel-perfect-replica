@@ -63,12 +63,48 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
         // finalization function: once a checkout session is no longer pending,
         // repeated events become no-ops.
         if (event.type === "checkout.session.completed") {
-          const { error } = await (supabaseAdmin as any).rpc("finalize_stripe_checkout", {
+          const { data: finalization, error } = await (supabaseAdmin as any).rpc("finalize_stripe_checkout", {
             _stripe_session_id: sessionId,
           });
           if (error) {
             console.error("Stripe checkout finalization failed:", error);
             return new Response("Falha ao finalizar pagamento", { status: 500 });
+          }
+
+          const finalized = Array.isArray(finalization) ? finalization[0] : finalization;
+          if (finalized?.status === "paid" && finalized?.reservation_id) {
+            try {
+              const { data: checkout } = await supabaseAdmin
+                .from("stripe_checkout_sessions")
+                .select("product_id,seller_id,buyer_name,buyer_phone,buyer_address,public_landmarks,quantity,unit_price_kz")
+                .eq("stripe_session_id", sessionId)
+                .maybeSingle();
+
+              if (checkout) {
+                const [{ data: product }, { data: seller }] = await Promise.all([
+                  supabaseAdmin.from("products").select("name,price,contact_phone").eq("id", checkout.product_id).maybeSingle(),
+                  supabaseAdmin.from("sellers").select("phone").eq("id", checkout.seller_id).maybeSingle(),
+                ]);
+
+                const { sendWhatsAppOrderNotification } = await import("@/lib/whatsapp.server");
+                await sendWhatsAppOrderNotification({
+                  recipientPhone: product?.contact_phone || seller?.phone || "",
+                  productName: product?.name || "Produto",
+                  buyerName: checkout.buyer_name,
+                  buyerPhone: checkout.buyer_phone,
+                  quantity: Number(checkout.quantity),
+                  totalKz: Number(checkout.unit_price_kz) * Number(checkout.quantity),
+                  buyerAddress: checkout.buyer_address,
+                  publicLandmarks: checkout.public_landmarks,
+                  paymentMethod: "stripe",
+                  reservationId: String(finalized.reservation_id),
+                  onlinePaymentConfirmed: true,
+                });
+              }
+            } catch (whatsappError) {
+              // Payment/order finalization must not fail because Meta is unavailable.
+              console.error("Automatic WhatsApp notification after Stripe payment failed:", whatsappError);
+            }
           }
         } else if (event.type === "checkout.session.expired") {
           await supabaseAdmin
