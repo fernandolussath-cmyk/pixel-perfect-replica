@@ -141,6 +141,28 @@ function SellerDashboard() {
   },[]);
 
   useEffect(()=>{
+    if(typeof window==="undefined" || notificationSoundEnabled)return;
+    const unlockSound=()=>{
+      try{
+        const AudioContextCtor=window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if(!AudioContextCtor)return;
+        reservationAudioContext ??= new AudioContextCtor();
+        void reservationAudioContext.resume().then(()=>{
+          window.localStorage.setItem("bazar-do-bie-notification-sound","on");
+          notificationSoundEnabledRef.current=true;
+          setNotificationSoundEnabled(true);
+        }).catch(()=>undefined);
+      }catch{}
+    };
+    window.addEventListener("pointerdown",unlockSound,{once:true});
+    window.addEventListener("keydown",unlockSound,{once:true});
+    return ()=>{
+      window.removeEventListener("pointerdown",unlockSound);
+      window.removeEventListener("keydown",unlockSound);
+    };
+  },[notificationSoundEnabled]);
+
+  useEffect(()=>{
     notificationSoundEnabledRef.current=notificationSoundEnabled;
   },[notificationSoundEnabled]);
 
