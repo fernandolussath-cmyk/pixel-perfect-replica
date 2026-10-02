@@ -30,7 +30,6 @@ async function verifyStripeSignature(rawBody: string, header: string | null, sec
   const timestamp = parts["t"];
   const signature = parts["v1"];
   if (!timestamp || !signature) return false;
-  // Reject events older than 5 minutes (replay protection)
   if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) return false;
   const expected = await hmacSha256Hex(secret, `${timestamp}.${rawBody}`);
   return timingSafeEqual(expected, signature);
@@ -44,37 +43,32 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
         if (!webhookSecret) return new Response("Webhook não configurado", { status: 500 });
 
         const rawBody = await request.text();
-        const valid = await verifyStripeSignature(rawBody, request.headers.get("stripe-signature"), webhookSecret);
-        if (!valid) return new Response("Assinatura inválida", { status: 401 });
+        if (!(await verifyStripeSignature(rawBody, request.headers.get("stripe-signature"), webhookSecret))) {
+          return new Response("Assinatura inválida", { status: 401 });
+        }
 
-        const event = JSON.parse(rawBody) as {
-          type: string;
-          data: { object: { id?: string; metadata?: Record<string, string> } };
-        };
+        let event: { id?: string; type: string; data: { object: { id?: string } } };
+        try {
+          event = JSON.parse(rawBody);
+        } catch {
+          return new Response("JSON inválido", { status: 400 });
+        }
+
         const sessionId = event.data.object.id;
         if (!sessionId) return new Response("ok");
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+        // Stripe retries events. Keep processing idempotent through the database
+        // finalization function: once a checkout session is no longer pending,
+        // repeated events become no-ops.
         if (event.type === "checkout.session.completed") {
-          const { data: row } = await supabaseAdmin
-            .from("stripe_checkout_sessions")
-            .select("id, product_id, seller_id, buyer_name, quantity, status")
-            .eq("stripe_session_id", sessionId)
-            .maybeSingle();
-
-          if (row && row.status === "pending") {
-            await supabaseAdmin
-              .from("stripe_checkout_sessions")
-              .update({ status: "paid", paid_at: new Date().toISOString() })
-              .eq("id", row.id);
-
-            await supabaseAdmin.from("notifications").insert({
-              type: "pagamento_stripe",
-              message: `Pagamento online recebido via Stripe: ${row.buyer_name} pagou por ${row.quantity} unidade(s). Confirma com o comprador e combina a entrega.`,
-              seller_id: row.seller_id,
-              product_id: row.product_id,
-            });
+          const { error } = await (supabaseAdmin as any).rpc("finalize_stripe_checkout", {
+            _stripe_session_id: sessionId,
+          });
+          if (error) {
+            console.error("Stripe checkout finalization failed:", error);
+            return new Response("Falha ao finalizar pagamento", { status: 500 });
           }
         } else if (event.type === "checkout.session.expired") {
           await supabaseAdmin
