@@ -481,10 +481,46 @@ export const reserveProduct = createServerFn({ method: "POST" })
     if (!result?.reservation_id || !result?.expires_at) {
       throw new Error("A reserva não foi confirmada pelo sistema.");
     }
+
+    let whatsappSent = false;
+    try {
+      const { data: product } = await supabaseAdmin
+        .from("products")
+        .select("name,price,contact_phone,seller_id")
+        .eq("id", data.productId)
+        .maybeSingle();
+      const { data: seller } = product?.seller_id
+        ? await supabaseAdmin.from("sellers").select("phone").eq("id", product.seller_id).maybeSingle()
+        : { data: null };
+
+      const { sendWhatsAppOrderNotification } = await import("@/lib/whatsapp.server");
+      const recipientPhone = product?.contact_phone || seller?.phone || "";
+      const whatsappResult = await sendWhatsAppOrderNotification({
+        recipientPhone,
+        productName: product?.name || "Produto",
+        buyerName: data.buyerName,
+        buyerPhone: data.buyerPhone,
+        quantity: data.quantity,
+        totalKz: Number(product?.price || 0) * data.quantity,
+        buyerAddress: data.buyerAddress,
+        publicLandmarks: data.publicLandmarks,
+        paymentMethod: data.paymentMethod,
+        reservationId: String(result.reservation_id),
+      });
+      whatsappSent = whatsappResult.sent;
+      if (!whatsappSent && whatsappResult.reason) {
+        console.warn(whatsappResult.reason);
+      }
+    } catch (whatsappError) {
+      // The order remains valid even if Meta is temporarily unavailable.
+      console.error("Automatic WhatsApp notification failed:", whatsappError);
+    }
+
     return {
       id: result.reservation_id as string,
       expiresAt: result.expires_at as string,
       remainingQuantity: Number(result.remaining_quantity ?? 0),
+      whatsappSent,
     };
   });
 
