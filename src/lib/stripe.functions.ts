@@ -5,6 +5,8 @@ const inputSchema = z.object({
   productId: z.string().uuid(),
   buyerName: z.string().min(2).max(120),
   buyerPhone: z.string().min(6).max(40),
+  buyerAddress: z.string().trim().min(3).max(240),
+  publicLandmarks: z.string().trim().min(3).max(240),
   quantity: z.number().int().min(1).max(99),
 });
 
@@ -15,7 +17,7 @@ const KZ_PER_USD = 912;
 export const createStripeCheckout = createServerFn({ method: "POST" })
   .inputValidator((data) => inputSchema.parse(data))
   .handler(async ({ data }) => {
-    const secretKey = process.env["STRIPE_TEST_API_KEY"];
+    const secretKey = process.env["STRIPE_SECRET_KEY"] || process.env["STRIPE_TEST_API_KEY"];
     if (!secretKey) throw new Error("Pagamento online ainda não está configurado.");
 
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -46,6 +48,8 @@ export const createStripeCheckout = createServerFn({ method: "POST" })
       "metadata[seller_id]": product.seller_id,
       "metadata[buyer_name]": data.buyerName,
       "metadata[buyer_phone]": data.buyerPhone,
+      "metadata[buyer_address]": data.buyerAddress,
+      "metadata[public_landmarks]": data.publicLandmarks,
       "metadata[quantity]": String(data.quantity),
     });
 
@@ -68,6 +72,8 @@ export const createStripeCheckout = createServerFn({ method: "POST" })
       seller_id: product.seller_id,
       buyer_name: data.buyerName,
       buyer_phone: data.buyerPhone,
+      buyer_address: data.buyerAddress,
+      public_landmarks: data.publicLandmarks,
       quantity: data.quantity,
       unit_price_kz: Number(product.price),
       amount_total: unitAmountUsdCents / 100,
