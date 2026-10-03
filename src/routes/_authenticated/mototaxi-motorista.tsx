@@ -39,6 +39,8 @@ type DriverProfile = {
   vehicle_model: string;
   vehicle_color: string;
   vehicle_plate: string;
+  photo_path: string | null;
+  vehicle_photo_path: string | null;
   municipality: string;
   rating: number;
   trips_count: number;
@@ -80,6 +82,8 @@ function MototaxiDriverPage() {
   });
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState("");
+  const [vehiclePhoto, setVehiclePhoto] = useState<File | null>(null);
+  const [vehiclePhotoPreview, setVehiclePhotoPreview] = useState("");
 
   const profileQuery = useQuery({
     queryKey: ["mototaxi-profile", user?.id],
@@ -120,12 +124,17 @@ function MototaxiDriverPage() {
     try {
       if (form.biNumber.trim().length < 5) throw new Error("Indica o número do BI.");
       if (!photo) throw new Error("A fotografia tipo passe é obrigatória.");
-      if (photo.size > 5 * 1024 * 1024) throw new Error("A fotografia deve ter no máximo 5 MB.");
+      if (!vehiclePhoto) throw new Error("A fotografia da motorizada é obrigatória.");
+      if (photo.size > 5 * 1024 * 1024 || vehiclePhoto.size > 5 * 1024 * 1024) throw new Error("Cada fotografia deve ter no máximo 5 MB.");
       const ext = photo.name.split(".").pop()?.toLowerCase() || "jpg";
+      const vehicleExt = vehiclePhoto.name.split(".").pop()?.toLowerCase() || "jpg";
       const photoPath = `${user!.id}/motorista-${crypto.randomUUID()}.${ext}`;
-      const { error: uploadError } = await supabase.storage.from("mototaxi-profile-photos").upload(photoPath, photo, { upsert: false, contentType: photo.type, cacheControl: "3600" });
-      if (uploadError) throw new Error("Não foi possível guardar a fotografia.");
-      await runSaveProfile({ data: { ...form, photoPath } });
+      const vehiclePhotoPath = `${user!.id}/motorizada-${crypto.randomUUID()}.${vehicleExt}`;
+      const { error: uploadError } = await supabase.storage.from("mototaxi-public-photos").upload(photoPath, photo, { upsert: false, contentType: photo.type, cacheControl: "3600" });
+      if (uploadError) throw new Error("Não foi possível guardar a fotografia de perfil: " + uploadError.message);
+      const { error: vehicleUploadError } = await supabase.storage.from("mototaxi-public-photos").upload(vehiclePhotoPath, vehiclePhoto, { upsert: false, contentType: vehiclePhoto.type, cacheControl: "3600" });
+      if (vehicleUploadError) throw new Error("Não foi possível guardar a fotografia da motorizada: " + vehicleUploadError.message);
+      await runSaveProfile({ data: { ...form, photoPath, vehiclePhotoPath } });
       await qc.invalidateQueries({ queryKey: ["mototaxi-profile", user?.id] });
       toast.success("Perfil guardado. Aguarda a aprovação do administrador.");
     } catch (err) {
@@ -196,6 +205,19 @@ function MototaxiDriverPage() {
               </div>
             </div>
           </label>
+          <label className="block space-y-2 text-sm font-semibold">
+            Fotografia da motorizada
+            <div className="flex items-center gap-3">
+              <div className="grid h-20 w-28 place-items-center overflow-hidden rounded-2xl border border-border bg-secondary">
+                {vehiclePhotoPreview ? <img src={vehiclePhotoPreview} alt="Pré-visualização da motorizada" className="h-full w-full object-cover" /> : <Bike className="h-7 w-7 text-muted-foreground" />}
+              </div>
+              <div>
+                <input type="file" accept="image/*" capture="environment" className="hidden" id="vehicle-photo" onChange={(e) => { const file=e.target.files?.[0]; if(!file) return; setVehiclePhoto(file); setVehiclePhotoPreview(URL.createObjectURL(file)); }} />
+                <label htmlFor="vehicle-photo" className="inline-flex cursor-pointer rounded-xl border border-border bg-background px-3 py-2 text-sm font-bold">Fotografar / escolher</label>
+                <p className="mt-1 text-xs text-muted-foreground">Mostra claramente a motorizada. Até 5 MB.</p>
+              </div>
+            </div>
+          </label>
           <button disabled={saving} className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
             {saving ? "A guardar…" : "Guardar perfil"}
           </button>
@@ -212,6 +234,12 @@ function MototaxiDriverPage() {
               </span>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">{APPROVAL_LABEL[profile.approval_status]}</p>
+            {(profile.photo_path || profile.vehicle_photo_path) && (
+              <div className="mt-3 grid grid-cols-2 gap-3">
+                {profile.photo_path && <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + profile.photo_path} alt="Foto de perfil" className="h-32 w-full rounded-xl object-cover" />}
+                {profile.vehicle_photo_path && <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + profile.vehicle_photo_path} alt="Foto da motorizada" className="h-32 w-full rounded-xl object-cover" />}
+              </div>
+            )}
             <p className="mt-2 flex items-center gap-3 text-sm">
               <span className="flex items-center gap-1"><Star className="h-4 w-4 text-primary" /> {profile.rating > 0 ? profile.rating.toFixed(1) : "Novo"}</span>
               <span>{profile.trips_count} viagens</span>
