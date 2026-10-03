@@ -27,7 +27,7 @@ function AuthPage() {
   const [sent, setSent] = useState(false);
   const { data: municipalities } = useMunicipalities();
   const [f, setF] = useState({
-    email: "", password: "", full_name: "", store_name: "", phone: "", municipality: "Kuito", address: "",
+    email: "", password: "", confirm_password: "", full_name: "", store_name: "", phone: "", municipality: "Kuito", address: "",
   });
   const up = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
@@ -48,6 +48,7 @@ function AuthPage() {
         if (f.full_name.trim().length < 3) throw new Error("Indique o nome completo.");
         if (f.phone.replace(/\D/g, "").length < 9) throw new Error("Indique um telefone válido.");
         if (f.password.length < 8) throw new Error("A palavra-passe deve ter pelo menos 8 caracteres.");
+        if (f.password !== f.confirm_password) throw new Error("As palavras-passe não coincidem.");
         const { data, error } = await supabase.auth.signUp({
           email: f.email,
           password: f.password,
@@ -116,6 +117,7 @@ function AuthPage() {
             )}
             <input required type="email" className={inputCls} placeholder="Email" value={f.email} onChange={up("email")} autoComplete="email" />
             <input required type="password" className={inputCls} placeholder="Palavra-passe" value={f.password} onChange={up("password")} autoComplete={mode === "login" ? "current-password" : "new-password"} />
+            {mode === "signup" && <input required type="password" className={inputCls} placeholder="Confirmar palavra-passe" value={f.confirm_password} onChange={up("confirm_password")} autoComplete="new-password" />}
             <button disabled={busy} className="h-11 w-full rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-50">
               {busy ? "Aguarde…" : mode === "login" ? "Entrar" : "Criar conta de vendedor"}
             </button>
