@@ -35,6 +35,11 @@ export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
             <Link to="/mototaxi" className="inline-flex items-center gap-1 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold">
               <Bike className="h-4 w-4" /> Mototáxi
             </Link>
+            {user && (
+              <Link to="/mototaxi-passageiro" className="hidden items-center gap-1 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold sm:inline-flex">
+                Área do passageiro
+              </Link>
+            )}
             {isAdmin && (
               <Link
                 to="/admin"
