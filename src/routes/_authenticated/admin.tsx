@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, deleteComment } from "@/lib/admin.functions";
-import { reviewMototaxiDriver } from "@/lib/mototaxi.functions";
+import { reviewMototaxiDriver, reviewMototaxiPassenger } from "@/lib/mototaxi.functions";
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
 import { formatKz, formatDate } from "@/lib/format";
@@ -71,6 +71,7 @@ function AdminPage() {
       if (error) throw error;
       return data ?? [];
     },
+    refetchInterval: 10000,
   });
   const mototaxiDrivers = useQuery({
     queryKey: ["admin-mototaxi-drivers"],
@@ -84,6 +85,7 @@ function AdminPage() {
       if (error) throw error;
       return data ?? [];
     },
+    refetchInterval: 10000,
   });
   const mototaxiRides = useQuery({
     queryKey: ["admin-mototaxi-rides"],
@@ -97,6 +99,7 @@ function AdminPage() {
       if (error) throw error;
       return data ?? [];
     },
+    refetchInterval: 10000,
   });
 
   const payments = useQuery({ queryKey: ["admin-payments"], enabled: isAdmin, queryFn: async () => {
@@ -148,8 +151,23 @@ function AdminPage() {
   }, [settings.data]);
 
   const runReviewMototaxi = useServerFn(reviewMototaxiDriver);
+  const runReviewMototaxiPassenger = useServerFn(reviewMototaxiPassenger);
 
   const pendingMototaxiDrivers = (mototaxiDrivers.data ?? []).filter((d: any) => d.approval_status === "pendente" || d.approval_status === "em_analise");
+  const pendingMototaxiPassengers = (mototaxiPassengers.data ?? []).filter((p: any) => p.bi_status === "pendente");
+
+  async function reviewMototaxiPassengerRegistration(passengerId: string, action: "verificar_bi" | "rejeitar_bi") {
+    setBusyId(passengerId);
+    try {
+      await runReviewMototaxiPassenger({ data: { passengerId, action } });
+      toast.success(action === "verificar_bi" ? "BI do passageiro verificado." : "BI do passageiro rejeitado.");
+      await mototaxiPassengers.refetch();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível atualizar o cadastro do passageiro.");
+    } finally {
+      setBusyId("");
+    }
+  }
 
   async function reviewMototaxi(driverId: string, action: "aprovar" | "rejeitar" | "suspender" | "verificar_documentos" | "teste_apto" | "teste_nao_apto") {
     setBusyId(driverId);
@@ -293,7 +311,7 @@ function AdminPage() {
     <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8 lg:py-8">
       <aside className="space-y-2 lg:sticky lg:top-24 lg:self-start">
         <div className="mb-4 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-sm"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary"><ShieldCheck className="h-5 w-5"/></div><p className="mt-3 font-display font-bold">Painel administrativo</p><p className="mt-1 break-all text-xs text-muted-foreground">{user.email}</p><span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400"/> Acesso autorizado</span></div>
-        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["compras","Compras",ShoppingCart],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["mototaxi","Mototáxi",Bike],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="compras"&&pendingPurchases>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPurchases}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="mototaxi"&&pendingMototaxiDrivers.length>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingMototaxiDrivers.length}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
+        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["compras","Compras",ShoppingCart],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["mototaxi","Mototáxi",Bike],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="compras"&&pendingPurchases>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPurchases}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="mototaxi"&&(pendingMototaxiDrivers.length+pendingMototaxiPassengers.length)>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingMototaxiDrivers.length+pendingMototaxiPassengers.length}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
       </aside>
       <section className="min-w-0 space-y-5">
         {tab==="resumo" && <>
@@ -476,8 +494,8 @@ function AdminPage() {
               <p className="mt-1 text-sm text-muted-foreground">Passageiros, motoqueiros, aprovação, teste de condução e viagens.</p>
             </div>
             <div className="flex gap-2 text-xs font-bold">
-              <span className="rounded-full bg-primary/10 px-3 py-2">{mototaxiPassengers.data?.length ?? 0} passageiros</span>
-              <span className="rounded-full bg-primary/10 px-3 py-2">{mototaxiDrivers.data?.length ?? 0} motoqueiros</span>
+              <span className="rounded-full bg-primary/10 px-3 py-2">{mototaxiPassengers.data?.length ?? 0} passageiros · {pendingMototaxiPassengers.length} pendentes</span>
+              <span className="rounded-full bg-primary/10 px-3 py-2">{mototaxiDrivers.data?.length ?? 0} motoqueiros · {pendingMototaxiDrivers.length} pendentes</span>
               <span className="rounded-full bg-primary/10 px-3 py-2">{mototaxiRides.data?.length ?? 0} viagens</span>
             </div>
           </div>
@@ -495,6 +513,7 @@ function AdminPage() {
                     <p className="mt-1 text-sm text-muted-foreground">{p.phone}</p>
                     <p className="mt-2 text-sm"><b>BI:</b> {p.bi_number}</p>
                     <p className="mt-1 text-xs text-muted-foreground">Cadastrado em {formatDate(p.created_at)} · Termos: {p.terms_accepted_at ? "aceites" : "não registados"}</p>
+                    {p.bi_status === "pendente" && <div className="mt-3 flex flex-wrap gap-2"><button disabled={busyId===p.id} onClick={()=>void reviewMototaxiPassengerRegistration(p.id,"verificar_bi")} className={primary}><Check className="h-4 w-4"/> Verificar BI</button><button disabled={busyId===p.id} onClick={()=>void reviewMototaxiPassengerRegistration(p.id,"rejeitar_bi")} className={outline}><X className="h-4 w-4"/> Rejeitar BI</button></div>}
                   </div>
                 </div>
               </article>)}
