@@ -84,6 +84,7 @@ function MototaxiDriverPage() {
   const [photoPreview, setPhotoPreview] = useState("");
   const [vehiclePhoto, setVehiclePhoto] = useState<File | null>(null);
   const [vehiclePhotoPreview, setVehiclePhotoPreview] = useState("");
+  const [editingProfile, setEditingProfile] = useState(false);
 
   const profileQuery = useQuery({
     queryKey: ["mototaxi-profile", user?.id],
@@ -122,20 +123,33 @@ function MototaxiDriverPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      if (form.biNumber.trim().length < 5) throw new Error("Indica o número do BI.");
-      if (!photo) throw new Error("A fotografia tipo passe é obrigatória.");
-      if (!vehiclePhoto) throw new Error("A fotografia da motorizada é obrigatória.");
-      if (photo.size > 5 * 1024 * 1024 || vehiclePhoto.size > 5 * 1024 * 1024) throw new Error("Cada fotografia deve ter no máximo 5 MB.");
-      const ext = photo.name.split(".").pop()?.toLowerCase() || "jpg";
-      const vehicleExt = vehiclePhoto.name.split(".").pop()?.toLowerCase() || "jpg";
-      const photoPath = `${user!.id}/motorista-${crypto.randomUUID()}.${ext}`;
-      const vehiclePhotoPath = `${user!.id}/motorizada-${crypto.randomUUID()}.${vehicleExt}`;
-      const { error: uploadError } = await supabase.storage.from("mototaxi-public-photos").upload(photoPath, photo, { upsert: false, contentType: photo.type, cacheControl: "3600" });
-      if (uploadError) throw new Error("Não foi possível guardar a fotografia de perfil: " + uploadError.message);
-      const { error: vehicleUploadError } = await supabase.storage.from("mototaxi-public-photos").upload(vehiclePhotoPath, vehiclePhoto, { upsert: false, contentType: vehiclePhoto.type, cacheControl: "3600" });
-      if (vehicleUploadError) throw new Error("Não foi possível guardar a fotografia da motorizada: " + vehicleUploadError.message);
-      await runSaveProfile({ data: { ...form, photoPath, vehiclePhotoPath } });
+      const normalizedBi = form.biNumber.trim().replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+      if (!/^[A-Z0-9]{14}$/.test(normalizedBi)) throw new Error("O número do BI deve conter exatamente 14 caracteres.");
+      if (!profile?.photo_path && !photo) throw new Error("A fotografia tipo passe é obrigatória.");
+      if (!profile?.vehicle_photo_path && !vehiclePhoto) throw new Error("A fotografia da motorizada é obrigatória.");
+      if (photo && photo.size > 5 * 1024 * 1024) throw new Error("A fotografia de perfil deve ter no máximo 5 MB.");
+      if (vehiclePhoto && vehiclePhoto.size > 5 * 1024 * 1024) throw new Error("A fotografia da motorizada deve ter no máximo 5 MB.");
+
+      let photoPath = profile?.photo_path ?? null;
+      let vehiclePhotoPath = profile?.vehicle_photo_path ?? null;
+      if (photo) {
+        const ext = photo.name.split(".").pop()?.toLowerCase() || "jpg";
+        photoPath = `${user!.id}/motorista-${crypto.randomUUID()}.${ext}`;
+        const { error: uploadError } = await supabase.storage.from("mototaxi-public-photos").upload(photoPath, photo, { upsert: false, contentType: photo.type, cacheControl: "3600" });
+        if (uploadError) throw new Error("Não foi possível guardar a fotografia de perfil: " + uploadError.message);
+      }
+      if (vehiclePhoto) {
+        const vehicleExt = vehiclePhoto.name.split(".").pop()?.toLowerCase() || "jpg";
+        vehiclePhotoPath = `${user!.id}/motorizada-${crypto.randomUUID()}.${vehicleExt}`;
+        const { error: vehicleUploadError } = await supabase.storage.from("mototaxi-public-photos").upload(vehiclePhotoPath, vehiclePhoto, { upsert: false, contentType: vehiclePhoto.type, cacheControl: "3600" });
+        if (vehicleUploadError) throw new Error("Não foi possível guardar a fotografia da motorizada: " + vehicleUploadError.message);
+      }
+
+      await runSaveProfile({ data: { ...form, biNumber: normalizedBi, photoPath, vehiclePhotoPath } });
       await qc.invalidateQueries({ queryKey: ["mototaxi-profile", user?.id] });
+      setEditingProfile(false);
+      setPhoto(null);
+      setVehiclePhoto(null);
       toast.success("Perfil guardado. Aguarda a aprovação do administrador.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível guardar o perfil.");
@@ -178,14 +192,14 @@ function MototaxiDriverPage() {
 
       {profileQuery.isLoading && <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />}
 
-      {!profileQuery.isLoading && !profile && (
+      {!profileQuery.isLoading && (!profile || editingProfile) && (
         <form onSubmit={submitProfile} className="space-y-3 rounded-2xl border border-border bg-card p-4">
           <p className="font-display text-lg font-black">Registo de motoqueiro</p>
           <p className="text-sm text-muted-foreground">Preenche os teus dados. O administrador analisa e aprova a tua conta antes de receives pedidos.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
             <label className="block space-y-1 text-sm font-semibold">Telefone<input required minLength={6} maxLength={40} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="+244 923 000 000" /></label>
-            <label className="block space-y-1 text-sm font-semibold">Número do BI<input required minLength={5} maxLength={40} value={form.biNumber} onChange={(e) => setForm({ ...form, biNumber: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Número do BI" /></label>
+            <label className="block space-y-1 text-sm font-semibold">Número do BI<input required minLength={14} maxLength={14} value={form.biNumber} onChange={(e) => setForm({ ...form, biNumber: e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 14) })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm uppercase" placeholder="14 caracteres" /></label>
             <label className="block space-y-1 text-sm font-semibold">Município<input required maxLength={80} value={form.municipality} onChange={(e) => setForm({ ...form, municipality: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
             <label className="block space-y-1 text-sm font-semibold">Marca da moto<input maxLength={60} value={form.vehicleMake} onChange={(e) => setForm({ ...form, vehicleMake: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Ex.: Honda" /></label>
             <label className="block space-y-1 text-sm font-semibold">Modelo<input maxLength={60} value={form.vehicleModel} onChange={(e) => setForm({ ...form, vehicleModel: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
@@ -218,13 +232,14 @@ function MototaxiDriverPage() {
               </div>
             </div>
           </label>
+          {editingProfile && <button type="button" onClick={() => { setEditingProfile(false); setPhoto(null); setVehiclePhoto(null); }} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border px-4 py-3 text-sm font-semibold">Cancelar</button>}
           <button disabled={saving} className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
             {saving ? "A guardar…" : "Guardar perfil"}
           </button>
         </form>
       )}
 
-      {profile && (
+      {profile && !editingProfile && (
         <div className="space-y-4">
           <div className="rounded-2xl border border-border bg-card p-4">
             <div className="flex flex-wrap items-center gap-2">
@@ -245,6 +260,28 @@ function MototaxiDriverPage() {
               <span>{profile.trips_count} viagens</span>
               <span>{[profile.vehicle_make, profile.vehicle_model, profile.vehicle_color, profile.vehicle_plate].filter(Boolean).join(" · ")}</span>
             </p>
+            {!approved && (
+              <button
+                onClick={() => {
+                  setForm({
+                    fullName: profile.full_name,
+                    phone: profile.phone,
+                    municipality: profile.municipality,
+                    vehicleMake: profile.vehicle_make,
+                    vehicleModel: profile.vehicle_model,
+                    vehicleColor: profile.vehicle_color,
+                    vehiclePlate: profile.vehicle_plate,
+                    biNumber: profile.bi_number ?? "",
+                  });
+                  setPhotoPreview(profile.photo_path ? import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + profile.photo_path : "");
+                  setVehiclePhotoPreview(profile.vehicle_photo_path ? import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + profile.vehicle_photo_path : "");
+                  setEditingProfile(true);
+                }}
+                className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border px-4 py-3 text-sm font-bold"
+              >
+                Atualizar dados e fotografias
+              </button>
+            )}
             {approved && (
               <button
                 onClick={() => toggleAvailability(!available)}
