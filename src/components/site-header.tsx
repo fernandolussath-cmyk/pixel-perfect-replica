@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Search, Store, Shield, BriefcaseBusiness, Bike } from "lucide-react";
+import { Search, Store, Shield, BriefcaseBusiness, Bike, UserRound } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 
@@ -36,8 +36,8 @@ export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
               <Bike className="h-4 w-4" /> Mototáxi
             </Link>
             {user && (
-              <Link to="/mototaxi-passageiro" className="hidden items-center gap-1 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold sm:inline-flex">
-                Área do passageiro
+              <Link to="/mototaxi-passageiro" className="inline-flex items-center gap-1 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-xs font-bold text-primary">
+                <UserRound className="h-4 w-4" /> Painel do Passageiro
               </Link>
             )}
             {isAdmin && (
