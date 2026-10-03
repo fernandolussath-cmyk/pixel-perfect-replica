@@ -85,10 +85,12 @@ export const listNearbyDrivers = createServerFn({ method: "GET" })
     return { drivers };
   });
 
+const normalizeBi = (value: string) => value.trim().replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+
 const passengerProfileInput = z.object({
   fullName: z.string().trim().min(3, "Indica o nome completo.").max(120),
   phone: z.string().trim().min(6, "Indica um telefone válido.").max(40),
-  biNumber: z.string().trim().min(5, "Indica o número do BI.").max(40),
+  biNumber: z.string().trim().transform(normalizeBi).refine((value) => /^[A-Z0-9]{14}$/.test(value), "O número do BI deve conter exatamente 14 caracteres."),
   photoPath: z.string().trim().max(500).nullable().optional(),
   termsAccepted: z.boolean(),
 });
@@ -110,12 +112,19 @@ export const saveMyPassengerProfile = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => passengerProfileInput.parse(data))
   .handler(async ({ data, context }) => {
     if (!data.termsAccepted) throw new Error("Aceita as regras do serviço para continuar.");
+    const existing = await context.supabase
+      .from("mototaxi_passengers")
+      .select("photo_path")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (existing.error) throw new Error(existing.error.message);
+
     const values = {
       user_id: context.userId,
       full_name: data.fullName,
       phone: data.phone,
       bi_number: data.biNumber,
-      photo_path: data.photoPath ?? null,
+      photo_path: data.photoPath ?? existing.data?.photo_path ?? null,
       terms_accepted_at: new Date().toISOString(),
     };
     const { data: profile, error } = await context.supabase
@@ -166,7 +175,7 @@ export const createRideRequest = createServerFn({ method: "POST" })
       .maybeSingle();
     if (passengerError) throw new Error(passengerError.message);
     if (!passenger) throw new Error("Cria primeiro o teu cadastro de passageiro.");
-    if (passenger.bi_status === "rejeitado") throw new Error("O teu cadastro de BI foi rejeitado. Contacta o administrador.");
+    if (passenger.bi_status !== "verificado") throw new Error("O teu BI ainda não foi verificado pelo administrador.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: driver, error } = await supabaseAdmin
       .from("mototaxi_drivers")
@@ -241,15 +250,19 @@ export const getRideStatus = createServerFn({ method: "GET" })
       const { data: d } = await supabaseAdmin
         .from("mototaxi_drivers")
         .select(
-          "full_name, phone, photo_url, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, rating, trips_count",
+          "full_name, phone, photo_path, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, rating, trips_count",
         )
         .eq("id", req.driver_id)
         .maybeSingle();
       if (d) {
+        const baseUrl = String(process.env["SUPABASE_URL"] ?? "").replace(/\/$/, "");
+        const photoUrl = d.photo_path
+          ? `${baseUrl}/storage/v1/object/public/mototaxi-public-photos/${d.photo_path.split("/").map(encodeURIComponent).join("/")}`
+          : null;
         driver = {
           fullName: d.full_name || "Motoqueiro",
           phone: d.phone || "",
-          photoUrl: d.photo_url,
+          photoUrl,
           vehicle: {
             make: d.vehicle_make ?? "",
             model: d.vehicle_model ?? "",
@@ -296,7 +309,7 @@ const driverProfileInput = z.object({
   vehicleModel: z.string().trim().max(60).default(""),
   vehicleColor: z.string().trim().max(60).default(""),
   vehiclePlate: z.string().trim().max(20).default(""),
-  biNumber: z.string().trim().min(5, "Indica o número do BI.").max(40),
+  biNumber: z.string().trim().transform(normalizeBi).refine((value) => /^[A-Z0-9]{14}$/.test(value), "O número do BI deve conter exatamente 14 caracteres."),
   photoPath: z.string().trim().max(500).nullable().optional(),
   vehiclePhotoPath: z.string().trim().max(500).nullable().optional(),
 });
@@ -319,7 +332,7 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: existing, error: readError } = await context.supabase
       .from("mototaxi_drivers")
-      .select("id, approval_status")
+      .select("id, approval_status, photo_path, vehicle_photo_path")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (readError) throw new Error(readError.message);
@@ -333,8 +346,8 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
       vehicle_color: data.vehicleColor,
       vehicle_plate: data.vehiclePlate,
       bi_number: data.biNumber,
-      photo_path: data.photoPath ?? null,
-      vehicle_photo_path: data.vehiclePhotoPath ?? null,
+      photo_path: data.photoPath ?? existing?.photo_path ?? null,
+      vehicle_photo_path: data.vehiclePhotoPath ?? existing?.vehicle_photo_path ?? null,
     };
 
     if (existing) {
@@ -420,6 +433,26 @@ export const reviewMototaxiDriver = createServerFn({ method: "POST" })
       .eq("id", data.driverId);
     if (error) throw new Error(error.message);
     return { ok: true, approvalStatus: nextStatus };
+  });
+
+export const reviewMototaxiPassenger = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({
+      passengerId: z.string().uuid(),
+      action: z.enum(["verificar_bi", "rejeitar_bi"]),
+    }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    await requireAdminRole(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const status = data.action === "verificar_bi" ? "verificado" : "rejeitado";
+    const { error } = await supabaseAdmin
+      .from("mototaxi_passengers")
+      .update({ bi_status: status })
+      .eq("id", data.passengerId);
+    if (error) throw new Error(error.message);
+    return { ok: true, biStatus: status };
   });
 
 export const setDriverAvailability = createServerFn({ method: "POST" })
