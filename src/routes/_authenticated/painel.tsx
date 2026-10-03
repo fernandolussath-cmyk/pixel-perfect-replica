@@ -179,7 +179,7 @@ function SellerDashboard() {
 
   useEffect(()=>{
     const currentRequests=pendingReservations.data??[];
-    const currentIds=new Set(currentRequests.map((request:any)=>String(request.id)));
+    const currentIds=new Set<string>(currentRequests.map((request:any)=>String(request.id)));
     const previousIds=pendingReservationIdsRef.current;
     pendingReservationIdsRef.current=currentIds;
     if(!previousIds)return;

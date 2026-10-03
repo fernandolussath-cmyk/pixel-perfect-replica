@@ -128,6 +128,6 @@ export async function sendWhatsAppOrderNotification(
 
   return {
     sent: true,
-    messageId,
+    ...(messageId ? { messageId } : {}),
   };
 }
