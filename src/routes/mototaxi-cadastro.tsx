@@ -92,11 +92,8 @@ function MototaxiPassengerSignup() {
     if (f.phone.replace(/\\D/g, "").length < 9) throw new Error("Indica um telefone válido.");
     const normalizedBi = f.biNumber.trim().replace(/[^A-Za-z0-9]/g, "").toUpperCase();
     if (!/^[A-Z0-9]{14}$/.test(normalizedBi)) throw new Error("O número do BI deve conter exatamente 14 caracteres.");
-    if (!photo) throw new Error("A fotografia tipo passe é obrigatória.");
+    if (!photo && !existingPhotoPath) throw new Error("A fotografia tipo passe é obrigatória.");
     if (!f.terms) throw new Error("Aceita as regras do serviço para continuar.");
-
-    const normalizedBi = f.biNumber.trim().replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-    if (!/^[A-Z0-9]{14}$/.test(normalizedBi)) throw new Error("O número do BI deve conter exatamente 14 caracteres.");
     const photoPath = photo ? await uploadPhoto(userId) : existingPhotoPath;
     await runSave({
       data: {
