@@ -45,18 +45,27 @@ async function publicSupabase() {
 export const listNearbyDrivers = createServerFn({ method: "GET" })
   .inputValidator((data: unknown) => z.object({ lat: geoLat, lng: geoLng }).parse(data))
   .handler(async ({ data }) => {
-    const supabase = await publicSupabase();
-    const { data: rows, error } = await supabase
-      .from("mototaxi_available_drivers")
-      .select(
-        "id, full_name, photo_url, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, municipality, rating, trips_count, lat, lng, location_updated_at",
-      );
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin
+      .from("mototaxi_drivers")
+      .select("id, full_name, phone, photo_path, vehicle_photo_path, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, municipality, rating, trips_count, lat, lng, location_updated_at, approval_status, is_available")
+      .eq("approval_status", "aprovado")
+      .eq("is_available", true)
+      .not("lat", "is", null)
+      .not("lng", "is", null);
     if (error) throw new Error(error.message);
+
+    const baseUrl = String(process.env["SUPABASE_URL"] ?? "").replace(/\/$/, "");
+    const publicPhoto = (path: string | null | undefined) =>
+      path ? `${baseUrl}/storage/v1/object/public/mototaxi-public-photos/${path.split("/").map(encodeURIComponent).join("/")}` : null;
+
     const drivers = (rows ?? [])
       .map((d) => ({
         id: d.id,
         fullName: d.full_name || "Motoqueiro",
-        photoUrl: d.photo_url,
+        phone: d.phone || "",
+        photoUrl: publicPhoto(d.photo_path),
+        vehiclePhotoUrl: publicPhoto(d.vehicle_photo_path),
         rating: Number(d.rating ?? 0),
         tripsCount: d.trips_count ?? 0,
         vehicle: {
@@ -289,6 +298,7 @@ const driverProfileInput = z.object({
   vehiclePlate: z.string().trim().max(20).default(""),
   biNumber: z.string().trim().min(5, "Indica o número do BI.").max(40),
   photoPath: z.string().trim().max(500).nullable().optional(),
+  vehiclePhotoPath: z.string().trim().max(500).nullable().optional(),
 });
 
 export const getMyDriverProfile = createServerFn({ method: "GET" })
@@ -324,6 +334,7 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
       vehicle_plate: data.vehiclePlate,
       bi_number: data.biNumber,
       photo_path: data.photoPath ?? null,
+      vehicle_photo_path: data.vehiclePhotoPath ?? null,
     };
 
     if (existing) {
@@ -342,6 +353,46 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
       .single();
     if (error || !created) throw new Error(error?.message ?? "Não foi possível criar o perfil.");
     return { created: true, approvalStatus: created.approval_status as string };
+  });
+
+export const reviewMototaxiDriver = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) =>
+    z.object({
+      driverId: z.string().uuid(),
+      action: z.enum(["aprovar", "rejeitar", "suspender"]),
+      testDriveStatus: z.enum(["pendente", "apto", "nao_apto"]).optional(),
+      documentsStatus: z.enum(["pendente", "verificado", "rejeitado"]).optional(),
+      biStatus: z.enum(["pendente", "verificado", "rejeitado"]).optional(),
+      notes: z.string().trim().max(1000).optional(),
+    }).parse(data),
+  )
+  .handler(async ({ data, context }) => {
+    const { data: role, error: roleError } = await context.supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", context.userId)
+      .eq("role", "admin")
+      .maybeSingle();
+    if (roleError) throw new Error(roleError.message);
+    if (!role) throw new Error("Acesso de administrador necessário.");
+
+    const nextStatus = data.action === "aprovar" ? "aprovado" : data.action === "rejeitar" ? "rejeitado" : "suspenso";
+    const updates: Record<string, unknown> = {
+      approval_status: nextStatus,
+      is_available: false,
+    };
+    if (data.testDriveStatus) updates.test_drive_status = data.testDriveStatus;
+    if (data.documentsStatus) updates.documents_status = data.documentsStatus;
+    if (data.biStatus) updates.bi_status = data.biStatus;
+    if (data.notes !== undefined) updates.test_drive_notes = data.notes;
+
+    const { error } = await context.supabase
+      .from("mototaxi_drivers")
+      .update(updates)
+      .eq("id", data.driverId);
+    if (error) throw new Error(error.message);
+    return { ok: true, approvalStatus: nextStatus };
   });
 
 export const setDriverAvailability = createServerFn({ method: "POST" })
