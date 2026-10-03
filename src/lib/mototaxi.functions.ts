@@ -346,8 +346,8 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
       vehicle_color: data.vehicleColor,
       vehicle_plate: data.vehiclePlate,
       bi_number: data.biNumber,
-      photo_path: data.photoPath ?? existing?.photo_path ?? null,
-      vehicle_photo_path: data.vehiclePhotoPath ?? existing?.vehicle_photo_path ?? null,
+      photo_path: data.photoPath ?? existing.data?.photo_path ?? null,
+      vehicle_photo_path: data.vehiclePhotoPath ?? existing.data?.vehicle_photo_path ?? null,
     };
 
     if (existing) {
