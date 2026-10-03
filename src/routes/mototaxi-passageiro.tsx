@@ -26,11 +26,12 @@ function PassengerArea() {
   });
   const nearby = useQuery({
     queryKey: ["mototaxi-passenger-area-nearby", position?.lat, position?.lng],
-    enabled: !!position,
+    enabled: !!position && profile.data?.bi_status === "verificado",
     queryFn: () => runNearby({ data: position! }),
   });
 
   function locate() {
+    if (profile.data?.bi_status !== "verificado") return;
     if (!navigator.geolocation) return;
     setGeoBusy(true);
     navigator.geolocation.getCurrentPosition(
@@ -59,14 +60,17 @@ function PassengerArea() {
         <section className="rounded-2xl border border-border bg-card p-5">
           <div className="flex flex-wrap items-center gap-4">
             <div className="grid h-20 w-20 place-items-center overflow-hidden rounded-full bg-secondary"><UserRound className="h-8 w-8 text-muted-foreground"/></div>
-            <div className="min-w-0 flex-1"><h2 className="font-display text-xl font-black">{profile.data.full_name}</h2><p className="text-sm text-muted-foreground">{profile.data.phone}</p><p className="mt-1 text-xs font-semibold">BI: {profile.data.bi_status === "verificado" ? "Verificado" : "Em verificação"}</p></div>
+            <div className="min-w-0 flex-1"><h2 className="font-display text-xl font-black">{profile.data.full_name}</h2><p className="text-sm text-muted-foreground">{profile.data.phone}</p><p className="mt-1 text-xs font-semibold">BI: {profile.data.bi_status === "verificado" ? "Verificado" : profile.data.bi_status === "rejeitado" ? "Rejeitado" : "Pendente de verificação"}</p></div>
             <Link to="/mototaxi-cadastro" className="rounded-xl border border-border px-4 py-2 text-sm font-bold">Atualizar cadastro</Link>
           </div>
           <div className="mt-4 flex items-start gap-2 rounded-xl bg-primary/5 p-3 text-xs text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary"/><span>O teu BI e os teus dados de identificação são utilizados para segurança e não são mostrados aos outros passageiros.</span></div>
+          {profile.data.bi_status !== "verificado" && <div className={"mt-3 rounded-xl p-3 text-sm " + (profile.data.bi_status === "rejeitado" ? "border border-rose-500/30 bg-rose-500/10 text-rose-700" : "border border-amber-500/30 bg-amber-500/10 text-amber-800")}>
+            {profile.data.bi_status === "rejeitado" ? "O BI foi rejeitado pelo administrador. Atualiza o cadastro para corrigir os dados." : "O cadastro foi recebido. O administrador precisa verificar o BI antes de poderes procurar e pedir um motoqueiro."}
+          </div>}
         </section>
 
         <section className="space-y-3">
-          <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-display text-xl font-black">Motoqueiros perto de mim</h2><p className="text-sm text-muted-foreground">Usa a localização para ver quem está disponível no Cuito.</p></div><button onClick={locate} disabled={geoBusy} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">{geoBusy ? "A localizar…" : "Procurar perto de mim"}</button></div>
+          <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-display text-xl font-black">Motoqueiros perto de mim</h2><p className="text-sm text-muted-foreground">Usa a localização para ver quem está disponível no Cuito.</p></div><button onClick={locate} disabled={geoBusy || profile.data.bi_status !== "verificado"} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">{geoBusy ? "A localizar…" : "Procurar perto de mim"}</button></div>
           {!position && <div className="rounded-2xl border border-dashed border-border p-6 text-center"><MapPin className="mx-auto h-8 w-8 text-primary"/><p className="mt-2 text-sm text-muted-foreground">Ativa a localização para carregar os motoqueiros próximos.</p></div>}
           {nearby.isLoading && <Loader2 className="mx-auto h-7 w-7 animate-spin text-primary"/>}
           <div className="grid gap-3 sm:grid-cols-2">
@@ -80,7 +84,7 @@ function PassengerArea() {
           {position && !nearby.isLoading && (nearby.data?.drivers ?? []).length === 0 && <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">Não há motoqueiros disponíveis dentro da área de procura neste momento.</p>}
         </section>
 
-        <Link to="/mototaxi" className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground">Abrir mapa e pedir mototáxi</Link>
+        <Link to="/mototaxi" className={"inline-flex min-h-12 w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold " + (profile.data.bi_status === "verificado" ? "bg-primary text-primary-foreground" : "pointer-events-none bg-secondary text-muted-foreground")}>Abrir mapa e pedir mototáxi</Link>
       </>
     )}
   </Shell>;
