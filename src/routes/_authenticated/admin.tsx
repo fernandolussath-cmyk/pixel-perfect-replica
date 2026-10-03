@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, deleteComment } from "@/lib/admin.functions";
+import { reviewMototaxiDriver } from "@/lib/mototaxi.functions";
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
 import { formatKz, formatDate } from "@/lib/format";
@@ -77,7 +78,7 @@ function AdminPage() {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("mototaxi_drivers")
-        .select("id,user_id,full_name,phone,municipality,bi_number,photo_path,bi_status,documents_status,test_drive_status,test_drive_notes,approval_status,is_available,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,rating,trips_count,lat,lng,location_updated_at,created_at")
+        .select("id,user_id,full_name,phone,municipality,bi_number,photo_path,vehicle_photo_path,bi_status,documents_status,test_drive_status,test_drive_notes,approval_status,is_available,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,rating,trips_count,lat,lng,location_updated_at,created_at")
         .order("created_at", { ascending: false })
         .limit(300);
       if (error) throw error;
@@ -145,6 +146,26 @@ function AdminPage() {
       iban:settings.data.bank?.iban ?? "", bankNotes:settings.data.bank?.notes ?? "",
     });
   }, [settings.data]);
+
+  const runReviewMototaxi = useServerFn(reviewMototaxiDriver);
+
+  const pendingMototaxiDrivers = (mototaxiDrivers.data ?? []).filter((d: any) => d.approval_status === "pendente" || d.approval_status === "em_analise");
+
+  async function reviewMototaxi(driverId: string, action: "aprovar" | "rejeitar" | "suspender") {
+    setBusyId(driverId);
+    try {
+      const testDriveStatus = action === "aprovar" ? "apto" as const : "pendente" as const;
+      const documentsStatus = action === "aprovar" ? "verificado" as const : "pendente" as const;
+      const biStatus = action === "aprovar" ? "verificado" as const : "pendente" as const;
+      await runReviewMototaxi({ data: { driverId, action, testDriveStatus, documentsStatus, biStatus } });
+      toast.success(action === "aprovar" ? "Motoqueiro aprovado. Já pode ficar disponível após entrar no painel." : action === "rejeitar" ? "Pedido de motoqueiro rejeitado." : "Motoqueiro suspenso.");
+      await mototaxiDrivers.refetch();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível atualizar o pedido.");
+    } finally {
+      setBusyId("");
+    }
+  }
 
   async function refresh() {
     await Promise.all([products.refetch(), purchases.refetch(), services.refetch(), sellers.refetch(), payments.refetch(), mototaxiPassengers.refetch(), mototaxiDrivers.refetch(), mototaxiRides.refetch(), categories.refetch(), notifications.refetch(), comments.refetch(), settings.refetch()]);
@@ -267,7 +288,7 @@ function AdminPage() {
     <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8 lg:py-8">
       <aside className="space-y-2 lg:sticky lg:top-24 lg:self-start">
         <div className="mb-4 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-sm"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary"><ShieldCheck className="h-5 w-5"/></div><p className="mt-3 font-display font-bold">Painel administrativo</p><p className="mt-1 break-all text-xs text-muted-foreground">{user.email}</p><span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400"/> Acesso autorizado</span></div>
-        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["compras","Compras",ShoppingCart],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["mototaxi","Mototáxi",Bike],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="compras"&&pendingPurchases>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPurchases}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
+        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["compras","Compras",ShoppingCart],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["mototaxi","Mototáxi",Bike],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="compras"&&pendingPurchases>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPurchases}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="mototaxi"&&pendingMototaxiDrivers.length>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingMototaxiDrivers.length}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
       </aside>
       <section className="min-w-0 space-y-5">
         {tab==="resumo" && <>
@@ -408,6 +429,39 @@ function AdminPage() {
         {tab==="servicos" && <><h1 className="font-display text-2xl font-black">Moderação de serviços</h1><p className="text-sm text-muted-foreground">Revê a especialidade, o preço, a zona de atendimento e a disponibilidade antes de publicar um serviço.</p>{services.isLoading?<p>A carregar serviços…</p>:services.isError?<p className="rounded-xl border border-amber-500/30 p-4 text-sm">Não foi possível carregar os serviços. Confirma se a migração de serviços foi aplicada no Supabase.</p>:<div className="space-y-3">{(services.data??[]).map((s:any)=><article key={s.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wider text-primary">{s.category}</p><h2 className="mt-1 font-display text-lg font-black">{s.title}</h2><p className="text-sm text-muted-foreground">{s.sellers?.store_name||s.sellers?.full_name||"Prestador"} · {s.municipality} · {s.contact_phone}</p><p className="mt-2 text-sm">{s.description}</p><p className="mt-2 text-xs text-muted-foreground">Estado: <b>{s.status}</b> · {s.is_available?"Aceita clientes":"Indisponível"} · {s.travel_mode==="desloca"?"Desloca-se":s.travel_mode==="recebe_clientes"?"Recebe no local":"Desloca-se e recebe clientes"}{s.service_area?" · Zona: "+s.service_area:""}{s.working_days?.length?" · Dias: "+s.working_days.join(", "):""}{s.working_hours?" · Horário: "+s.working_hours:""}</p>{s.price_from!==null&&s.price_from!==undefined&&<p className="mt-1 font-bold text-primary">Desde {formatKz(s.price_from)}</p>}</div><div className="flex flex-wrap gap-2">{s.status!=="aprovado"&&<button disabled={busyId===s.id} onClick={()=>void changeService(s.id,"aprovado")} className={primary}><Check className="h-4 w-4"/> Aprovar</button>}{s.status!=="rejeitado"&&<button disabled={busyId===s.id} onClick={()=>void changeService(s.id,"rejeitado")} className={outline}><X className="h-4 w-4"/> Rejeitar</button>}</div></div></article>)}</div>}</>}
          {tab==="vendedores" && <><h1 className="font-display text-2xl font-black">Gestão de vendedores</h1>{sellers.isLoading?<p>A carregar vendedores…</p>:<div className="space-y-3">{(sellers.data??[]).map(s=><article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"><div><h2 className="font-bold">{s.store_name||s.full_name}</h2><p className="text-sm text-muted-foreground">{s.phone} · {s.municipality}</p><p className="mt-1 text-xs">Conta: {s.account_status} · Publicação: {s.can_publish?"ativa":"bloqueada"}</p>{s.block_reason&&<p className="text-xs text-muted-foreground">{s.block_reason}</p>}</div><button disabled={busyId===s.id} onClick={()=>void toggleSeller(s)} className={s.can_publish?outline:primary}>{s.can_publish?"Bloquear":"Desbloquear"}</button></article>)}</div>}</>}
         {tab==="mototaxi" && <>
+          {pendingMototaxiDrivers.length > 0 && (
+            <section className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-700">Ação necessária</p>
+                <h2 className="mt-1 font-display text-xl font-black">Pedidos de motoqueiros pendentes</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Analisa BI, fotografias, dados da moto e teste de condução antes de aprovar.</p>
+              </div>
+              <div className="space-y-3">
+                {pendingMototaxiDrivers.map((d: any) => (
+                  <article key={d.id} className="rounded-2xl border border-border bg-card p-4">
+                    <div className="flex flex-wrap gap-4">
+                      <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-secondary">
+                        {d.photo_path ? <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + d.photo_path} alt={d.full_name} className="h-full w-full object-cover" /> : <Bike className="h-8 w-8 text-muted-foreground" />}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">{d.full_name}</h3><span className="rounded-full bg-amber-500/15 px-2 py-1 text-[10px] font-bold uppercase text-amber-700">{d.approval_status}</span></div>
+                        <p className="mt-1 text-sm text-muted-foreground">{d.phone} · {d.municipality}</p>
+                        <p className="mt-2 text-sm"><b>BI:</b> {d.bi_number || "—"}</p>
+                        <p className="mt-1 text-sm"><b>Documentos:</b> {d.documents_status} · <b>Teste:</b> {d.test_drive_status}</p>
+                        <p className="mt-1 text-sm"><b>Motorizada:</b> {[d.vehicle_make,d.vehicle_model,d.vehicle_color,d.vehicle_plate].filter(Boolean).join(" · ") || "Não preenchida"}</p>
+                        {d.vehicle_photo_path && <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + d.vehicle_photo_path} alt="Motorizada" className="mt-3 h-28 w-44 rounded-xl object-cover" />}
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          <button disabled={busyId===d.id} onClick={()=>void reviewMototaxi(d.id,"aprovar")} className={primary}><Check className="h-4 w-4"/> Aprovar</button>
+                          <button disabled={busyId===d.id} onClick={()=>void reviewMototaxi(d.id,"rejeitar")} className={outline}><X className="h-4 w-4"/> Rejeitar</button>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Gestão de mobilidade</p>
@@ -446,13 +500,13 @@ function AdminPage() {
               {(mototaxiDrivers.data ?? []).map((d: any) => <article key={d.id} className="rounded-2xl border border-border bg-card p-4">
                 <div className="flex flex-wrap gap-4">
                   <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-secondary">
-                    {d.photo_path ? <button className="h-full w-full text-xs font-bold" title="Abrir fotografia" onClick={async()=>{const {data,error}=await supabase.storage.from("mototaxi-profile-photos").createSignedUrl(d.photo_path,600);if(error||!data?.signedUrl){toast.error("Não foi possível abrir a fotografia.");return;}window.open(data.signedUrl,"_blank","noopener,noreferrer");}}>Ver foto</button> : <Bike className="h-7 w-7 text-muted-foreground"/>}
+                    {d.photo_path ? <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + d.photo_path} alt={d.full_name} className="h-full w-full object-cover" /> : <Bike className="h-7 w-7 text-muted-foreground"/>}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">{d.full_name}</h3><span className="rounded-full bg-secondary px-2 py-1 text-[10px] font-bold uppercase">{d.approval_status}</span><span className="rounded-full bg-secondary px-2 py-1 text-[10px] font-bold uppercase">{d.test_drive_status}</span></div>
                     <p className="mt-1 text-sm text-muted-foreground">{d.phone} · {d.municipality}</p>
                     <p className="mt-2 text-sm"><b>BI:</b> {d.bi_number || "—"} · <b>Documentos:</b> {d.documents_status}</p>
-                    <p className="mt-1 text-sm"><b>Moto:</b> {[d.vehicle_make,d.vehicle_model,d.vehicle_color,d.vehicle_plate].filter(Boolean).join(" · ") || "Não preenchida"}</p>
+                    <p className="mt-1 text-sm"><b>Moto:</b> {[d.vehicle_make,d.vehicle_model,d.vehicle_color,d.vehicle_plate].filter(Boolean).join(" · ") || "Não preenchida"}</p>{d.vehicle_photo_path && <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + d.vehicle_photo_path} alt="Motorizada" className="mt-2 h-24 w-36 rounded-xl object-cover" />}
                     <p className="mt-1 text-xs text-muted-foreground">Disponível: {d.is_available ? "sim" : "não"} · ⭐ {Number(d.rating||0).toFixed(1)} · {d.trips_count||0} viagens · Localização: {d.lat != null && d.lng != null ? "disponível" : "não disponível"}</p>
                     {d.test_drive_notes && <p className="mt-2 rounded-xl bg-secondary/60 p-2 text-xs">Teste: {d.test_drive_notes}</p>}
                   </div>
