@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { useSession } from "@/hooks/use-session";
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { Bike, CheckCircle2, Loader2, MapPin, Phone, Star, XCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -11,6 +12,7 @@ import {
   createRideRequest,
   getRideStatus,
   listNearbyDrivers,
+  getMyPassengerProfile,
 } from "@/lib/mototaxi.functions";
 
 const MototaxiMap = lazy(() => import("@/components/mototaxi-map"));
@@ -56,6 +58,8 @@ function MototaxiPassengerPage() {
   const runCreate = useServerFn(createRideRequest);
   const runStatus = useServerFn(getRideStatus);
   const runCancel = useServerFn(cancelRideRequest);
+  const runPassengerProfile = useServerFn(getMyPassengerProfile);
+  const { user } = useSession();
 
   const [phase, setPhase] = useState<Phase>("locate");
   const [position, setPosition] = useState<{ lat: number; lng: number } | null>(null);
@@ -68,6 +72,12 @@ function MototaxiPassengerPage() {
   const [pickup, setPickup] = useState("");
   const [destination, setDestination] = useState("");
   const [sending, setSending] = useState(false);
+
+  const passengerProfile = useQuery({
+    queryKey: ["mototaxi-passenger-profile", user?.id],
+    enabled: !!user,
+    queryFn: async () => runPassengerProfile(),
+  });
 
   // Retoma um pedido em aberto ao recarregar a página.
   useEffect(() => {
@@ -140,8 +150,8 @@ function MototaxiPassengerPage() {
       const result = await runCreate({
         data: {
           driverId: selected.id,
-          passengerName: name.trim(),
-          passengerPhone: phone.trim(),
+          passengerName: passengerProfile.data?.full_name ?? "",
+          passengerPhone: passengerProfile.data?.phone ?? "",
           pickupLat: position.lat,
           pickupLng: position.lng,
           pickupDescription: pickup.trim(),
@@ -190,7 +200,28 @@ function MototaxiPassengerPage() {
           Permite a localização, vê os motoqueiros disponíveis perto de ti e escolhe com quem viajar.
         </p>
 
-        {phase === "locate" && (
+        {!user && (
+          <div className="space-y-3 rounded-2xl border border-primary/20 bg-primary/5 p-4">
+            <h2 className="font-display text-lg font-black">Cadastro necessário</h2>
+            <p className="text-sm text-muted-foreground">Para solicitar um mototáxi, primeiro cria o teu perfil com BI e fotografia tipo passe. Isso ajuda a manter as viagens identificadas.</p>
+            <Link to="/mototaxi-cadastro" className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground">
+              Criar cadastro de passageiro
+            </Link>
+            <Link to="/auth" className="block text-center text-sm font-bold text-primary">Já tenho conta — Entrar</Link>
+          </div>
+        )}
+
+        {user && passengerProfile.data === null && !passengerProfile.isLoading && (
+          <div className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
+            <h2 className="font-display text-lg font-black">Conclui o teu cadastro</h2>
+            <p className="text-sm">Antes de solicitar uma viagem, precisamos do teu BI e da fotografia tipo passe.</p>
+            <Link to="/mototaxi-cadastro" className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground">
+              Completar cadastro
+            </Link>
+          </div>
+        )}
+
+        {user && passengerProfile.data && phase === "locate" && (
           <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
             <p className="flex items-center gap-2 font-bold"><MapPin className="h-4 w-4 text-primary" /> Onde estás?</p>
             <p className="text-sm text-muted-foreground">
@@ -208,7 +239,7 @@ function MototaxiPassengerPage() {
           </div>
         )}
 
-        {position && ["choose", "form", "waiting", "accepted", "failed"].includes(phase) && (
+        {user && passengerProfile.data && position && ["choose", "form", "waiting", "accepted", "failed"].includes(phase) && (
           <>
             {MAPS_KEY && (
               <Suspense fallback={<div className="h-72 w-full rounded-2xl border border-border bg-card sm:h-80" />}>
