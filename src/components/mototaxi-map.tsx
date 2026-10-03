@@ -9,7 +9,6 @@ export default function MototaxiMap({
   center,
   passenger,
   drivers,
-  selectedDriverId,
   onSelectDriver,
 }: {
   apiKey: string;
@@ -27,15 +26,6 @@ export default function MototaxiMap({
             <Marker
               position={passenger}
               title="Tu estás aqui"
-              // Pin azul para o passageiro.
-              icon={{
-                path: window.google?.maps?.SymbolPath?.CIRCLE ?? 0,
-                scale: 9,
-                fillColor: "#2563eb",
-                fillOpacity: 1,
-                strokeColor: "#ffffff",
-                strokeWeight: 2,
-              }}
             />
           )}
           {drivers.map((d) => (
