@@ -2,11 +2,12 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
-import { Bike, Loader2, MapPin, Phone, Star } from "lucide-react";
+import { Bike, Camera, Loader2, MapPin, Phone, Star } from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { useSession } from "@/hooks/use-session";
+import { supabase } from "@/integrations/supabase/client";
 import {
   getMyDriverProfile,
   listDriverRequests,
@@ -75,7 +76,10 @@ function MototaxiDriverPage() {
     vehicleModel: "",
     vehicleColor: "",
     vehiclePlate: "",
+    biNumber: "",
   });
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState("");
 
   const profileQuery = useQuery({
     queryKey: ["mototaxi-profile", user?.id],
@@ -114,7 +118,14 @@ function MototaxiDriverPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      await runSaveProfile({ data: form });
+      if (form.biNumber.trim().length < 5) throw new Error("Indica o número do BI.");
+      if (!photo) throw new Error("A fotografia tipo passe é obrigatória.");
+      if (photo.size > 5 * 1024 * 1024) throw new Error("A fotografia deve ter no máximo 5 MB.");
+      const ext = photo.name.split(".").pop()?.toLowerCase() || "jpg";
+      const photoPath = `${user!.id}/motorista-${crypto.randomUUID()}.${ext}`;
+      const { error: uploadError } = await supabase.storage.from("mototaxi-profile-photos").upload(photoPath, photo, { upsert: false, contentType: photo.type, cacheControl: "3600" });
+      if (uploadError) throw new Error("Não foi possível guardar a fotografia.");
+      await runSaveProfile({ data: { ...form, photoPath } });
       await qc.invalidateQueries({ queryKey: ["mototaxi-profile", user?.id] });
       toast.success("Perfil guardado. Aguarda a aprovação do administrador.");
     } catch (err) {
@@ -165,12 +176,26 @@ function MototaxiDriverPage() {
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
             <label className="block space-y-1 text-sm font-semibold">Telefone<input required minLength={6} maxLength={40} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="+244 923 000 000" /></label>
+            <label className="block space-y-1 text-sm font-semibold">Número do BI<input required minLength={5} maxLength={40} value={form.biNumber} onChange={(e) => setForm({ ...form, biNumber: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Número do BI" /></label>
             <label className="block space-y-1 text-sm font-semibold">Município<input required maxLength={80} value={form.municipality} onChange={(e) => setForm({ ...form, municipality: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
             <label className="block space-y-1 text-sm font-semibold">Marca da moto<input maxLength={60} value={form.vehicleMake} onChange={(e) => setForm({ ...form, vehicleMake: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Ex.: Honda" /></label>
             <label className="block space-y-1 text-sm font-semibold">Modelo<input maxLength={60} value={form.vehicleModel} onChange={(e) => setForm({ ...form, vehicleModel: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
             <label className="block space-y-1 text-sm font-semibold">Cor<input maxLength={60} value={form.vehicleColor} onChange={(e) => setForm({ ...form, vehicleColor: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
             <label className="block space-y-1 text-sm font-semibold">Matrícula<input maxLength={20} value={form.vehiclePlate} onChange={(e) => setForm({ ...form, vehiclePlate: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
           </div>
+          <label className="block space-y-2 text-sm font-semibold">
+            Fotografia tipo passe
+            <div className="flex items-center gap-3">
+              <div className="grid h-20 w-20 place-items-center overflow-hidden rounded-2xl border border-border bg-secondary">
+                {photoPreview ? <img src={photoPreview} alt="Pré-visualização" className="h-full w-full object-cover" /> : <Camera className="h-7 w-7 text-muted-foreground" />}
+              </div>
+              <div>
+                <input type="file" accept="image/*" capture="user" className="hidden" id="driver-photo" onChange={(e) => { const file=e.target.files?.[0]; if(!file) return; setPhoto(file); setPhotoPreview(URL.createObjectURL(file)); }} />
+                <label htmlFor="driver-photo" className="inline-flex cursor-pointer rounded-xl border border-border bg-background px-3 py-2 text-sm font-bold">Escolher fotografia</label>
+                <p className="mt-1 text-xs text-muted-foreground">Até 5 MB.</p>
+              </div>
+            </div>
+          </label>
           <button disabled={saving} className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
             {saving ? "A guardar…" : "Guardar perfil"}
           </button>
