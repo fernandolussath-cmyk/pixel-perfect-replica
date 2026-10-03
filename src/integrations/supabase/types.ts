@@ -337,6 +337,13 @@ export type Database = {
             foreignKeyName: "mototaxi_ride_requests_driver_id_fkey"
             columns: ["driver_id"]
             isOneToOne: false
+            referencedRelation: "mototaxi_available_drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mototaxi_ride_requests_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
             referencedRelation: "mototaxi_drivers"
             referencedColumns: ["id"]
           },
@@ -1023,7 +1030,54 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      mototaxi_available_drivers: {
+        Row: {
+          full_name: string | null
+          id: string | null
+          lat: number | null
+          lng: number | null
+          location_updated_at: string | null
+          municipality: string | null
+          photo_url: string | null
+          rating: number | null
+          trips_count: number | null
+          vehicle_color: string | null
+          vehicle_make: string | null
+          vehicle_model: string | null
+          vehicle_plate: string | null
+        }
+        Insert: {
+          full_name?: string | null
+          id?: string | null
+          lat?: number | null
+          lng?: number | null
+          location_updated_at?: string | null
+          municipality?: string | null
+          photo_url?: string | null
+          rating?: number | null
+          trips_count?: number | null
+          vehicle_color?: string | null
+          vehicle_make?: string | null
+          vehicle_model?: string | null
+          vehicle_plate?: string | null
+        }
+        Update: {
+          full_name?: string | null
+          id?: string | null
+          lat?: number | null
+          lng?: number | null
+          location_updated_at?: string | null
+          municipality?: string | null
+          photo_url?: string | null
+          rating?: number | null
+          trips_count?: number | null
+          vehicle_color?: string | null
+          vehicle_make?: string | null
+          vehicle_model?: string | null
+          vehicle_plate?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       claim_whatsapp_order_notification: {
