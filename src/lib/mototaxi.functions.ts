@@ -360,7 +360,7 @@ export const reviewMototaxiDriver = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z.object({
       driverId: z.string().uuid(),
-      action: z.enum(["aprovar", "rejeitar", "suspender"]),
+      action: z.enum(["aprovar", "rejeitar", "suspender", "verificar_documentos", "teste_apto", "teste_nao_apto"]),
       testDriveStatus: z.enum(["pendente", "apto", "nao_apto"]).optional(),
       documentsStatus: z.enum(["pendente", "verificado", "rejeitado"]).optional(),
       biStatus: z.enum(["pendente", "verificado", "rejeitado"]).optional(),
@@ -377,11 +377,38 @@ export const reviewMototaxiDriver = createServerFn({ method: "POST" })
     if (roleError) throw new Error(roleError.message);
     if (!role) throw new Error("Acesso de administrador necessário.");
 
-    const nextStatus = data.action === "aprovar" ? "aprovado" : data.action === "rejeitar" ? "rejeitado" : "suspenso";
-    const updates: Record<string, unknown> = {
-      approval_status: nextStatus,
-      is_available: false,
-    };
+    const { data: current, error: currentError } = await context.supabase
+      .from("mototaxi_drivers")
+      .select("approval_status, bi_status, documents_status, test_drive_status")
+      .eq("id", data.driverId)
+      .maybeSingle();
+    if (currentError) throw new Error(currentError.message);
+    if (!current) throw new Error("Pedido de motoqueiro não encontrado.");
+
+    if (data.action === "aprovar" && (current.bi_status !== "verificado" || current.documents_status !== "verificado" || current.test_drive_status !== "apto")) {
+      throw new Error("Antes de aprovar, verifica o BI, os documentos e regista o teste de condução como apto.");
+    }
+
+    const nextStatus = data.action === "aprovar" ? "aprovado" : data.action === "rejeitar" ? "rejeitado" : data.action === "suspender" ? "suspenso" : current.approval_status;
+    const updates: Record<string, unknown> = {};
+    if (["aprovar", "rejeitar", "suspender"].includes(data.action)) {
+      updates.approval_status = nextStatus;
+      updates.is_available = false;
+    }
+    if (data.action === "verificar_documentos") {
+      updates.documents_status = "verificado";
+      updates.bi_status = "verificado";
+      updates.approval_status = current.approval_status === "pendente" ? "em_analise" : current.approval_status;
+    }
+    if (data.action === "teste_apto") {
+      updates.test_drive_status = "apto";
+      updates.approval_status = current.approval_status === "pendente" ? "em_analise" : current.approval_status;
+    }
+    if (data.action === "teste_nao_apto") {
+      updates.test_drive_status = "nao_apto";
+      updates.approval_status = "em_analise";
+      updates.is_available = false;
+    }
     if (data.testDriveStatus) updates.test_drive_status = data.testDriveStatus;
     if (data.documentsStatus) updates.documents_status = data.documentsStatus;
     if (data.biStatus) updates.bi_status = data.biStatus;
