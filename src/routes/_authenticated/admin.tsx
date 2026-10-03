@@ -151,14 +151,19 @@ function AdminPage() {
 
   const pendingMototaxiDrivers = (mototaxiDrivers.data ?? []).filter((d: any) => d.approval_status === "pendente" || d.approval_status === "em_analise");
 
-  async function reviewMototaxi(driverId: string, action: "aprovar" | "rejeitar" | "suspender") {
+  async function reviewMototaxi(driverId: string, action: "aprovar" | "rejeitar" | "suspender" | "verificar_documentos" | "teste_apto" | "teste_nao_apto") {
     setBusyId(driverId);
     try {
-      const testDriveStatus = action === "aprovar" ? "apto" as const : "pendente" as const;
-      const documentsStatus = action === "aprovar" ? "verificado" as const : "pendente" as const;
-      const biStatus = action === "aprovar" ? "verificado" as const : "pendente" as const;
-      await runReviewMototaxi({ data: { driverId, action, testDriveStatus, documentsStatus, biStatus } });
-      toast.success(action === "aprovar" ? "Motoqueiro aprovado. Já pode ficar disponível após entrar no painel." : action === "rejeitar" ? "Pedido de motoqueiro rejeitado." : "Motoqueiro suspenso.");
+      await runReviewMototaxi({ data: { driverId, action } });
+      const messages: Record<string, string> = {
+        verificar_documentos: "BI e documentos marcados como verificados.",
+        teste_apto: "Teste de condução marcado como apto.",
+        teste_nao_apto: "Teste de condução marcado como não apto.",
+        aprovar: "Motoqueiro aprovado. Já pode ficar disponível após entrar no painel.",
+        rejeitar: "Pedido de motoqueiro rejeitado.",
+        suspender: "Motoqueiro suspenso.",
+      };
+      toast.success(messages[action]);
       await mototaxiDrivers.refetch();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível atualizar o pedido.");
@@ -451,7 +456,9 @@ function AdminPage() {
                         <p className="mt-1 text-sm"><b>Motorizada:</b> {[d.vehicle_make,d.vehicle_model,d.vehicle_color,d.vehicle_plate].filter(Boolean).join(" · ") || "Não preenchida"}</p>
                         {d.vehicle_photo_path && <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + d.vehicle_photo_path} alt="Motorizada" className="mt-3 h-28 w-44 rounded-xl object-cover" />}
                         <div className="mt-4 flex flex-wrap gap-2">
-                          <button disabled={busyId===d.id} onClick={()=>void reviewMototaxi(d.id,"aprovar")} className={primary}><Check className="h-4 w-4"/> Aprovar</button>
+                          {d.bi_status !== "verificado" || d.documents_status !== "verificado" ? <button disabled={busyId===d.id} onClick={()=>void reviewMototaxi(d.id,"verificar_documentos")} className={outline}><Check className="h-4 w-4"/> Verificar BI/documentos</button> : <span className="rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700">BI/documentos verificados</span>}
+                          {d.test_drive_status === "apto" ? <span className="rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700">Teste apto</span> : <><button disabled={busyId===d.id} onClick={()=>void reviewMototaxi(d.id,"teste_apto")} className={outline}>Teste: apto</button><button disabled={busyId===d.id} onClick={()=>void reviewMototaxi(d.id,"teste_nao_apto")} className={outline}>Teste: não apto</button></>}
+                          <button disabled={busyId===d.id || d.bi_status !== "verificado" || d.documents_status !== "verificado" || d.test_drive_status !== "apto"} onClick={()=>void reviewMototaxi(d.id,"aprovar")} className={primary}><Check className="h-4 w-4"/> Aprovar</button>
                           <button disabled={busyId===d.id} onClick={()=>void reviewMototaxi(d.id,"rejeitar")} className={outline}><X className="h-4 w-4"/> Rejeitar</button>
                         </div>
                       </div>
