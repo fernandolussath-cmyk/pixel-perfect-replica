@@ -71,7 +71,7 @@ function MototaxiPassengerSignup() {
     if (f.fullName.trim().length < 3) throw new Error("Indica o nome completo.");
     if (f.phone.replace(/\\D/g, "").length < 9) throw new Error("Indica um telefone válido.");
     if (f.biNumber.trim().length < 5) throw new Error("Indica o número do BI.");
-    if (!photo && !user) throw new Error("A fotografia tipo passe é obrigatória.");
+    if (!photo) throw new Error("A fotografia tipo passe é obrigatória.");
     if (!f.terms) throw new Error("Aceita as regras do serviço para continuar.");
 
     const photoPath = await uploadPhoto(userId);
