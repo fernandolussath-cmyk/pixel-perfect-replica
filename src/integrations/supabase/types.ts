@@ -217,6 +217,138 @@ export type Database = {
           },
         ]
       }
+      mototaxi_drivers: {
+        Row: {
+          approval_status: string
+          created_at: string
+          full_name: string
+          id: string
+          is_available: boolean
+          lat: number | null
+          lng: number | null
+          location_updated_at: string | null
+          municipality: string
+          phone: string
+          photo_url: string | null
+          rating: number
+          trips_count: number
+          updated_at: string
+          user_id: string
+          vehicle_color: string
+          vehicle_make: string
+          vehicle_model: string
+          vehicle_plate: string
+        }
+        Insert: {
+          approval_status?: string
+          created_at?: string
+          full_name?: string
+          id?: string
+          is_available?: boolean
+          lat?: number | null
+          lng?: number | null
+          location_updated_at?: string | null
+          municipality?: string
+          phone?: string
+          photo_url?: string | null
+          rating?: number
+          trips_count?: number
+          updated_at?: string
+          user_id: string
+          vehicle_color?: string
+          vehicle_make?: string
+          vehicle_model?: string
+          vehicle_plate?: string
+        }
+        Update: {
+          approval_status?: string
+          created_at?: string
+          full_name?: string
+          id?: string
+          is_available?: boolean
+          lat?: number | null
+          lng?: number | null
+          location_updated_at?: string | null
+          municipality?: string
+          phone?: string
+          photo_url?: string | null
+          rating?: number
+          trips_count?: number
+          updated_at?: string
+          user_id?: string
+          vehicle_color?: string
+          vehicle_make?: string
+          vehicle_model?: string
+          vehicle_plate?: string
+        }
+        Relationships: []
+      }
+      mototaxi_ride_requests: {
+        Row: {
+          accepted_at: string | null
+          created_at: string
+          destination_description: string
+          driver_id: string
+          expires_at: string
+          id: string
+          passenger_name: string
+          passenger_phone: string
+          passenger_token: string
+          pickup_description: string
+          pickup_lat: number
+          pickup_lng: number
+          responded_at: string | null
+          status: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          created_at?: string
+          destination_description?: string
+          driver_id: string
+          expires_at?: string
+          id?: string
+          passenger_name: string
+          passenger_phone: string
+          passenger_token: string
+          pickup_description?: string
+          pickup_lat: number
+          pickup_lng: number
+          responded_at?: string | null
+          status?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          created_at?: string
+          destination_description?: string
+          driver_id?: string
+          expires_at?: string
+          id?: string
+          passenger_name?: string
+          passenger_phone?: string
+          passenger_token?: string
+          pickup_description?: string
+          pickup_lat?: number
+          pickup_lng?: number
+          responded_at?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mototaxi_ride_requests_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "mototaxi_available_drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mototaxi_ride_requests_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "mototaxi_drivers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       municipalities: {
         Row: {
           active: boolean
@@ -898,7 +1030,54 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      mototaxi_available_drivers: {
+        Row: {
+          full_name: string | null
+          id: string | null
+          lat: number | null
+          lng: number | null
+          location_updated_at: string | null
+          municipality: string | null
+          photo_url: string | null
+          rating: number | null
+          trips_count: number | null
+          vehicle_color: string | null
+          vehicle_make: string | null
+          vehicle_model: string | null
+          vehicle_plate: string | null
+        }
+        Insert: {
+          full_name?: string | null
+          id?: string | null
+          lat?: number | null
+          lng?: number | null
+          location_updated_at?: string | null
+          municipality?: string | null
+          photo_url?: string | null
+          rating?: number | null
+          trips_count?: number | null
+          vehicle_color?: string | null
+          vehicle_make?: string | null
+          vehicle_model?: string | null
+          vehicle_plate?: string | null
+        }
+        Update: {
+          full_name?: string | null
+          id?: string | null
+          lat?: number | null
+          lng?: number | null
+          location_updated_at?: string | null
+          municipality?: string | null
+          photo_url?: string | null
+          rating?: number | null
+          trips_count?: number | null
+          vehicle_color?: string | null
+          vehicle_make?: string | null
+          vehicle_model?: string | null
+          vehicle_plate?: string | null
+        }
+        Relationships: []
+      }
     }
     Functions: {
       claim_whatsapp_order_notification: {

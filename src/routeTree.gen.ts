@@ -13,9 +13,11 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AdminLoginRouteImport } from './routes/admin-login'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as MototaxiRouteImport } from './routes/mototaxi'
 import { Route as PesquisaRouteImport } from './routes/pesquisa'
 import { Route as ServicosRouteImport } from './routes/servicos'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedMototaxiMotoristaRouteImport } from './routes/_authenticated/mototaxi-motorista'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as PagamentoSucessoRouteImport } from './routes/pagamento.sucesso'
 import { Route as ProdutoIdRouteImport } from './routes/produto.$id'
@@ -41,6 +43,11 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MototaxiRoute = MototaxiRouteImport.update({
+  id: '/mototaxi',
+  path: '/mototaxi',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PesquisaRoute = PesquisaRouteImport.update({
   id: '/pesquisa',
   path: '/pesquisa',
@@ -56,6 +63,12 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedMototaxiMotoristaRoute =
+  AuthenticatedMototaxiMotoristaRouteImport.update({
+    id: '/mototaxi-motorista',
+    path: '/mototaxi-motorista',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedPainelRoute = AuthenticatedPainelRouteImport.update({
   id: '/painel',
   path: '/painel',
@@ -86,9 +99,11 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
+  '/mototaxi': typeof MototaxiRoute
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
@@ -99,9 +114,11 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
+  '/mototaxi': typeof MototaxiRoute
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
@@ -114,9 +131,11 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
+  '/mototaxi': typeof MototaxiRoute
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
   '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
@@ -129,9 +148,11 @@ export interface FileRouteTypes {
     | '/'
     | '/admin-login'
     | '/auth'
+    | '/mototaxi'
     | '/pesquisa'
     | '/servicos'
     | '/admin'
+    | '/mototaxi-motorista'
     | '/painel'
     | '/pagamento/sucesso'
     | '/produto/$id'
@@ -142,9 +163,11 @@ export interface FileRouteTypes {
     | '/'
     | '/admin-login'
     | '/auth'
+    | '/mototaxi'
     | '/pesquisa'
     | '/servicos'
     | '/admin'
+    | '/mototaxi-motorista'
     | '/painel'
     | '/pagamento/sucesso'
     | '/produto/$id'
@@ -156,9 +179,11 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/admin-login'
     | '/auth'
+    | '/mototaxi'
     | '/pesquisa'
     | '/servicos'
     | '/_authenticated/admin'
+    | '/_authenticated/mototaxi-motorista'
     | '/_authenticated/painel'
     | '/pagamento/sucesso'
     | '/produto/$id'
@@ -171,6 +196,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AdminLoginRoute: typeof AdminLoginRoute
   AuthRoute: typeof AuthRoute
+  MototaxiRoute: typeof MototaxiRoute
   PesquisaRoute: typeof PesquisaRoute
   ServicosRoute: typeof ServicosRoute
   PagamentoSucessoRoute: typeof PagamentoSucessoRoute
@@ -209,6 +235,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mototaxi': {
+      id: '/mototaxi'
+      path: '/mototaxi'
+      fullPath: '/mototaxi'
+      preLoaderRoute: typeof MototaxiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pesquisa': {
       id: '/pesquisa'
       path: '/pesquisa'
@@ -228,6 +261,13 @@ declare module '@tanstack/react-router' {
       path: '/admin'
       fullPath: '/admin'
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/mototaxi-motorista': {
+      id: '/_authenticated/mototaxi-motorista'
+      path: '/mototaxi-motorista'
+      fullPath: '/mototaxi-motorista'
+      preLoaderRoute: typeof AuthenticatedMototaxiMotoristaRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
     '/_authenticated/painel': {
@@ -270,11 +310,13 @@ declare module '@tanstack/react-router' {
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedMototaxiMotoristaRoute: typeof AuthenticatedMototaxiMotoristaRoute
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedMototaxiMotoristaRoute: AuthenticatedMototaxiMotoristaRoute,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
 }
 
@@ -286,6 +328,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AdminLoginRoute: AdminLoginRoute,
   AuthRoute: AuthRoute,
+  MototaxiRoute: MototaxiRoute,
   PesquisaRoute: PesquisaRoute,
   ServicosRoute: ServicosRoute,
   PagamentoSucessoRoute: PagamentoSucessoRoute,
