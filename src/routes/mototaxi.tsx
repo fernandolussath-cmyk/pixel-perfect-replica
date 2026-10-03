@@ -217,7 +217,6 @@ function MototaxiPassengerPage() {
                   center={position}
                   passenger={position}
                   drivers={drivers.map((d) => ({ id: d.id, lat: d.lat, lng: d.lng, fullName: d.fullName }))}
-                  selectedDriverId={selected?.id ?? null}
                   onSelectDriver={(id) => {
                     const d = drivers.find((x) => x.id === id);
                     if (d) setSelected(d);
