@@ -761,6 +761,7 @@ export type Database = {
       stripe_checkout_sessions: {
         Row: {
           amount_total: number
+          buyer_address: string
           buyer_name: string
           buyer_phone: string
           created_at: string
@@ -768,7 +769,9 @@ export type Database = {
           id: string
           paid_at: string | null
           product_id: string
+          public_landmarks: string
           quantity: number
+          reservation_id: string | null
           seller_id: string
           status: string
           stripe_session_id: string
@@ -776,6 +779,7 @@ export type Database = {
         }
         Insert: {
           amount_total: number
+          buyer_address?: string
           buyer_name: string
           buyer_phone?: string
           created_at?: string
@@ -783,7 +787,9 @@ export type Database = {
           id?: string
           paid_at?: string | null
           product_id: string
+          public_landmarks?: string
           quantity?: number
+          reservation_id?: string | null
           seller_id: string
           status?: string
           stripe_session_id: string
@@ -791,6 +797,7 @@ export type Database = {
         }
         Update: {
           amount_total?: number
+          buyer_address?: string
           buyer_name?: string
           buyer_phone?: string
           created_at?: string
@@ -798,7 +805,9 @@ export type Database = {
           id?: string
           paid_at?: string | null
           product_id?: string
+          public_landmarks?: string
           quantity?: number
+          reservation_id?: string | null
           seller_id?: string
           status?: string
           stripe_session_id?: string
@@ -810,6 +819,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stripe_checkout_sessions_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "product_reservations"
             referencedColumns: ["id"]
           },
           {
@@ -842,11 +858,62 @@ export type Database = {
         }
         Relationships: []
       }
+      whatsapp_order_notifications: {
+        Row: {
+          created_at: string
+          error_message: string | null
+          id: string
+          message_id: string | null
+          reservation_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          message_id?: string | null
+          reservation_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          message_id?: string | null
+          reservation_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_order_notifications_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: true
+            referencedRelation: "product_reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
+      claim_whatsapp_order_notification: {
+        Args: { _reservation_id: string }
+        Returns: boolean
+      }
+      complete_whatsapp_order_notification: {
+        Args: {
+          _error_message?: string
+          _message_id?: string
+          _reservation_id: string
+          _status: string
+        }
+        Returns: undefined
+      }
       confirm_product_reservation: {
         Args: { _reservation_id: string; _seller_id: string }
         Returns: {
@@ -856,6 +923,13 @@ export type Database = {
         }[]
       }
       expire_product_reservations: { Args: never; Returns: number }
+      finalize_stripe_checkout: {
+        Args: { _stripe_session_id: string }
+        Returns: {
+          reservation_id: string
+          status: string
+        }[]
+      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
