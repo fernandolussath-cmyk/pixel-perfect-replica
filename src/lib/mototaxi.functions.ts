@@ -76,6 +76,66 @@ export const listNearbyDrivers = createServerFn({ method: "GET" })
     return { drivers };
   });
 
+const passengerProfileInput = z.object({
+  fullName: z.string().trim().min(3, "Indica o nome completo.").max(120),
+  phone: z.string().trim().min(6, "Indica um telefone válido.").max(40),
+  biNumber: z.string().trim().min(5, "Indica o número do BI.").max(40),
+  photoPath: z.string().trim().max(500).nullable().optional(),
+  termsAccepted: z.boolean(),
+});
+
+export const getMyPassengerProfile = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data, error } = await context.supabase
+      .from("mototaxi_passengers")
+      .select("id,user_id,full_name,phone,bi_number,photo_path,bi_status,terms_accepted_at,created_at,updated_at")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    return data;
+  });
+
+export const saveMyPassengerProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => passengerProfileInput.parse(data))
+  .handler(async ({ data, context }) => {
+    if (!data.termsAccepted) throw new Error("Aceita as regras do serviço para continuar.");
+    const values = {
+      user_id: context.userId,
+      full_name: data.fullName,
+      phone: data.phone,
+      bi_number: data.biNumber,
+      photo_path: data.photoPath ?? null,
+      terms_accepted_at: new Date().toISOString(),
+    };
+    const { data: profile, error } = await context.supabase
+      .from("mototaxi_passengers")
+      .upsert(values, { onConflict: "user_id" })
+      .select("id,user_id,full_name,phone,bi_number,photo_path,bi_status,terms_accepted_at")
+      .single();
+    if (error || !profile) throw new Error(error?.message ?? "Não foi possível guardar o cadastro.");
+    return profile;
+  });
+
+export const getMyMototaxiPhotoUrl = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ path: z.string().min(1) }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { data: profile } = await context.supabase
+      .from("mototaxi_passengers")
+      .select("photo_path")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (!profile?.photo_path || profile.photo_path !== data.path) throw new Error("Fotografia não encontrada.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: signed, error } = await supabaseAdmin.storage
+      .from("mototaxi-profile-photos")
+      .createSignedUrl(data.path, 600);
+    if (error || !signed?.signedUrl) throw new Error("Não foi possível abrir a fotografia.");
+    return { url: signed.signedUrl };
+  });
+
 const rideRequestInput = z.object({
   driverId: z.string().uuid(),
   passengerName: z.string().trim().min(2, "Indica o teu nome").max(120),
@@ -88,7 +148,16 @@ const rideRequestInput = z.object({
 
 export const createRideRequest = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => rideRequestInput.parse(data))
-  .handler(async ({ data }) => {
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ data, context }) => {
+    const { data: passenger, error: passengerError } = await context.supabase
+      .from("mototaxi_passengers")
+      .select("id,full_name,phone,bi_status")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (passengerError) throw new Error(passengerError.message);
+    if (!passenger) throw new Error("Cria primeiro o teu cadastro de passageiro.");
+    if (passenger.bi_status === "rejeitado") throw new Error("O teu cadastro de BI foi rejeitado. Contacta o administrador.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: driver, error } = await supabaseAdmin
       .from("mototaxi_drivers")
@@ -107,8 +176,8 @@ export const createRideRequest = createServerFn({ method: "POST" })
       .insert({
         passenger_token: token,
         driver_id: data.driverId,
-        passenger_name: data.passengerName,
-        passenger_phone: data.passengerPhone,
+        passenger_name: passenger.full_name,
+        passenger_phone: passenger.phone,
         pickup_lat: data.pickupLat,
         pickup_lng: data.pickupLng,
         pickup_description: data.pickupDescription,
@@ -218,6 +287,8 @@ const driverProfileInput = z.object({
   vehicleModel: z.string().trim().max(60).default(""),
   vehicleColor: z.string().trim().max(60).default(""),
   vehiclePlate: z.string().trim().max(20).default(""),
+  biNumber: z.string().trim().min(5, "Indica o número do BI.").max(40),
+  photoPath: z.string().trim().max(500).nullable().optional(),
 });
 
 export const getMyDriverProfile = createServerFn({ method: "GET" })
@@ -251,6 +322,8 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
       vehicle_model: data.vehicleModel,
       vehicle_color: data.vehicleColor,
       vehicle_plate: data.vehiclePlate,
+      bi_number: data.biNumber,
+      photo_path: data.photoPath ?? null,
     };
 
     if (existing) {
