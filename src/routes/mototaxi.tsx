@@ -195,6 +195,7 @@ function MototaxiPassengerPage() {
           <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
             Município do Cuito
           </span>
+          {user && <Link to="/mototaxi-passageiro" className="text-xs font-bold text-primary">Minha área</Link>}
         </div>
         <p className="text-sm text-muted-foreground">
           Permite a localização, vê os motoqueiros disponíveis perto de ti e escolhe com quem viajar.
@@ -318,14 +319,10 @@ function MototaxiPassengerPage() {
             {phase === "form" && selected && position && (
               <form onSubmit={submitRide} className="space-y-3 rounded-2xl border border-primary/30 bg-card p-4">
                 <p className="font-display text-lg font-black">Pedido para {selected.fullName}</p>
-                <label className="block space-y-1 text-sm font-semibold">
-                  O teu nome
-                  <input required minLength={2} maxLength={120} value={name} onChange={(e) => setName(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Nome completo" />
-                </label>
-                <label className="block space-y-1 text-sm font-semibold">
-                  Telefone para contacto
-                  <input required minLength={6} maxLength={40} value={phone} onChange={(e) => setPhone(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="+244 923 000 000" />
-                </label>
+                <div className="rounded-xl bg-secondary/60 p-3 text-sm">
+                  <p className="font-bold">{passengerProfile.data?.full_name}</p>
+                  <p className="text-muted-foreground">{passengerProfile.data?.phone} · BI {passengerProfile.data?.bi_status === "verificado" ? "verificado" : "em verificação"}</p>
+                </div>
                 <label className="block space-y-1 text-sm font-semibold">
                   Ponto de encontro (opcional)
                   <input maxLength={240} value={pickup} onChange={(e) => setPickup(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Ex.: perto do mercado municipal" />
