@@ -3,7 +3,7 @@ import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
-import { saveMyPassengerProfile } from "@/lib/mototaxi.functions";
+import { getMyPassengerProfile, getMyMototaxiPhotoUrl, saveMyPassengerProfile } from "@/lib/mototaxi.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { Camera, Loader2, ShieldCheck } from "lucide-react";
 
@@ -23,9 +23,12 @@ function MototaxiPassengerSignup() {
   const navigate = useNavigate();
   const { user, loading } = useSession();
   const runSave = useServerFn(saveMyPassengerProfile);
+  const runGetProfile = useServerFn(getMyPassengerProfile);
+  const runGetPhoto = useServerFn(getMyMototaxiPhotoUrl);
   const [busy, setBusy] = useState(false);
   const [photo, setPhoto] = useState<File | null>(null);
   const [preview, setPreview] = useState("");
+  const [existingPhotoPath, setExistingPhotoPath] = useState<string | null>(null);
   const [f, setF] = useState({
     fullName: "",
     phone: "",
@@ -35,6 +38,23 @@ function MototaxiPassengerSignup() {
     confirmPassword: "",
     terms: false,
   });
+
+  useEffect(() => {
+    if (!user) return;
+    runGetProfile().then(async (profile) => {
+      if (!profile) return;
+      setF(v => ({ ...v, fullName: profile.full_name, phone: profile.phone, biNumber: profile.bi_number, terms: !!profile.terms_accepted_at }));
+      setExistingPhotoPath(profile.photo_path);
+      if (profile.photo_path) {
+        try {
+          const result = await runGetPhoto({ data: { path: profile.photo_path } });
+          setPreview(result.url);
+        } catch {
+          // A fotografia existente continua preservada mesmo que a pré-visualização expire.
+        }
+      }
+    }).catch(() => {});
+  }, [user?.id]);
 
   function update(key: keyof typeof f, value: string | boolean) {
     setF((v) => ({ ...v, [key]: value }));
@@ -70,16 +90,19 @@ function MototaxiPassengerSignup() {
   async function finish(userId: string) {
     if (f.fullName.trim().length < 3) throw new Error("Indica o nome completo.");
     if (f.phone.replace(/\\D/g, "").length < 9) throw new Error("Indica um telefone válido.");
-    if (f.biNumber.trim().length < 5) throw new Error("Indica o número do BI.");
+    const normalizedBi = f.biNumber.trim().replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    if (!/^[A-Z0-9]{14}$/.test(normalizedBi)) throw new Error("O número do BI deve conter exatamente 14 caracteres.");
     if (!photo) throw new Error("A fotografia tipo passe é obrigatória.");
     if (!f.terms) throw new Error("Aceita as regras do serviço para continuar.");
 
-    const photoPath = await uploadPhoto(userId);
+    const normalizedBi = f.biNumber.trim().replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+    if (!/^[A-Z0-9]{14}$/.test(normalizedBi)) throw new Error("O número do BI deve conter exatamente 14 caracteres.");
+    const photoPath = photo ? await uploadPhoto(userId) : existingPhotoPath;
     await runSave({
       data: {
         fullName: f.fullName.trim(),
         phone: f.phone.trim(),
-        biNumber: f.biNumber.trim(),
+        biNumber: normalizedBi,
         photoPath,
         termsAccepted: f.terms,
       },
