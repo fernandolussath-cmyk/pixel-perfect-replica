@@ -1,0 +1,203 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { useSession } from "@/hooks/use-session";
+import { saveMyPassengerProfile } from "@/lib/mototaxi.functions";
+import { useServerFn } from "@tanstack/react-start";
+import { Camera, Loader2, ShieldCheck } from "lucide-react";
+
+export const Route = createFileRoute("/mototaxi-cadastro")({
+  head: () => ({
+    meta: [
+      { title: "Cadastro de Passageiro — Bazar do Bié" },
+      { name: "description", content: "Crie o seu perfil verificado para utilizar o Mototáxi do Bazar do Bié." },
+    ],
+  }),
+  component: MototaxiPassengerSignup,
+});
+
+const inputCls = "h-11 w-full rounded-xl border border-border bg-card px-3 text-sm outline-none focus:border-primary";
+
+function MototaxiPassengerSignup() {
+  const navigate = useNavigate();
+  const { user, loading } = useSession();
+  const runSave = useServerFn(saveMyPassengerProfile);
+  const [busy, setBusy] = useState(false);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [preview, setPreview] = useState("");
+  const [f, setF] = useState({
+    fullName: "",
+    phone: "",
+    biNumber: "",
+    email: "",
+    password: "",
+    confirmPassword: "",
+    terms: false,
+  });
+
+  function update(key: keyof typeof f, value: string | boolean) {
+    setF((v) => ({ ...v, [key]: value }));
+  }
+
+  function choosePhoto(file?: File) {
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Escolhe uma fotografia em formato de imagem.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error("A fotografia deve ter no máximo 5 MB.");
+      return;
+    }
+    setPhoto(file);
+    setPreview(URL.createObjectURL(file));
+  }
+
+  async function uploadPhoto(userId: string) {
+    if (!photo) return null;
+    const ext = photo.name.split(".").pop()?.toLowerCase() || "jpg";
+    const path = `${userId}/passageiro-${crypto.randomUUID()}.${ext}`;
+    const { error } = await supabase.storage.from("mototaxi-profile-photos").upload(path, photo, {
+      upsert: false,
+      contentType: photo.type,
+      cacheControl: "3600",
+    });
+    if (error) throw new Error("Não foi possível guardar a fotografia.");
+    return path;
+  }
+
+  async function finish(userId: string) {
+    if (f.fullName.trim().length < 3) throw new Error("Indica o nome completo.");
+    if (f.phone.replace(/\\D/g, "").length < 9) throw new Error("Indica um telefone válido.");
+    if (f.biNumber.trim().length < 5) throw new Error("Indica o número do BI.");
+    if (!photo && !user) throw new Error("A fotografia tipo passe é obrigatória.");
+    if (!f.terms) throw new Error("Aceita as regras do serviço para continuar.");
+
+    const photoPath = await uploadPhoto(userId);
+    await runSave({
+      data: {
+        fullName: f.fullName.trim(),
+        phone: f.phone.trim(),
+        biNumber: f.biNumber.trim(),
+        photoPath,
+        termsAccepted: f.terms,
+      },
+    });
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      if (user) {
+        await finish(user.id);
+        toast.success("Cadastro de passageiro guardado. O BI ficará pendente de verificação.");
+        navigate({ to: "/mototaxi" });
+        return;
+      }
+
+      if (!f.email.trim()) throw new Error("Indica um email.");
+      if (f.password.length < 8) throw new Error("A palavra-passe deve ter pelo menos 8 caracteres.");
+      if (f.password !== f.confirmPassword) throw new Error("As palavras-passe não coincidem.");
+      if (!photo) throw new Error("A fotografia tipo passe é obrigatória.");
+      if (!f.terms) throw new Error("Aceita as regras do serviço para continuar.");
+
+      const { data, error } = await supabase.auth.signUp({
+        email: f.email.trim(),
+        password: f.password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/mototaxi`,
+          data: { full_name: f.fullName.trim(), phone: f.phone.trim() },
+        },
+      });
+      if (error) throw error;
+
+      if (!data.session || !data.user) {
+        localStorage.setItem("mototaxi-passenger-pending", JSON.stringify({
+          fullName: f.fullName, phone: f.phone, biNumber: f.biNumber,
+          email: f.email,
+        }));
+        toast.success("Conta criada. Confirma o email e depois entra para concluir o cadastro.");
+        navigate({ to: "/auth" });
+        return;
+      }
+
+      await finish(data.user.id);
+      toast.success("Cadastro concluído. O BI ficará pendente de verificação.");
+      navigate({ to: "/mototaxi" });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível concluir o cadastro.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) {
+    return <div className="grid min-h-screen place-items-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+  }
+
+  return (
+    <div className="min-h-screen bg-background px-4 py-8">
+      <div className="mx-auto max-w-lg space-y-5">
+        <Link to="/mototaxi" className="font-display text-xl font-black">Bazar do <span className="text-primary">Bié</span> · Mototáxi</Link>
+        <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
+          <div className="flex items-center gap-2 font-bold"><ShieldCheck className="h-5 w-5 text-primary" /> Cadastro identificado</div>
+          <p className="mt-1 text-sm text-muted-foreground">O BI e a fotografia ajudam a manter o serviço identificado. Estes dados não serão publicados para outros passageiros.</p>
+        </div>
+
+        <form onSubmit={submit} className="space-y-4 rounded-2xl border border-border bg-card p-5">
+          <h1 className="font-display text-2xl font-black">Criar cadastro de passageiro</h1>
+
+          <div className="grid gap-3 sm:grid-cols-2">
+            <label className="space-y-1 text-sm font-semibold sm:col-span-2">Nome completo
+              <input required className={inputCls} value={f.fullName} onChange={(e) => update("fullName", e.target.value)} placeholder="Nome completo" />
+            </label>
+            <label className="space-y-1 text-sm font-semibold">Telefone
+              <input required type="tel" className={inputCls} value={f.phone} onChange={(e) => update("phone", e.target.value)} placeholder="+244 9xx xxx xxx" />
+            </label>
+            <label className="space-y-1 text-sm font-semibold">Número do BI
+              <input required className={inputCls} value={f.biNumber} onChange={(e) => update("biNumber", e.target.value)} placeholder="Número do BI" />
+            </label>
+          </div>
+
+          <label className="block space-y-2 text-sm font-semibold">
+            Fotografia tipo passe
+            <div className="flex items-center gap-4">
+              <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-2xl border border-border bg-secondary">
+                {preview ? <img src={preview} alt="Pré-visualização" className="h-full w-full object-cover" /> : <Camera className="h-8 w-8 text-muted-foreground" />}
+              </div>
+              <div>
+                <input id="passenger-photo" type="file" accept="image/*" capture="user" className="hidden" onChange={(e) => choosePhoto(e.target.files?.[0])} />
+                <label htmlFor="passenger-photo" className="inline-flex cursor-pointer rounded-xl border border-border bg-background px-3 py-2 text-sm font-bold">Escolher fotografia</label>
+                <p className="mt-1 text-xs text-muted-foreground">Imagem até 5 MB.</p>
+              </div>
+            </div>
+          </label>
+
+          {!user && <>
+            <label className="block space-y-1 text-sm font-semibold">Email
+              <input required type="email" className={inputCls} value={f.email} onChange={(e) => update("email", e.target.value)} autoComplete="email" />
+            </label>
+            <label className="block space-y-1 text-sm font-semibold">Palavra-passe
+              <input required type="password" minLength={8} className={inputCls} value={f.password} onChange={(e) => update("password", e.target.value)} autoComplete="new-password" />
+            </label>
+            <label className="block space-y-1 text-sm font-semibold">Confirmar palavra-passe
+              <input required type="password" minLength={8} className={inputCls} value={f.confirmPassword} onChange={(e) => update("confirmPassword", e.target.value)} autoComplete="new-password" />
+            </label>
+          </>}
+
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" checked={f.terms} onChange={(e) => update("terms", e.target.checked)} className="mt-1 h-4 w-4" />
+            <span>Aceito as regras de utilização do serviço Mototáxi e a utilização dos meus dados para identificação e segurança da viagem.</span>
+          </label>
+
+          <button disabled={busy} className="h-12 w-full rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-50">
+            {busy ? "A guardar…" : "Criar cadastro de passageiro"}
+          </button>
+          <p className="text-center text-xs text-muted-foreground">Já tens conta? <Link to="/auth" className="font-bold text-primary">Entrar</Link></p>
+        </form>
+      </div>
+    </div>
+  );
+}
