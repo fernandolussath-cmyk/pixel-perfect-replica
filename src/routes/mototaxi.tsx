@@ -35,6 +35,7 @@ type NearbyDriver = {
   id: string;
   fullName: string;
   photoUrl: string | null;
+  vehiclePhotoUrl: string | null;
   rating: number;
   tripsCount: number;
   vehicle: { make: string; model: string; color: string; plate: string };
@@ -298,6 +299,7 @@ function MototaxiPassengerPage() {
                           <p className="text-muted-foreground">{d.tripsCount} viagens</p>
                         </div>
                       </div>
+                      {d.vehiclePhotoUrl && <img src={d.vehiclePhotoUrl} alt={"Motorizada de " + d.fullName} className="mt-3 h-24 w-full rounded-xl object-cover" />}
                       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                         <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-bold text-emerald-500">Disponível</span>
                         <span className="rounded-full border border-border px-2 py-0.5">≈ {d.distanceKm} km</span>
