@@ -6,6 +6,7 @@ import { Bike, Camera, Loader2, MapPin, Phone, Star } from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { ChatInbox } from "@/components/chat";
 import { useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -339,7 +340,8 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
-      <main className="mx-auto max-w-3xl space-y-5 px-4 py-5">{children}</main>
+      <main className="mx-auto max-w-3xl space-y-5 px-4 py-5">
+      <div className="mb-6"><ChatInbox /></div>{children}</main>
       <SiteFooter />
     </div>
   );
