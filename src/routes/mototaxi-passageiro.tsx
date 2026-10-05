@@ -6,6 +6,7 @@ import { getMyPassengerProfile, listNearbyDrivers } from "@/lib/mototaxi.functio
 import { AlertTriangle, Bike, CheckCircle2, Loader2, MapPin, Navigation, ShieldCheck, Star, UserRound } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { ChatLauncher } from "@/components/chat";
 import { lazy, Suspense, useState } from "react";
 
 const MototaxiMap = lazy(() => import("@/components/mototaxi-map"));
@@ -195,6 +196,7 @@ function PassengerArea() {
                           <div className="min-w-0"><p className="truncate font-bold">{d.fullName}</p><p className="text-xs text-muted-foreground">★ {d.rating > 0 ? d.rating.toFixed(1) : "Novo"}</p></div>
                         </div>
                         <p className="mt-2 text-xs text-muted-foreground">{d.distanceKm} km · {d.tripsCount} viagens</p>
+                        <ChatLauncher contextType="mototaxi" contextId={d.id} recipientId={d.id} recipientName={d.fullName} className="mt-2 w-full min-h-9 px-2 py-1 text-xs" />
                       </button>
                     ))}
                   </div>
