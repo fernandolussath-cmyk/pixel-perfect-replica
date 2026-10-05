@@ -1,11 +1,12 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Search, Store, Shield, BriefcaseBusiness, Bike, UserRound } from "lucide-react";
+import { Search, Store, Shield, BriefcaseBusiness, Bike, UserRound, Menu, X, ShoppingBag, Home } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 
 export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
   const navigate = useNavigate();
   const [q, setQ] = useState(initialQuery);
+  const [menuOpen, setMenuOpen] = useState(false);
   const { user } = useSession();
   const { isAdmin } = useIsAdmin();
 
@@ -28,32 +29,77 @@ export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
               Bazar do <span className="text-primary">Bié</span>
             </span>
           </Link>
-          <div className="flex items-center gap-2">
-            <Link to="/servicos" className="inline-flex items-center gap-1 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold">
-              <BriefcaseBusiness className="h-4 w-4" /> Serviços
-            </Link>
-            <Link to="/mototaxi" className="inline-flex items-center gap-1 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold">
-              <Bike className="h-4 w-4" /> Mototáxi
-            </Link>
-            {user && (
-              <Link to="/mototaxi-passageiro" className="inline-flex items-center gap-1 rounded-xl border border-primary/30 bg-primary/5 px-3 py-2 text-xs font-bold text-primary">
-                <UserRound className="h-4 w-4" /> Painel do Passageiro
-              </Link>
-            )}
-            {isAdmin && (
-              <Link
-                to="/admin"
-                className="inline-flex items-center gap-1 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold"
-              >
-                <Shield className="h-4 w-4" /> Admin
-              </Link>
-            )}
-            <Link
-              to={user ? "/painel" : "/auth"}
-              className="inline-flex items-center gap-1 rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground"
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-expanded={menuOpen}
+              aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-sm transition hover:border-primary hover:bg-primary/5"
             >
-              <Store className="h-4 w-4" /> {user ? "Meu painel" : "Vender"}
-            </Link>
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
+
+            {menuOpen && (
+              <div className="absolute right-0 top-14 z-50 w-64 rounded-2xl border border-border bg-background p-2 shadow-xl">
+                <p className="px-3 pb-2 pt-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                  Menu do Bazar do Bié
+                </p>
+                <Link
+                  to="/"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"
+                >
+                  <Home className="h-5 w-5 text-primary" /> Página inicial
+                </Link>
+                <Link
+                  to="/servicos"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"
+                >
+                  <BriefcaseBusiness className="h-5 w-5 text-primary" /> Serviços
+                </Link>
+                <Link
+                  to="/mototaxi"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"
+                >
+                  <Bike className="h-5 w-5 text-primary" /> Mototáxi
+                </Link>
+                <Link
+                  to="/pesquisa"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"
+                >
+                  <ShoppingBag className="h-5 w-5 text-primary" /> Produtos
+                </Link>
+                {user && (
+                  <Link
+                    to="/mototaxi-passageiro"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-3 rounded-xl bg-primary/5 px-3 py-3 text-sm font-bold text-primary"
+                  >
+                    <UserRound className="h-5 w-5" /> Painel do Passageiro
+                  </Link>
+                )}
+                {isAdmin && (
+                  <Link
+                    to="/admin"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"
+                  >
+                    <Shield className="h-5 w-5 text-primary" /> Painel Admin
+                  </Link>
+                )}
+                <Link
+                  to={user ? "/painel" : "/auth"}
+                  onClick={() => setMenuOpen(false)}
+                  className="mt-1 flex items-center gap-3 rounded-xl bg-primary px-3 py-3 text-sm font-bold text-primary-foreground"
+                >
+                  <Store className="h-5 w-5" /> {user ? "Meu painel" : "Vender / Entrar"}
+                </Link>
+              </div>
+            )}
           </div>
         </div>
         <form onSubmit={onSubmit} className="relative">
