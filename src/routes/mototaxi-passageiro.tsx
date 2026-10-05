@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useSession } from "@/hooks/use-session";
 import { getMyPassengerProfile, listNearbyDrivers } from "@/lib/mototaxi.functions";
-import { Bike, Loader2, MapPin, ShieldCheck, Star, UserRound } from "lucide-react";
+import { AlertTriangle, Bike, CheckCircle2, Loader2, MapPin, ShieldCheck, Star, UserRound } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { useState } from "react";
@@ -26,18 +26,24 @@ function PassengerArea() {
   });
   const nearby = useQuery({
     queryKey: ["mototaxi-passenger-area-nearby", position?.lat, position?.lng],
-    enabled: !!position && profile.data?.bi_status === "verificado",
+    enabled: !!position,
     queryFn: () => runNearby({ data: position! }),
   });
 
   function locate() {
-    if (profile.data?.bi_status !== "verificado") return;
     if (!navigator.geolocation) return;
     setGeoBusy(true);
     navigator.geolocation.getCurrentPosition(
       p => { setPosition({lat:p.coords.latitude,lng:p.coords.longitude}); setGeoBusy(false); },
-      () => setGeoBusy(false),
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
+      err => {
+        if (err.code === err.PERMISSION_DENIED) {
+          window.alert("A localização foi bloqueada. Permite a localização para este site nas definições do navegador/telemóvel e tenta novamente.");
+        } else {
+          window.alert("Não foi possível obter a localização. Ativa o GPS/localização e tenta novamente.");
+        }
+        setGeoBusy(false);
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
     );
   }
 
@@ -70,9 +76,11 @@ function PassengerArea() {
         </section>
 
         <section className="space-y-3">
-          <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-display text-xl font-black">Motoqueiros perto de mim</h2><p className="text-sm text-muted-foreground">Usa a localização para ver quem está disponível no Cuito.</p></div><button onClick={locate} disabled={geoBusy || profile.data.bi_status !== "verificado"} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">{geoBusy ? "A localizar…" : "Procurar perto de mim"}</button></div>
+          <div className="flex flex-wrap items-end justify-between gap-3"><div><h2 className="font-display text-xl font-black">Motoqueiros perto de mim</h2><p className="text-sm text-muted-foreground">Permite a localização onde quer que estejas. Depois verificamos se estás dentro da área de atendimento do Cuito.</p></div><button onClick={locate} disabled={geoBusy} className="rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground disabled:opacity-50">{geoBusy ? "A localizar…" : "Obter a minha localização"}</button></div>
           {!position && <div className="rounded-2xl border border-dashed border-border p-6 text-center"><MapPin className="mx-auto h-8 w-8 text-primary"/><p className="mt-2 text-sm text-muted-foreground">Ativa a localização para carregar os motoqueiros próximos.</p></div>}
           {nearby.isLoading && <Loader2 className="mx-auto h-7 w-7 animate-spin text-primary"/>}
+          {position && nearby.data?.serviceArea && !nearby.data.serviceArea.inside && <div className="flex items-start gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4"><AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600"/><div><p className="font-bold">Estás fora da área de atendimento</p><p className="mt-1 text-sm text-muted-foreground">A tua localização foi obtida corretamente. O Mototáxi Bazar do Bié está disponível apenas no município do Cuito, num raio de {nearby.data.serviceArea.radiusKm} km.</p><p className="mt-1 text-xs text-muted-foreground">Distância aproximada ao centro do Cuito: {nearby.data.serviceArea.distanceFromCenterKm} km.</p></div></div>}
+          {position && nearby.data?.serviceArea?.inside && <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm"><CheckCircle2 className="h-4 w-4 text-emerald-600"/><span>Estás dentro da área de atendimento do Cuito.</span></div>}
           <div className="grid gap-3 sm:grid-cols-2">
             {(nearby.data?.drivers ?? []).map((d:any) => <Link key={d.id} to="/mototaxi" className="rounded-2xl border border-border bg-card p-4 transition hover:border-primary/50">
               <div className="flex gap-3">
@@ -81,7 +89,7 @@ function PassengerArea() {
               </div>
             </Link>)}
           </div>
-          {position && !nearby.isLoading && (nearby.data?.drivers ?? []).length === 0 && <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">Não há motoqueiros disponíveis dentro da área de procura neste momento.</p>}
+          {position && !nearby.isLoading && nearby.data?.serviceArea?.inside && (nearby.data?.drivers ?? []).length === 0 && <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">Não há motoqueiros disponíveis dentro da área de procura neste momento.</p>}
         </section>
 
         <Link to="/mototaxi" className={"inline-flex min-h-12 w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold " + (profile.data.bi_status === "verificado" ? "bg-primary text-primary-foreground" : "pointer-events-none bg-secondary text-muted-foreground")}>Abrir mapa e pedir mototáxi</Link>
