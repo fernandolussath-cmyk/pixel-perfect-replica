@@ -75,6 +75,15 @@ export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
                 </Link>
                 {user && (
                   <Link
+                    to="/mensagens"
+                    onClick={() => setMenuOpen(false)}
+                    className="flex items-center gap-3 rounded-xl bg-primary/5 px-3 py-3 text-sm font-bold text-primary"
+                  >
+                    <MessageCircle className="h-5 w-5" /> Mensagens
+                  </Link>
+                )}
+                {user && (
+                  <Link
                     to="/mototaxi-passageiro"
                     onClick={() => setMenuOpen(false)}
                     className="flex items-center gap-3 rounded-xl bg-primary/5 px-3 py-3 text-sm font-bold text-primary"
