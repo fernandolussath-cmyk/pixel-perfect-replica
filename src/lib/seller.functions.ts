@@ -2,6 +2,64 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
+const chatContextInput = z.object({
+  contextType: z.enum(["produto", "servico", "mototaxi"]),
+  contextId: z.string().uuid(),
+  recipientId: z.string().uuid(),
+});
+
+export const createChatConversation = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => chatContextInput.parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    let recipientUserId: string | null = null;
+
+    if (data.contextType === "mototaxi") {
+      const { data: driver, error } = await supabaseAdmin
+        .from("mototaxi_drivers")
+        .select("user_id, approval_status")
+        .eq("id", data.recipientId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!driver?.user_id || driver.approval_status !== "aprovado") throw new Error("Este motorista não está disponível para conversa.");
+      recipientUserId = driver.user_id;
+    } else {
+      const { data: seller, error } = await supabaseAdmin
+        .from("sellers")
+        .select("user_id")
+        .eq("id", data.recipientId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!seller?.user_id) throw new Error("Vendedor não encontrado.");
+      recipientUserId = seller.user_id;
+    }
+
+    if (recipientUserId === context.userId) throw new Error("Não podes abrir um chat contigo mesmo.");
+
+    const { data: conversation, error } = await supabaseAdmin
+      .from("chat_conversations")
+      .upsert({
+        context_type: data.contextType,
+        context_id: data.contextId,
+        customer_user_id: context.userId,
+        recipient_user_id: recipientUserId,
+        status: "aberta",
+        last_message_at: new Date().toISOString(),
+      }, { onConflict: "context_type,context_id,customer_user_id,recipient_user_id" })
+      .select("id,context_type,context_id,customer_user_id,recipient_user_id,status")
+      .single();
+    if (error) throw new Error(error.message);
+
+    await supabaseAdmin.from("chat_presence").upsert({
+      user_id: context.userId,
+      available: true,
+      last_seen_at: new Date().toISOString(),
+    });
+
+    return conversation;
+  });
+
 const productInput = z.object({
   name: z.string().trim().min(2, "Indique o nome do produto").max(120),
   categoryId: z.string().uuid().nullable(),
