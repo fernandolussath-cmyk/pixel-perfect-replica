@@ -242,11 +242,6 @@ export const saveSettings = createServerFn({ method: "POST" })
         whatsapp: z.string().trim().min(6).max(30),
         instagramUrl: z.string().trim().max(300).default(""),
         deliveryNote: z.string().trim().max(300),
-        bankName: z.string().trim().max(120).default(""),
-        accountHolder: z.string().trim().max(120).default(""),
-        accountNumber: z.string().trim().max(60).default(""),
-        iban: z.string().trim().max(60).default(""),
-        bankNotes: z.string().trim().max(400).default(""),
       })
       .parse(d),
   )
@@ -266,18 +261,6 @@ export const saveSettings = createServerFn({ method: "POST" })
       })
       .eq("id", true);
     if (error) throw new Error(error.message);
-    const { error: bankError } = await supabaseAdmin
-      .from("bank_settings")
-      .update({
-        bank_name: data.bankName,
-        account_holder: data.accountHolder,
-        account_number: data.accountNumber,
-        iban: data.iban,
-        notes: data.bankNotes,
-        updated_at: now,
-      })
-      .eq("id", true);
-    if (bankError) throw new Error(bankError.message);
     return { ok: true };
   });
 
