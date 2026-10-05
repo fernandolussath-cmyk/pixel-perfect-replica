@@ -12,6 +12,7 @@ import { formatKz } from "@/lib/format";
 import { uploadProductImage, useSignedImageUrls } from "@/lib/images";
 import { useServerFn } from "@tanstack/react-start";
 import { createService, getPublicServicePaymentMethods, requestService } from "@/lib/seller.functions";
+import { ChatLauncher } from "@/components/chat";
 
 export const Route = createFileRoute("/servicos")({
   head: () => ({
@@ -354,7 +355,8 @@ function ServicesPage() {
 
                   {service.portfolio_urls?.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{service.portfolio_urls.slice(0,6).map((url,i) => /^https?:\/\//i.test(url) ? <a key={url} href={url} target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-center rounded-lg border border-border px-2 py-1 text-center text-xs font-semibold text-primary hover:bg-primary/10">Trabalho {i+1} ↗</a> : portfolioImageUrls?.[url] ? <a key={url} href={portfolioImageUrls[url]} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-lg border border-border"><img src={portfolioImageUrls[url]} alt={`Trabalho ${i+1} de ${service.title}`} className="h-full w-full object-cover" loading="lazy" /></a> : null)}</div>}
                   {service.contact_email && <a href={`mailto:${service.contact_email}`} className="mt-2 inline-flex min-h-9 items-center justify-center rounded-xl border border-border px-3 py-2 text-sm font-semibold">Enviar email</a>}
-                  <button type="button" disabled={!service.payment_methods.length || !service.is_available} onClick={() => setRequestingServiceId((current) => current === service.id ? null : service.id)} className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-primary px-3 py-2 text-sm font-bold text-primary disabled:opacity-50">{requestingServiceId === service.id ? "Fechar pedido" : "Pedir este serviço"}</button>
+                  <ChatLauncher contextType="servico" contextId={service.id} recipientId={service.seller_id} recipientName={service.sellers?.store_name || service.sellers?.full_name || "Prestador"} className="mt-4 w-full" />
+                  <button type="button" disabled={!service.payment_methods.length || !service.is_available} onClick={() => setRequestingServiceId((current) => current === service.id ? null : service.id)} className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-primary px-3 py-2 text-sm font-bold text-primary disabled:opacity-50">{requestingServiceId === service.id ? "Fechar pedido" : "Pedir este serviço"}</button>
                   {requestingServiceId === service.id && <ServiceRequestForm service={service} onDone={() => setRequestingServiceId(null)} />}
                   <a href={`tel:${service.contact_phone.replace(/[^+\d]/g, "")}`} className="mt-2 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground"><Phone className="h-4 w-4" /> Contactar {service.contact_phone}</a>
                 </article>
