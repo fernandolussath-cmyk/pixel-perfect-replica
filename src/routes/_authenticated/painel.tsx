@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { LogOut, PackagePlus, Store, Wallet, Upload, CheckCircle2, Landmark, Copy } from "lucide-react";
+import { LogOut, PackagePlus, Store, Wallet, Upload, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession, useMySeller } from "@/hooks/use-session";
@@ -88,7 +88,7 @@ function SellerDashboard() {
   const [phone,setPhone]=useState(seller?.phone ?? ""); const [condition,setCondition]=useState<"novo"|"usado">("novo");
   const [images,setImages]=useState<File[]>([]); const [busy,setBusy]=useState(false);
   const [paymentMethods,setPaymentMethods]=useState<string[]>([]); const [savingPaymentMethods,setSavingPaymentMethods]=useState(false);
-  const [paymentFor,setPaymentFor]=useState(""); const [paymentAmount,setPaymentAmount]=useState(""); const [paymentMethod,setPaymentMethod]=useState("Transferência bancária"); const [paymentRef,setPaymentRef]=useState(""); const [paymentDate,setPaymentDate]=useState(new Date().toISOString().slice(0,10)); const [proof,setProof]=useState<File|null>(null);
+  const [paymentFor,setPaymentFor]=useState(""); const [paymentAmount,setPaymentAmount]=useState(""); const [paymentMethod,setPaymentMethod]=useState("Pagamento por referência"); const [paymentRef,setPaymentRef]=useState("926892288"); const [paymentDate,setPaymentDate]=useState(new Date().toISOString().slice(0,10)); const [proof,setProof]=useState<File|null>(null);
   const [saleProduct,setSaleProduct]=useState<{id:string;name:string;price:number;quantity:number}|null>(null);
   const [saleQuantity,setSaleQuantity]=useState("1");
   const [saleBuyerName,setSaleBuyerName]=useState("");
@@ -109,10 +109,6 @@ function SellerDashboard() {
   }});
   const sellerPayments = useQuery({queryKey:["seller-payment-settings",seller?.id],enabled:!!seller,queryFn:async()=>{const table=await (supabase.from("seller_payment_methods") as any).select("method").eq("seller_id",seller!.id).order("method");if(!table.error&&Array.isArray(table.data))return {payment_methods:table.data.map((row:any)=>row.method)};const {data,error}=await (supabase.from("sellers") as any).select("payment_methods").eq("id",seller!.id).single();if(!error&&Array.isArray(data?.payment_methods))return {payment_methods:data.payment_methods};const legacy=await (supabase.from("sellers") as any).select("payment_details").eq("id",seller!.id).single();if(legacy.error)throw (error??legacy.error);const methods=legacy.data?.payment_details?.methods;return {payment_methods:Array.isArray(methods)?methods:[]};}});
   useEffect(()=>{if(!sellerPayments.data)return;setPaymentMethods(sellerPayments.data.payment_methods??[]);},[sellerPayments.data]);
-  const bankSettings = useQuery({queryKey:["bank-settings"],queryFn:async()=>{
-    const {data,error}=await supabase.from("bank_settings").select("bank_name,account_holder,account_number,iban,notes").eq("id",true).maybeSingle();
-    if(error)throw error; return data;
-  }});
   const commissions = useQuery({queryKey:["my-commissions",seller?.id],enabled:!!seller,queryFn:async()=>{
     const {data,error}=await supabase.from("commissions").select("id,amount,status,percent,created_at,paid_at,sale_id").eq("seller_id",seller!.id).order("created_at",{ascending:false});
     if(error)throw error; return data??[];
@@ -355,8 +351,8 @@ function SellerDashboard() {
       const commission=commissions.data?.find(c=>c.id===paymentFor);
       if(!commission)throw new Error("Comissão não encontrada.");
       const proofPath=proof?await uploadPaymentProof(user.id,proof):null;
-      await runPayment({data:{commissionId:paymentFor,amount:Number(paymentAmount||commission.amount),paidOn:paymentDate,method:paymentMethod,reference:paymentRef,proofPath}});
-      toast.success("Pagamento enviado para análise do administrador.");setPaymentFor("");setPaymentAmount("");setPaymentRef("");setProof(null);await refresh();
+      await runPayment({data:{commissionId:paymentFor,amount:Number(paymentAmount||commission.amount),paidOn:paymentDate,method:"Pagamento por referência",reference:"926892288",proofPath}});
+      toast.success("Pagamento enviado para análise do administrador.");setPaymentFor("");setPaymentAmount("");setPaymentRef("926892288");setPaymentMethod("Pagamento por referência");setProof(null);await refresh();
     } catch(err){toast.error(err instanceof Error?err.message:"Não foi possível enviar o pagamento.");}
     finally{setBusy(false);}
   }
@@ -441,26 +437,22 @@ function SellerDashboard() {
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><Wallet className="h-5 w-5 text-primary"/> Comissões e pagamentos</h2><p className="mt-1 text-sm text-muted-foreground">A comissão padrão é 5% do valor da venda. Envia o comprovativo para revisão.</p>
         <div className="mt-4 rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/10 via-card to-card p-4">
           <div className="flex items-start gap-3">
-            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-600"><Landmark className="h-5 w-5"/></span>
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-emerald-500/15 text-emerald-600"><Wallet className="h-5 w-5"/></span>
             <div className="min-w-0 flex-1">
-              <h3 className="font-bold">Dados bancários para pagar a comissão</h3>
-              <p className="mt-1 text-sm text-muted-foreground">Faz a transferência usando os dados abaixo e informa o pagamento com o comprovativo.</p>
+              <h3 className="font-bold">Pagamento da comissão por referência</h3>
+              <p className="mt-1 text-sm text-muted-foreground">Para proteger os dados bancários do Bazar do Bié, as comissões devem ser pagas exclusivamente por referência. Não será apresentado nenhum IBAN ou número de conta.</p>
             </div>
           </div>
-          {bankSettings.isLoading ? <p className="mt-4 text-sm text-muted-foreground">A carregar os dados bancários…</p> : bankSettings.error ? <p className="mt-4 text-sm text-destructive">Não foi possível carregar os dados bancários. Atualiza a página ou contacta o administrador.</p> : bankSettings.data ? (
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {bankSettings.data.bank_name && <BankDetail label="Banco" value={bankSettings.data.bank_name}/>}
-              {bankSettings.data.account_holder && <BankDetail label="Titular da conta" value={bankSettings.data.account_holder}/>}
-              {bankSettings.data.account_number && <BankDetail label="Número da conta" value={bankSettings.data.account_number} onCopy={()=>navigator.clipboard.writeText(bankSettings.data!.account_number).then(()=>toast.success("Número da conta copiado.")).catch(()=>toast.error("Não foi possível copiar."))}/>}
-              {bankSettings.data.iban && <BankDetail label="IBAN" value={bankSettings.data.iban} onCopy={()=>navigator.clipboard.writeText(bankSettings.data!.iban).then(()=>toast.success("IBAN copiado.")).catch(()=>toast.error("Não foi possível copiar."))}/>}
-              {bankSettings.data.notes && <div className="rounded-xl bg-background/80 p-3 sm:col-span-2"><p className="text-xs font-semibold text-muted-foreground">Instruções de pagamento</p><p className="mt-1 whitespace-pre-wrap break-words text-sm">{bankSettings.data.notes}</p></div>}
-              {!bankSettings.data.bank_name && !bankSettings.data.account_holder && !bankSettings.data.account_number && !bankSettings.data.iban && !bankSettings.data.notes && <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm sm:col-span-2">O administrador ainda não configurou os dados bancários. Contacta-o antes de efetuar a transferência.</p>}
-            </div>
-          ) : <p className="mt-4 text-sm text-muted-foreground">Os dados bancários ainda não estão disponíveis.</p>}
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <BankDetail label="Entidade" value="00116"/>
+            <BankDetail label="Referência" value="926892288"/>
+          </div>
+          <p className="mt-3 rounded-xl bg-background/80 p-3 text-xs text-muted-foreground">Usa a Entidade <strong>00116</strong> e a Referência <strong>926892288</strong> no pagamento da comissão.</p>
+        </div>
         </div>
         <div className="mt-4 space-y-2">{(commissions.data??[]).map(c=><article key={c.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border p-3"><div><p className="font-semibold">{formatKz(c.amount)} <span className="text-xs font-normal text-muted-foreground">({c.percent}%)</span></p><p className="text-xs text-muted-foreground">{formatDate(c.created_at)} · {c.status}</p></div>{c.status!=="pago"&&<button onClick={()=>{setPaymentFor(c.id);setPaymentAmount(String(c.amount));}} className={outline}>Informar pagamento</button>}</article>)}{!commissions.data?.length&&<p className="text-sm text-muted-foreground">Ainda não há comissões registadas.</p>}</div>
-        {paymentFor&&<form onSubmit={onPayment} className="mt-4 grid gap-3 rounded-xl bg-secondary/60 p-3 sm:grid-cols-2"><h3 className="font-bold sm:col-span-2">Informar pagamento</h3><label className="space-y-1 text-sm">Valor da comissão a pagar (Kz)<input required type="number" min="1" className={input+" font-bold"} value={paymentAmount} readOnly aria-readonly="true"/><span className="block text-xs text-muted-foreground">Preenchido automaticamente com o valor exato da comissão.</span></label><label className="space-y-1 text-sm">Data do pagamento<input required type="date" className={input} value={paymentDate} onChange={e=>setPaymentDate(e.target.value)}/></label><label className="space-y-1 text-sm">Método<select className={input} value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)}><option>Transferência bancária</option><option>Multicaixa Express</option><option>Depósito bancário</option><option>Outro</option></select></label><label className="space-y-1 text-sm">Referência<input className={input} value={paymentRef} onChange={e=>setPaymentRef(e.target.value)} maxLength={120}/></label><label className="space-y-1 text-sm sm:col-span-2">Comprovativo (opcional)<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className={input+" pt-2"} onChange={e=>setProof(e.target.files?.[0]??null)}/></label><div className="flex gap-2 sm:col-span-2"><button disabled={busy} className={primary}>{busy?"A enviar…":"Enviar pagamento"}</button><button type="button" onClick={()=>setPaymentFor("")} className={outline}>Cancelar</button></div></form>}
-        <div className="mt-4 border-t border-border pt-4"><h3 className="font-semibold">Histórico de pagamentos</h3>{(payments.data??[]).map(p=><p key={p.id} className="mt-2 text-sm">{formatKz(p.amount)} · {p.method} · {p.status} · {formatDate(p.paid_on)}{p.admin_note?" — "+p.admin_note:""}</p>)}</div>
+        {paymentFor&&<form onSubmit={onPayment} className="mt-4 grid gap-3 rounded-xl bg-secondary/60 p-3 sm:grid-cols-2"><h3 className="font-bold sm:col-span-2">Informar pagamento</h3><label className="space-y-1 text-sm">Valor da comissão a pagar (Kz)<input required type="number" min="1" className={input+" font-bold"} value={paymentAmount} readOnly aria-readonly="true"/><span className="block text-xs text-muted-foreground">Preenchido automaticamente com o valor exato da comissão.</span></label><label className="space-y-1 text-sm">Data do pagamento<input required type="date" className={input} value={paymentDate} onChange={e=>setPaymentDate(e.target.value)}/></label><label className="space-y-1 text-sm">Método<input className={input} value="Pagamento por referência" readOnly /></label><label className="space-y-1 text-sm">Referência<input className={input} value="926892288" readOnly aria-readonly="true" /></label><label className="space-y-1 text-sm sm:col-span-2">Comprovativo (opcional)<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className={input+" pt-2"} onChange={e=>setProof(e.target.files?.[0]??null)}/></label><div className="flex gap-2 sm:col-span-2"><button disabled={busy} className={primary}>{busy?"A enviar…":"Enviar pagamento"}</button><button type="button" onClick={()=>setPaymentFor("")} className={outline}>Cancelar</button></div></form>}
+        <div className="mt-4 border-t border-border pt-4"><h3 className="font-semibold">Histórico de pagamentos</h3>{(payments.data??[]).map(p=><p key={p.id} className="mt-2 text-sm">{formatKz(p.amount)} · {p.method} · {p.status} · {formatDate(p.paid_on)}{p.reference?` · Ref. ${p.reference}`:""}{p.admin_note?" — "+p.admin_note:""}</p>)}</div>
       </section>
     </div>
       {saleProduct&&<div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="sale-dialog-title">
