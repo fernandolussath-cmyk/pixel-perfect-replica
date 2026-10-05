@@ -13,6 +13,7 @@ import { PRODUCT_SELECT, type ProductListItem } from "@/lib/queries";
 import { formatDate, formatKz, whatsappLink } from "@/lib/format";
 import { addComment, getPublicProductDetail, reserveProduct } from "@/lib/seller.functions";
 import { createStripeCheckout } from "@/lib/stripe.functions";
+import { ChatLauncher } from "@/components/chat";
 
 export const Route = createFileRoute("/produto/$id")({
   head: () => ({
@@ -290,6 +291,7 @@ function ProductPage() {
           )}
           {phone && ["aprovado", "reservado"].includes(product.status) && (
             <div className="grid grid-cols-2 gap-2">
+              <ChatLauncher contextType="produto" contextId={id} recipientId={product.seller_id} recipientName={product.sellers?.store_name || product.sellers?.full_name || "Vendedor"} className="col-span-2 w-full" />
               <a
                 href={whatsappLink(phone, product.status === "reservado" ? reservedMessage : msg)}
                 target="_blank"
