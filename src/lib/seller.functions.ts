@@ -84,6 +84,50 @@ async function getSellerContext(supabase: any, userId: string) {
   return seller;
 }
 
+export const getChatInbox = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await supabaseAdmin
+      .from("chat_conversations")
+      .select("id,context_type,context_id,customer_user_id,recipient_user_id,status,last_message_at")
+      .or(`customer_user_id.eq.${context.userId},recipient_user_id.eq.${context.userId}`)
+      .order("last_message_at", { ascending: false })
+      .limit(50);
+    if (error) throw new Error(error.message);
+
+    const userIds = [...new Set((rows ?? []).map((row: any) =>
+      row.customer_user_id === context.userId ? row.recipient_user_id : row.customer_user_id
+    ))];
+    const [profiles, sellers, drivers, presence] = await Promise.all([
+      userIds.length ? supabaseAdmin.from("profiles").select("id,full_name").in("id", userIds) : Promise.resolve({data:[],error:null}),
+      userIds.length ? supabaseAdmin.from("sellers").select("user_id,full_name,store_name").in("user_id", userIds) : Promise.resolve({data:[],error:null}),
+      userIds.length ? supabaseAdmin.from("mototaxi_drivers").select("user_id,full_name,phone").in("user_id", userIds) : Promise.resolve({data:[],error:null}),
+      userIds.length ? supabaseAdmin.from("chat_presence").select("user_id,available,last_seen_at").in("user_id", userIds) : Promise.resolve({data:[],error:null}),
+    ]);
+    if (profiles.error) throw new Error(profiles.error.message);
+    if (sellers.error) throw new Error(sellers.error.message);
+    if (drivers.error) throw new Error(drivers.error.message);
+    if (presence.error) throw new Error(presence.error.message);
+
+    const names = new Map<string,string>();
+    for (const row of profiles.data ?? []) if (row.full_name) names.set(row.id,row.full_name);
+    for (const row of sellers.data ?? []) names.set(row.user_id,row.store_name || row.full_name || names.get(row.user_id) || "Vendedor");
+    for (const row of drivers.data ?? []) names.set(row.user_id,row.full_name || names.get(row.user_id) || "Motorista");
+
+    const now = Date.now();
+    const online = new Map<string,boolean>((presence.data ?? []).map((p:any) => [p.user_id, Boolean(p.available) && now - new Date(p.last_seen_at).getTime() < 2 * 60 * 1000]));
+    return (rows ?? []).map((row:any) => {
+      const otherUserId = row.customer_user_id === context.userId ? row.recipient_user_id : row.customer_user_id;
+      return {
+        ...row,
+        other_user_id: otherUserId,
+        other_name: names.get(otherUserId) || "Utilizador",
+        other_online: online.get(otherUserId) ?? false,
+      };
+    });
+  });
+
 export const createProduct = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => productInput.parse(data))
