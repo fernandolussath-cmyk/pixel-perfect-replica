@@ -74,6 +74,92 @@ export type Database = {
         }
         Relationships: []
       }
+      chat_conversations: {
+        Row: {
+          context_id: string
+          context_type: string
+          created_at: string
+          customer_user_id: string
+          id: string
+          last_message_at: string
+          recipient_user_id: string
+          status: string
+        }
+        Insert: {
+          context_id: string
+          context_type: string
+          created_at?: string
+          customer_user_id: string
+          id?: string
+          last_message_at?: string
+          recipient_user_id: string
+          status?: string
+        }
+        Update: {
+          context_id?: string
+          context_type?: string
+          created_at?: string
+          customer_user_id?: string
+          id?: string
+          last_message_at?: string
+          recipient_user_id?: string
+          status?: string
+        }
+        Relationships: []
+      }
+      chat_messages: {
+        Row: {
+          body: string
+          conversation_id: string
+          created_at: string
+          id: string
+          read_at: string | null
+          sender_user_id: string
+        }
+        Insert: {
+          body: string
+          conversation_id: string
+          created_at?: string
+          id?: string
+          read_at?: string | null
+          sender_user_id: string
+        }
+        Update: {
+          body?: string
+          conversation_id?: string
+          created_at?: string
+          id?: string
+          read_at?: string | null
+          sender_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_messages_conversation_id_fkey"
+            columns: ["conversation_id"]
+            isOneToOne: false
+            referencedRelation: "chat_conversations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      chat_presence: {
+        Row: {
+          available: boolean
+          last_seen_at: string
+          user_id: string
+        }
+        Insert: {
+          available?: boolean
+          last_seen_at?: string
+          user_id: string
+        }
+        Update: {
+          available?: boolean
+          last_seen_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       comments: {
         Row: {
           author_name: string

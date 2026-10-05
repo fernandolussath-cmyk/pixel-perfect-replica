@@ -13,6 +13,7 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AdminLoginRouteImport } from './routes/admin-login'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as MensagensRouteImport } from './routes/mensagens'
 import { Route as MototaxiRouteImport } from './routes/mototaxi'
 import { Route as MototaxiCadastroRouteImport } from './routes/mototaxi-cadastro'
 import { Route as MototaxiPassageiroRouteImport } from './routes/mototaxi-passageiro'
@@ -43,6 +44,11 @@ const AdminLoginRoute = AdminLoginRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MensagensRoute = MensagensRouteImport.update({
+  id: '/mensagens',
+  path: '/mensagens',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MototaxiRoute = MototaxiRouteImport.update({
@@ -111,6 +117,7 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
+  '/mensagens': typeof MensagensRoute
   '/mototaxi': typeof MototaxiRoute
   '/mototaxi-cadastro': typeof MototaxiCadastroRoute
   '/mototaxi-passageiro': typeof MototaxiPassageiroRoute
@@ -128,6 +135,7 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
+  '/mensagens': typeof MensagensRoute
   '/mototaxi': typeof MototaxiRoute
   '/mototaxi-cadastro': typeof MototaxiCadastroRoute
   '/mototaxi-passageiro': typeof MototaxiPassageiroRoute
@@ -147,6 +155,7 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
+  '/mensagens': typeof MensagensRoute
   '/mototaxi': typeof MototaxiRoute
   '/mototaxi-cadastro': typeof MototaxiCadastroRoute
   '/mototaxi-passageiro': typeof MototaxiPassageiroRoute
@@ -166,6 +175,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin-login'
     | '/auth'
+    | '/mensagens'
     | '/mototaxi'
     | '/mototaxi-cadastro'
     | '/mototaxi-passageiro'
@@ -183,6 +193,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin-login'
     | '/auth'
+    | '/mensagens'
     | '/mototaxi'
     | '/mototaxi-cadastro'
     | '/mototaxi-passageiro'
@@ -201,6 +212,7 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/admin-login'
     | '/auth'
+    | '/mensagens'
     | '/mototaxi'
     | '/mototaxi-cadastro'
     | '/mototaxi-passageiro'
@@ -220,6 +232,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AdminLoginRoute: typeof AdminLoginRoute
   AuthRoute: typeof AuthRoute
+  MensagensRoute: typeof MensagensRoute
   MototaxiRoute: typeof MototaxiRoute
   MototaxiCadastroRoute: typeof MototaxiCadastroRoute
   MototaxiPassageiroRoute: typeof MototaxiPassageiroRoute
@@ -259,6 +272,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/mensagens': {
+      id: '/mensagens'
+      path: '/mensagens'
+      fullPath: '/mensagens'
+      preLoaderRoute: typeof MensagensRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/mototaxi': {
@@ -368,6 +388,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AdminLoginRoute: AdminLoginRoute,
   AuthRoute: AuthRoute,
+  MensagensRoute: MensagensRoute,
   MototaxiRoute: MototaxiRoute,
   MototaxiCadastroRoute: MototaxiCadastroRoute,
   MototaxiPassageiroRoute: MototaxiPassageiroRoute,
