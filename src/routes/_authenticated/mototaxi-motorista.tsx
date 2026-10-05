@@ -186,6 +186,7 @@ function MototaxiDriverPage() {
 
   return (
     <Shell>
+      <ChatInbox />
       <div className="flex items-center gap-2">
         <Bike className="h-6 w-6 text-primary" />
         <h1 className="font-display text-2xl font-black">Painel do Motoqueiro</h1>
@@ -340,8 +341,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
-      <main className="mx-auto max-w-3xl space-y-5 px-4 py-5">
-      <div className="mb-6"><ChatInbox /></div>{children}</main>
+      <main className="mx-auto max-w-3xl space-y-5 px-4 py-5">{children}</main>
       <SiteFooter />
     </div>
   );
