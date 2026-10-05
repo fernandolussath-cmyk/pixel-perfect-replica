@@ -10,6 +10,7 @@ import { useCategories, useMunicipalities } from "@/lib/queries";
 import { uploadProductImage, uploadPaymentProof, useSignedImageUrls } from "@/lib/images";
 import { confirmProductReservation, createProduct, getSellerPendingProductReservations, markProductSold, saveSellerPaymentSettings as saveSellerPaymentSettingsFn, submitCommissionPayment, updateProductDeliveryDetails } from "@/lib/seller.functions";
 import { formatDate, formatKz } from "@/lib/format";
+import { ChatInbox } from "@/components/chat";
 
 export const Route = createFileRoute("/_authenticated/painel")({
   head: () => ({ meta: [{ title: "Painel do vendedor — Bazar do Bié" }, { name: "robots", content: "noindex" }] }),
@@ -367,6 +368,7 @@ function SellerDashboard() {
     <header className="sticky top-0 z-20 border-b border-border/80 bg-background/90 backdrop-blur-xl"><div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4"><Link to="/" className="flex items-center gap-3 font-display text-lg font-black"><img src="/bazar-do-bie-logo.svg" alt="Logótipo Bazar do Bié" className="h-10 w-10 shrink-0 rounded-xl object-contain" /><span>Bazar do <span className="text-primary">Bié</span><span className="mt-0.5 block font-sans text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Área do vendedor</span></span></Link><div className="flex items-center gap-2"><span className="hidden text-sm text-muted-foreground sm:block">{seller.store_name||seller.full_name}</span><button onClick={()=>void signOut()} className={outline}><LogOut className="h-4 w-4"/> Sair</button></div></div></header>
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
       <section className="relative overflow-hidden rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-7"><div className="relative z-10"><p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">O teu negócio, num só lugar</p><h1 className="mt-2 font-display text-2xl font-black sm:text-3xl">Olá, {seller.full_name||"vendedor"}!</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Gere os teus produtos, divulga os teus serviços, regista vendas e acompanha as comissões num só lugar.</p></div><Store className="absolute -bottom-5 -right-4 h-32 w-32 text-primary/5" /></section>
+      <section><ChatInbox /></section>
       {!seller.can_publish&&<div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm"><b>Publicação temporariamente bloqueada.</b><p className="mt-1">{seller.block_reason||"Contacta o administrador para regularizar a tua conta."}</p></div>}
       <div className="grid gap-3 sm:grid-cols-3"><Stat title="Produtos" value={products.data?.length??0}/><Stat title="Aguardam aprovação" value={pending}/><Stat title="Comissões por regularizar" value={formatKz(due)}/></div>
       <section className="grid gap-4 md:grid-cols-2">
