@@ -9,6 +9,7 @@ const geoLat = z.number().min(-90).max(90);
 const geoLng = z.number().min(-180).max(180);
 
 const MAX_DISTANCE_KM = 15;
+const CUITO_CENTER = { lat: -12.3833, lng: 16.9333 };
 const LOCATION_FRESH_MINUTES = 15;
 
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number) {
@@ -60,30 +61,44 @@ export const listNearbyDrivers = createServerFn({ method: "GET" })
     const publicPhoto = (path: string | null | undefined) =>
       path ? `${baseUrl}/storage/v1/object/public/mototaxi-public-photos/${path.split("/").map(encodeURIComponent).join("/")}` : null;
 
-    const drivers = (rows ?? [])
-      .map((d) => ({
-        id: d.id,
-        fullName: d.full_name || "Motoqueiro",
-        phone: d.phone || "",
-        photoUrl: publicPhoto(d.photo_path),
-        vehiclePhotoUrl: publicPhoto(d.vehicle_photo_path),
-        rating: Number(d.rating ?? 0),
-        tripsCount: d.trips_count ?? 0,
-        vehicle: {
-          make: d.vehicle_make ?? "",
-          model: d.vehicle_model ?? "",
-          color: d.vehicle_color ?? "",
-          plate: d.vehicle_plate ?? "",
-        },
-        municipality: d.municipality,
-        lat: d.lat as number,
-        lng: d.lng as number,
-        distanceKm: Math.round(haversineKm(data.lat, data.lng, d.lat as number, d.lng as number) * 10) / 10,
-      }))
-      .filter((d) => d.distanceKm <= MAX_DISTANCE_KM)
-      .sort((a, b) => a.distanceKm - b.distanceKm)
-      .slice(0, 20);
-    return { drivers };
+    const distanceFromCuitoKm = Math.round(haversineKm(data.lat, data.lng, CUITO_CENTER.lat, CUITO_CENTER.lng) * 10) / 10;
+    const insideServiceArea = distanceFromCuitoKm <= MAX_DISTANCE_KM;
+
+    const drivers = insideServiceArea
+      ? (rows ?? [])
+          .map((d) => ({
+            id: d.id,
+            fullName: d.full_name || "Motoqueiro",
+            phone: d.phone || "",
+            photoUrl: publicPhoto(d.photo_path),
+            vehiclePhotoUrl: publicPhoto(d.vehicle_photo_path),
+            rating: Number(d.rating ?? 0),
+            tripsCount: d.trips_count ?? 0,
+            vehicle: {
+              make: d.vehicle_make ?? "",
+              model: d.vehicle_model ?? "",
+              color: d.vehicle_color ?? "",
+              plate: d.vehicle_plate ?? "",
+            },
+            municipality: d.municipality,
+            lat: d.lat as number,
+            lng: d.lng as number,
+            distanceKm: Math.round(haversineKm(data.lat, data.lng, d.lat as number, d.lng as number) * 10) / 10,
+          }))
+          .filter((d) => d.distanceKm <= MAX_DISTANCE_KM)
+          .sort((a, b) => a.distanceKm - b.distanceKm)
+          .slice(0, 20)
+      : [];
+
+    return {
+      drivers,
+      serviceArea: {
+        municipality: "Cuito",
+        radiusKm: MAX_DISTANCE_KM,
+        inside: insideServiceArea,
+        distanceFromCenterKm: distanceFromCuitoKm,
+      },
+    };
   });
 
 const normalizeBi = (value: string) => value.trim().replace(/[^A-Za-z0-9]/g, "").toUpperCase();
