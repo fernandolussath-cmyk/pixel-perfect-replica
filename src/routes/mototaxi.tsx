@@ -66,7 +66,6 @@ function MototaxiPassengerPage() {
   const [position, setPosition] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
-  const [locationAttempt, setLocationAttempt] = useState(0);
   const [selected, setSelected] = useState<NearbyDriver | null>(null);
   const [ride, setRide] = useState<RideRef | null>(null);
   const [name, setName] = useState("");
@@ -127,8 +126,6 @@ function MototaxiPassengerPage() {
 
     setLocating(true);
     setGeoError(null);
-    setLocationAttempt((n) => n + 1);
-
     const success = (pos: GeolocationPosition) => {
       setPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude });
       setLocating(false);
