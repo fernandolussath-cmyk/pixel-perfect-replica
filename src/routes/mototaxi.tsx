@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useSession } from "@/hooks/use-session";
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
-import { Bike, CheckCircle2, Loader2, MapPin, Phone, Star, XCircle } from "lucide-react";
+import { AlertTriangle, Bike, CheckCircle2, Loader2, MapPin, Phone, Star, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -66,6 +66,7 @@ function MototaxiPassengerPage() {
   const [position, setPosition] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
+  const [locationAttempt, setLocationAttempt] = useState(0);
   const [selected, setSelected] = useState<NearbyDriver | null>(null);
   const [ride, setRide] = useState<RideRef | null>(null);
   const [name, setName] = useState("");
@@ -120,26 +121,41 @@ function MototaxiPassengerPage() {
 
   function requestLocation() {
     if (!("geolocation" in navigator)) {
-      setGeoError("O teu navegador não suporta localização. Usa um telemóvel com GPS.");
+      setGeoError("O teu navegador não suporta localização. Usa Chrome/Firefox/Safari num telemóvel com localização ativa.");
       return;
     }
+
     setLocating(true);
     setGeoError(null);
+    setLocationAttempt((n) => n + 1);
+
+    const success = (pos: GeolocationPosition) => {
+      setPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+      setLocating(false);
+      setPhase((p) => (p === "locate" ? "choose" : p));
+    };
+
+    const fail = (err: GeolocationPositionError) => {
+      if (err.code === err.PERMISSION_DENIED) {
+        setLocating(false);
+        setGeoError("O acesso à localização foi bloqueado. Permite a localização para este site nas definições do navegador/telemóvel e toca novamente em “Permitir localização”.");
+        return;
+      }
+      // Primeiro tenta GPS de alta precisão; se falhar, tenta a localização de rede/Wi‑Fi.
+      navigator.geolocation.getCurrentPosition(
+        success,
+        () => {
+          setLocating(false);
+          setGeoError("Não foi possível obter a localização. Ativa a localização/GPS do telemóvel, verifica a ligação à internet e tenta novamente.");
+        },
+        { enableHighAccuracy: false, timeout: 20000, maximumAge: 60000 },
+      );
+    };
+
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setLocating(false);
-        setPhase((p) => (p === "locate" ? "choose" : p));
-      },
-      (err) => {
-        setLocating(false);
-        setGeoError(
-          err.code === err.PERMISSION_DENIED
-            ? "A localização foi bloqueada. Permite o acesso à localização nas definições do navegador e tenta de novo — é assim que vemos os motoqueiros próximos de ti."
-            : "Não foi possível obter a tua localização. Verifica se o GPS está ativado e tenta de novo.",
-        );
-      },
-      { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 },
+      success,
+      fail,
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
     );
   }
 
@@ -184,6 +200,7 @@ function MototaxiPassengerPage() {
   }
 
   const drivers = nearby.data?.drivers ?? [];
+  const serviceArea = nearby.data?.serviceArea;
   const acceptedDriver = rideStatus.data?.driver ?? null;
 
   return (
@@ -199,7 +216,7 @@ function MototaxiPassengerPage() {
           {user && <Link to="/mototaxi-passageiro" className="text-xs font-bold text-primary">Minha área</Link>}
         </div>
         <p className="text-sm text-muted-foreground">
-          Permite a localização, vê os motoqueiros disponíveis perto de ti e escolhe com quem viajar.
+          Permite a localização onde quer que estejas. O sistema verifica automaticamente se estás dentro da área de atendimento do Cuito.
         </p>
 
         {!user && (
@@ -238,6 +255,7 @@ function MototaxiPassengerPage() {
               {locating ? "A procurar a tua localização…" : "Permitir localização"}
             </button>
             {geoError && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{geoError}</p>}
+            <p className="text-xs text-muted-foreground">A localização só é usada para encontrar motoqueiros próximos. Não precisas de estar no Cuito para permitir o acesso à localização.</p>
           </div>
         )}
 
@@ -260,6 +278,22 @@ function MototaxiPassengerPage() {
             )}
             {phase === "choose" && (
               <div className="space-y-3">
+                {serviceArea && !serviceArea.inside && (
+                  <div className="flex items-start gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
+                    <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                    <div>
+                      <p className="font-bold">Estás fora da área de atendimento</p>
+                      <p className="mt-1 text-sm text-muted-foreground">A tua localização foi obtida corretamente, mas o Mototáxi Bazar do Bié está disponível apenas no município do Cuito, num raio de {serviceArea.radiusKm} km.</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Distância aproximada ao centro do Cuito: {serviceArea.distanceFromCenterKm} km.</p>
+                    </div>
+                  </div>
+                )}
+                {serviceArea?.inside && (
+                  <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
+                    <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                    <span>Estás dentro da área de atendimento do Cuito.</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between">
                   <h2 className="font-display text-lg font-black">Motoqueiros disponíveis</h2>
                   <button onClick={requestLocation} className="text-xs font-semibold text-primary">
@@ -267,7 +301,7 @@ function MototaxiPassengerPage() {
                   </button>
                 </div>
                 {nearby.isLoading && <p className="text-sm text-muted-foreground">A procurar motoqueiros…</p>}
-                {!nearby.isLoading && drivers.length === 0 && (
+                {!nearby.isLoading && serviceArea?.inside && drivers.length === 0 && (
                   <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
                     Ainda não há motoqueiros disponíveis perto de ti. Volta a tentar dentro de alguns minutos.
                   </p>
