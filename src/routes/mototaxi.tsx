@@ -118,41 +118,41 @@ function MototaxiPassengerPage() {
     }
   }, [rideStatus.data?.status]);
 
-  function requestLocation() {
+  async function requestLocation() {
+    setLocating(true);
+    setGeoError(null);
+
+    const useNetworkLocation = async () => {
+      try {
+        const response = await fetch("https://ipapi.co/json/", { headers: { Accept: "application/json" } });
+        if (!response.ok) throw new Error("IP location failed");
+        const data = await response.json() as { latitude?: number; longitude?: number };
+        if (typeof data.latitude !== "number" || typeof data.longitude !== "number") throw new Error("No coordinates");
+        setPosition({ lat: data.latitude, lng: data.longitude });
+        setLocating(false);
+        setPhase((p) => (p === "locate" ? "choose" : p));
+        setGeoError("Usámos uma localização aproximada pela internet porque o GPS não respondeu. Para uma posição exata, ativa o GPS.");
+      } catch {
+        setLocating(false);
+        setGeoError("Não foi possível obter a localização. Ativa o GPS/localização do telemóvel e verifica a permissão deste site.");
+      }
+    };
+
     if (!("geolocation" in navigator)) {
-      setGeoError("O teu navegador não suporta localização. Usa Chrome/Firefox/Safari num telemóvel com localização ativa.");
+      await useNetworkLocation();
       return;
     }
 
-    setLocating(true);
-    setGeoError(null);
-    const success = (pos: GeolocationPosition) => {
-      setPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-      setLocating(false);
-      setPhase((p) => (p === "locate" ? "choose" : p));
-    };
-
-    const fail = (err: GeolocationPositionError) => {
-      if (err.code === err.PERMISSION_DENIED) {
-        setLocating(false);
-        setGeoError("O acesso à localização foi bloqueado. Permite a localização para este site nas definições do navegador/telemóvel e toca novamente em “Permitir localização”.");
-        return;
-      }
-      // Primeiro tenta GPS de alta precisão; se falhar, tenta a localização de rede/Wi‑Fi.
-      navigator.geolocation.getCurrentPosition(
-        success,
-        () => {
-          setLocating(false);
-          setGeoError("Não foi possível obter a localização. Ativa a localização/GPS do telemóvel, verifica a ligação à internet e tenta novamente.");
-        },
-        { enableHighAccuracy: false, timeout: 20000, maximumAge: 60000 },
-      );
-    };
-
     navigator.geolocation.getCurrentPosition(
-      success,
-      fail,
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
+      (pos) => {
+        setPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setLocating(false);
+        setPhase((p) => (p === "locate" ? "choose" : p));
+      },
+      async () => {
+        await useNetworkLocation();
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
     );
   }
 
