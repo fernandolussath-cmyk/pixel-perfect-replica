@@ -190,14 +190,14 @@ function PassengerArea() {
                   </div>
                   <div className="flex gap-3 overflow-x-auto pb-1">
                     {(nearby.data?.drivers ?? []).map((d: any) => (
-                      <button key={d.id} onClick={() => setSelectedDriverId(d.id)} className={"min-w-[180px] rounded-2xl border p-3 text-left transition " + (selectedDriver?.id === d.id ? "border-primary bg-primary/10" : "border-border bg-card")}>
+                      <div key={d.id} className={"min-w-[180px] rounded-2xl border p-3 text-left transition " + (selectedDriver?.id === d.id ? "border-primary bg-primary/10" : "border-border bg-card")}>
                         <div className="flex items-center gap-3">
                           <div className="h-12 w-12 overflow-hidden rounded-full bg-secondary">{d.photoUrl ? <img src={d.photoUrl} alt="" className="h-full w-full object-cover"/> : <Bike className="m-3 h-6 w-6 text-muted-foreground"/>}</div>
                           <div className="min-w-0"><p className="truncate font-bold">{d.fullName}</p><p className="text-xs text-muted-foreground">★ {d.rating > 0 ? d.rating.toFixed(1) : "Novo"}</p></div>
                         </div>
-                        <p className="mt-2 text-xs text-muted-foreground">{d.distanceKm} km · {d.tripsCount} viagens</p>
+                        <button type="button" onClick={() => setSelectedDriverId(d.id)} className="w-full text-left"><p className="mt-2 text-xs text-muted-foreground">{d.distanceKm} km · {d.tripsCount} viagens</p></button>
                         <ChatLauncher contextType="mototaxi" contextId={d.id} recipientId={d.id} recipientName={d.fullName} className="mt-2 w-full min-h-9 px-2 py-1 text-xs" />
-                      </button>
+                      </div>
                     ))}
                   </div>
 
