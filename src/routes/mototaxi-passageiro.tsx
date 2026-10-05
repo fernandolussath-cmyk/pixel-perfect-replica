@@ -6,10 +6,9 @@ import { getMyPassengerProfile, listNearbyDrivers } from "@/lib/mototaxi.functio
 import { AlertTriangle, Bike, CheckCircle2, Loader2, MapPin, Navigation, ShieldCheck, Star, UserRound } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 
 const MototaxiMap = lazy(() => import("@/components/mototaxi-map"));
-import { lazy, Suspense } from "react";
 
 export const Route = createFileRoute("/mototaxi-passageiro")({
   head: () => ({ meta: [{ title: "Área do Passageiro — Bazar do Bié Mototáxi" }] }),
