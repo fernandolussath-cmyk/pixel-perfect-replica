@@ -13,9 +13,11 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AdminLoginRouteImport } from './routes/admin-login'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as MensagensRouteImport } from './routes/mensagens'
 import { Route as MototaxiRouteImport } from './routes/mototaxi'
 import { Route as MototaxiCadastroRouteImport } from './routes/mototaxi-cadastro'
 import { Route as MototaxiPassageiroRouteImport } from './routes/mototaxi-passageiro'
+import { Route as NotificacoesRouteImport } from './routes/notificacoes'
 import { Route as PesquisaRouteImport } from './routes/pesquisa'
 import { Route as ServicosRouteImport } from './routes/servicos'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
@@ -45,6 +47,11 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const MensagensRoute = MensagensRouteImport.update({
+  id: '/mensagens',
+  path: '/mensagens',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MototaxiRoute = MototaxiRouteImport.update({
   id: '/mototaxi',
   path: '/mototaxi',
@@ -58,6 +65,11 @@ const MototaxiCadastroRoute = MototaxiCadastroRouteImport.update({
 const MototaxiPassageiroRoute = MototaxiPassageiroRouteImport.update({
   id: '/mototaxi-passageiro',
   path: '/mototaxi-passageiro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificacoesRoute = NotificacoesRouteImport.update({
+  id: '/notificacoes',
+  path: '/notificacoes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PesquisaRoute = PesquisaRouteImport.update({
@@ -111,9 +123,11 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
+  '/mensagens': typeof MensagensRoute
   '/mototaxi': typeof MototaxiRoute
   '/mototaxi-cadastro': typeof MototaxiCadastroRoute
   '/mototaxi-passageiro': typeof MototaxiPassageiroRoute
+  '/notificacoes': typeof NotificacoesRoute
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
   '/admin': typeof AuthenticatedAdminRoute
@@ -128,9 +142,11 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
+  '/mensagens': typeof MensagensRoute
   '/mototaxi': typeof MototaxiRoute
   '/mototaxi-cadastro': typeof MototaxiCadastroRoute
   '/mototaxi-passageiro': typeof MototaxiPassageiroRoute
+  '/notificacoes': typeof NotificacoesRoute
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
   '/admin': typeof AuthenticatedAdminRoute
@@ -147,9 +163,11 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
+  '/mensagens': typeof MensagensRoute
   '/mototaxi': typeof MototaxiRoute
   '/mototaxi-cadastro': typeof MototaxiCadastroRoute
   '/mototaxi-passageiro': typeof MototaxiPassageiroRoute
+  '/notificacoes': typeof NotificacoesRoute
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
@@ -166,9 +184,11 @@ export interface FileRouteTypes {
     | '/'
     | '/admin-login'
     | '/auth'
+    | '/mensagens'
     | '/mototaxi'
     | '/mototaxi-cadastro'
     | '/mototaxi-passageiro'
+    | '/notificacoes'
     | '/pesquisa'
     | '/servicos'
     | '/admin'
@@ -183,9 +203,11 @@ export interface FileRouteTypes {
     | '/'
     | '/admin-login'
     | '/auth'
+    | '/mensagens'
     | '/mototaxi'
     | '/mototaxi-cadastro'
     | '/mototaxi-passageiro'
+    | '/notificacoes'
     | '/pesquisa'
     | '/servicos'
     | '/admin'
@@ -201,9 +223,11 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/admin-login'
     | '/auth'
+    | '/mensagens'
     | '/mototaxi'
     | '/mototaxi-cadastro'
     | '/mototaxi-passageiro'
+    | '/notificacoes'
     | '/pesquisa'
     | '/servicos'
     | '/_authenticated/admin'
@@ -220,9 +244,11 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AdminLoginRoute: typeof AdminLoginRoute
   AuthRoute: typeof AuthRoute
+  MensagensRoute: typeof MensagensRoute
   MototaxiRoute: typeof MototaxiRoute
   MototaxiCadastroRoute: typeof MototaxiCadastroRoute
   MototaxiPassageiroRoute: typeof MototaxiPassageiroRoute
+  NotificacoesRoute: typeof NotificacoesRoute
   PesquisaRoute: typeof PesquisaRoute
   ServicosRoute: typeof ServicosRoute
   PagamentoSucessoRoute: typeof PagamentoSucessoRoute
@@ -261,6 +287,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/mensagens': {
+      id: '/mensagens'
+      path: '/mensagens'
+      fullPath: '/mensagens'
+      preLoaderRoute: typeof MensagensRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/mototaxi': {
       id: '/mototaxi'
       path: '/mototaxi'
@@ -280,6 +313,13 @@ declare module '@tanstack/react-router' {
       path: '/mototaxi-passageiro'
       fullPath: '/mototaxi-passageiro'
       preLoaderRoute: typeof MototaxiPassageiroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notificacoes': {
+      id: '/notificacoes'
+      path: '/notificacoes'
+      fullPath: '/notificacoes'
+      preLoaderRoute: typeof NotificacoesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pesquisa': {
@@ -368,9 +408,11 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AdminLoginRoute: AdminLoginRoute,
   AuthRoute: AuthRoute,
+  MensagensRoute: MensagensRoute,
   MototaxiRoute: MototaxiRoute,
   MototaxiCadastroRoute: MototaxiCadastroRoute,
   MototaxiPassageiroRoute: MototaxiPassageiroRoute,
+  NotificacoesRoute: NotificacoesRoute,
   PesquisaRoute: PesquisaRoute,
   ServicosRoute: ServicosRoute,
   PagamentoSucessoRoute: PagamentoSucessoRoute,

@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Search, Store, Shield, BriefcaseBusiness, Bike, UserRound, Menu, X, ShoppingBag, Home } from "lucide-react";
+import { Search, Store, Shield, BriefcaseBusiness, Bike, UserRound, Menu, X, ShoppingBag, Home, MessageCircle, Bell } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 
@@ -29,7 +29,12 @@ export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
               Bazar do <span className="text-primary">Bié</span>
             </span>
           </Link>
-          <div className="relative">
+          <div className="relative flex items-center gap-2">
+            {user && (
+              <Link to="/notificacoes" aria-label="Notificações" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-sm hover:border-primary">
+                <Bell className="h-5 w-5" />
+              </Link>
+            )}
             <button
               type="button"
               onClick={() => setMenuOpen((open) => !open)}

@@ -43,6 +43,13 @@
       "when": 1791036766846,
       "tag": "0005_mototaxi_public_view",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1791192014031,
+      "tag": "0006_push_subscriptions",
+      "breakpoints": true
     }
   ]
 }
