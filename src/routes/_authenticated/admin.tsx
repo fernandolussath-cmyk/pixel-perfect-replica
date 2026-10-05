@@ -36,7 +36,7 @@ function AdminPage() {
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [sheetsBusy, setSheetsBusy] = useState(false);
   const [migrationBusy, setMigrationBusy] = useState(false);
-  const [settingsForm, setSettingsForm] = useState({contactEmail:"",adminEmail:"",whatsapp:"",instagramUrl:"",deliveryNote:"",bankName:"",accountHolder:"",accountNumber:"",iban:"",bankNotes:""});
+  const [settingsForm, setSettingsForm] = useState({contactEmail:"",adminEmail:"",whatsapp:"",instagramUrl:"",deliveryNote:""});
 
   const products = useQuery({ queryKey: ["admin-products"], enabled: isAdmin, queryFn: async () => {
     const { data, error } = await supabase.from("products").select("id,name,price,quantity,sold_count,status,created_at,location,rejection_reason,seller_id,sellers(full_name,store_name,phone)").order("created_at", {ascending:false}).limit(200);
@@ -115,13 +115,9 @@ function AdminPage() {
     if (error) throw error; return data ?? [];
   }});
   const settings = useQuery({ queryKey: ["admin-settings"], enabled: isAdmin, queryFn: async () => {
-    const [siteResult, bankResult] = await Promise.all([
-      supabase.from("site_settings").select("*").eq("id",true).maybeSingle(),
-      supabase.from("bank_settings").select("*").eq("id",true).maybeSingle(),
-    ]);
-    if (siteResult.error) throw siteResult.error;
-    if (bankResult.error) throw bankResult.error;
-    return {site:siteResult.data, bank:bankResult.data};
+    const { data, error } = await supabase.from("site_settings").select("*").eq("id",true).maybeSingle();
+    if (error) throw error;
+    return {site:data};
   }});
   const notifications = useQuery({ queryKey: ["admin-notifications"], enabled: isAdmin, queryFn: async () => {
     const { data, error } = await supabase.from("notifications").select("id,type,message,read,created_at").order("created_at", {ascending:false}).limit(100);
@@ -144,9 +140,7 @@ function AdminPage() {
     setSettingsForm({
       contactEmail:settings.data.site?.contact_email ?? "", adminEmail:settings.data.site?.admin_email ?? "",
       whatsapp:settings.data.site?.whatsapp ?? "", instagramUrl:settings.data.site?.instagram_url ?? "",
-      deliveryNote:settings.data.site?.delivery_note ?? "", bankName:settings.data.bank?.bank_name ?? "",
-      accountHolder:settings.data.bank?.account_holder ?? "", accountNumber:settings.data.bank?.account_number ?? "",
-      iban:settings.data.bank?.iban ?? "", bankNotes:settings.data.bank?.notes ?? "",
+      deliveryNote:settings.data.site?.delivery_note ?? "",
     });
   }, [settings.data]);
 
@@ -560,9 +554,12 @@ function AdminPage() {
           <h2 className="font-bold">Contacto e redes sociais</h2><div className="grid gap-3 sm:grid-cols-2">
           {([["contactEmail","Email de contacto","email"],["adminEmail","Email do administrador","email"],["whatsapp","WhatsApp (com indicativo)","tel"],["instagramUrl","URL do Instagram","url"]] as const).map(([key,label,type])=><label key={key} className="space-y-1 text-sm font-semibold">{label}<input required={key!=="instagramUrl"} type={type} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal" value={settingsForm[key]} onChange={e=>setSettingsForm(v=>({...v,[key]:e.target.value}))}/></label>)}
           <label className="space-y-1 text-sm font-semibold sm:col-span-2">Nota de entrega<textarea required maxLength={300} rows={2} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal" value={settingsForm.deliveryNote} onChange={e=>setSettingsForm(v=>({...v,deliveryNote:e.target.value}))}/></label></div>
-          <h2 className="border-t border-border pt-4 font-bold">Dados bancários para comissões</h2><div className="grid gap-3 sm:grid-cols-2">
-          {([["bankName","Banco"],["accountHolder","Titular da conta"],["accountNumber","Número da conta"],["iban","IBAN"]] as const).map(([key,label])=><label key={key} className="space-y-1 text-sm font-semibold">{label}<input className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal" value={settingsForm[key]} onChange={e=>setSettingsForm(v=>({...v,[key]:e.target.value}))}/></label>)}
-          <label className="space-y-1 text-sm font-semibold sm:col-span-2">Instruções de pagamento<textarea rows={3} maxLength={400} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal" value={settingsForm.bankNotes} onChange={e=>setSettingsForm(v=>({...v,bankNotes:e.target.value}))}/></label></div>
+          <h2 className="border-t border-border pt-4 font-bold">Pagamento de comissões por referência</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="rounded-xl border border-border bg-background p-3"><p className="text-xs font-semibold text-muted-foreground">Entidade</p><p className="mt-1 font-mono text-lg font-bold">00116</p></div>
+            <div className="rounded-xl border border-border bg-background p-3"><p className="text-xs font-semibold text-muted-foreground">Referência</p><p className="mt-1 font-mono text-lg font-bold">926892288</p></div>
+          </div>
+          <p className="rounded-xl bg-primary/5 p-3 text-sm text-muted-foreground">As comissões são pagas exclusivamente por referência. Não guardar nem apresentar IBAN, número de conta ou outros dados bancários.</p>
           <button disabled={settingsBusy} className={primary}>{settingsBusy?"A guardar…":"Guardar definições"}</button>
         </form>
          <section className="mt-5 space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
