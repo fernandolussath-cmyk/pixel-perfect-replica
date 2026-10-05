@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 import { createChatConversation, getChatInbox } from "@/lib/seller.functions";
+import { notifyChatMessage } from "@/lib/push.functions";
 
 type ContextType = "produto" | "servico" | "mototaxi";
 
@@ -136,7 +137,11 @@ function ChatWindow({ conversationId, title, onClose }: { conversationId: string
     if (!text || !user || sending) return;
     setSending(true);
     const { error } = await supabase.from("chat_messages").insert({ conversation_id: conversationId, sender_user_id: user.id, body: text });
-    if (error) toast.error(error.message); else setBody("");
+    if (error) toast.error(error.message);
+    else {
+      setBody("");
+      notifyChatMessage({ data: { conversationId, preview: text } }).catch(() => {});
+    }
     setSending(false);
   }
 
