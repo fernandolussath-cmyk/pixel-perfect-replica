@@ -35,6 +35,7 @@ type DriverProfile = {
   id: string;
   full_name: string;
   phone: string;
+  bi_number: string | null;
   vehicle_make: string;
   vehicle_model: string;
   vehicle_color: string;

@@ -3,6 +3,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
+import type { TablesUpdate } from "@/integrations/supabase/types";
 
 const geoLat = z.number().min(-90).max(90);
 const geoLng = z.number().min(-180).max(180);
@@ -403,29 +404,29 @@ export const reviewMototaxiDriver = createServerFn({ method: "POST" })
     }
 
     const nextStatus = data.action === "aprovar" ? "aprovado" : data.action === "rejeitar" ? "rejeitado" : data.action === "suspender" ? "suspenso" : current.approval_status;
-    const updates: Record<string, unknown> = {};
+    const updates: TablesUpdate<"mototaxi_drivers"> = {};
     if (["aprovar", "rejeitar", "suspender"].includes(data.action)) {
-      updates.approval_status = nextStatus;
-      updates.is_available = false;
+      updates["approval_status"] = nextStatus;
+      updates["is_available"] = false;
     }
     if (data.action === "verificar_documentos") {
-      updates.documents_status = "verificado";
-      updates.bi_status = "verificado";
-      updates.approval_status = current.approval_status === "pendente" ? "em_analise" : current.approval_status;
+      updates["documents_status"] = "verificado";
+      updates["bi_status"] = "verificado";
+      updates["approval_status"] = current.approval_status === "pendente" ? "em_analise" : current.approval_status;
     }
     if (data.action === "teste_apto") {
-      updates.test_drive_status = "apto";
-      updates.approval_status = current.approval_status === "pendente" ? "em_analise" : current.approval_status;
+      updates["test_drive_status"] = "apto";
+      updates["approval_status"] = current.approval_status === "pendente" ? "em_analise" : current.approval_status;
     }
     if (data.action === "teste_nao_apto") {
-      updates.test_drive_status = "nao_apto";
-      updates.approval_status = "em_analise";
-      updates.is_available = false;
+      updates["test_drive_status"] = "nao_apto";
+      updates["approval_status"] = "em_analise";
+      updates["is_available"] = false;
     }
-    if (data.testDriveStatus) updates.test_drive_status = data.testDriveStatus;
-    if (data.documentsStatus) updates.documents_status = data.documentsStatus;
-    if (data.biStatus) updates.bi_status = data.biStatus;
-    if (data.notes !== undefined) updates.test_drive_notes = data.notes;
+    if (data.testDriveStatus) updates["test_drive_status"] = data.testDriveStatus;
+    if (data.documentsStatus) updates["documents_status"] = data.documentsStatus;
+    if (data.biStatus) updates["bi_status"] = data.biStatus;
+    if (data.notes !== undefined) updates["test_drive_notes"] = data.notes;
 
     const { error } = await context.supabase
       .from("mototaxi_drivers")
