@@ -220,7 +220,10 @@ export type Database = {
       mototaxi_drivers: {
         Row: {
           approval_status: string
+          bi_number: string | null
+          bi_status: string
           created_at: string
+          documents_status: string
           full_name: string
           id: string
           is_available: boolean
@@ -229,19 +232,26 @@ export type Database = {
           location_updated_at: string | null
           municipality: string
           phone: string
+          photo_path: string | null
           photo_url: string | null
           rating: number
+          test_drive_notes: string | null
+          test_drive_status: string
           trips_count: number
           updated_at: string
           user_id: string
           vehicle_color: string
           vehicle_make: string
           vehicle_model: string
+          vehicle_photo_path: string | null
           vehicle_plate: string
         }
         Insert: {
           approval_status?: string
+          bi_number?: string | null
+          bi_status?: string
           created_at?: string
+          documents_status?: string
           full_name?: string
           id?: string
           is_available?: boolean
@@ -250,19 +260,26 @@ export type Database = {
           location_updated_at?: string | null
           municipality?: string
           phone?: string
+          photo_path?: string | null
           photo_url?: string | null
           rating?: number
+          test_drive_notes?: string | null
+          test_drive_status?: string
           trips_count?: number
           updated_at?: string
           user_id: string
           vehicle_color?: string
           vehicle_make?: string
           vehicle_model?: string
+          vehicle_photo_path?: string | null
           vehicle_plate?: string
         }
         Update: {
           approval_status?: string
+          bi_number?: string | null
+          bi_status?: string
           created_at?: string
+          documents_status?: string
           full_name?: string
           id?: string
           is_available?: boolean
@@ -271,15 +288,58 @@ export type Database = {
           location_updated_at?: string | null
           municipality?: string
           phone?: string
+          photo_path?: string | null
           photo_url?: string | null
           rating?: number
+          test_drive_notes?: string | null
+          test_drive_status?: string
           trips_count?: number
           updated_at?: string
           user_id?: string
           vehicle_color?: string
           vehicle_make?: string
           vehicle_model?: string
+          vehicle_photo_path?: string | null
           vehicle_plate?: string
+        }
+        Relationships: []
+      }
+      mototaxi_passengers: {
+        Row: {
+          bi_number: string
+          bi_status: string
+          created_at: string
+          full_name: string
+          id: string
+          phone: string
+          photo_path: string | null
+          terms_accepted_at: string | null
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          bi_number: string
+          bi_status?: string
+          created_at?: string
+          full_name: string
+          id?: string
+          phone: string
+          photo_path?: string | null
+          terms_accepted_at?: string | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          bi_number?: string
+          bi_status?: string
+          created_at?: string
+          full_name?: string
+          id?: string
+          phone?: string
+          photo_path?: string | null
+          terms_accepted_at?: string | null
+          updated_at?: string
+          user_id?: string
         }
         Relationships: []
       }
