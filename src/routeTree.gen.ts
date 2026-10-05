@@ -17,6 +17,7 @@ import { Route as MensagensRouteImport } from './routes/mensagens'
 import { Route as MototaxiRouteImport } from './routes/mototaxi'
 import { Route as MototaxiCadastroRouteImport } from './routes/mototaxi-cadastro'
 import { Route as MototaxiPassageiroRouteImport } from './routes/mototaxi-passageiro'
+import { Route as NotificacoesRouteImport } from './routes/notificacoes'
 import { Route as PesquisaRouteImport } from './routes/pesquisa'
 import { Route as ServicosRouteImport } from './routes/servicos'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
@@ -64,6 +65,11 @@ const MototaxiCadastroRoute = MototaxiCadastroRouteImport.update({
 const MototaxiPassageiroRoute = MototaxiPassageiroRouteImport.update({
   id: '/mototaxi-passageiro',
   path: '/mototaxi-passageiro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NotificacoesRoute = NotificacoesRouteImport.update({
+  id: '/notificacoes',
+  path: '/notificacoes',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PesquisaRoute = PesquisaRouteImport.update({
@@ -121,6 +127,7 @@ export interface FileRoutesByFullPath {
   '/mototaxi': typeof MototaxiRoute
   '/mototaxi-cadastro': typeof MototaxiCadastroRoute
   '/mototaxi-passageiro': typeof MototaxiPassageiroRoute
+  '/notificacoes': typeof NotificacoesRoute
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
   '/admin': typeof AuthenticatedAdminRoute
@@ -139,6 +146,7 @@ export interface FileRoutesByTo {
   '/mototaxi': typeof MototaxiRoute
   '/mototaxi-cadastro': typeof MototaxiCadastroRoute
   '/mototaxi-passageiro': typeof MototaxiPassageiroRoute
+  '/notificacoes': typeof NotificacoesRoute
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
   '/admin': typeof AuthenticatedAdminRoute
@@ -159,6 +167,7 @@ export interface FileRoutesById {
   '/mototaxi': typeof MototaxiRoute
   '/mototaxi-cadastro': typeof MototaxiCadastroRoute
   '/mototaxi-passageiro': typeof MototaxiPassageiroRoute
+  '/notificacoes': typeof NotificacoesRoute
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
@@ -179,6 +188,7 @@ export interface FileRouteTypes {
     | '/mototaxi'
     | '/mototaxi-cadastro'
     | '/mototaxi-passageiro'
+    | '/notificacoes'
     | '/pesquisa'
     | '/servicos'
     | '/admin'
@@ -197,6 +207,7 @@ export interface FileRouteTypes {
     | '/mototaxi'
     | '/mototaxi-cadastro'
     | '/mototaxi-passageiro'
+    | '/notificacoes'
     | '/pesquisa'
     | '/servicos'
     | '/admin'
@@ -216,6 +227,7 @@ export interface FileRouteTypes {
     | '/mototaxi'
     | '/mototaxi-cadastro'
     | '/mototaxi-passageiro'
+    | '/notificacoes'
     | '/pesquisa'
     | '/servicos'
     | '/_authenticated/admin'
@@ -236,6 +248,7 @@ export interface RootRouteChildren {
   MototaxiRoute: typeof MototaxiRoute
   MototaxiCadastroRoute: typeof MototaxiCadastroRoute
   MototaxiPassageiroRoute: typeof MototaxiPassageiroRoute
+  NotificacoesRoute: typeof NotificacoesRoute
   PesquisaRoute: typeof PesquisaRoute
   ServicosRoute: typeof ServicosRoute
   PagamentoSucessoRoute: typeof PagamentoSucessoRoute
@@ -300,6 +313,13 @@ declare module '@tanstack/react-router' {
       path: '/mototaxi-passageiro'
       fullPath: '/mototaxi-passageiro'
       preLoaderRoute: typeof MototaxiPassageiroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/notificacoes': {
+      id: '/notificacoes'
+      path: '/notificacoes'
+      fullPath: '/notificacoes'
+      preLoaderRoute: typeof NotificacoesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/pesquisa': {
@@ -392,6 +412,7 @@ const rootRouteChildren: RootRouteChildren = {
   MototaxiRoute: MototaxiRoute,
   MototaxiCadastroRoute: MototaxiCadastroRoute,
   MototaxiPassageiroRoute: MototaxiPassageiroRoute,
+  NotificacoesRoute: NotificacoesRoute,
   PesquisaRoute: PesquisaRoute,
   ServicosRoute: ServicosRoute,
   PagamentoSucessoRoute: PagamentoSucessoRoute,
