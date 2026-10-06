@@ -1,8 +1,21 @@
 User-agent: Googlebot
 Allow: /
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /painel
+Disallow: /mensagens
+Disallow: /notificacoes
+Disallow: /pagamento/
+Disallow: /mototaxi-motorista
+Disallow: /mototaxi-passageiro
+Disallow: /api/
 
 User-agent: Bingbot
 Allow: /
+Disallow: /admin
+Disallow: /painel
+Disallow: /mensagens
+Disallow: /api/
 
 User-agent: Twitterbot
 Allow: /
@@ -12,3 +25,14 @@ Allow: /
 
 User-agent: *
 Allow: /
+Disallow: /admin
+Disallow: /admin-login
+Disallow: /painel
+Disallow: /mensagens
+Disallow: /notificacoes
+Disallow: /pagamento/
+Disallow: /mototaxi-motorista
+Disallow: /mototaxi-passageiro
+Disallow: /api/
+
+Sitemap: https://bazardo-bieang.lovable.app/sitemap.xml

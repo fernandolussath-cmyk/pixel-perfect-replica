@@ -20,6 +20,7 @@ import { Route as MototaxiPassageiroRouteImport } from './routes/mototaxi-passag
 import { Route as NotificacoesRouteImport } from './routes/notificacoes'
 import { Route as PesquisaRouteImport } from './routes/pesquisa'
 import { Route as ServicosRouteImport } from './routes/servicos'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedMototaxiMotoristaRouteImport } from './routes/_authenticated/mototaxi-motorista'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
@@ -82,6 +83,11 @@ const ServicosRoute = ServicosRouteImport.update({
   path: '/servicos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   id: '/admin',
   path: '/admin',
@@ -130,6 +136,7 @@ export interface FileRoutesByFullPath {
   '/notificacoes': typeof NotificacoesRoute
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
   '/painel': typeof AuthenticatedPainelRoute
@@ -149,6 +156,7 @@ export interface FileRoutesByTo {
   '/notificacoes': typeof NotificacoesRoute
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
   '/painel': typeof AuthenticatedPainelRoute
@@ -170,6 +178,7 @@ export interface FileRoutesById {
   '/notificacoes': typeof NotificacoesRoute
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
@@ -191,6 +200,7 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/pesquisa'
     | '/servicos'
+    | '/sitemap.xml'
     | '/admin'
     | '/mototaxi-motorista'
     | '/painel'
@@ -210,6 +220,7 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/pesquisa'
     | '/servicos'
+    | '/sitemap.xml'
     | '/admin'
     | '/mototaxi-motorista'
     | '/painel'
@@ -230,6 +241,7 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/pesquisa'
     | '/servicos'
+    | '/sitemap.xml'
     | '/_authenticated/admin'
     | '/_authenticated/mototaxi-motorista'
     | '/_authenticated/painel'
@@ -251,6 +263,7 @@ export interface RootRouteChildren {
   NotificacoesRoute: typeof NotificacoesRoute
   PesquisaRoute: typeof PesquisaRoute
   ServicosRoute: typeof ServicosRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   PagamentoSucessoRoute: typeof PagamentoSucessoRoute
   ProdutoIdRoute: typeof ProdutoIdRoute
   VendedorIdRoute: typeof VendedorIdRoute
@@ -336,6 +349,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServicosRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/_authenticated/admin': {
       id: '/_authenticated/admin'
       path: '/admin'
@@ -415,6 +435,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotificacoesRoute: NotificacoesRoute,
   PesquisaRoute: PesquisaRoute,
   ServicosRoute: ServicosRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   PagamentoSucessoRoute: PagamentoSucessoRoute,
   ProdutoIdRoute: ProdutoIdRoute,
   VendedorIdRoute: VendedorIdRoute,

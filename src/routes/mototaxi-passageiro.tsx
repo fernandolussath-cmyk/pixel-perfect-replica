@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { NOINDEX } from "@/lib/seo";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useSession } from "@/hooks/use-session";
@@ -12,7 +13,8 @@ import { lazy, Suspense, useState } from "react";
 const MototaxiMap = lazy(() => import("@/components/mototaxi-map"));
 
 export const Route = createFileRoute("/mototaxi-passageiro")({
-  head: () => ({ meta: [{ title: "Área do Passageiro — Bazar do Bié Mototáxi" }] }),
+  head: () => ({ meta: [{ title: "Área do Passageiro — Bazar do Bié Mototáxi" }, NOINDEX] }),
+
   component: PassengerArea,
 });
 
@@ -135,7 +137,7 @@ function PassengerArea() {
               {position ? (
                 <Suspense fallback={<div className="grid h-full place-items-center"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>}>
                   <MototaxiMap
-                    apiKey={import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"] as string | undefined}
+                    apiKey={(import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"] as string | undefined) ?? ""}
                     center={position}
                     passenger={position}
                     drivers={(nearby.data?.drivers ?? []).map((d: any) => ({ id: d.id, lat: d.lat, lng: d.lng, fullName: d.fullName }))}

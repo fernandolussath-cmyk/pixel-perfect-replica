@@ -1,20 +1,13 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { seoHead } from "@/lib/seo";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useMunicipalities } from "@/lib/queries";
 
 export const Route = createFileRoute("/auth")({
-  head: () => ({
-    meta: [
-      { title: "Entrar ou criar conta de vendedor — Bazar do Bié" },
-      { name: "description", content: "Crie a sua conta de vendedor e comece a vender no Bazar do Bié." },
-      { property: "og:title", content: "Vender no Bazar do Bié" },
-      { property: "og:description", content: "Crie a sua conta de vendedor e comece a vender no Bazar do Bié." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  head: () => seoHead({ path: "/auth", title: "Vender no Bazar do Bié — Criar conta de vendedor", description: "Cria a tua conta de vendedor e começa a vender produtos no Cuito e na Província do Bié." }),
+
   component: AuthPage,
 });
 

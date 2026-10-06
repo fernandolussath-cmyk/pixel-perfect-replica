@@ -32,8 +32,8 @@ export function usePush() {
 
   const sync = useCallback(async (sub: PushSubscription) => {
     const json = sub.toJSON();
-    if (!json.endpoint || !json.keys?.p256dh || !json.keys?.auth) return;
-    await save({ data: { endpoint: json.endpoint, p256dh: json.keys.p256dh, auth: json.keys.auth, userAgent: navigator.userAgent.slice(0, 400) } });
+    if (!json.endpoint || !json.keys?.['p256dh'] || !json.keys?.['auth']) return;
+    await save({ data: { endpoint: json.endpoint, p256dh: json.keys['p256dh'], auth: json.keys['auth'], userAgent: navigator.userAgent.slice(0, 400) } });
   }, [save]);
 
   const refresh = useCallback(async () => {

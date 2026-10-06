@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { NOINDEX } from "@/lib/seo";
 import { MessageCircle } from "lucide-react";
 import { ChatInbox } from "@/components/chat";
 import { SiteHeader } from "@/components/site-header";
@@ -6,12 +7,8 @@ import { SiteFooter } from "@/components/site-footer";
 import { useSession } from "@/hooks/use-session";
 
 export const Route = createFileRoute("/mensagens")({
-  head: () => ({
-    meta: [
-      { title: "Mensagens — Bazar do Bié" },
-      { name: "description", content: "Conversa com vendedores, prestadores de serviços e motoristas do Bazar do Bié." },
-    ],
-  }),
+  head: () => ({ meta: [{ title: "Mensagens — Bazar do Bié" }, NOINDEX] }),
+
   component: MessagesPage,
 });
 
