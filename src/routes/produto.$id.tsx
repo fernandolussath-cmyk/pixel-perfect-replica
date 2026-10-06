@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { seoHead, SITE_URL, SITE_NAME, NOINDEX, getProductSeo, getSellerSeo } from "@/lib/seo";
+import { seoHead, SITE_URL, NOINDEX, getProductSeo } from "@/lib/seo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";

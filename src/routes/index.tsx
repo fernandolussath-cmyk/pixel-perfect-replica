@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { seoHead, SITE_URL, SITE_NAME, NOINDEX, getProductSeo, getSellerSeo } from "@/lib/seo";
+import { seoHead, SITE_URL, SITE_NAME } from "@/lib/seo";
 import { useQuery } from "@tanstack/react-query";
 import { Instagram, Truck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
