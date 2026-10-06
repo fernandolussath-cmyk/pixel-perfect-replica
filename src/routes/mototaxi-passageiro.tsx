@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { seoHead, SITE_URL, SITE_NAME, NOINDEX, getProductSeo, getSellerSeo } from "@/lib/seo";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useSession } from "@/hooks/use-session";
@@ -12,7 +13,8 @@ import { lazy, Suspense, useState } from "react";
 const MototaxiMap = lazy(() => import("@/components/mototaxi-map"));
 
 export const Route = createFileRoute("/mototaxi-passageiro")({
-  head: () => ({ meta: [{ title: "Área do Passageiro — Bazar do Bié Mototáxi" }] }),
+  head: () => ({ meta: [{ title: "Área do Passageiro — Bazar do Bié Mototáxi" }, NOINDEX] }),
+
   component: PassengerArea,
 });
 

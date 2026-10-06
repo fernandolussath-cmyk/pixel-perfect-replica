@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { seoHead, SITE_URL, SITE_NAME, NOINDEX, getProductSeo, getSellerSeo } from "@/lib/seo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
@@ -16,16 +17,23 @@ import { createStripeCheckout } from "@/lib/stripe.functions";
 import { ChatLauncher } from "@/components/chat";
 
 export const Route = createFileRoute("/produto/$id")({
-  head: () => ({
-    meta: [
-      { title: "Produto — Bazar do Bié" },
-      { name: "description", content: "Veja os detalhes do produto e contacte o vendedor no Bazar do Bié." },
-      { property: "og:title", content: "Produto — Bazar do Bié" },
-      { property: "og:description", content: "Veja os detalhes do produto e contacte o vendedor." },
-      { property: "og:type", content: "product" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
-  }),
+  loader: ({ params }) => getProductSeo({ data: { id: params.id } }).catch(() => null),
+  head: ({ params, loaderData }) => {
+    const p = loaderData;
+    if (!p) return { meta: [{ title: "Produto — Bazar do Bié" }, NOINDEX] };
+    const desc = p.description || `${p.name} à venda${p.location ? " em " + p.location : " no Bié"}${p.seller ? ", por " + p.seller : ""}. Contacta o vendedor no Bazar do Bié.`;
+    const base = seoHead({ path: `/produto/${params.id}`, title: `${p.name} — Bazar do Bié`, description: desc, type: "product" });
+    const ld = {
+      "@context": "https://schema.org", "@type": "Product", name: p.name, description: desc, url: `${SITE_URL}/produto/${params.id}`,
+      ...(p.category ? { category: p.category } : {}),
+      offers: { "@type": "Offer", price: p.price, priceCurrency: "AOA", url: `${SITE_URL}/produto/${params.id}`,
+        availability: p.status === "aprovado" ? "https://schema.org/InStock" : "https://schema.org/SoldOut",
+        itemCondition: p.condition === "novo" ? "https://schema.org/NewCondition" : "https://schema.org/UsedCondition",
+        ...(p.seller ? { seller: { "@type": "Organization", name: p.seller } } : {}) },
+    };
+    return { ...base, scripts: [{ type: "application/ld+json", children: JSON.stringify(ld) }] };
+  },
+
   component: ProductPage,
 });
 

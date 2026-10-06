@@ -1,4 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { seoHead, SITE_URL, SITE_NAME, NOINDEX, getProductSeo, getSellerSeo } from "@/lib/seo";
 import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,12 +9,8 @@ import { useServerFn } from "@tanstack/react-start";
 import { Camera, Loader2, ShieldCheck } from "lucide-react";
 
 export const Route = createFileRoute("/mototaxi-cadastro")({
-  head: () => ({
-    meta: [
-      { title: "Cadastro de Passageiro — Bazar do Bié" },
-      { name: "description", content: "Crie o seu perfil verificado para utilizar o Mototáxi do Bazar do Bié." },
-    ],
-  }),
+  head: () => ({ meta: [{ title: "Cadastro de Passageiro — Bazar do Bié" }, NOINDEX] }),
+
   component: MototaxiPassengerSignup,
 });
 

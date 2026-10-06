@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { seoHead, SITE_URL, SITE_NAME, NOINDEX, getProductSeo, getSellerSeo } from "@/lib/seo";
 import { useQuery } from "@tanstack/react-query";
 import { Instagram, Truck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,15 +10,14 @@ import { PRODUCT_SELECT, useCategories, useSiteSettings, type ProductListItem } 
 
 export const Route = createFileRoute("/")({
   head: () => ({
-    meta: [
-      { title: "Bazar do Bié — Produtos e serviços no Bié" },
-      { name: "description", content: "Encontre produtos e profissionais independentes na Província do Bié." },
-      { property: "og:title", content: "Bazar do Bié — Produtos e serviços no Bié" },
-      { property: "og:description", content: "Encontre produtos e profissionais independentes na Província do Bié." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
-    ],
+    ...seoHead({ path: "/", title: "Bazar do Bié — Compra e venda no Cuito e no Bié, Angola", description: "Marketplace local da Província do Bié: compra e vende produtos, encontra serviços e pede mototáxi no Cuito. Contacto direto com vendedores locais." }),
+    scripts: [{ type: "application/ld+json", children: JSON.stringify({ "@context": "https://schema.org", "@graph": [
+        { "@type": "Organization", "@id": SITE_URL + "/#org", name: SITE_NAME, url: SITE_URL, logo: SITE_URL + "/bazar-do-bie-logo.svg", areaServed: { "@type": "AdministrativeArea", name: "Província do Bié, Angola" } },
+        { "@type": "WebSite", "@id": SITE_URL + "/#website", name: SITE_NAME, url: SITE_URL, inLanguage: "pt-AO", publisher: { "@id": SITE_URL + "/#org" },
+          potentialAction: { "@type": "SearchAction", target: SITE_URL + "/pesquisa?q={search_term_string}", "query-input": "required name=search_term_string" } },
+      ] }) }],
   }),
+
   component: Index,
 });
 

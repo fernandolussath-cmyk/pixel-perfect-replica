@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { seoHead, SITE_URL, SITE_NAME, NOINDEX, getProductSeo, getSellerSeo } from "@/lib/seo";
 import { useQuery } from "@tanstack/react-query";
 import { MapPin, Store } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
@@ -8,16 +9,13 @@ import { EmptyState, ProductGrid, Section } from "@/components/product-grid";
 import { PRODUCT_SELECT, sellerName, type ProductListItem } from "@/lib/queries";
 
 export const Route = createFileRoute("/vendedor/$id")({
-  head: () => ({
-    meta: [
-      { title: "Vendedor — Bazar do Bié" },
-      { name: "description", content: "Produtos à venda deste vendedor no Bazar do Bié." },
-      { property: "og:title", content: "Vendedor — Bazar do Bié" },
-      { property: "og:description", content: "Produtos à venda deste vendedor no Bazar do Bié." },
-      { property: "og:type", content: "profile" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  loader: ({ params }) => getSellerSeo({ data: { id: params.id } }).catch(() => null),
+  head: ({ params, loaderData }) => {
+    const s = loaderData;
+    if (!s) return { meta: [{ title: "Vendedor — Bazar do Bié" }, NOINDEX] };
+    return seoHead({ path: `/vendedor/${params.id}`, title: `${s.name} — Vendedor no Bazar do Bié`, description: `Produtos à venda por ${s.name}${s.municipality ? " em " + s.municipality : ""}, Província do Bié, no Bazar do Bié.`, type: "profile" });
+  },
+
   component: SellerPage,
 });
 

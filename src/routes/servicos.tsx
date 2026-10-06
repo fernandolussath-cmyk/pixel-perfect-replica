@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { seoHead, SITE_URL, SITE_NAME, NOINDEX, getProductSeo, getSellerSeo } from "@/lib/seo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { BriefcaseBusiness, CalendarDays, Clock3, MapPin, Phone, PlusCircle, UserRound, Wrench } from "lucide-react";
@@ -15,12 +16,8 @@ import { createService, getPublicServicePaymentMethods, requestService } from "@
 import { ChatLauncher } from "@/components/chat";
 
 export const Route = createFileRoute("/servicos")({
-  head: () => ({
-    meta: [
-      { title: "Serviços — Bazar do Bié" },
-      { name: "description", content: "Encontre barbeiros, canalizadores, eletricistas, técnicos e outros prestadores de serviços no Bié." },
-    ],
-  }),
+  head: () => seoHead({ path: "/servicos", title: "Serviços no Cuito e no Bié — Bazar do Bié", description: "Encontra barbeiros, canalizadores, eletricistas, técnicos e outros prestadores de serviços na Província do Bié, Angola." }),
+
   component: ServicesPage,
 });
 

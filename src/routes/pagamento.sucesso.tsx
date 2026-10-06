@@ -1,19 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { seoHead, SITE_URL, SITE_NAME, NOINDEX, getProductSeo, getSellerSeo } from "@/lib/seo";
 import { CheckCircle2 } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 
 export const Route = createFileRoute("/pagamento/sucesso")({
-  head: () => ({
-    meta: [
-      { title: "Pagamento recebido — Bazar do Bié" },
-      { name: "description", content: "O seu pagamento online foi recebido com sucesso." },
-      { property: "og:title", content: "Pagamento recebido — Bazar do Bié" },
-      { property: "og:description", content: "O seu pagamento online foi recebido com sucesso." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  head: () => ({ meta: [{ title: "Pagamento recebido — Bazar do Bié" }, NOINDEX] }),
+
   component: PaymentSuccessPage,
 });
 

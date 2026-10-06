@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { seoHead, SITE_URL, SITE_NAME, NOINDEX, getProductSeo, getSellerSeo } from "@/lib/seo";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useSession } from "@/hooks/use-session";
@@ -18,16 +19,8 @@ import {
 const MototaxiMap = lazy(() => import("@/components/mototaxi-map"));
 
 export const Route = createFileRoute("/mototaxi")({
-  head: () => ({
-    meta: [
-      { title: "Mototáxi — Bazar do Bié" },
-      { name: "description", content: "Encontra motoqueiros disponíveis perto de ti no Cuito e peça uma viagem." },
-      { property: "og:title", content: "Mototáxi — Bazar do Bié" },
-      { property: "og:description", content: "Motoqueiros disponíveis perto de ti, no município do Cuito." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  head: () => seoHead({ path: "/mototaxi", title: "Mototáxi no Cuito — Bazar do Bié", description: "Encontra motoqueiros aprovados e disponíveis perto de ti no Cuito, Bié, e pede uma viagem." }),
+
   component: MototaxiPassengerPage,
 });
 

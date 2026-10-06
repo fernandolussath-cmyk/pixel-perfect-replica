@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { seoHead, SITE_URL, SITE_NAME, NOINDEX, getProductSeo, getSellerSeo } from "@/lib/seo";
 import { Bell } from "lucide-react";
 import { toast } from "sonner";
 import { useServerFn } from "@tanstack/react-start";
@@ -9,16 +10,8 @@ import { useSession } from "@/hooks/use-session";
 import { sendTestPush } from "@/lib/push.functions";
 
 export const Route = createFileRoute("/notificacoes")({
-  head: () => ({
-    meta: [
-      { title: "Notificações — Bazar do Bié" },
-      { name: "description", content: "Ativa as notificações do Bazar do Bié neste dispositivo." },
-      { property: "og:title", content: "Notificações — Bazar do Bié" },
-      { property: "og:description", content: "Recebe avisos de pedidos, mensagens e corridas." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  head: () => ({ meta: [{ title: "Notificações — Bazar do Bié" }, NOINDEX] }),
+
   component: NotificationsPage,
 });
 

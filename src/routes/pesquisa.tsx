@@ -1,4 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { seoHead, SITE_URL, SITE_NAME, NOINDEX, getProductSeo, getSellerSeo } from "@/lib/seo";
 import { useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,16 +17,8 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/pesquisa")({
   validateSearch: (s) => searchSchema.parse(s),
-  head: () => ({
-    meta: [
-      { title: "Pesquisar produtos — Bazar do Bié" },
-      { name: "description", content: "Pesquise produtos por nome, categoria, município e vendedor no Bazar do Bié." },
-      { property: "og:title", content: "Pesquisar produtos — Bazar do Bié" },
-      { property: "og:description", content: "Pesquise produtos por nome, categoria, município e vendedor." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary" },
-    ],
-  }),
+  head: () => seoHead({ path: "/pesquisa", title: "Produtos à venda no Bié — Bazar do Bié", description: "Pesquisa produtos à venda no Cuito e na Província do Bié por nome, categoria, município e vendedor." }),
+
   component: SearchPage,
 });
 
