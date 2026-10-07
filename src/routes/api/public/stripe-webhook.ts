@@ -106,10 +106,10 @@ export const Route = createFileRoute("/api/public/stripe-webhook")({
               console.error("Automatic WhatsApp notification after Stripe payment failed:", whatsappError);
             }
           }
-        } else if (event.type === "checkout.session.expired") {
+        } else if (event.type === "checkout.session.expired" || event.type === "checkout.session.async_payment_failed") {
           await supabaseAdmin
             .from("stripe_checkout_sessions")
-            .update({ status: "expired" })
+            .update({ status: event.type === "checkout.session.expired" ? "expired" : "failed" })
             .eq("stripe_session_id", sessionId)
             .eq("status", "pending");
         }

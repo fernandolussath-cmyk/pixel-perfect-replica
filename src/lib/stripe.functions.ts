@@ -84,3 +84,21 @@ export const createStripeCheckout = createServerFn({ method: "POST" })
 
     return { url: session.url };
   });
+
+// Public, read-only: the buyer only learns the status of the session id they hold.
+export const getCheckoutStatus = createServerFn({ method: "GET" })
+  .inputValidator((data) => z.object({ sessionId: z.string().min(10).max(255).startsWith("cs_") }).parse(data))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: row } = await supabaseAdmin
+      .from("stripe_checkout_sessions")
+      .select("status, quantity, unit_price_kz, paid_at")
+      .eq("stripe_session_id", data.sessionId)
+      .maybeSingle();
+    if (!row) return { status: "not_found" as const };
+    return {
+      status: row.status as string,
+      totalKz: Number(row.unit_price_kz) * Number(row.quantity),
+      paidAt: row.paid_at,
+    };
+  });

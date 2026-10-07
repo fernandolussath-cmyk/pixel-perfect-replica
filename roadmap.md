@@ -1,8 +1,9 @@
 # Roadmap
 
 ## Em curso
+- [x] Pagamentos online: estado real verificado no servidor, página de resultado, falhas/expiração (Stripe teste)
 - [ ] WhatsApp Business: ligação por concluir (cartão recusado; reabrir via connect) — bloqueado no utilizador
-- [ ] Stripe: utilizador deve criar webhook no painel Stripe e guardar a Signing secret (whsec_) — bloqueado no utilizador
+- [ ] Stripe: falta STRIPE_WEBHOOK_SECRET — utilizador deve criar webhook no painel Stripe e guardar a Signing secret (whsec_) — bloqueado no utilizador
 
 ## Módulo Mototáxi (nova tarefa)
 - [ ] Migração: tabelas mototaxi_drivers + mototaxi_ride_requests (RLS própria, isolada)
