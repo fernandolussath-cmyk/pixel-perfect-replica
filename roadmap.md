@@ -1,7 +1,8 @@
 # Roadmap
 
 ## Em curso
-- [x] Pagamentos online: estado real verificado no servidor, página de resultado, falhas/expiração (Stripe teste)
+- [x] Stripe removido do checkout do comprador
+- [ ] Kursinha: integração de checkout bloqueada — falta API de criação de pagamento (documentação pública só tem webhooks)
 - [ ] WhatsApp Business: ligação por concluir (cartão recusado; reabrir via connect) — bloqueado no utilizador
 - [ ] Stripe: falta STRIPE_WEBHOOK_SECRET — utilizador deve criar webhook no painel Stripe e guardar a Signing secret (whsec_) — bloqueado no utilizador
 
