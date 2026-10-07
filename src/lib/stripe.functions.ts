@@ -17,6 +17,10 @@ const KZ_PER_USD = 912;
 export const createStripeCheckout = createServerFn({ method: "POST" })
   .inputValidator((data) => inputSchema.parse(data))
   .handler(async ({ data }) => {
+    // Stripe is disabled as the buyer-facing online payment for Bazar do Bié.
+    if (process.env["STRIPE_CHECKOUT_ENABLED"] !== "true") {
+      throw new Error("O pagamento online com Stripe está desativado.");
+    }
     const secretKey = process.env["STRIPE_SECRET_KEY"] || process.env["STRIPE_TEST_API_KEY"];
     if (!secretKey) throw new Error("Pagamento online ainda não está configurado.");
 

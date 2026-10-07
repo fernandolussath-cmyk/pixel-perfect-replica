@@ -13,7 +13,6 @@ import { useSignedImageUrls } from "@/lib/images";
 import { PRODUCT_SELECT, type ProductListItem } from "@/lib/queries";
 import { formatDate, formatKz, whatsappLink } from "@/lib/format";
 import { addComment, getPublicProductDetail, reserveProduct } from "@/lib/seller.functions";
-import { createStripeCheckout } from "@/lib/stripe.functions";
 import { ChatLauncher } from "@/components/chat";
 
 export const Route = createFileRoute("/produto/$id")({
@@ -110,9 +109,7 @@ function ProductPage() {
   const [acceptPurchase, setAcceptPurchase] = useState(false);
   const [reserving, setReserving] = useState(false);
   const [reservationExpiresAt, setReservationExpiresAt] = useState<string | null>(null);
-  const [payingOnline, setPayingOnline] = useState(false);
   const runReserve = useServerFn(reserveProduct);
-  const runStripeCheckout = useServerFn(createStripeCheckout);
   const qc = useQueryClient();
 
   const others = useQuery({
