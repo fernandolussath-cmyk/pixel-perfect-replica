@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Activity, CheckCircle2, ClipboardList, MapPin, Package, Plus, Save, Settings2, Truck, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -66,7 +66,7 @@ export function ExpressAdminPanel() {
     if(error)throw error; return data??[];
   }});
 
-  useMemo(()=>{ if(settings.data){setBasePrice(settings.data.base_price==null?"":String(settings.data.base_price));setDiscount(String(settings.data.marketplace_discount_percent??0));setAdditionalFee(String(settings.data.additional_fee??0));}},[settings.data]);
+  useEffect(()=>{ if(settings.data){setBasePrice(settings.data.base_price==null?"":String(settings.data.base_price));setDiscount(String(settings.data.marketplace_discount_percent??0));setAdditionalFee(String(settings.data.additional_fee??0));}},[settings.data]);
 
   const filtered=(deliveries.data??[]).filter((d:any)=>{
     if(statusFilter&&d.delivery_status!==statusFilter)return false;
