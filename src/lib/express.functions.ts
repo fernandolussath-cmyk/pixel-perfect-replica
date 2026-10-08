@@ -3,18 +3,22 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 
 async function assertAdmin(context: { supabase: any; userId: string }) {
-  const { data, error } = await context.supabase.rpc("has_role", {
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+  const { data: roleData, error: roleError } = await supabaseAdmin.rpc("has_role", {
     _user_id: context.userId,
     _role: "admin",
   });
-  if (error) throw new Error(error.message);
-  if (data) return;
+  if (roleError) throw new Error(roleError.message);
+  if (roleData) return;
 
-  const { data: authData, error: authError } = await context.supabase.auth.getUser();
+  const { data: authData, error: authError } = await supabaseAdmin.auth.admin.getUserById(context.userId);
   if (authError) throw new Error(authError.message);
-  const currentEmail = String(authData.user?.email ?? "").trim().toLowerCase();
 
-  const { data: settings, error: settingsError } = await context.supabase
+  const currentEmail = String(authData.user?.email ?? "").trim().toLowerCase();
+  if (!currentEmail) throw new Error("A conta autenticada não possui e-mail.");
+
+  const { data: settings, error: settingsError } = await supabaseAdmin
     .from("site_settings")
     .select("admin_email")
     .eq("id", true)
@@ -22,9 +26,9 @@ async function assertAdmin(context: { supabase: any; userId: string }) {
   if (settingsError) throw new Error(settingsError.message);
 
   const configuredEmail = String(settings?.admin_email ?? "").trim().toLowerCase();
-  if (!currentEmail || !configuredEmail || currentEmail !== configuredEmail) {
-    throw new Error("Apenas o administrador pode executar esta ação.");
-  }
+  if (configuredEmail && currentEmail === configuredEmail) return;
+
+  throw new Error("Apenas o administrador pode executar esta ação.");
 }
 
 const externalInput = z.object({
