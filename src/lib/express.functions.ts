@@ -32,7 +32,6 @@ const externalInput = z.object({
 });
 
 export const createExternalExpressDelivery = createServerFn({ method: "POST" })
-  .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => externalInput.parse(data))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
