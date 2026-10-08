@@ -79,8 +79,9 @@ export function ExpressAdminPanel() {
   });
   const selected=(deliveries.data??[]).find((d:any)=>d.id===selectedId)??null;
   const sellerName=(id:string|null)=>{const s=(sellers.data??[]).find((x:any)=>x.id===id);return s?.store_name||s?.full_name||"—";};
+  const todayStart=new Date(); todayStart.setHours(0,0,0,0);
   const counts={
-    total:(deliveries.data??[]).length,
+    total:(deliveries.data??[]).filter((d:any)=>new Date(d.created_at)>=todayStart).length,
     pending:(deliveries.data??[]).filter((d:any)=>!["entregue","cancelada","falha_entrega"].includes(d.delivery_status)).length,
     inTransit:(deliveries.data??[]).filter((d:any)=>["encomenda_recolhida","em_transito","chegou_ao_destino"].includes(d.delivery_status)).length,
     completed:(deliveries.data??[]).filter((d:any)=>d.delivery_status==="entregue").length,
