@@ -20,6 +20,7 @@ import { Route as MototaxiPassageiroRouteImport } from './routes/mototaxi-passag
 import { Route as NotificacoesRouteImport } from './routes/notificacoes'
 import { Route as PesquisaRouteImport } from './routes/pesquisa'
 import { Route as ServicosRouteImport } from './routes/servicos'
+import { Route as ExpressRouteImport } from './routes/express'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedMototaxiMotoristaRouteImport } from './routes/_authenticated/mototaxi-motorista'
@@ -83,6 +84,11 @@ const ServicosRoute = ServicosRouteImport.update({
   path: '/servicos',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExpressRoute = ExpressRouteImport.update({
+  id: '/express',
+  path: '/express',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
@@ -136,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/notificacoes': typeof NotificacoesRoute
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
+  '/express': typeof ExpressRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
@@ -156,6 +163,7 @@ export interface FileRoutesByTo {
   '/notificacoes': typeof NotificacoesRoute
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
+  '/express': typeof ExpressRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
@@ -263,6 +271,7 @@ export interface RootRouteChildren {
   NotificacoesRoute: typeof NotificacoesRoute
   PesquisaRoute: typeof PesquisaRoute
   ServicosRoute: typeof ServicosRoute
+  ExpressRoute: typeof ExpressRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   PagamentoSucessoRoute: typeof PagamentoSucessoRoute
   ProdutoIdRoute: typeof ProdutoIdRoute
@@ -435,6 +444,7 @@ const rootRouteChildren: RootRouteChildren = {
   NotificacoesRoute: NotificacoesRoute,
   PesquisaRoute: PesquisaRoute,
   ServicosRoute: ServicosRoute,
+  ExpressRoute: ExpressRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   PagamentoSucessoRoute: PagamentoSucessoRoute,
   ProdutoIdRoute: ProdutoIdRoute,
