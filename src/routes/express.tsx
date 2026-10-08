@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { ClipboardCheck, MapPin, Package, Search, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { createExternalExpressDelivery } from "@/lib/express.functions";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { formatKz } from "@/lib/format";
@@ -27,6 +28,7 @@ export const Route=createFileRoute("/express")({
 });
 
 function ExpressPage(){
+  const runCreate=useServerFn(createExternalExpressDelivery);
   const [senderName,setSenderName]=useState("");
   const [senderPhone,setSenderPhone]=useState("");
   const [pickupAddress,setPickupAddress]=useState("");
@@ -62,28 +64,11 @@ function ExpressPage(){
     if(!destinationZone){toast.error("Seleciona a zona de destino.");return;}
     setBusy(true);
     try{
-      const { data: result, error } = await (supabase as any).rpc("create_external_express_delivery", {
-        _sender_name: senderName,
-        _sender_phone: senderPhone,
-        _pickup_address: pickupAddress,
-        _pickup_reference: pickupReference,
-        _recipient_name: recipientName,
-        _recipient_phone: recipientPhone,
-        _delivery_address: deliveryAddress,
-        _delivery_reference: deliveryReference,
-        _package_type: packageType,
-        _package_description: packageDescription,
-        _package_quantity: Number(packageQuantity),
-        _package_weight: packageWeight,
-        _package_size: packageSize,
-        _notes: notes,
-        _destination_zone_id: destinationZone,
-        _origin_zone_id: originZone || null,
-        _payment_method: "Pagamento no ato da entrega",
-      });
-      if (error) throw new Error(error.message);
-      const row = Array.isArray(result) ? result[0] : result;
-      if (!row?.tracking_code) throw new Error("A solicitação foi criada sem código de rastreio.");
+      const result=await runCreate({data:{
+        senderName,senderPhone,pickupAddress,pickupReference,recipientName,recipientPhone,deliveryAddress,deliveryReference,
+        packageType,packageDescription,packageQuantity:Number(packageQuantity),packageWeight,packageSize,notes,
+        destinationZoneId:destinationZone,originZoneId:originZone||null,paymentMethod:"Pagamento no ato da entrega",
+      }});
       toast.success(`Solicitação criada: ${result.tracking_code}`);
       setTracking(result.tracking_code);setTrackingResult({tracking_code:result.tracking_code,delivery_status:"solicitacao_recebida",total_price:result.total_price});
     }catch(e){toast.error(e instanceof Error?e.message:"Não foi possível criar a solicitação.");}
