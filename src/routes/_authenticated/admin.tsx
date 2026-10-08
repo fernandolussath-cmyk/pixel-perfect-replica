@@ -6,7 +6,7 @@ import { Bell, Bike, Check, CircleAlert, CreditCard, LayoutDashboard, LogOut, Me
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
-import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, deleteComment } from "@/lib/admin.functions";
+import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, deleteComment, ensureConfiguredAdmin } from "@/lib/admin.functions";
 import { reviewMototaxiDriver, reviewMototaxiPassenger } from "@/lib/mototaxi.functions";
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
@@ -135,6 +135,18 @@ function AdminPage() {
   const runDeleteComment = useServerFn(deleteComment);
   const runInitializeGoogleSheets = useServerFn(initializeGoogleSheets);
   const runSheetsMigration = useServerFn(migrateSupabaseDataToGoogleSheets);
+  const runEnsureConfiguredAdmin = useServerFn(ensureConfiguredAdmin);
+
+  useEffect(() => {
+    if (!user) return;
+    void runEnsureConfiguredAdmin()
+      .then((result) => {
+        if (result.isAdmin) {
+          void qc.invalidateQueries({ queryKey: ["is-admin", user.id] });
+        }
+      })
+      .catch(() => {});
+  }, [user?.id]);
 
   useEffect(() => {
     if (!settings.data) return;
