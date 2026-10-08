@@ -1,11 +1,10 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState, type FormEvent } from "react";
 import { ClipboardCheck, MapPin, Package, Search, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { useSession } from "@/hooks/use-session";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { createExternalExpressDelivery } from "@/lib/express.functions";
@@ -30,7 +29,6 @@ export const Route=createFileRoute("/express")({
 });
 
 function ExpressPage(){
-  const {user}=useSession();
   const runCreate=useServerFn(createExternalExpressDelivery);
   const [senderName,setSenderName]=useState("");
   const [senderPhone,setSenderPhone]=useState("");
@@ -64,7 +62,6 @@ function ExpressPage(){
 
   async function submit(e:FormEvent){
     e.preventDefault();
-    if(!user){toast.error("Entra na tua conta para solicitar uma entrega externa.");return;}
     if(!destinationZone){toast.error("Seleciona a zona de destino.");return;}
     setBusy(true);
     try{
@@ -105,7 +102,7 @@ function ExpressPage(){
         <div className="mt-6 grid gap-3 sm:grid-cols-2"><a href="#envio-externo" className="rounded-2xl border border-border bg-background p-4"><Package className="h-6 w-6 text-primary"/><p className="mt-2 font-bold">Envio externo</p><p className="mt-1 text-sm text-muted-foreground">Enviar uma encomenda que não foi comprada no Bazar.</p></a><a href="#acompanhar" className="rounded-2xl border border-border bg-background p-4"><Search className="h-6 w-6 text-primary"/><p className="mt-2 font-bold">Acompanhar encomenda</p><p className="mt-1 text-sm text-muted-foreground">Consulta o estado com o código BBE.</p></a></div>
       </section>
 
-      {!user&&<div className="rounded-2xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-900">Para criar uma solicitação externa, primeiro <Link to="/auth" className="font-bold underline">entra na tua conta</Link>. O acompanhamento por código continua disponível.</div>}
+      <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">Para um <b>envio externo</b>, não é necessário iniciar sessão. Preenche os dados da remessa e confirma a solicitação. O acompanhamento é feito pelo código BBE.</div>
 
       <section id="envio-externo" className="rounded-2xl border border-border bg-card p-5 sm:p-6">
         <div className="flex items-center gap-2"><Package className="h-5 w-5 text-primary"/><h2 className="font-display text-xl font-black">Solicitar envio externo</h2></div>
@@ -115,7 +112,7 @@ function ExpressPage(){
           <div className="space-y-3 rounded-2xl bg-secondary/40 p-4"><h3 className="font-bold">Destinatário</h3><label className="space-y-1 text-sm font-semibold">Nome<input required value={recipientName} onChange={e=>setRecipientName(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Telefone<input required value={recipientPhone} onChange={e=>setRecipientPhone(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Local de entrega<input required value={deliveryAddress} onChange={e=>setDeliveryAddress(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Ponto de referência<input value={deliveryReference} onChange={e=>setDeliveryReference(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Zona de destino<select required value={destinationZone} onChange={e=>setDestinationZone(e.target.value)} className={input}><option value="">Selecionar zona</option>{(zones.data??[]).map((z:any)=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label></div>
           <div className="rounded-2xl border border-border p-4 md:col-span-2"><h3 className="font-bold">Encomenda</h3><div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm font-semibold">Tipo<input value={packageType} onChange={e=>setPackageType(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Quantidade<input required type="number" min="1" value={packageQuantity} onChange={e=>setPackageQuantity(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Peso aproximado<input value={packageWeight} onChange={e=>setPackageWeight(e.target.value)} className={input} placeholder="Ex.: 2 kg"/></label><label className="space-y-1 text-sm font-semibold">Tamanho aproximado<input value={packageSize} onChange={e=>setPackageSize(e.target.value)} className={input} placeholder="Ex.: pequeno"/></label><label className="space-y-1 text-sm font-semibold sm:col-span-2">Descrição<textarea required value={packageDescription} onChange={e=>setPackageDescription(e.target.value)} className="min-h-20 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"/></label><label className="space-y-1 text-sm font-semibold sm:col-span-2">Observações<textarea value={notes} onChange={e=>setNotes(e.target.value)} className="min-h-20 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"/></label></div></div>
           <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 md:col-span-2"><p className="font-bold">Resumo da entrega</p><div className="mt-2 grid gap-2 text-sm sm:grid-cols-3"><span>Preço base: <b>{settings.data?.base_price==null?"Ainda não configurado":formatKz(base)}</b></span><span>Zona: <b>{formatKz(Number(zone?.delivery_fee||0))}</b></span><span>Total estimado: <b>{settings.data?.base_price==null?"Aguardando configuração":formatKz(estimated)}</b></span></div><p className="mt-2 text-xs text-muted-foreground">Pagamento registado como pendente até existir uma integração de pagamento real. O sistema não simula pagamento.</p></div>
-          <button disabled={busy||!user} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground md:col-span-2">{busy?"A criar solicitação…":"Confirmar solicitação"}</button>
+          <button disabled={busy} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground md:col-span-2">{busy?"A criar solicitação…":"Confirmar solicitação"}</button>
         </form>
       </section>
 
