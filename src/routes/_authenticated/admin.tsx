@@ -27,6 +27,7 @@ const outline = btn + " border border-border bg-background hover:bg-secondary";
 
 function AdminPage() {
   const qc = useQueryClient();
+  // Acesso administrativo sincronizado com a conta configurada no site.
   const { user } = useSession();
   const { isAdmin, loading } = useIsAdmin();
   const [tab, setTab] = useState<Tab>("resumo");
