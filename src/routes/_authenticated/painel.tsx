@@ -11,6 +11,7 @@ import { uploadProductImage, uploadPaymentProof, useSignedImageUrls } from "@/li
 import { confirmProductReservation, createProduct, getSellerPendingProductReservations, markProductSold, saveSellerPaymentSettings as saveSellerPaymentSettingsFn, submitCommissionPayment, updateProductDeliveryDetails } from "@/lib/seller.functions";
 import { formatDate, formatKz } from "@/lib/format";
 import { ChatInbox } from "@/components/chat";
+import { SellerExpressPanel } from "@/components/seller-express-panel";
 
 export const Route = createFileRoute("/_authenticated/painel")({
   head: () => ({ meta: [{ title: "Painel do vendedor — Bazar do Bié" }, { name: "robots", content: "noindex" }] }),
@@ -369,6 +370,7 @@ function SellerDashboard() {
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
       <section className="relative overflow-hidden rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-7"><div className="relative z-10"><p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">O teu negócio, num só lugar</p><h1 className="mt-2 font-display text-2xl font-black sm:text-3xl">Olá, {seller.full_name||"vendedor"}!</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Gere os teus produtos, divulga os teus serviços, regista vendas e acompanha as comissões num só lugar.</p></div><Store className="absolute -bottom-5 -right-4 h-32 w-32 text-primary/5" /></section>
       <section><ChatInbox /></section>
+      <SellerExpressPanel seller={{ id:seller.id, full_name:seller.full_name, store_name:seller.store_name, phone:seller.phone, address:seller.address }} />
       {!seller.can_publish&&<div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm"><b>Publicação temporariamente bloqueada.</b><p className="mt-1">{seller.block_reason||"Contacta o administrador para regularizar a tua conta."}</p></div>}
       <div className="grid gap-3 sm:grid-cols-3"><Stat title="Produtos" value={products.data?.length??0}/><Stat title="Aguardam aprovação" value={pending}/><Stat title="Comissões por regularizar" value={formatKz(due)}/></div>
       <section className="grid gap-4 md:grid-cols-2">
