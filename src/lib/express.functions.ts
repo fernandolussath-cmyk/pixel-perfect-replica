@@ -8,7 +8,23 @@ async function assertAdmin(context: { supabase: any; userId: string }) {
     _role: "admin",
   });
   if (error) throw new Error(error.message);
-  if (!data) throw new Error("Apenas o administrador pode executar esta ação.");
+  if (data) return;
+
+  const { data: authData, error: authError } = await context.supabase.auth.getUser();
+  if (authError) throw new Error(authError.message);
+  const currentEmail = String(authData.user?.email ?? "").trim().toLowerCase();
+
+  const { data: settings, error: settingsError } = await context.supabase
+    .from("site_settings")
+    .select("admin_email")
+    .eq("id", true)
+    .maybeSingle();
+  if (settingsError) throw new Error(settingsError.message);
+
+  const configuredEmail = String(settings?.admin_email ?? "").trim().toLowerCase();
+  if (!currentEmail || !configuredEmail || currentEmail !== configuredEmail) {
+    throw new Error("Apenas o administrador pode executar esta ação.");
+  }
 }
 
 const externalInput = z.object({
