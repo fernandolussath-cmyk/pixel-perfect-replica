@@ -128,14 +128,27 @@ export const adminUpdateExpressDelivery = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertAdmin(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { error } = await (supabaseAdmin as any).rpc("admin_update_express_delivery", {
-      _delivery_id: data.deliveryId,
-      _status: data.status,
-      _driver_id: data.driverId,
-      _note: data.note,
-      _recipient_received_by: data.recipientReceivedBy,
-    });
-    if (error) throw new Error(error.message);
+
+    const { data: existing, error: readError } = await supabaseAdmin
+      .from("express_deliveries")
+      .select("id")
+      .eq("id", data.deliveryId)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!existing) throw new Error("A entrega selecionada não foi encontrada.");
+
+    const { error: updateError } = await supabaseAdmin
+      .from("express_deliveries")
+      .update({
+        delivery_status: data.status,
+        assigned_driver_id: data.driverId,
+        operational_note: data.note,
+        recipient_received_by: data.recipientReceivedBy,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", data.deliveryId);
+
+    if (updateError) throw new Error(updateError.message);
     return { ok: true };
   });
 
