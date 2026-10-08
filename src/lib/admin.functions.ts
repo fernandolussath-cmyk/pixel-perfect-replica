@@ -293,3 +293,30 @@ export const removeDemoData = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+
+export const ensureConfiguredAdmin = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: authUser, error: authError } = await supabaseAdmin.auth.admin.getUserById(context.userId);
+    if (authError || !authUser.user?.email) return { isAdmin: false };
+
+    const { data: settings, error: settingsError } = await supabaseAdmin
+      .from("site_settings")
+      .select("admin_email")
+      .eq("id", true)
+      .maybeSingle();
+    if (settingsError) throw new Error(settingsError.message);
+
+    const configuredEmail = String(settings?.admin_email ?? "").trim().toLowerCase();
+    const currentEmail = String(authUser.user.email).trim().toLowerCase();
+    if (!configuredEmail || currentEmail !== configuredEmail) return { isAdmin: false };
+
+    const { error: roleError } = await supabaseAdmin
+      .from("user_roles")
+      .upsert({ user_id: context.userId, role: "admin" }, { onConflict: "user_id,role", ignoreDuplicates: true });
+    if (roleError) throw new Error(roleError.message);
+
+    return { isAdmin: true };
+  });
