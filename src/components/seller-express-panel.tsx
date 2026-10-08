@@ -1,10 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
-import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState } from "react";
 import { CheckCircle2, Package, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { createMarketplaceExpressDelivery } from "@/lib/express.functions";
 import { formatDate, formatKz } from "@/lib/format";
 
 const input = "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary";
@@ -15,7 +13,6 @@ const statusLabel:Record<string,string> = {
 };
 
 export function SellerExpressPanel({ seller }: { seller: { id:string; full_name:string; store_name:string|null; phone:string; address:string } }) {
-  const runCreate = useServerFn(createMarketplaceExpressDelivery);
   const [openSale,setOpenSale]=useState<string|null>(null);
   const [pickupAddress,setPickupAddress]=useState(seller.address||"");
   const [pickupReference,setPickupReference]=useState("");
@@ -56,7 +53,18 @@ export function SellerExpressPanel({ seller }: { seller: { id:string; full_name:
     if(!destinationZone||!pickupAddress.trim()){toast.error("Indica o local de recolha e a zona de destino.");return;}
     setBusy(true);
     try{
-      const result=await runCreate({data:{saleId, pickupAddress:pickupAddress.trim(), pickupReference:pickupReference.trim(), notes:notes.trim(), destinationZoneId:destinationZone, originZoneId:originZone||null, paymentMethod}});
+      const { data, error } = await (supabase as any).rpc("create_marketplace_express_delivery", {
+        _sale_id: saleId,
+        _pickup_address: pickupAddress.trim(),
+        _pickup_reference: pickupReference.trim(),
+        _notes: notes.trim(),
+        _destination_zone_id: destinationZone,
+        _origin_zone_id: originZone || null,
+        _payment_method: paymentMethod,
+      });
+      if (error) throw new Error(error.message);
+      const result=Array.isArray(data) ? data[0] : data;
+      if (!result?.tracking_code) throw new Error("A solicitação foi criada sem código de rastreio.");
       toast.success(`Entrega solicitada: ${result.tracking_code}`);
       setOpenSale(null);await Promise.all([sales.refetch(),deliveries.refetch()]);
     }catch(e){toast.error(e instanceof Error?e.message:"Não foi possível solicitar o Express.");}
