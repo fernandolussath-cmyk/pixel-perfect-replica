@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Search, Store, Shield, BriefcaseBusiness, Bike, UserRound, Menu, X, ShoppingBag, Home, MessageCircle, Bell } from "lucide-react";
+import { Search, Store, Shield, BriefcaseBusiness, Bike, UserRound, Menu, X, ShoppingBag, Home, MessageCircle, Bell, Truck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 
@@ -70,6 +70,13 @@ export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
                   className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"
                 >
                   <Bike className="h-5 w-5 text-primary" /> Mototáxi
+                </Link>
+                <Link
+                  to="/express"
+                  onClick={() => setMenuOpen(false)}
+                  className="flex items-center gap-3 rounded-xl bg-primary/5 px-3 py-3 text-sm font-bold text-primary"
+                >
+                  <Truck className="h-5 w-5" /> Bazar do Bié Express
                 </Link>
                 <Link
                   to="/pesquisa"
