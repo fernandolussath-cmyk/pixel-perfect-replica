@@ -39,8 +39,15 @@ export function SellerExpressPanel({ seller }: { seller: { id:string; full_name:
   }});
   useEffect(()=>{if(!destinationZone&&zones.data?.length)setDestinationZone(zones.data[0].id);if(!originZone&&zones.data?.length)setOriginZone(zones.data[0].id);},[zones.data,destinationZone,originZone]);
 
-  const deliveryBySale=new Map((deliveries.data??[]).map((d:any)=>[d.sale_id,d]));
-  const eligible=(sales.data??[]).filter((sale:any)=>!deliveryBySale.has(sale.id));
+  const deliveryBySale=new Map<string,any>();
+  for(const d of (deliveries.data??[])){
+    const current=deliveryBySale.get(d.sale_id);
+    if(!current || new Date(d.created_at)>new Date(current.created_at)) deliveryBySale.set(d.sale_id,d);
+  }
+  const eligible=(sales.data??[]).filter((sale:any)=>{
+    const d=deliveryBySale.get(sale.id);
+    return !d || ["cancelada","falha_entrega"].includes(d.delivery_status);
+  });
 
   function open(sale:any){
     setOpenSale(sale.id);setPickupAddress(seller.address||"");setPickupReference("");setNotes("");
