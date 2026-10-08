@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
-import { Activity, CheckCircle2, ClipboardList, MapPin, Package, Plus, Save, Settings2, Truck, XCircle } from "lucide-react";
+import { Activity, CheckCircle2, ClipboardList, MapPin, MapPinned, Package, Plus, Save, Settings2, Truck, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { adminSaveExpressSettings, adminUpdateExpressDelivery } from "@/lib/express.functions";
@@ -23,6 +23,39 @@ const statuses = [
 
 const labelStatus = (value:string) => statuses.find(([key])=>key===value)?.[1] ?? value;
 const input = "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary";
+
+const normalTrackingStatuses = statuses.filter(([key]) =>
+  !["cancelada", "falha_entrega"].includes(key),
+);
+
+function getCurrentDeliveryPosition(delivery:any) {
+  const status = delivery?.delivery_status;
+  const pickup = String(delivery?.pickup_address ?? "").trim();
+  const destination = String(delivery?.delivery_address ?? "").trim();
+
+  if (status === "solicitacao_recebida" || status === "aguardando_confirmacao") {
+    return { title: "No ponto de controlo do Express", address: "Ainda não saiu para recolha.", detail: "A encomenda está no processo de confirmação administrativa." };
+  }
+  if (status === "confirmada" || status === "aguardando_recolha") {
+    return { title: "A aguardar recolha", address: pickup || "Local de recolha não informado", detail: "A encomenda ainda está no local de recolha ou à espera de ser recolhida." };
+  }
+  if (status === "em_recolha") {
+    return { title: "Em deslocação para recolha", address: pickup || "Local de recolha não informado", detail: "O entregador está a dirigir-se ao ponto de recolha." };
+  }
+  if (status === "encomenda_recolhida" || status === "em_transito") {
+    return { title: "Em trânsito para o destino", address: destination || "Destino não informado", detail: "A encomenda já foi recolhida e está no percurso para o destinatário." };
+  }
+  if (status === "chegou_ao_destino") {
+    return { title: "No local de entrega", address: destination || "Destino não informado", detail: "A encomenda chegou ao destino e aguarda a conclusão da entrega." };
+  }
+  if (status === "entregue") {
+    return { title: "Entrega concluída", address: destination || "Destino não informado", detail: "A encomenda foi entregue neste local." };
+  }
+  if (status === "cancelada") {
+    return { title: "Entrega cancelada", address: "Operação encerrada", detail: "A encomenda deixou de estar em circulação." };
+  }
+  return { title: "Falha na entrega", address: destination || pickup || "Local não disponível", detail: "Verifica a observação operacional e o histórico para saber onde ocorreu a falha." };
+}
 
 export function ExpressAdminPanel() {
   const runSaveSettings = useServerFn(adminSaveExpressSettings);
@@ -180,6 +213,24 @@ export function ExpressAdminPanel() {
 
     {selected && <section className="rounded-2xl border border-primary/20 bg-card p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3"><div><p className="text-xs uppercase tracking-wide text-muted-foreground">Detalhes da entrega</p><h3 className="mt-1 font-display text-xl font-black">{selected.tracking_code}</h3></div><button onClick={()=>setSelectedId(null)} className="rounded-xl border border-border p-2"><XCircle className="h-5 w-5"/></button></div>
+      <div className="mt-4 rounded-2xl border border-primary/25 bg-primary/5 p-4">
+        <div className="flex items-start gap-3">
+          <MapPinned className="mt-0.5 h-5 w-5 shrink-0 text-primary"/>
+          <div>
+            <p className="font-display text-lg font-black">Localização atual da encomenda</p>
+            <p className="mt-2 text-sm font-bold">{getCurrentDeliveryPosition(selected).title}</p>
+            <p className="mt-1 text-sm">{getCurrentDeliveryPosition(selected).address}</p>
+            <p className="mt-1 text-xs text-muted-foreground">{getCurrentDeliveryPosition(selected).detail}</p>
+          </div>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl bg-background p-3"><p className="text-[11px] uppercase tracking-wide text-muted-foreground">Estado</p><p className="mt-1 font-bold">{labelStatus(selected.delivery_status)}</p></div>
+          <div className="rounded-xl bg-background p-3"><p className="text-[11px] uppercase tracking-wide text-muted-foreground">Entregador</p><p className="mt-1 font-bold">{(drivers.data??[]).find((d:any)=>d.id===selected.assigned_driver_id)?.full_name || "Não atribuído"}</p></div>
+          <div className="rounded-xl bg-background p-3"><p className="text-[11px] uppercase tracking-wide text-muted-foreground">Última atualização</p><p className="mt-1 font-bold">{formatDate(selected.updated_at||selected.created_at)}</p></div>
+        </div>
+        <p className="mt-3 text-[11px] leading-5 text-muted-foreground">Esta é a localização operacional conhecida pelo Express com base no estado e nos endereços registados. Não é uma posição GPS em tempo real.</p>
+      </div>
+
       <div className="mt-4 grid gap-4 md:grid-cols-2">
         <div className="space-y-2 rounded-xl border border-border p-4"><p className="font-bold">Remetente</p><p className="text-sm">{selected.sender_name} · {selected.sender_phone}</p><p className="text-sm">{selected.pickup_address}</p><p className="text-xs text-muted-foreground">{selected.pickup_reference}</p></div>
         <div className="space-y-2 rounded-xl border border-border p-4"><p className="font-bold">Destinatário</p><p className="text-sm">{selected.recipient_name} · {selected.recipient_phone}</p><p className="text-sm">{selected.delivery_address}</p><p className="text-xs text-muted-foreground">{selected.delivery_reference}</p></div>
@@ -187,6 +238,24 @@ export function ExpressAdminPanel() {
         <div className="rounded-xl border border-border p-4"><p className="font-bold">Financeiro</p><p className="mt-2 text-sm">Base: {formatKz(selected.base_price)} · Zona: {formatKz(selected.zone_fee)}</p><p className="text-sm">Desconto: {formatKz(selected.discount_amount)} · Total: <b>{formatKz(selected.total_price)}</b></p><p className="text-xs text-muted-foreground">Pagamento: {selected.payment_status}</p></div>
       </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm font-semibold">Estado<select value={selected.delivery_status} onChange={e=>{const value=e.target.value;setStatus(value)}} disabled={busy} className={input}>{statuses.map(([k,l])=><option key={k} value={k}>{l}</option>)}</select></label><label className="space-y-1 text-sm font-semibold">Entregador<select value={driverId} onChange={e=>setDriverId(e.target.value)} className={input}><option value="">Sem entregador atribuído</option>{(drivers.data??[]).map((d:any)=><option key={d.id} value={d.id}>{d.full_name} · {d.phone}</option>)}</select></label><label className="space-y-1 text-sm font-semibold sm:col-span-2">Observação operacional<textarea value={note} onChange={e=>setNote(e.target.value)} className="min-h-20 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"/></label><label className="space-y-1 text-sm font-semibold">Quem recebeu<input value={receivedBy} onChange={e=>setReceivedBy(e.target.value)} className={input} placeholder="Preencher quando entregue"/></label><div className="flex items-end"><button onClick={()=>void updateStatus()} disabled={busy} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground"><Save className="h-4 w-4"/> Guardar operação</button></div></div>
+      <div className="mt-5 rounded-2xl border border-border p-4">
+        <div className="flex items-center justify-between gap-3"><p className="font-bold">Percurso da encomenda</p><span className="text-xs text-muted-foreground">{labelStatus(selected.delivery_status)}</span></div>
+        <div className="mt-4 grid gap-2 md:grid-cols-3">
+          {normalTrackingStatuses.map(([key,label],index)=>{
+            const currentIndex=normalTrackingStatuses.findIndex(([k])=>k===selected.delivery_status);
+            const reached=currentIndex>=0 && index<=currentIndex;
+            const isCurrent=key===selected.delivery_status;
+            const event=(history.data??[]).find((h:any)=>h.new_status===key);
+            return <div key={key} className={`rounded-xl border p-3 ${isCurrent?"border-primary bg-primary/5":reached?"border-border bg-secondary/40":"border-border/60 bg-background"}`}>
+              <div className="flex items-center gap-2"><span className={`flex h-7 w-7 items-center justify-center rounded-full text-xs font-black ${isCurrent?"bg-primary text-primary-foreground":reached?"bg-primary/15 text-primary":"bg-secondary text-muted-foreground"}`}>{index+1}</span><p className="text-sm font-bold">{label}</p></div>
+              {isCurrent&&<p className="mt-2 text-xs font-semibold text-primary">Encontra-se aqui agora.</p>}
+              {event&&<p className="mt-1 text-[11px] text-muted-foreground">{formatDate(event.created_at)}</p>}
+            </div>;
+          })}
+        </div>
+        {["cancelada","falha_entrega"].includes(selected.delivery_status)&&<div className="mt-3 rounded-xl border border-destructive/20 bg-destructive/5 p-3 text-sm"><b>{labelStatus(selected.delivery_status)}</b> — consulta o histórico e a observação operacional para saber o que aconteceu.</div>}
+      </div>
+
       <div className="mt-5"><p className="font-bold">Histórico</p><div className="mt-2 space-y-2">{(history.data??[]).map((h:any)=><div key={h.id} className="rounded-xl bg-secondary/50 p-3 text-sm"><b>{labelStatus(h.new_status)}</b><span className="ml-2 text-xs text-muted-foreground">{formatDate(h.created_at)}</span>{h.note&&<p className="mt-1 text-xs text-muted-foreground">{h.note}</p>}</div>)}</div></div>
     </section>}
   </div>;
