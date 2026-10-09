@@ -879,6 +879,16 @@ async function requireAdminRole(context: { supabase: any; userId: string }) {
 }
 
 
+export const getAdminMototaxiReports = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdminRole(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.from("mototaxi_ride_requests").select("*").order("created_at", { ascending: false });
+    if (error) throw new Error(error.message);
+    return { rides: data ?? [] };
+  });
+
 export const adminMarkMototaxiCommissionPaid = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({
