@@ -341,7 +341,6 @@ export const createRideRequest = createServerFn({ method: "POST" })
         passenger_phone: passenger.phone,
         pickup_lat: data.pickupLat,
         pickup_lng: data.pickupLng,
-        pickup_description: data.pickupDescription,
         destination_description: data.destinationDescription,
         destination_lat: data.destinationLat ?? null,
         destination_lng: data.destinationLng ?? null,
