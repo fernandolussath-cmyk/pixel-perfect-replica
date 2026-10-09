@@ -193,6 +193,7 @@ const rideRequestInput = z.object({
   destinationLat: geoLat.optional(),
   destinationLng: geoLng.optional(),
   paymentMethod: z.enum(["Dinheiro", "Multicaixa Express", "Transferência bancária", "TPA"]).default("Dinheiro"),
+  approximateDistanceKm: z.number().positive().max(100).optional(),
 });
 
 
@@ -321,11 +322,14 @@ export const createRideRequest = createServerFn({ method: "POST" })
     const acceptedMethods = paymentDriver?.accepted_payment_methods?.length ? paymentDriver.accepted_payment_methods : ["Dinheiro"];
     if (!acceptedMethods.includes(data.paymentMethod)) throw new Error("Este motoqueiro não aceita essa forma de pagamento. Escolhe uma das opções disponíveis.");
 
-    if (typeof data.destinationLat !== "number" || typeof data.destinationLng !== "number" || !data.destinationDescription.trim()) {
-      throw new Error("Indica o destino e aguarda o cálculo da distância e do preço.");
+    if (!data.destinationDescription.trim() || ((typeof data.destinationLat !== "number" || typeof data.destinationLng !== "number") && !data.approximateDistanceKm)) {
+      throw new Error("Indica o destino e aguarda o cálculo da distância e do preço, ou informa uma distância aproximada.");
     }
-    const route = await routeDistanceMeters(data.pickupLat, data.pickupLng, data.destinationLat, data.destinationLng);
-    const fareKz = fareForDistance(route.meters);
+    const route = typeof data.destinationLat === "number" && typeof data.destinationLng === "number"
+      ? await routeDistanceMeters(data.pickupLat, data.pickupLng, data.destinationLat, data.destinationLng)
+      : { meters: Math.round((data.approximateDistanceKm ?? 1) * 1000), source: "distância aproximada indicada pelo passageiro" as const };
+    const effectiveMeters = data.approximateDistanceKm ? Math.round(data.approximateDistanceKm * 1000) : route.meters;
+    const fareKz = fareForDistance(effectiveMeters);
     const token = crypto.randomUUID();
     const now = new Date().toISOString();
     const { data: request, error: insertError } = await supabaseAdmin
@@ -339,9 +343,10 @@ export const createRideRequest = createServerFn({ method: "POST" })
         pickup_lng: data.pickupLng,
         pickup_description: data.pickupDescription,
         destination_description: data.destinationDescription,
-        destination_lat: data.destinationLat,
-        destination_lng: data.destinationLng,
-        estimated_distance_m: route.meters,
+        destination_lat: data.destinationLat ?? null,
+        destination_lng: data.destinationLng ?? null,
+        pickup_description: data.approximateDistanceKm ? `${data.pickupDescription} (localização/distância aproximada)` : data.pickupDescription,
+        estimated_distance_m: effectiveMeters,
         fare_estimate_kz: fareKz,
         payment_method: data.paymentMethod,
         commission_rate_pct: 5,
