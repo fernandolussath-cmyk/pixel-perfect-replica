@@ -33,6 +33,7 @@ type NearbyDriver = {
   vehiclePhotoUrl: string | null;
   rating: number;
   tripsCount: number;
+  acceptedPaymentMethods: string[];
   vehicle: { make: string; model: string; color: string; plate: string };
   municipality: string;
   distanceKm: number;
@@ -71,6 +72,7 @@ function MototaxiPassengerPage() {
   const [phone, setPhone] = useState("");
   const [pickup, setPickup] = useState("");
   const [destination, setDestination] = useState("");
+  const [paymentMethod, setPaymentMethod] = useState("Dinheiro");
   const [sending, setSending] = useState(false);
   const [quote, setQuote] = useState<RideQuote | null>(null);
   const [quoteFor, setQuoteFor] = useState("");
@@ -221,6 +223,7 @@ function MototaxiPassengerPage() {
           destinationDescription: destination.trim(),
           destinationLat: quote.destinationLat,
           destinationLng: quote.destinationLng,
+          paymentMethod,
         },
       });
       const ref = { requestId: result.requestId, token: result.token };
@@ -406,6 +409,7 @@ function MototaxiPassengerPage() {
                         <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-bold text-emerald-500">Disponível</span>
                         <span className="rounded-full border border-border px-2 py-0.5">≈ {d.distanceKm} km</span>
                       </div>
+                      <p className="mt-2 text-left text-xs text-muted-foreground"><b>Pagamentos aceites:</b> {d.acceptedPaymentMethods.join(" · ")}</p>
                     </button>
                   ))}
                 </div>
@@ -430,6 +434,13 @@ function MototaxiPassengerPage() {
                 <label className="block space-y-1 text-sm font-semibold">
                   Ponto de encontro (opcional)
                   <input maxLength={240} value={pickup} onChange={(e) => setPickup(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Ex.: perto do mercado municipal" />
+                </label>
+                <label className="block space-y-1 text-sm font-semibold">
+                  Forma de pagamento
+                  <select required value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">
+                    {selected.acceptedPaymentMethods.map((method) => <option key={method} value={method}>{method}</option>)}
+                  </select>
+                  <span className="text-xs font-normal text-muted-foreground">Este motoqueiro aceita: {selected.acceptedPaymentMethods.join(" · ")}</span>
                 </label>
                 <label className="block space-y-1 text-sm font-semibold">
                   Para onde vais? (obrigatório)
