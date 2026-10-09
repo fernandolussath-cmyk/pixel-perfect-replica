@@ -389,6 +389,57 @@ export const getRideStatus = createServerFn({ method: "GET" })
     };
   });
 
+
+export const submitMototaxiReview = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => z.object({
+    requestId: z.string().uuid(),
+    token: z.string().uuid(),
+    rating: z.number().int().min(1).max(5),
+    comment: z.string().trim().max(500).optional().default(""),
+  }).parse(data))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: ride, error: rideError } = await supabaseAdmin
+      .from("mototaxi_ride_requests")
+      .select("id, driver_id, status, passenger_token")
+      .eq("id", data.requestId)
+      .maybeSingle();
+    if (rideError) throw new Error(rideError.message);
+    if (!ride || ride.passenger_token !== data.token) throw new Error("Não foi possível confirmar esta viagem.");
+    if (ride.status !== "concluida") throw new Error("Só podes avaliar depois de a viagem terminar.");
+    const { data: existing } = await supabaseAdmin
+      .from("mototaxi_ride_reviews")
+      .select("id")
+      .eq("ride_request_id", ride.id)
+      .maybeSingle();
+    if (existing) throw new Error("Esta viagem já foi avaliada. Obrigado!");
+    const { error: insertError } = await supabaseAdmin
+      .from("mototaxi_ride_reviews")
+      .insert({
+        ride_request_id: ride.id,
+        driver_id: ride.driver_id,
+        rating: data.rating,
+        comment: data.comment.trim() || null,
+      });
+    if (insertError) {
+      if (insertError.code === "23505") throw new Error("Esta viagem já foi avaliada. Obrigado!");
+      throw new Error("Não foi possível guardar a avaliação. Tenta novamente.");
+    }
+    const { data: reviews, error: ratingsError } = await supabaseAdmin
+      .from("mototaxi_ride_reviews")
+      .select("rating")
+      .eq("driver_id", ride.driver_id);
+    if (ratingsError) throw new Error("A avaliação foi guardada, mas não foi possível atualizar a média.");
+    const count = reviews?.length ?? 0;
+    const average = count ? reviews!.reduce((sum, row) => sum + row.rating, 0) / count : data.rating;
+    const { error: driverUpdateError } = await supabaseAdmin
+      .from("mototaxi_drivers")
+      .update({ rating: Math.round(average * 100) / 100 })
+      .eq("id", ride.driver_id);
+    if (driverUpdateError) throw new Error("A avaliação foi guardada, mas não foi possível atualizar a classificação do motoqueiro.");
+    return { ok: true, rating: data.rating, averageRating: Math.round(average * 100) / 100, reviewCount: count };
+  });
+
 export const cancelRideRequest = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z.object({ requestId: z.string().uuid(), token: z.string().uuid() }).parse(data),
