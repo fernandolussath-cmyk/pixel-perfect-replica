@@ -196,14 +196,14 @@ function PassengerArea() {
                 <div className="rounded-2xl border border-dashed border-border p-5 text-center"><Bike className="mx-auto h-7 w-7 text-muted-foreground"/><p className="mt-2 text-sm font-semibold">Ainda não há motoqueiros disponíveis.</p><p className="text-xs text-muted-foreground">Tenta atualizar a localização dentro de alguns minutos.</p></div>
               )}
 
-              <Link to="/mototaxi" className={"flex min-h-14 w-full items-center justify-center rounded-2xl px-5 py-3 text-base font-black shadow-sm " + (selectedDriver && nearby.data?.serviceArea?.inside && profile.data.bi_status === "verificado" ? "bg-primary text-primary-foreground" : "pointer-events-none bg-secondary text-muted-foreground")}>
+              <Link to="/mototaxi" onClick={() => { if (position && selectedDriver && profile.data?.bi_status === "verificado") sessionStorage.setItem("mototaxi-pending-selection-v1", JSON.stringify({ position, driverId: selectedDriver.id })); }} className={"flex min-h-14 w-full items-center justify-center rounded-2xl px-5 py-3 text-base font-black shadow-sm " + (selectedDriver && nearby.data?.serviceArea?.inside && profile.data.bi_status === "verificado" ? "bg-primary text-primary-foreground" : "pointer-events-none bg-secondary text-muted-foreground")}>
                 {selectedDriver ? "Pedir mototáxi" : "Escolhe um motoqueiro"}
               </Link>
             </div>
           </div>
         </section>
 
-        <Link to="/mototaxi" className={"inline-flex min-h-12 w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold " + (profile.data.bi_status === "verificado" ? "bg-primary text-primary-foreground" : "pointer-events-none bg-secondary text-muted-foreground")}>Abrir mapa e pedir mototáxi</Link>
+        <Link to="/mototaxi" onClick={() => { if (position && selectedDriver && profile.data?.bi_status === "verificado") sessionStorage.setItem("mototaxi-pending-selection-v1", JSON.stringify({ position, driverId: selectedDriver.id })); }} className={"inline-flex min-h-12 w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold " + (profile.data.bi_status === "verificado" ? "bg-primary text-primary-foreground" : "pointer-events-none bg-secondary text-muted-foreground")}>Abrir mapa e pedir mototáxi</Link>
       </>
     )}
   </Shell>;
