@@ -46,6 +46,7 @@ type DestinationSuggestion = { label: string; lat: number; lng: number; category
 type Phase = "locate" | "choose" | "form" | "waiting" | "accepted" | "failed";
 
 const RIDE_KEY = "mototaxi-ride-v1";
+const FLOW_KEY = "mototaxi-passenger-flow-v1";
 const MAPS_KEY = import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"] as string | undefined;
 
 function vehicleText(v: NearbyDriver["vehicle"]) {
@@ -65,6 +66,7 @@ function MototaxiPassengerPage() {
   const { user } = useSession();
 
   const [phase, setPhase] = useState<Phase>("locate");
+  const [flowRestored, setFlowRestored] = useState(false);
   const [position, setPosition] = useState<{ lat: number; lng: number } | null>(null);
   const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
   const [locating, setLocating] = useState(false);
@@ -100,15 +102,69 @@ function MototaxiPassengerPage() {
     queryFn: async () => runPassengerProfile(),
   });
 
-  // Retoma um pedido em aberto ao recarregar a página.
+  // Retoma o pedido em aberto ao recarregar a página.
   useEffect(() => {
     try {
-      const saved = localStorage.getItem(RIDE_KEY);
-      if (saved) setRide(JSON.parse(saved) as RideRef);
+      const savedRide = localStorage.getItem(RIDE_KEY);
+      if (savedRide) setRide(JSON.parse(savedRide) as RideRef);
     } catch {
       /* ignora */
     }
+
+    // Se o navegador ou a aplicação recarregar durante a escolha do motoqueiro,
+    // recupera a localização e o formulário em vez de obrigar o passageiro a
+    // começar tudo de novo.
+    try {
+      const savedFlow = localStorage.getItem(FLOW_KEY);
+      if (savedFlow) {
+        const flow = JSON.parse(savedFlow) as {
+          phase?: Phase;
+          position?: { lat: number; lng: number } | null;
+          selected?: NearbyDriver | null;
+          manualMode?: boolean;
+          pickup?: string;
+          manualLocation?: string;
+          manualPickupArea?: string;
+        };
+        if (flow.position && Number.isFinite(flow.position.lat) && Number.isFinite(flow.position.lng)) {
+          setPosition(flow.position);
+          if (flow.selected) setSelected(flow.selected);
+          setManualMode(Boolean(flow.manualMode));
+          if (flow.pickup) setPickup(flow.pickup);
+          if (flow.manualLocation) setManualLocation(flow.manualLocation);
+          if (flow.manualPickupArea) setManualPickupArea(flow.manualPickupArea);
+          setPhase(flow.selected ? "form" : (flow.phase === "form" ? "choose" : (flow.phase ?? "choose")));
+        }
+      }
+    } catch {
+      /* ignora dados de sessão inválidos */
+    } finally {
+      setFlowRestored(true);
+    }
   }, []);
+
+  // Guarda o passo atual. Assim, um reload inesperado não perde o destino que
+  // o passageiro estava prestes a preencher nem o motoqueiro que selecionou.
+  useEffect(() => {
+    if (!flowRestored) return;
+    try {
+      if (!position || phase === "locate") {
+        localStorage.removeItem(FLOW_KEY);
+        return;
+      }
+      localStorage.setItem(FLOW_KEY, JSON.stringify({
+        phase: phase === "form" ? "form" : phase,
+        position,
+        selected,
+        manualMode,
+        pickup,
+        manualLocation,
+        manualPickupArea,
+      }));
+    } catch {
+      /* armazenamento indisponível: o fluxo continua normalmente */
+    }
+  }, [flowRestored, phase, position, selected, manualMode, pickup, manualLocation, manualPickupArea]);
 
   const nearby = useQuery({
     queryKey: ["mototaxi-nearby", position?.lat, position?.lng],
