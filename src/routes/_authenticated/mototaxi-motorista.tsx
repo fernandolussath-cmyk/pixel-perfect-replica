@@ -101,7 +101,7 @@ function MototaxiDriverPage() {
 
   const requests = useQuery({
     queryKey: ["mototaxi-driver-requests"],
-    enabled: approved && available,
+    enabled: approved,
     refetchInterval: 5000,
     queryFn: async () => (await runListRequests()).requests,
   });
@@ -122,6 +122,8 @@ function MototaxiDriverPage() {
     const timer = window.setInterval(send, 15000);
     return () => window.clearInterval(timer);
   }, [approved, available, runLocation]);
+
+  const activeRide = (requests.data ?? []).some((r: any) => ["aceite", "a_caminho", "chegou_passageiro", "em_viagem"].includes(r.status));
 
   async function submitProfile(e: FormEvent) {
     e.preventDefault();
@@ -176,7 +178,8 @@ function MototaxiDriverPage() {
     try {
       await runRespond({ data: { requestId, accept } });
       await qc.invalidateQueries({ queryKey: ["mototaxi-driver-requests"] });
-      toast.success(accept ? "Pedido aceite! Contacta o passageiro." : "Pedido recusado.");
+      await qc.invalidateQueries({ queryKey: ["mototaxi-profile", user?.id] });
+      toast.success(accept ? "Pedido aceite! Os novos pedidos ficam bloqueados durante esta viagem." : "Pedido recusado.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível responder ao pedido.");
       await qc.invalidateQueries({ queryKey: ["mototaxi-driver-requests"] });
@@ -304,7 +307,10 @@ function MototaxiDriverPage() {
                 Atualizar dados e fotografias
               </button>
             )}
-            {approved && (
+            {approved && activeRide && (
+              <p className="mt-3 rounded-xl border border-primary/30 bg-primary/10 p-3 text-sm font-semibold">Tens uma viagem ativa. Não receberás novos pedidos até concluíres a viagem.</p>
+            )}
+            {approved && !activeRide && (
               <button
                 onClick={() => toggleAvailability(!available)}
                 className={`mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold ${available ? "border border-border text-foreground" : "bg-emerald-600 text-white"}`}
