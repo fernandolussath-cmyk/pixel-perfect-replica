@@ -564,12 +564,13 @@ function MototaxiPassengerPage() {
                     Ainda não há motoqueiros disponíveis perto de ti. Volta a tentar dentro de alguns minutos.
                   </p>
                 )}
-                <div className="grid gap-3">
+                <div className="grid w-full min-w-0 grid-cols-1 gap-3">
                   {drivers.map((d) => (
                     <button
                       key={d.id}
+                      type="button"
                       onClick={() => setSelected(d)}
-                      className={`rounded-2xl border p-3 text-left transition ${
+                      className={`block w-full min-w-0 rounded-2xl border p-3 text-left transition ${
                         selected?.id === d.id ? "border-primary bg-primary/10" : "border-border bg-card"
                       }`}
                     >
