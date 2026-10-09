@@ -223,7 +223,7 @@ function MototaxiPassengerPage() {
           destinationDescription: destination.trim(),
           destinationLat: quote.destinationLat,
           destinationLng: quote.destinationLng,
-          paymentMethod,
+          paymentMethod: selected.acceptedPaymentMethods.includes(paymentMethod) ? paymentMethod : (selected.acceptedPaymentMethods[0] ?? "Dinheiro"),
         },
       });
       const ref = { requestId: result.requestId, token: result.token };
@@ -437,7 +437,7 @@ function MototaxiPassengerPage() {
                 </label>
                 <label className="block space-y-1 text-sm font-semibold">
                   Forma de pagamento
-                  <select required value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">
+                  <select required value={selected.acceptedPaymentMethods.includes(paymentMethod) ? paymentMethod : (selected.acceptedPaymentMethods[0] ?? "Dinheiro")} onChange={(e) => setPaymentMethod(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">
                     {selected.acceptedPaymentMethods.map((method) => <option key={method} value={method}>{method}</option>)}
                   </select>
                   <span className="text-xs font-normal text-muted-foreground">Este motoqueiro aceita: {selected.acceptedPaymentMethods.join(" · ")}</span>
