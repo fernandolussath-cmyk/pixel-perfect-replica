@@ -193,6 +193,91 @@ function MototaxiPassengerPage() {
     }
   }, [rideStatus.data?.status]);
 
+  // Pesquisa destinos automaticamente e mantém o formulário utilizável em telemóveis.
+  useEffect(() => {
+    const query = destination.trim();
+    if (query.length < 2 || phase !== "form" || manualDestinationDistance) {
+      setDestinationSuggestions([]);
+      setSearchingDestinations(false);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setSearchingDestinations(true);
+      try {
+        const result = await runSearchPlaces({ data: { query, municipality: serviceArea?.municipality === "Cunhinga" ? "Cunhinga" : "Cuito" } });
+        if (!cancelled) setDestinationSuggestions(result.places ?? []);
+      } catch {
+        if (!cancelled) setDestinationSuggestions([]);
+      } finally {
+        if (!cancelled) setSearchingDestinations(false);
+      }
+    }, 450);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [destination, phase, manualDestinationDistance, runSearchPlaces, serviceArea?.municipality]);
+
+  // Calcula a tarifa assim que o destino é escolhido/digitado. Se o mapa não
+  // reconhecer o bairro, a distância manual continua a permitir obter um preço.
+  useEffect(() => {
+    const query = destination.trim();
+    if (phase !== "form" || query.length < 2 || !position) {
+      setQuote(null);
+      setQuoteFor("");
+      setQuoteError(null);
+      return;
+    }
+    if (manualDestinationDistance) {
+      const km = Number(manualDistanceKm);
+      if (!Number.isFinite(km) || km <= 0 || km > 100) {
+        setQuote(null);
+        setQuoteFor("");
+        setQuoteError("Indica uma distância aproximada válida em quilómetros para calcular o preço.");
+        return;
+      }
+      const meters = Math.round(km * 1000);
+      setQuote({
+        destinationLat: null, destinationLng: null, resolvedDestination: query,
+        distanceMeters: meters, distanceKm: Math.round(meters / 100) / 10,
+        fareKz: Math.max(100, Math.ceil(meters / 200) * 100),
+        distanceSource: "distância aproximada indicada pelo passageiro",
+        rateText: "100 Kz por cada 200 metros iniciados",
+      });
+      setQuoteFor(query);
+      setQuoteError(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setQuoting(true);
+      setQuoteError(null);
+      try {
+        const result = await runQuote({ data: {
+          pickupLat: position.lat, pickupLng: position.lng,
+          destinationDescription: query,
+          municipality: serviceArea?.municipality === "Cunhinga" ? "Cunhinga" : "Cuito",
+          ...(selectedDestination ? {
+            destinationLat: selectedDestination.lat,
+            destinationLng: selectedDestination.lng,
+            resolvedDestination: selectedDestination.label,
+          } : {}),
+        } });
+        if (!cancelled) {
+          setQuote(result);
+          setQuoteFor(query);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setQuote(null);
+          setQuoteFor("");
+          setQuoteError(error instanceof Error ? error.message : "Não foi possível calcular a distância. Usa a opção de distância aproximada.");
+        }
+      } finally {
+        if (!cancelled) setQuoting(false);
+      }
+    }, 350);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [destination, selectedDestination, phase, position, manualDestinationDistance, manualDistanceKm, runQuote, serviceArea?.municipality]);
+
   async function requestLocation() {
     setLocating(true);
     setGeoError(null);
