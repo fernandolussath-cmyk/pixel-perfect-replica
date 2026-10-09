@@ -14,6 +14,7 @@ import {
   getRideStatus,
   listNearbyDrivers,
   getMyPassengerProfile,
+  quoteMototaxiRide,
 } from "@/lib/mototaxi.functions";
 
 const MototaxiMap = lazy(() => import("@/components/mototaxi-map"));
@@ -37,6 +38,7 @@ type NearbyDriver = {
 };
 
 type RideRef = { requestId: string; token: string };
+type RideQuote = { destinationLat: number; destinationLng: number; resolvedDestination: string; distanceMeters: number; distanceKm: number; fareKz: number; distanceSource: string; rateText: string };
 type Phase = "locate" | "choose" | "form" | "waiting" | "accepted" | "failed";
 
 const RIDE_KEY = "mototaxi-ride-v1";
@@ -53,6 +55,7 @@ function MototaxiPassengerPage() {
   const runStatus = useServerFn(getRideStatus);
   const runCancel = useServerFn(cancelRideRequest);
   const runPassengerProfile = useServerFn(getMyPassengerProfile);
+  const runQuote = useServerFn(quoteMototaxiRide);
   const { user } = useSession();
 
   const [phase, setPhase] = useState<Phase>("locate");
@@ -67,6 +70,10 @@ function MototaxiPassengerPage() {
   const [pickup, setPickup] = useState("");
   const [destination, setDestination] = useState("");
   const [sending, setSending] = useState(false);
+  const [quote, setQuote] = useState<RideQuote | null>(null);
+  const [quoteFor, setQuoteFor] = useState("");
+  const [quoting, setQuoting] = useState(false);
+  const [quoteError, setQuoteError] = useState<string | null>(null);
 
   const passengerProfile = useQuery({
     queryKey: ["mototaxi-passenger-profile", user?.id],
@@ -83,6 +90,35 @@ function MototaxiPassengerPage() {
       /* ignora */
     }
   }, []);
+
+  useEffect(() => {
+    if (phase !== "form" || !position || destination.trim().length < 2) {
+      setQuote(null);
+      setQuoteFor("");
+      setQuoteError(null);
+      setQuoting(false);
+      return;
+    }
+    let cancelled = false;
+    setQuote(null);
+    setQuoteFor("");
+    setQuoteError(null);
+    setQuoting(true);
+    const timer = window.setTimeout(async () => {
+      try {
+        const result = await runQuote({ data: { pickupLat: position.lat, pickupLng: position.lng, destinationDescription: destination.trim() } });
+        if (!cancelled) {
+          setQuote(result as RideQuote);
+          setQuoteFor(destination.trim());
+        }
+      } catch (err) {
+        if (!cancelled) setQuoteError(err instanceof Error ? err.message : "Não foi possível calcular a viagem.");
+      } finally {
+        if (!cancelled) setQuoting(false);
+      }
+    }, 650);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [destination, position, phase, runQuote]);
 
   const nearby = useQuery({
     queryKey: ["mototaxi-nearby", position?.lat, position?.lng],
@@ -101,9 +137,8 @@ function MototaxiPassengerPage() {
   useEffect(() => {
     const status = rideStatus.data?.status;
     if (!status) return;
-    if (status === "aceite") {
+    if (["aceite", "a_caminho", "chegou_passageiro", "em_viagem", "concluida"].includes(status)) {
       setPhase("accepted");
-      localStorage.removeItem(RIDE_KEY);
     } else if (status === "recusado" || status === "expirado" || status === "cancelado") {
       localStorage.removeItem(RIDE_KEY);
       setPhase("choose");
@@ -149,6 +184,10 @@ function MototaxiPassengerPage() {
   async function submitRide(e: FormEvent) {
     e.preventDefault();
     if (!selected || !position) return;
+    if (!destination.trim() || !quote || quoteFor !== destination.trim()) {
+      toast.error("Indica um destino válido e aguarda o cálculo automático da distância e do preço.");
+      return;
+    }
     setSending(true);
     try {
       const result = await runCreate({
@@ -160,6 +199,8 @@ function MototaxiPassengerPage() {
           pickupLng: position.lng,
           pickupDescription: pickup.trim(),
           destinationDescription: destination.trim(),
+          destinationLat: quote.destinationLat,
+          destinationLng: quote.destinationLng,
         },
       });
       const ref = { requestId: result.requestId, token: result.token };
@@ -357,8 +398,11 @@ function MototaxiPassengerPage() {
                   <input maxLength={240} value={pickup} onChange={(e) => setPickup(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Ex.: perto do mercado municipal" />
                 </label>
                 <label className="block space-y-1 text-sm font-semibold">
-                  Para onde vais? (opcional)
-                  <input maxLength={240} value={destination} onChange={(e) => setDestination(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Ex.: bairro Kalusinga" />
+                  Para onde vais? (obrigatório)
+                  <input required maxLength={240} value={destination} onChange={(e) => setDestination(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Ex.: bairro Sandulo, Cuito" />
+                  {quoting && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> A localizar o destino e calcular a distância…</p>}
+                  {quoteError && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{quoteError}</p>}
+                  {quote && quoteFor === destination.trim() && <div className="space-y-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm"><p className="font-bold">Estimativa automática: {quote.fareKz.toLocaleString("pt-AO")} Kz</p><p>Distância aproximada: {quote.distanceKm.toLocaleString("pt-AO")} km ({quote.distanceSource}).</p><p className="text-xs text-muted-foreground">Destino localizado: {quote.resolvedDestination}</p><p className="text-xs text-muted-foreground">{quote.rateText}. O valor final pode variar conforme o percurso real.</p></div>}
                 </label>
                 <button disabled={sending} className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
                   {sending ? "A enviar pedido…" : "Enviar pedido de viagem"}
@@ -382,28 +426,28 @@ function MototaxiPassengerPage() {
 
             {phase === "accepted" && acceptedDriver && (
               <div className="space-y-3 rounded-2xl border border-primary/40 bg-primary/10 p-4">
-                <p className="flex items-center gap-2 font-display text-lg font-black"><CheckCircle2 className="h-5 w-5 text-primary" /> Motoqueiro a caminho!</p>
+                <p className="flex items-center gap-2 font-display text-lg font-black"><CheckCircle2 className="h-5 w-5 text-primary" />
+                  {({ aceite: "Viagem aceite", a_caminho: "Motoqueiro a caminho", chegou_passageiro: "Motoqueiro chegou ao passageiro", em_viagem: "Viagem em andamento", concluida: "Viagem concluída" } as Record<string,string>)[rideStatus.data?.status ?? ""] ?? "Estado da viagem"}
+                </p>
                 <div className="rounded-xl bg-background p-3">
                   <p className="font-bold">{acceptedDriver.fullName}</p>
                   <p className="text-sm text-muted-foreground">{vehicleText(acceptedDriver.vehicle)}</p>
-                  <p className="mt-1 text-xs text-muted-foreground">
-                    ⭐ {acceptedDriver.rating > 0 ? acceptedDriver.rating.toFixed(1) : "Novo"} · {acceptedDriver.tripsCount} viagens
-                  </p>
+                  <p className="mt-1 text-xs text-muted-foreground">⭐ {acceptedDriver.rating > 0 ? acceptedDriver.rating.toFixed(1) : "Novo"} · {acceptedDriver.tripsCount} viagens</p>
+                  <p className="mt-2 text-sm">Destino: {rideStatus.data?.destination || destination || "Não indicado"}</p>
+                  {rideStatus.data?.distanceMeters != null && <p className="text-sm">Distância estimada: {(rideStatus.data.distanceMeters / 1000).toLocaleString("pt-AO", { maximumFractionDigits: 1 })} km</p>}
+                  {rideStatus.data?.fareKz != null && <p className="text-lg font-black">{rideStatus.data.fareKz.toLocaleString("pt-AO")} Kz (estimativa)</p>}
                 </div>
-                {acceptedDriver.phone && (
-                  <a href={`tel:${acceptedDriver.phone}`} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground">
-                    <Phone className="h-4 w-4" /> Ligar ao motoqueiro
-                  </a>
-                )}
-                <button
-                  onClick={() => {
-                    setRide(null);
-                    setPhase("choose");
-                  }}
-                  className="w-full text-xs font-semibold text-muted-foreground"
-                >
-                  Terminar — voltar à lista de motoqueiros
-                </button>
+                <div className="space-y-2 rounded-xl bg-background p-3">
+                  <p className="font-bold text-sm">Histórico da viagem</p>
+                  {((rideStatus.data?.events ?? []) as Array<{status?:string;at?:string;label?:string}>).map((event, index) => (
+                    <div key={event.status + "-" + index} className="flex gap-2 text-xs">
+                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                      <div><p className="font-semibold">{event.label ?? event.status}</p><p className="text-muted-foreground">{event.at ? new Date(event.at).toLocaleString("pt-AO") : ""}</p></div>
+                    </div>
+                  ))}
+                </div>
+                {acceptedDriver.phone && <a href={`tel:${acceptedDriver.phone}`} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground"><Phone className="h-4 w-4" /> Ligar ao motoqueiro</a>}
+                {(rideStatus.data?.status === "concluida") && <button onClick={() => { localStorage.removeItem(RIDE_KEY); setRide(null); setSelected(null); setDestination(""); setQuote(null); setPhase("choose"); }} className="w-full rounded-xl border border-border px-4 py-3 text-sm font-bold">Concluir e voltar à lista</button>}
               </div>
             )}
 
