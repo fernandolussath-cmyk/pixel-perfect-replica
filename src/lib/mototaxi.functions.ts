@@ -245,7 +245,15 @@ export const searchMototaxiPlaces = createServerFn({ method: "POST" })
     municipality: z.enum(["Cuito", "Cunhinga"]).default("Cuito"),
   }).parse(data))
   .handler(async ({ data }) => {
-    const places = await searchNominatim(data.query, data.municipality, 5);
+    // Pesquisa provincial, sem prender o passageiro ao município onde está.
+    // Assim, alguém em Cunhinga também pode procurar destino no Cuito e vice-versa.
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&countrycodes=ao&q=${encodeURIComponent(data.query + ", Bié, Angola")}`;
+    const response = await fetch(url, {
+      headers: { "Accept": "application/json", "User-Agent": "BazarDoBieMototaxi/1.2 (Angola)" },
+      signal: AbortSignal.timeout(7000),
+    });
+    if (!response.ok) throw new Error("Não foi possível consultar o mapa.");
+    const places = await response.json() as NominatimPlace[];
     return {
       places: places.map((place) => ({
         label: place.display_name ?? data.query,
