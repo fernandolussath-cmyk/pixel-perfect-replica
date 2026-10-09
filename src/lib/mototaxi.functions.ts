@@ -9,7 +9,11 @@ const geoLat = z.number().min(-90).max(90);
 const geoLng = z.number().min(-180).max(180);
 
 const MAX_DISTANCE_KM = 15;
-const CUITO_CENTER = { lat: -12.3833, lng: 16.9333 };
+// Centros aproximados das duas zonas de operação: Cuito e Cunhinga.
+const MOTOTAXI_SERVICE_CENTERS = [
+  { municipality: "Cuito", lat: -12.3833, lng: 16.9333 },
+  { municipality: "Cunhinga", lat: -12.23386, lng: 16.78177 },
+] as const;
 const LOCATION_FRESH_MINUTES = 15;
 
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number) {
@@ -61,8 +65,14 @@ export const listNearbyDrivers = createServerFn({ method: "GET" })
     const publicPhoto = (path: string | null | undefined) =>
       path ? `${baseUrl}/storage/v1/object/public/mototaxi-public-photos/${path.split("/").map(encodeURIComponent).join("/")}` : null;
 
-    const distanceFromCuitoKm = Math.round(haversineKm(data.lat, data.lng, CUITO_CENTER.lat, CUITO_CENTER.lng) * 10) / 10;
-    const insideServiceArea = distanceFromCuitoKm <= MAX_DISTANCE_KM;
+    const nearestServiceCenter = MOTOTAXI_SERVICE_CENTERS
+      .map((center) => ({
+        ...center,
+        distanceKm: haversineKm(data.lat, data.lng, center.lat, center.lng),
+      }))
+      .sort((a, b) => a.distanceKm - b.distanceKm)[0];
+    const distanceFromCenterKm = Math.round(nearestServiceCenter.distanceKm * 10) / 10;
+    const insideServiceArea = distanceFromCenterKm <= MAX_DISTANCE_KM;
 
     const drivers = insideServiceArea
       ? (rows ?? [])
@@ -93,10 +103,11 @@ export const listNearbyDrivers = createServerFn({ method: "GET" })
     return {
       drivers,
       serviceArea: {
-        municipality: "Cuito",
+        municipality: nearestServiceCenter.municipality,
+        municipalities: ["Cuito", "Cunhinga"],
         radiusKm: MAX_DISTANCE_KM,
         inside: insideServiceArea,
-        distanceFromCenterKm: distanceFromCuitoKm,
+        distanceFromCenterKm,
       },
     };
   });
