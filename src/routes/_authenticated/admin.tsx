@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, deleteComment, ensureConfiguredAdmin } from "@/lib/admin.functions";
-import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid } from "@/lib/mototaxi.functions";
+import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid, getAdminMototaxiReports } from "@/lib/mototaxi.functions";
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
 import { formatKz, formatDate } from "@/lib/format";
@@ -93,35 +93,8 @@ function AdminPage() {
     queryKey: ["admin-mototaxi-rides"],
     enabled: isAdmin,
     queryFn: async () => {
-      const all: any[] = [];
-      const pageSize = 1000;
-      for (let offset = 0; ; offset += pageSize) {
-        // Evita joins que podem falhar se as relações não estiverem configuradas no PostgREST.
-        const { data, error } = await (supabase as any)
-          .from("mototaxi_ride_requests")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .range(offset, offset + pageSize - 1);
-        if (error) throw error;
-        all.push(...(data ?? []));
-        if (!data || data.length < pageSize) break;
-      }
-      if (!all.length) return [];
-      const driverIds = [...new Set(all.map((r) => r.driver_id).filter(Boolean))];
-      const rideIds = all.map((r) => r.id).filter(Boolean);
-      const [driverResult, reviewResult] = await Promise.all([
-        driverIds.length ? (supabase as any).from("mototaxi_drivers").select("id,full_name,phone,municipality").in("id", driverIds) : Promise.resolve({ data: [], error: null }),
-        rideIds.length ? (supabase as any).from("mototaxi_ride_reviews").select("ride_request_id,rating,comment,created_at").in("ride_request_id", rideIds) : Promise.resolve({ data: [], error: null }),
-      ]);
-      if (driverResult.error) throw driverResult.error;
-      if (reviewResult.error) throw reviewResult.error;
-      const driverById = new Map((driverResult.data ?? []).map((d: any) => [d.id, d]));
-      const reviewByRideId = new Map((reviewResult.data ?? []).map((v: any) => [v.ride_request_id, v]));
-      return all.map((r) => ({
-        ...r,
-        mototaxi_drivers: driverById.get(r.driver_id) ?? null,
-        mototaxi_ride_reviews: reviewByRideId.get(r.id) ?? null,
-      }));
+      const result = await runGetAdminMototaxiReports();
+      return result.rides ?? [];
     },
     refetchInterval: 10000,
   });
@@ -159,6 +132,7 @@ function AdminPage() {
   const runInitializeGoogleSheets = useServerFn(initializeGoogleSheets);
   const runSheetsMigration = useServerFn(migrateSupabaseDataToGoogleSheets);
   const runEnsureConfiguredAdmin = useServerFn(ensureConfiguredAdmin);
+  const runGetAdminMototaxiReports = useServerFn(getAdminMototaxiReports);
 
   useEffect(() => {
     if (!user) return;
