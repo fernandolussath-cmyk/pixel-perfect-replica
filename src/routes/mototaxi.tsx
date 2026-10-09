@@ -108,9 +108,16 @@ function MototaxiPassengerPage() {
     ? (Math.hypot((position.lat + 12.3833) * 111, (position.lng - 16.9333) * 111 * Math.cos(position.lat * Math.PI / 180)) <= Math.hypot((position.lat + 12.23386) * 111, (position.lng - 16.78177) * 111 * Math.cos(position.lat * Math.PI / 180)) ? "Cuito" : "Cunhinga")
     : "Cuito";
 
-  const localPlaceSuggestions = destinationMunicipality === "Cunhinga"
-    ? ["Cunhinga, centro", "Bairro 4 de Abril, Cunhinga", "Samumba, Cunhinga", "Estação Ferroviária de Cunhinga", "Comando Municipal da Polícia, Cunhinga", "Belo Horizonte, Cunhinga"]
-    : ["Cuito, centro", "Bairro Catraio, Cuito", "Sousa Bairro, Cuito", "Bairro Chitumba, Cuito", "Bairro Mayaya, Cuito", "Bairro Embala, Cuito", "Centralidade do Cuito", "Hospital Sanatório do Cuito", "Avenida Joaquim Capango, Cuito", "Estação Ferroviária do Cuito"];
+  // Sugestões dos dois municípios: a origem não limita o destino.
+  const localPlaceSuggestions = [
+    "Cuito, centro", "Bairro Catraio, Cuito", "Bairro Chitumba, Cuito", "Bairro Mayaya, Cuito",
+    "Bairro Embala, Cuito", "Centralidade do Cuito", "Hospital Sanatório do Cuito",
+    "Hospital Provincial do Bié, Cuito", "Administração Municipal do Cuito", "Jardim do Cuito",
+    "Escola de Formação de Professores do Bié", "Estação Ferroviária do Cuito", "Paragem central do Cuito",
+    "Cunhinga, centro", "Bairro 4 de Abril, Cunhinga", "Samumba, Cunhinga",
+    "Hospital Municipal de Cunhinga", "Administração Municipal de Cunhinga", "Escola primária de Cunhinga",
+    "Jardim de Cunhinga", "Paragem de Cunhinga", "Estação Ferroviária de Cunhinga",
+  ];
 
   useEffect(() => {
     if (phase !== "form" || destination.trim().length < 2) {
@@ -490,13 +497,13 @@ function MototaxiPassengerPage() {
                 <label className="block space-y-1 text-sm font-semibold">
                   Para onde vais? (obrigatório)
                   <input required maxLength={240} value={destination} onChange={(e) => { setDestination(e.target.value); setSelectedDestination(null); }} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder={destinationMunicipality === "Cunhinga" ? "Ex.: Bairro 4 de Abril, Cunhinga" : "Ex.: Bairro Catraio, Cuito"} autoComplete="off" />
-                  {searchingDestinations && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> A procurar bairros e pontos de referência de {destinationMunicipality}…</p>}
-                  {destinationSuggestions.length > 0 && <div className="max-h-56 overflow-y-auto rounded-xl border border-border bg-background shadow-sm" role="listbox" aria-label={`Sugestões de ${destinationMunicipality}`}>
+                  {searchingDestinations && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> A procurar bairros, hospitais, escolas, administrações, jardins e paragens do Cuito e de Cunhinga…</p>}
+                  {destinationSuggestions.length > 0 && <div className="max-h-56 overflow-y-auto rounded-xl border border-border bg-background shadow-sm" role="listbox" aria-label="Sugestões de bairros e referências do Cuito e Cunhinga">
                     {destinationSuggestions.map((place, index) => <button key={`${place.label}-${index}`} type="button" role="option" onClick={() => { setDestination(place.label); setSelectedDestination(place); setDestinationSuggestions([]); }} className="flex min-h-11 w-full items-start gap-2 border-b border-border/60 px-3 py-2 text-left text-sm last:border-0 hover:bg-secondary">
                       <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span><span className="block font-semibold">{place.label}</span>{place.category && <span className="block text-xs text-muted-foreground">{place.category}</span>}</span>
                     </button>)}
                   </div>}
-                  <p className="text-xs text-muted-foreground">Sugestões adaptadas à zona do {destinationMunicipality}. Se não encontrares o local, escreve também um ponto de referência conhecido.</p>
+                  <p className="text-xs text-muted-foreground">As sugestões incluem os dois municípios, mesmo que estejas no outro. Experimenta pesquisar: hospital, escola, administração, jardim ou paragem.</p>
                   {quoting && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> A localizar o destino e calcular a distância…</p>}
                   {quoteError && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{quoteError}</p>}
                   {quote && quoteFor === destination.trim() && <div className="space-y-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm"><p className="font-bold">Estimativa automática: {quote.fareKz.toLocaleString("pt-AO")} Kz</p><p>Distância aproximada: {quote.distanceKm.toLocaleString("pt-AO")} km ({quote.distanceSource}).</p><p className="text-xs text-muted-foreground">Destino localizado: {quote.resolvedDestination}</p><p className="text-xs text-muted-foreground">{quote.rateText}. O valor final pode variar conforme o percurso real.</p></div>}
