@@ -168,16 +168,31 @@ function MototaxiPassengerPage() {
         }
       },
       (err) => {
-        setLocating(false);
         if (err.code === err.PERMISSION_DENIED) {
+          setLocating(false);
           setGeoError("A permissão de localização foi recusada. Nas definições do telemóvel, permite a localização para o navegador e ativa a localização precisa.");
-        } else if (err.code === err.TIMEOUT) {
-          setGeoError("O GPS demorou demasiado a responder. Ativa a localização do telemóvel, desativa o modo de poupança de bateria e tenta novamente num local aberto.");
-        } else {
-          setGeoError("Não foi possível determinar a posição. Confirma se a localização do telemóvel está ativa e tenta novamente.");
+          return;
         }
+        // Segunda tentativa com localização do dispositivo menos exigente: evita falhas
+        // em telemóveis que demoram a obter um sinal GPS forte.
+        navigator.geolocation.getCurrentPosition(
+          (fallback) => {
+            setPosition({ lat: fallback.coords.latitude, lng: fallback.coords.longitude });
+            setLocationAccuracy(fallback.coords.accuracy);
+            setLocating(false);
+            setPhase((current) => (current === "locate" ? "choose" : current));
+            setGeoError("Usámos a melhor localização disponível do dispositivo. Precisão estimada: ±" + Math.round(fallback.coords.accuracy) + " m. Podes tocar em Atualizar GPS para tentar melhorar.");
+          },
+          () => {
+            setLocating(false);
+            setGeoError(err.code === err.TIMEOUT
+              ? "O GPS demorou demasiado a responder. Ativa a localização do telemóvel e tenta novamente num local aberto."
+              : "Não foi possível determinar a posição. Confirma a permissão e a localização do telemóvel.");
+          },
+          { enableHighAccuracy: false, timeout: 7000, maximumAge: 60000 },
+        );
       },
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 },
     );
   }
 
