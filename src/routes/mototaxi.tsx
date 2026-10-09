@@ -41,7 +41,7 @@ type NearbyDriver = {
 };
 
 type RideRef = { requestId: string; token: string };
-type RideQuote = { destinationLat: number; destinationLng: number; resolvedDestination: string; distanceMeters: number; distanceKm: number; fareKz: number; distanceSource: string; rateText: string };
+type RideQuote = { destinationLat: number | null; destinationLng: number | null; resolvedDestination: string; distanceMeters: number; distanceKm: number; fareKz: number; distanceSource: string; rateText: string };
 type DestinationSuggestion = { label: string; lat: number; lng: number; category?: string };
 type Phase = "locate" | "choose" | "form" | "waiting" | "accepted" | "failed";
 
@@ -183,7 +183,13 @@ function MototaxiPassengerPage() {
           setQuoteFor(destination.trim());
         }
       } catch (err) {
-        if (!cancelled) setQuoteError(err instanceof Error ? err.message : "Não foi possível calcular a viagem.");
+        const manualKm = manualMode ? Number(manualDistanceKm) : 0;
+        if (!cancelled && manualMode && Number.isFinite(manualKm) && manualKm > 0) {
+          const meters = Math.round(manualKm * 1000);
+          setQuote({ destinationLat: null, destinationLng: null, resolvedDestination: destination.trim() + " (localização não encontrada no mapa)", distanceMeters: meters, distanceKm: Math.round(meters / 100) / 10, fareKz: Math.max(100, Math.ceil(meters / 200) * 100), distanceSource: "distância aproximada indicada pelo passageiro", rateText: "100 Kz por cada 200 metros iniciados" });
+          setQuoteFor(destination.trim());
+          setQuoteError(null);
+        } else if (!cancelled) setQuoteError(err instanceof Error ? err.message : "Não foi possível calcular a viagem.");
       } finally {
         if (!cancelled) setQuoting(false);
       }
@@ -285,8 +291,7 @@ function MototaxiPassengerPage() {
           pickupLng: position.lng,
           pickupDescription: pickup.trim(),
           destinationDescription: destination.trim(),
-          destinationLat: quote.destinationLat,
-          destinationLng: quote.destinationLng,
+          ...(quote.destinationLat != null && quote.destinationLng != null ? { destinationLat: quote.destinationLat, destinationLng: quote.destinationLng } : {}),
           paymentMethod: selected.acceptedPaymentMethods.includes(paymentMethod) ? paymentMethod : (selected.acceptedPaymentMethods[0] ?? "Dinheiro"),
           ...(manualMode && Number(manualDistanceKm) > 0 ? { approximateDistanceKm: Number(manualDistanceKm) } : {}),
         },
