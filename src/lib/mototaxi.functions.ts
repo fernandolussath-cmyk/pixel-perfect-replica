@@ -712,7 +712,7 @@ export const advanceMototaxiRide = createServerFn({ method: "POST" })
     };
     const now = new Date().toISOString();
     const events = Array.isArray(ride.trip_events) ? ride.trip_events : [];
-    const updates: Record<string, unknown> = {
+    const updates: TablesUpdate<"mototaxi_ride_requests"> = {
       status: data.nextStatus,
       trip_events: [...events, { status: data.nextStatus, at: now, label: labels[data.nextStatus] }],
     };
