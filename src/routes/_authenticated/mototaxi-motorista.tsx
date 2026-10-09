@@ -44,6 +44,7 @@ type DriverProfile = {
   vehicle_plate: string;
   photo_path: string | null;
   vehicle_photo_path: string | null;
+  accepted_payment_methods: string[] | null;
   municipality: string;
   rating: number;
   trips_count: number;
@@ -74,6 +75,8 @@ function MototaxiDriverPage() {
   const runAdvance = useServerFn(advanceMototaxiRide);
 
   const [saving, setSaving] = useState(false);
+  const [acceptedPaymentMethods, setAcceptedPaymentMethods] = useState<string[]>(["Dinheiro"]);
+  const paymentOptions = ["Dinheiro", "Multicaixa Express", "Transferência bancária", "TPA"];
   const [form, setForm] = useState({
     fullName: "",
     phone: "",
@@ -130,6 +133,7 @@ function MototaxiDriverPage() {
     setSaving(true);
     try {
       const normalizedBi = form.biNumber.trim().replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+      if (acceptedPaymentMethods.length === 0) throw new Error("Seleciona pelo menos uma forma de pagamento.");
       if (!/^[A-Z0-9]{14}$/.test(normalizedBi)) throw new Error("O número do BI deve conter exatamente 14 caracteres.");
       if (!profile?.photo_path && !photo) throw new Error("A fotografia tipo passe é obrigatória.");
       if (!profile?.vehicle_photo_path && !vehiclePhoto) throw new Error("A fotografia da motorizada é obrigatória.");
@@ -151,7 +155,7 @@ function MototaxiDriverPage() {
         if (vehicleUploadError) throw new Error("Não foi possível guardar a fotografia da motorizada: " + vehicleUploadError.message);
       }
 
-      await runSaveProfile({ data: { ...form, biNumber: normalizedBi, photoPath, vehiclePhotoPath } });
+      await runSaveProfile({ data: { ...form, biNumber: normalizedBi, photoPath, vehiclePhotoPath, acceptedPaymentMethods } });
       await qc.invalidateQueries({ queryKey: ["mototaxi-profile", user?.id] });
       setEditingProfile(false);
       setPhoto(null);
@@ -231,6 +235,17 @@ function MototaxiDriverPage() {
             <label className="block space-y-1 text-sm font-semibold">Cor<input maxLength={60} value={form.vehicleColor} onChange={(e) => setForm({ ...form, vehicleColor: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
             <label className="block space-y-1 text-sm font-semibold">Matrícula<input maxLength={20} value={form.vehiclePlate} onChange={(e) => setForm({ ...form, vehiclePlate: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
           </div>
+          <fieldset className="space-y-2 rounded-xl border border-border p-3">
+            <legend className="px-1 text-sm font-bold">Formas de pagamento que aceitas</legend>
+            <p className="text-xs text-muted-foreground">Seleciona pelo menos uma forma para os passageiros saberem como podem pagar.</p>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {paymentOptions.map((method) => <label key={method} className="flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm">
+                <input type="checkbox" checked={acceptedPaymentMethods.includes(method)} onChange={(e) => setAcceptedPaymentMethods((old) => e.target.checked ? [...old, method] : old.filter((item) => item !== method))} />
+                {method}
+              </label>)}
+            </div>
+            {acceptedPaymentMethods.length === 0 && <p className="text-xs font-semibold text-destructive">Seleciona pelo menos uma forma de pagamento.</p>}
+          </fieldset>
           <label className="block space-y-2 text-sm font-semibold">
             Fotografia tipo passe
             <div className="flex items-center gap-3">
@@ -274,6 +289,7 @@ function MototaxiDriverPage() {
               </span>
             </div>
             <p className="mt-1 text-sm text-muted-foreground">{APPROVAL_LABEL[profile.approval_status]}</p>
+            <p className="mt-2 text-sm"><b>Pagamentos aceites:</b> {(profile.accepted_payment_methods?.length ? profile.accepted_payment_methods : ["Dinheiro"]).join(" · ")}</p>
             {(profile.photo_path || profile.vehicle_photo_path) && (
               <div className="mt-3 grid grid-cols-2 gap-3">
                 {profile.photo_path && <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + profile.photo_path} alt="Foto de perfil" className="h-32 w-full rounded-xl object-cover" />}
@@ -298,6 +314,7 @@ function MototaxiDriverPage() {
                     vehiclePlate: profile.vehicle_plate,
                     biNumber: profile.bi_number ?? "",
                   });
+                  setAcceptedPaymentMethods(profile.accepted_payment_methods?.length ? profile.accepted_payment_methods : ["Dinheiro"]);
                   setPhotoPreview(profile.photo_path ? import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + profile.photo_path : "");
                   setVehiclePhotoPreview(profile.vehicle_photo_path ? import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + profile.vehicle_photo_path : "");
                   setEditingProfile(true);
