@@ -725,35 +725,15 @@ export const setDriverAvailability = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ available: z.boolean() }).parse(data))
   .handler(async ({ data, context }) => {
-    const { data: driver, error: readError } = await context.supabase
-      .from("mototaxi_drivers")
-      .select("id, approval_status")
-      .eq("user_id", context.userId)
-      .maybeSingle();
-    if (readError) throw new Error(readError.message);
-    if (!driver) throw new Error("Perfil de motoqueiro não encontrado.");
-    if (driver.approval_status !== "aprovado") {
-      throw new Error("Ainda não estás aprovado para receber pedidos de viagem.");
-    }
-    if (data.available) {
-      const { data: activeRides, error: activeError } = await context.supabase
-        .from("mototaxi_ride_requests")
-        .select("id")
-        .eq("driver_id", driver.id)
-        .in("status", ["aceite", "a_caminho", "chegou_passageiro", "em_viagem"])
-        .limit(1);
-      if (activeError) throw new Error(activeError.message);
-      if (activeRides?.length) throw new Error("Termina primeiro a viagem ativa antes de ficares disponível para novos pedidos.");
-    }
-    const { data: updated, error } = await context.supabase
-      .from("mototaxi_drivers")
-      .update({ is_available: data.available })
-      .eq("id", driver.id)
-      .eq("approval_status", "aprovado")
-      .select("id")
-      .maybeSingle();
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // O bloqueio transacional impede que uma alteração de disponibilidade concorra
+    // com a aceitação de uma viagem em outro separador/dispositivo.
+    const { data: result, error } = await (supabaseAdmin as any).rpc("set_mototaxi_driver_availability", {
+      p_user_id: context.userId,
+      p_available: data.available,
+    });
     if (error) throw new Error(error.message);
-    if (!updated) throw new Error("O estado do teu perfil mudou. Atualiza o painel e tenta novamente.");
+    if (!result?.ok) throw new Error(result?.error ?? "Não foi possível alterar a disponibilidade.");
     return { ok: true };
   });
 
@@ -843,15 +823,26 @@ export const respondToRideRequest = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    if (data.accept) {
+      // A função PostgreSQL bloqueia o motorista e atualiza corrida/disponibilidade
+      // na mesma transação, impedindo duas aceitações concorrentes.
+      const { data: result, error } = await (supabaseAdmin as any).rpc("accept_mototaxi_ride_request", {
+        p_request_id: data.requestId,
+        p_user_id: context.userId,
+      });
+      if (error) throw new Error(error.message);
+      if (!result?.ok) throw new Error(result?.error ?? "Não foi possível aceitar o pedido.");
+      return { ok: true };
+    }
+
     const { data: driver, error: driverError } = await supabaseAdmin
       .from("mototaxi_drivers")
-      .select("id, approval_status, is_available")
+      .select("id")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (driverError) throw new Error(driverError.message);
     if (!driver) throw new Error("Perfil de motoqueiro não encontrado.");
 
-    const now = new Date().toISOString();
     const { data: req, error } = await supabaseAdmin
       .from("mototaxi_ride_requests")
       .select("id, status, trip_events, created_at, expires_at")
@@ -862,12 +853,13 @@ export const respondToRideRequest = createServerFn({ method: "POST" })
     if (!req) throw new Error("Pedido não encontrado.");
     if (req.status !== "pendente") throw new Error("Este pedido já foi respondido.");
 
+    const now = new Date().toISOString();
     const events = Array.isArray(req.trip_events)
       ? req.trip_events as Array<{ status: string; at: string; label?: string }>
       : [{ status: "pendente", at: req.created_at, label: "Pedido criado" }];
 
     if (new Date(req.expires_at).getTime() <= Date.now()) {
-      const { error: expireError } = await supabaseAdmin
+      const { data: expired, error: expireError } = await supabaseAdmin
         .from("mototaxi_ride_requests")
         .update({
           status: "expirado",
@@ -876,46 +868,20 @@ export const respondToRideRequest = createServerFn({ method: "POST" })
         })
         .eq("id", req.id)
         .eq("driver_id", driver.id)
-        .eq("status", "pendente");
-      if (expireError) throw new Error(expireError.message);
-      throw new Error("Este pedido já expirou. Atualiza a lista de viagens.");
-    }
-
-    let availabilityClaimed = false;
-    if (data.accept) {
-      if (driver.approval_status !== "aprovado") throw new Error("Apenas um motoqueiro aprovado pode aceitar viagens.");
-      if (!driver.is_available) throw new Error("Já não estás disponível para aceitar outra viagem.");
-
-      const { data: activeRides, error: activeError } = await supabaseAdmin
-        .from("mototaxi_ride_requests")
-        .select("id")
-        .eq("driver_id", driver.id)
-        .in("status", ["aceite", "a_caminho", "chegou_passageiro", "em_viagem"])
-        .limit(1);
-      if (activeError) throw new Error(activeError.message);
-      if (activeRides?.length) throw new Error("Já tens uma viagem ativa. Termina-a antes de aceitar outro pedido.");
-
-      // Compare-and-set: apenas uma chamada concorrente pode reservar a disponibilidade.
-      const { data: claimedDriver, error: claimError } = await supabaseAdmin
-        .from("mototaxi_drivers")
-        .update({ is_available: false })
-        .eq("id", driver.id)
-        .eq("approval_status", "aprovado")
-        .eq("is_available", true)
+        .eq("status", "pendente")
         .select("id")
         .maybeSingle();
-      if (claimError) throw new Error(claimError.message);
-      if (!claimedDriver) throw new Error("Outro pedido acabou de reservar a tua disponibilidade. Atualiza a lista de viagens.");
-      availabilityClaimed = true;
+      if (expireError) throw new Error(expireError.message);
+      if (!expired) throw new Error("O pedido já foi respondido noutro dispositivo.");
+      throw new Error("Este pedido já expirou. Atualiza a lista de viagens.");
     }
 
     const { data: updated, error: updateError } = await supabaseAdmin
       .from("mototaxi_ride_requests")
       .update({
-        status: data.accept ? "aceite" : "recusado",
+        status: "recusado",
         responded_at: now,
-        accepted_at: data.accept ? now : null,
-        trip_events: [...events, { status: data.accept ? "aceite" : "recusado", at: now, label: data.accept ? "Viagem aceite pelo motoqueiro" : "Pedido recusado pelo motoqueiro" }],
+        trip_events: [...events, { status: "recusado", at: now, label: "Pedido recusado pelo motoqueiro" }],
       })
       .eq("id", req.id)
       .eq("driver_id", driver.id)
@@ -923,56 +889,10 @@ export const respondToRideRequest = createServerFn({ method: "POST" })
       .gt("expires_at", now)
       .select("id")
       .maybeSingle();
-
-    if (updateError || !updated) {
-      if (availabilityClaimed) {
-        const { data: activeAfter, error: activeAfterError } = await supabaseAdmin
-          .from("mototaxi_ride_requests")
-          .select("id")
-          .eq("driver_id", driver.id)
-          .in("status", ["aceite", "a_caminho", "chegou_passageiro", "em_viagem"])
-          .limit(1);
-        if (!activeAfterError && !activeAfter?.length) {
-          await supabaseAdmin.from("mototaxi_drivers").update({ is_available: true }).eq("id", driver.id).eq("is_available", false);
-        }
-      }
-      if (updateError) throw new Error("Não foi possível responder ao pedido. Tenta novamente.");
-      throw new Error("O pedido expirou ou foi respondido noutro dispositivo. Atualiza a lista.");
-    }
-
-    if (data.accept) {
-      // Ao aceitar uma corrida, encerra outros pedidos para não deixar passageiros à espera.
-      const { data: otherRequests, error: otherRequestsError } = await supabaseAdmin
-        .from("mototaxi_ride_requests")
-        .select("id, created_at, trip_events")
-        .eq("driver_id", driver.id)
-        .eq("status", "pendente")
-        .neq("id", req.id);
-      if (!otherRequestsError) {
-        for (const other of otherRequests ?? []) {
-          const otherEvents = Array.isArray(other.trip_events)
-            ? other.trip_events as Array<{ status: string; at: string; label?: string }>
-            : [{ status: "pendente", at: other.created_at, label: "Pedido criado" }];
-          const { error: closeError } = await supabaseAdmin
-            .from("mototaxi_ride_requests")
-            .update({
-              status: "expirado",
-              responded_at: now,
-              trip_events: [...otherEvents, { status: "expirado", at: now, label: "Pedido encerrado porque o motoqueiro aceitou outra viagem" }],
-            })
-            .eq("id", other.id)
-            .eq("driver_id", driver.id)
-            .eq("status", "pendente");
-          if (closeError) console.error("[Mototaxi] Não foi possível encerrar um pedido concorrente:", closeError.message);
-        }
-      } else {
-        console.error("[Mototaxi] Não foi possível carregar pedidos concorrentes:", otherRequestsError.message);
-      }
-    }
-
+    if (updateError) throw new Error(updateError.message);
+    if (!updated) throw new Error("O pedido expirou ou foi respondido noutro dispositivo. Atualiza a lista.");
     return { ok: true };
   });
-
 
 // Atualiza a viagem passo a passo e regista cada alteração com data/hora.
 export const advanceMototaxiRide = createServerFn({ method: "POST" })
