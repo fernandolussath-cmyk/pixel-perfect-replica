@@ -211,18 +211,50 @@ async function routeDistanceMeters(fromLat: number, fromLng: number, toLat: numb
   return { meters: Math.max(100, Math.round(haversineKm(fromLat, fromLng, toLat, toLng) * 1000 * 1.35)), source: "estimativa aproximada" as const };
 }
 
-async function geocodeDestination(destination: string) {
-  const query = `${destination}, Bié, Angola`;
-  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(query)}`;
+type NominatimPlace = { lat: string; lon: string; display_name?: string; type?: string; class?: string };
+
+async function searchNominatim(query: string, municipality: string, limit: number): Promise<NominatimPlace[]> {
+  const scopedQuery = `${query}, ${municipality}, Bié, Angola`;
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=${limit}&countrycodes=ao&q=${encodeURIComponent(scopedQuery)}`;
   const response = await fetch(url, {
-    headers: { "Accept": "application/json", "User-Agent": "BazarDoBieMototaxi/1.0 (Angola)" },
+    headers: { "Accept": "application/json", "User-Agent": "BazarDoBieMototaxi/1.1 (Angola)" },
     signal: AbortSignal.timeout(7000),
   });
-  if (!response.ok) throw new Error("Não foi possível localizar esse destino no mapa. Tenta escrever o bairro e o município.");
-  const places = await response.json() as Array<{ lat: string; lon: string; display_name?: string }>;
-  if (!places.length) throw new Error("Não encontrei esse bairro no mapa. Confirma o nome ou indica um ponto de referência.");
-  return { lat: Number(places[0].lat), lng: Number(places[0].lon), label: places[0].display_name ?? destination };
+  if (!response.ok) throw new Error("Não foi possível consultar o mapa. Tenta novamente ou indica outro ponto de referência.");
+  return await response.json() as NominatimPlace[];
 }
+
+async function geocodeDestination(destination: string, municipality = "Cuito", coordinates?: { lat: number; lng: number; label?: string }) {
+  if (coordinates && Number.isFinite(coordinates.lat) && Number.isFinite(coordinates.lng) && (coordinates.lat !== 0 || coordinates.lng !== 0)) {
+    return { lat: coordinates.lat, lng: coordinates.lng, label: coordinates.label ?? destination };
+  }
+  const queries = [`${destination}, ${municipality}`, destination];
+  for (const query of queries) {
+    try {
+      const places = await searchNominatim(query, municipality, 1);
+      if (places.length) return { lat: Number(places[0].lat), lng: Number(places[0].lon), label: places[0].display_name ?? destination };
+    } catch { /* tenta a consulta seguinte antes de devolver erro */ }
+  }
+  throw new Error(`Não encontrei “${destination}” no mapa de ${municipality}. Escolhe uma sugestão ou indica um ponto de referência próximo.`);
+}
+
+export const searchMototaxiPlaces = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({
+    query: z.string().trim().min(2).max(120),
+    municipality: z.enum(["Cuito", "Cunhinga"]).default("Cuito"),
+  }).parse(data))
+  .handler(async ({ data }) => {
+    const places = await searchNominatim(data.query, data.municipality, 5);
+    return {
+      places: places.map((place) => ({
+        label: place.display_name ?? data.query,
+        lat: Number(place.lat),
+        lng: Number(place.lon),
+        category: place.type ?? place.class ?? "Local no mapa",
+      })).filter((place) => Number.isFinite(place.lat) && Number.isFinite(place.lng)),
+    };
+  });
 
 function fareForDistance(meters: number) {
   // Regra inicial do serviço: 100 Kz por cada 200 metros iniciados.
@@ -234,9 +266,13 @@ export const quoteMototaxiRide = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => z.object({
     pickupLat: geoLat, pickupLng: geoLng,
     destinationDescription: z.string().trim().min(2, "Indica o bairro ou destino.").max(240),
+    municipality: z.enum(["Cuito", "Cunhinga"]).default("Cuito"),
+    destinationLat: geoLat.optional(),
+    destinationLng: geoLng.optional(),
+    resolvedDestination: z.string().trim().max(240).optional(),
   }).parse(data))
   .handler(async ({ data }) => {
-    const destination = await geocodeDestination(data.destinationDescription);
+    const destination = await geocodeDestination(data.destinationDescription, data.municipality, typeof data.destinationLat === "number" && typeof data.destinationLng === "number" ? { lat: data.destinationLat, lng: data.destinationLng, label: data.resolvedDestination } : undefined);
     const route = await routeDistanceMeters(data.pickupLat, data.pickupLng, destination.lat, destination.lng);
     return {
       destinationLat: destination.lat,
