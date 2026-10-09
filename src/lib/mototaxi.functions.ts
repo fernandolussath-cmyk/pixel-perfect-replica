@@ -1006,7 +1006,7 @@ export const submitMototaxiCommissionPayment = createServerFn({ method: "POST" }
   .inputValidator((data: unknown) => z.object({
     requestId: z.string().uuid(),
     amount: z.number().positive(),
-    paidOn: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+    paidOn: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
     proofPath: z.string().trim().min(1).max(500),
   }).parse(data))
   .handler(async ({ data, context }) => {
