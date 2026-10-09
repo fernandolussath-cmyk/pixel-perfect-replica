@@ -10,7 +10,7 @@ import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPay
 import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid, getAdminMototaxiReports } from "@/lib/mototaxi.functions";
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
-import { formatKz, formatDate } from "@/lib/format";
+import { formatKz, formatDate, formatDateTime } from "@/lib/format";
 import { signedProofUrl } from "@/lib/images";
 import { ExpressAdminPanel } from "@/components/express-admin";
 
@@ -81,7 +81,7 @@ function AdminPage() {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("mototaxi_drivers")
-        .select("id,user_id,full_name,phone,municipality,bi_number,photo_path,vehicle_photo_path,bi_status,documents_status,test_drive_status,test_drive_notes,approval_status,is_available,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,rating,trips_count,lat,lng,location_updated_at,created_at")
+        .select("id,user_id,full_name,phone,municipality,bi_number,photo_path,vehicle_photo_path,bi_status,documents_status,test_drive_status,test_drive_notes,approval_status,is_available,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,rating,trips_count,accepted_payment_methods,lat,lng,location_updated_at,created_at")
         .order("created_at", { ascending: false })
         .limit(300);
       if (error) throw error;
@@ -604,8 +604,8 @@ function AdminPage() {
                         <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Comissão da plataforma ({Number(r.commission_rate_pct ?? 5)}%)</p><p className="font-bold">{r.status === "concluida" ? formatKz(commission) : "Após conclusão: "+formatKz(Math.round(fare * Number(r.commission_rate_pct ?? 5)/100))}</p></div>
                         <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Pagamento / comissão</p><p className="font-bold">{r.payment_method || "Método não registado"} · {r.commission_status === "pago" ? "Comissão paga" : r.commission_status === "isento" ? "Isenta" : "Por pagar"}</p></div>
                       </div>
-                      <p className="text-xs text-muted-foreground">Solicitada: {formatDate(r.created_at)}{r.accepted_at ? " · Aceite: "+formatDate(r.accepted_at) : ""}{r.arrived_at ? " · Chegada: "+formatDate(r.arrived_at) : ""}{r.started_at ? " · Início: "+formatDate(r.started_at) : ""}{r.completed_at ? " · Concluída: "+formatDate(r.completed_at) : ""}</p>
-                      {events.length > 0 && <details className="rounded-lg border border-border p-3"><summary className="cursor-pointer text-sm font-bold">Ver histórico completo da viagem ({events.length} etapas)</summary><div className="mt-2 space-y-1">{events.map((ev: any, idx: number) => <p key={idx} className="text-xs text-muted-foreground">• {ev.label ?? ev.status} — {ev.at ? formatDate(ev.at) : "Hora não registada"}</p>)}</div></details>}
+                      <div className="rounded-xl border border-border bg-secondary/30 p-3"><p className="text-sm font-bold">Linha do tempo — hora exata de cada etapa</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{events.map((ev: any, idx: number) => <div key={idx} className="rounded-lg bg-background p-2 text-xs"><span className="font-semibold">{ev.label ?? ev.status}</span><span className="ml-2 text-muted-foreground">{ev.at ? formatDateTime(ev.at) : "Hora não registada"}</span></div>)}</div></div>
+                      
                       {review && <div className="rounded-lg bg-secondary/50 p-3 text-sm"><b>Avaliação:</b> {"★".repeat(Number(review.rating))}{"☆".repeat(5-Number(review.rating))}{review.comment ? " · "+review.comment : ""}</div>}
                       {r.status === "concluida" && r.commission_status !== "pago" && <button disabled={busyId===r.id} onClick={() => void markMototaxiCommissionPaid(r.id)} className={primary}>{busyId===r.id ? "A guardar…" : "Registar comissão paga"}</button>}
                     </article>;

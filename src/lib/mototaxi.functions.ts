@@ -868,6 +868,33 @@ export const advanceMototaxiRide = createServerFn({ method: "POST" })
     return { ok: true, status: data.nextStatus, at: now };
   });
 
+
+export const listMyMototaxiReports = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { data: driver, error: driverError } = await context.supabase
+      .from("mototaxi_drivers")
+      .select("id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (driverError) throw new Error(driverError.message);
+    if (!driver) return { rides: [], totals: { completed: 0, fare: 0, commission: 0, pendingCommission: 0, paidCommission: 0 } };
+    const { data, error } = await context.supabase
+      .from("mototaxi_ride_requests")
+      .select("id,passenger_name,passenger_phone,pickup_description,destination_description,estimated_distance_m,fare_estimate_kz,payment_method,commission_rate_pct,commission_amount_kz,commission_status,commission_paid_at,commission_payment_reference,trip_events,status,created_at,accepted_at,arrived_at,started_at,completed_at")
+      .eq("driver_id", driver.id)
+      .order("created_at", { ascending: false })
+      .limit(500);
+    if (error) throw new Error(error.message);
+    const rides = data ?? [];
+    const completed = rides.filter((r: any) => r.status === "concluida");
+    const fare = completed.reduce((sum: number, r: any) => sum + Number(r.fare_estimate_kz ?? 0), 0);
+    const commission = completed.reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? Math.round(Number(r.fare_estimate_kz ?? 0) * Number(r.commission_rate_pct ?? 5) / 100)), 0);
+    const pendingCommission = completed.filter((r: any) => r.commission_status !== "pago" && r.commission_status !== "isento").reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? 0), 0);
+    const paidCommission = completed.filter((r: any) => r.commission_status === "pago").reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? 0), 0);
+    return { rides, totals: { completed: completed.length, fare, commission, pendingCommission, paidCommission } };
+  });
+
 // ============ Administração (aproveitar/rejeitar motoqueiros) ============
 
 async function requireAdminRole(context: { supabase: any; userId: string }) {

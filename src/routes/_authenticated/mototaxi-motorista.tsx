@@ -17,6 +17,7 @@ import {
   saveMyDriverProfile,
   setDriverAvailability,
   updateDriverLocation,
+  listMyMototaxiReports,
 } from "@/lib/mototaxi.functions";
 
 export const Route = createFileRoute("/_authenticated/mototaxi-motorista")({
@@ -71,6 +72,7 @@ function MototaxiDriverPage() {
   const runAvailability = useServerFn(setDriverAvailability);
   const runLocation = useServerFn(updateDriverLocation);
   const runListRequests = useServerFn(listDriverRequests);
+  const runListMyMototaxiReports = useServerFn(listMyMototaxiReports);
   const runRespond = useServerFn(respondToRideRequest);
   const runAdvance = useServerFn(advanceMototaxiRide);
 
@@ -107,6 +109,13 @@ function MototaxiDriverPage() {
     enabled: approved,
     refetchInterval: 5000,
     queryFn: async () => (await runListRequests()).requests,
+  });
+
+  const driverReports = useQuery({
+    queryKey: ["mototaxi-driver-reports", user?.id],
+    enabled: !!profile && approved,
+    refetchInterval: 15000,
+    queryFn: async () => await runListMyMototaxiReports(),
   });
 
   // Enquanto disponível, atualiza a localização a cada 15 segundos.
@@ -195,6 +204,7 @@ function MototaxiDriverPage() {
       await runAdvance({ data: { requestId, nextStatus } });
       await qc.invalidateQueries({ queryKey: ["mototaxi-driver-requests"] });
       await qc.invalidateQueries({ queryKey: ["mototaxi-profile", user?.id] });
+      await qc.invalidateQueries({ queryKey: ["mototaxi-driver-reports", user?.id] });
       toast.success(({ a_caminho: "Estado registado: a caminho do passageiro.", chegou_passageiro: "Chegada ao passageiro registada.", em_viagem: "Início da viagem registado.", concluida: "Viagem concluída e registada." } as Record<string,string>)[nextStatus]);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível atualizar a viagem.");
@@ -218,8 +228,8 @@ function MototaxiDriverPage() {
 
       {!profileQuery.isLoading && (!profile || editingProfile) && (
         <form onSubmit={submitProfile} className="space-y-3 rounded-2xl border border-border bg-card p-4">
-          <p className="font-display text-lg font-black">Registo de motoqueiro</p>
-          <p className="text-sm text-muted-foreground">Preenche os teus dados. O administrador analisa e aprova a tua conta antes de receives pedidos.</p>
+          <p className="font-display text-lg font-black">{editingProfile ? "Editar perfil do motoqueiro" : "Registo de motoqueiro"}</p>
+          <p className="text-sm text-muted-foreground">Mantém os teus dados, fotografias e formas de pagamento sempre atualizados. As alterações ficam associadas ao teu perfil.</p>
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
             <label className="block space-y-1 text-sm font-semibold">Telefone<input required minLength={6} maxLength={40} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="+244 923 000 000" /></label>
@@ -249,26 +259,30 @@ function MototaxiDriverPage() {
           <label className="block space-y-2 text-sm font-semibold">
             Fotografia tipo passe
             <div className="flex items-center gap-3">
-              <div className="grid h-20 w-20 place-items-center overflow-hidden rounded-2xl border border-border bg-secondary">
+              <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl border border-border bg-secondary">
                 {photoPreview ? <img src={photoPreview} alt="Pré-visualização" className="h-full w-full object-cover" /> : <Camera className="h-7 w-7 text-muted-foreground" />}
               </div>
-              <div>
-                <input type="file" accept="image/*" capture="user" className="hidden" id="driver-photo" onChange={(e) => { const file=e.target.files?.[0]; if(!file) return; setPhoto(file); setPhotoPreview(URL.createObjectURL(file)); }} />
-                <label htmlFor="driver-photo" className="inline-flex cursor-pointer rounded-xl border border-border bg-background px-3 py-2 text-sm font-bold">Escolher fotografia</label>
-                <p className="mt-1 text-xs text-muted-foreground">Até 5 MB.</p>
+              <div className="flex flex-wrap gap-2">
+                <input type="file" accept="image/*" capture="user" className="hidden" id="driver-photo-camera" onChange={(e) => { const file=e.target.files?.[0]; if(!file) return; setPhoto(file); setPhotoPreview(URL.createObjectURL(file)); }} />
+                <input type="file" accept="image/*" className="hidden" id="driver-photo-gallery" onChange={(e) => { const file=e.target.files?.[0]; if(!file) return; setPhoto(file); setPhotoPreview(URL.createObjectURL(file)); }} />
+                <label htmlFor="driver-photo-camera" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">Abrir câmera</label>
+                <label htmlFor="driver-photo-gallery" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border bg-background px-3 py-2 text-sm font-bold">Escolher na galeria</label>
+                <p className="basis-full text-xs font-normal text-muted-foreground">Podes tirar uma nova foto ou selecionar uma foto já existente. Até 5 MB.</p>
               </div>
             </div>
           </label>
           <label className="block space-y-2 text-sm font-semibold">
             Fotografia da motorizada
             <div className="flex items-center gap-3">
-              <div className="grid h-20 w-28 place-items-center overflow-hidden rounded-2xl border border-border bg-secondary">
+              <div className="grid h-20 w-28 shrink-0 place-items-center overflow-hidden rounded-2xl border border-border bg-secondary">
                 {vehiclePhotoPreview ? <img src={vehiclePhotoPreview} alt="Pré-visualização da motorizada" className="h-full w-full object-cover" /> : <Bike className="h-7 w-7 text-muted-foreground" />}
               </div>
-              <div>
-                <input type="file" accept="image/*" capture="environment" className="hidden" id="vehicle-photo" onChange={(e) => { const file=e.target.files?.[0]; if(!file) return; setVehiclePhoto(file); setVehiclePhotoPreview(URL.createObjectURL(file)); }} />
-                <label htmlFor="vehicle-photo" className="inline-flex cursor-pointer rounded-xl border border-border bg-background px-3 py-2 text-sm font-bold">Fotografar / escolher</label>
-                <p className="mt-1 text-xs text-muted-foreground">Mostra claramente a motorizada. Até 5 MB.</p>
+              <div className="flex flex-wrap gap-2">
+                <input type="file" accept="image/*" capture="environment" className="hidden" id="vehicle-photo-camera" onChange={(e) => { const file=e.target.files?.[0]; if(!file) return; setVehiclePhoto(file); setVehiclePhotoPreview(URL.createObjectURL(file)); }} />
+                <input type="file" accept="image/*" className="hidden" id="vehicle-photo-gallery" onChange={(e) => { const file=e.target.files?.[0]; if(!file) return; setVehiclePhoto(file); setVehiclePhotoPreview(URL.createObjectURL(file)); }} />
+                <label htmlFor="vehicle-photo-camera" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">Abrir câmera</label>
+                <label htmlFor="vehicle-photo-gallery" className="inline-flex min-h-11 cursor-pointer items-center rounded-xl border border-border bg-background px-3 py-2 text-sm font-bold">Escolher na galeria</label>
+                <p className="basis-full text-xs font-normal text-muted-foreground">Mostra claramente a motorizada. Podes usar a câmera ou uma foto da galeria. Até 5 MB.</p>
               </div>
             </div>
           </label>
@@ -301,29 +315,29 @@ function MototaxiDriverPage() {
               <span>{profile.trips_count} viagens</span>
               <span>{[profile.vehicle_make, profile.vehicle_model, profile.vehicle_color, profile.vehicle_plate].filter(Boolean).join(" · ")}</span>
             </p>
-            {!approved && (
-              <button
-                onClick={() => {
-                  setForm({
-                    fullName: profile.full_name,
-                    phone: profile.phone,
-                    municipality: profile.municipality,
-                    vehicleMake: profile.vehicle_make,
-                    vehicleModel: profile.vehicle_model,
-                    vehicleColor: profile.vehicle_color,
-                    vehiclePlate: profile.vehicle_plate,
-                    biNumber: profile.bi_number ?? "",
-                  });
-                  setAcceptedPaymentMethods(profile.accepted_payment_methods?.length ? profile.accepted_payment_methods : ["Dinheiro"]);
-                  setPhotoPreview(profile.photo_path ? import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + profile.photo_path : "");
-                  setVehiclePhotoPreview(profile.vehicle_photo_path ? import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + profile.vehicle_photo_path : "");
-                  setEditingProfile(true);
-                }}
-                className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border px-4 py-3 text-sm font-bold"
-              >
-                Atualizar dados e fotografias
-              </button>
-            )}
+            <button
+              onClick={() => {
+                setForm({
+                  fullName: profile.full_name,
+                  phone: profile.phone,
+                  municipality: profile.municipality,
+                  vehicleMake: profile.vehicle_make,
+                  vehicleModel: profile.vehicle_model,
+                  vehicleColor: profile.vehicle_color,
+                  vehiclePlate: profile.vehicle_plate,
+                  biNumber: profile.bi_number ?? "",
+                });
+                setAcceptedPaymentMethods(profile.accepted_payment_methods?.length ? profile.accepted_payment_methods : ["Dinheiro"]);
+                setPhoto(null);
+                setVehiclePhoto(null);
+                setPhotoPreview(profile.photo_path ? import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + profile.photo_path : "");
+                setVehiclePhotoPreview(profile.vehicle_photo_path ? import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + profile.vehicle_photo_path : "");
+                setEditingProfile(true);
+              }}
+              className="mt-3 inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border px-4 py-3 text-sm font-bold"
+            >
+              Editar dados, fotografias e pagamentos
+            </button>
             {approved && activeRide && (
               <p className="mt-3 rounded-xl border border-primary/30 bg-primary/10 p-3 text-sm font-semibold">Tens uma viagem ativa. Não receberás novos pedidos até concluíres a viagem.</p>
             )}
@@ -387,6 +401,45 @@ function MototaxiDriverPage() {
                 </div>
               ))}
             </div>
+          )}
+
+          {approved && (
+            <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+              <div>
+                <h2 className="font-display text-xl font-black">O meu relatório de viagens</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Acompanha as tuas viagens, formas de pagamento e comissões regularizadas ou ainda por regularizar.</p>
+              </div>
+              {driverReports.isLoading ? <Loader2 className="h-6 w-6 animate-spin text-primary" /> : driverReports.error ? (
+                <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">Não foi possível carregar o teu relatório. <button className="font-bold underline" onClick={() => void driverReports.refetch()}>Tentar novamente</button></div>
+              ) : (
+                <>
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                    {[
+                      ["Viagens concluídas", String(driverReports.data?.totals.completed ?? 0)],
+                      ["Valor das viagens", `${Number(driverReports.data?.totals.fare ?? 0).toLocaleString("pt-AO")} Kz`],
+                      ["Comissões por regularizar", `${Number(driverReports.data?.totals.pendingCommission ?? 0).toLocaleString("pt-AO")} Kz`],
+                      ["Comissões regularizadas", `${Number(driverReports.data?.totals.paidCommission ?? 0).toLocaleString("pt-AO")} Kz`],
+                    ].map(([label, value]) => <div key={label} className="rounded-xl bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-lg font-black">{value}</p></div>)}
+                  </div>
+                  <div className="space-y-3">
+                    {(driverReports.data?.rides ?? []).filter((r: any) => r.status === "concluida").map((r: any) => {
+                      const events = Array.isArray(r.trip_events) ? r.trip_events : [];
+                      return <article key={r.id} className="rounded-xl border border-border p-3">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div><p className="font-bold">{r.pickup_description || "Origem GPS"} → {r.destination_description || "Destino"}</p><p className="text-xs text-muted-foreground">Passageiro: {r.passenger_name} · {r.payment_method || "Pagamento não registado"}</p></div>
+                          <span className={`rounded-full px-2 py-1 text-xs font-bold ${r.commission_status === "pago" ? "bg-emerald-500/15 text-emerald-600" : "bg-amber-500/15 text-amber-600"}`}>{r.commission_status === "pago" ? "Comissão regularizada" : r.commission_status === "isento" ? "Comissão isenta" : "Comissão por regularizar"}</span>
+                        </div>
+                        <p className="mt-2 text-sm"><b>Viagem:</b> {Number(r.fare_estimate_kz ?? 0).toLocaleString("pt-AO")} Kz · <b>Comissão:</b> {Number(r.commission_amount_kz ?? 0).toLocaleString("pt-AO")} Kz</p>
+                        <p className="mt-1 text-xs text-muted-foreground">Solicitada: {r.created_at ? new Date(r.created_at).toLocaleString("pt-AO") : "—"} · Chegada: {r.arrived_at ? new Date(r.arrived_at).toLocaleString("pt-AO") : "—"} · Concluída: {r.completed_at ? new Date(r.completed_at).toLocaleString("pt-AO") : "—"}</p>
+                        {events.length > 0 && <div className="mt-2 space-y-1 rounded-lg bg-secondary/40 p-2">{events.map((ev: any, i: number) => <p key={i} className="text-xs text-muted-foreground">• {ev.label ?? ev.status} — {ev.at ? new Date(ev.at).toLocaleString("pt-AO") : "Hora não registada"}</p>)}</div>}
+                        {r.commission_status === "pago" && r.commission_paid_at && <p className="mt-2 text-xs font-semibold text-emerald-600">Comissão regularizada em {new Date(r.commission_paid_at).toLocaleString("pt-AO")}{r.commission_payment_reference ? ` · Ref.: ${r.commission_payment_reference}` : ""}</p>}
+                      </article>;
+                    })}
+                    {(driverReports.data?.rides ?? []).filter((r: any) => r.status === "concluida").length === 0 && <p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">Ainda não tens viagens concluídas.</p>}
+                  </div>
+                </>
+              )}
+            </section>
           )}
         </div>
       )}
