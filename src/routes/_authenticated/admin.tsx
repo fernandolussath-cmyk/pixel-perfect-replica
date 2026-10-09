@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, deleteComment, ensureConfiguredAdmin } from "@/lib/admin.functions";
-import { reviewMototaxiDriver, reviewMototaxiPassenger } from "@/lib/mototaxi.functions";
+import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid } from "@/lib/mototaxi.functions";
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
 import { formatKz, formatDate } from "@/lib/format";
@@ -95,7 +95,7 @@ function AdminPage() {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("mototaxi_ride_requests")
-        .select("id,driver_id,passenger_name,passenger_phone,pickup_description,destination_description,status,created_at,expires_at,responded_at")
+        .select("id,driver_id,passenger_name,passenger_phone,pickup_description,destination_description,pickup_lat,pickup_lng,destination_lat,destination_lng,estimated_distance_m,fare_estimate_kz,payment_method,commission_rate_pct,commission_amount_kz,commission_status,commission_paid_at,commission_payment_reference,status,created_at,expires_at,responded_at,accepted_at,arrived_at,started_at,completed_at,trip_events,mototaxi_drivers(full_name,phone,municipality),mototaxi_ride_reviews(rating,comment,created_at)")
         .order("created_at", { ascending: false })
         .limit(300);
       if (error) throw error;
@@ -160,6 +160,7 @@ function AdminPage() {
 
   const runReviewMototaxi = useServerFn(reviewMototaxiDriver);
   const runReviewMototaxiPassenger = useServerFn(reviewMototaxiPassenger);
+  const runMarkMototaxiCommissionPaid = useServerFn(adminMarkMototaxiCommissionPaid);
 
   const pendingMototaxiDrivers = (mototaxiDrivers.data ?? []).filter((d: any) => d.approval_status === "pendente" || d.approval_status === "em_analise");
   const pendingMototaxiPassengers = (mototaxiPassengers.data ?? []).filter((p: any) => p.bi_status === "pendente");
@@ -193,6 +194,20 @@ function AdminPage() {
       await mototaxiDrivers.refetch();
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Não foi possível atualizar o pedido.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  async function markMototaxiCommissionPaid(rideId: string) {
+    const reference = window.prompt("Referência/comprovativo da comissão (opcional):") ?? "";
+    setBusyId(rideId);
+    try {
+      await runMarkMototaxiCommissionPaid({ data: { rideId, reference } });
+      toast.success("Comissão marcada como paga.");
+      await mototaxiRides.refetch();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível registar o pagamento da comissão.");
     } finally {
       setBusyId("");
     }
@@ -543,6 +558,7 @@ function AdminPage() {
                     <p className="mt-2 text-sm"><b>BI:</b> {d.bi_number || "—"} · <b>Documentos:</b> {d.documents_status}</p>
                     <p className="mt-1 text-sm"><b>Moto:</b> {[d.vehicle_make,d.vehicle_model,d.vehicle_color,d.vehicle_plate].filter(Boolean).join(" · ") || "Não preenchida"}</p>{d.vehicle_photo_path && <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + d.vehicle_photo_path} alt="Motorizada" className="mt-2 h-24 w-36 rounded-xl object-cover" />}
                     <p className="mt-1 text-xs text-muted-foreground">Disponível: {d.is_available ? "sim" : "não"} · ⭐ {Number(d.rating||0).toFixed(1)} · {d.trips_count||0} viagens · Localização: {d.lat != null && d.lng != null ? "disponível" : "não disponível"}</p>
+                    <p className="mt-1 text-sm"><b>Pagamentos aceites:</b> {(d.accepted_payment_methods?.length ? d.accepted_payment_methods : ["Dinheiro"]).join(" · ")}</p>
                     {d.test_drive_notes && <p className="mt-2 rounded-xl bg-secondary/60 p-2 text-xs">Teste: {d.test_drive_notes}</p>}
                   </div>
                 </div>
@@ -550,17 +566,59 @@ function AdminPage() {
             </div>}
           </section>
 
-          <section className="space-y-3">
-            <h2 className="font-display text-xl font-black">Solicitações / viagens</h2>
-            {mototaxiRides.isLoading ? <p>A carregar viagens…</p> : <div className="space-y-2">
-              {(mototaxiRides.data ?? []).map((r: any) => <article key={r.id} className="rounded-xl border border-border bg-card p-3">
-                <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold">{r.passenger_name}</p><p className="text-xs text-muted-foreground">{r.passenger_phone} · {r.pickup_description || "Localização atual"} → {r.destination_description || "Destino não indicado"}</p></div><span className="rounded-full bg-secondary px-2 py-1 text-[10px] font-bold uppercase">{r.status}</span></div>
-                <p className="mt-1 text-xs text-muted-foreground">{formatDate(r.created_at)}</p>
-              </article>)}
-              {(mototaxiRides.data ?? []).length === 0 && <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não há solicitações.</p>}
-            </div>}
-          </section>
-        </>}
+          <section className="space-y-4">
+            <div>
+              <h2 className="font-display text-xl font-black">Relatório de viagens e comissões</h2>
+              <p className="mt-1 text-sm text-muted-foreground">Histórico completo, custos estimados, formas de pagamento e comissão de 5% por viagem concluída.</p>
+            </div>
+            {(() => {
+              const all = mototaxiRides.data ?? [];
+              const completed = all.filter((r: any) => r.status === "concluida");
+              const totalFare = completed.reduce((sum: number, r: any) => sum + Number(r.fare_estimate_kz ?? 0), 0);
+              const totalCommission = completed.reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? Math.round(Number(r.fare_estimate_kz ?? 0) * 0.05)), 0);
+              const paidCommission = completed.filter((r: any) => r.commission_status === "pago").reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? 0), 0);
+              const pendingCommission = completed.filter((r: any) => r.commission_status !== "pago" && r.commission_status !== "isento").reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? Math.round(Number(r.fare_estimate_kz ?? 0) * 0.05)), 0);
+              const statCards = [
+                ["Pedidos registados", String(all.length)],
+                ["Viagens concluídas", String(completed.length)],
+                ["Valor das viagens concluídas", formatKz(totalFare)],
+                ["Comissões calculadas (5%)", formatKz(totalCommission)],
+                ["Comissões por receber", formatKz(pendingCommission)],
+                ["Comissões pagas", formatKz(paidCommission)],
+              ];
+              return <>
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                  {statCards.map(([label, value]) => <article key={label} className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-black">{value}</p></article>)}
+                </div>
+                {mototaxiRides.isLoading ? <p>A carregar viagens…</p> : <div className="space-y-3">
+                  {all.map((r: any) => {
+                    const driver = Array.isArray(r.mototaxi_drivers) ? r.mototaxi_drivers[0] : r.mototaxi_drivers;
+                    const review = Array.isArray(r.mototaxi_ride_reviews) ? r.mototaxi_ride_reviews[0] : r.mototaxi_ride_reviews;
+                    const fare = Number(r.fare_estimate_kz ?? 0);
+                    const commission = Number(r.commission_amount_kz ?? Math.round(fare * 0.05));
+                    const events = Array.isArray(r.trip_events) ? r.trip_events : [];
+                    return <article key={r.id} className="space-y-3 rounded-2xl border border-border bg-card p-4">
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div><p className="font-bold">{r.passenger_name} · {r.passenger_phone}</p><p className="text-sm text-muted-foreground">Motoqueiro: {driver?.full_name ?? "Não identificado"} · {driver?.phone ?? "—"} · {driver?.municipality ?? "—"}</p><p className="mt-1 text-sm">{r.pickup_description || "Origem GPS"} → {r.destination_description || "Destino não indicado"}</p></div>
+                        <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold uppercase">{r.status}</span>
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                        <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Distância estimada</p><p className="font-bold">{r.estimated_distance_m == null ? "—" : (Number(r.estimated_distance_m)/1000).toLocaleString("pt-AO",{maximumFractionDigits:2})+" km"}</p></div>
+                        <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Preço estimado</p><p className="font-bold">{formatKz(fare)}</p></div>
+                        <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Comissão da plataforma ({Number(r.commission_rate_pct ?? 5)}%)</p><p className="font-bold">{r.status === "concluida" ? formatKz(commission) : "Após conclusão: "+formatKz(Math.round(fare * Number(r.commission_rate_pct ?? 5)/100))}</p></div>
+                        <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Pagamento / comissão</p><p className="font-bold">{r.payment_method || "Método não registado"} · {r.commission_status === "pago" ? "Comissão paga" : r.commission_status === "isento" ? "Isenta" : "Por pagar"}</p></div>
+                      </div>
+                      <p className="text-xs text-muted-foreground">Solicitada: {formatDate(r.created_at)}{r.accepted_at ? " · Aceite: "+formatDate(r.accepted_at) : ""}{r.arrived_at ? " · Chegada: "+formatDate(r.arrived_at) : ""}{r.started_at ? " · Início: "+formatDate(r.started_at) : ""}{r.completed_at ? " · Concluída: "+formatDate(r.completed_at) : ""}</p>
+                      {events.length > 0 && <details className="rounded-lg border border-border p-3"><summary className="cursor-pointer text-sm font-bold">Ver histórico completo da viagem ({events.length} etapas)</summary><div className="mt-2 space-y-1">{events.map((ev: any, idx: number) => <p key={idx} className="text-xs text-muted-foreground">• {ev.label ?? ev.status} — {ev.at ? formatDate(ev.at) : "Hora não registada"}</p>)}</div></details>}
+                      {review && <div className="rounded-lg bg-secondary/50 p-3 text-sm"><b>Avaliação:</b> {"★".repeat(Number(review.rating))}{"☆".repeat(5-Number(review.rating))}{review.comment ? " · "+review.comment : ""}</div>}
+                      {r.status === "concluida" && r.commission_status !== "pago" && <button disabled={busyId===r.id} onClick={() => void markMototaxiCommissionPaid(r.id)} className={primary}>{busyId===r.id ? "A guardar…" : "Registar comissão paga"}</button>}
+                    </article>;
+                  })}
+                  {all.length === 0 && <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não há viagens registadas.</p>}
+                </div>}
+              </>;
+            })()}
+          </section>        </>}
 
         {tab==="pagamentos" && <><h1 className="font-display text-2xl font-black">Revisão de pagamentos</h1>{payments.isLoading?<p>A carregar pagamentos…</p>:<div className="space-y-3">{(payments.data??[]).map(p=><article key={p.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-bold">{formatKz(p.amount)}</h2><p className="text-sm text-muted-foreground">{(p.sellers as any)?.store_name||(p.sellers as any)?.full_name||"Vendedor"} · {p.method} · {p.paid_on}</p><p className="mt-1 text-xs">Estado: {p.status}{p.reference?" · Referência: "+p.reference:""}</p>{p.proof_path&&<button className={outline+" mt-2"} onClick={async()=>{const url=await signedProofUrl(p.proof_path!);if(url)window.open(url,"_blank","noopener,noreferrer");else toast.error("Não foi possível abrir o comprovativo.");}}>Abrir comprovativo</button>}{p.admin_note&&<p className="text-xs">Nota: {p.admin_note}</p>}</div>{p.status==="em_analise"&&<div className="flex gap-2"><button disabled={busyId===p.id} onClick={()=>void reviewPayment(p.id,true)} className={primary}><Check className="h-4 w-4"/> Confirmar</button><button disabled={busyId===p.id} onClick={()=>void reviewPayment(p.id,false)} className={outline}><X className="h-4 w-4"/> Rejeitar</button></div>}</div></article>)}</div>}</>}
         {tab==="categorias" && <><h1 className="font-display text-2xl font-black">Categorias</h1><form onSubmit={addCategory} className="grid gap-2 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]"><input required minLength={2} maxLength={60} value={categoryName} onChange={e=>setCategoryName(e.target.value)} placeholder="Nome da categoria" className="h-11 rounded-xl border border-border bg-background px-3 text-sm"/><input maxLength={200} value={categoryDescription} onChange={e=>setCategoryDescription(e.target.value)} placeholder="Descrição (opcional)" className="h-11 rounded-xl border border-border bg-background px-3 text-sm"/><button disabled={categoryBusy} className={primary}>Adicionar</button></form><div className="space-y-2">{(categories.data??[]).map(c=><article key={c.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3"><div><p className="font-semibold">{c.name}</p><p className="text-xs text-muted-foreground">{c.slug} · {c.active?"ativa":"inativa"}</p></div><button onClick={()=>void removeCategory(c.id)} className={outline}>Eliminar</button></article>)}</div></>}
