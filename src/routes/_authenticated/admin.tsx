@@ -93,13 +93,19 @@ function AdminPage() {
     queryKey: ["admin-mototaxi-rides"],
     enabled: isAdmin,
     queryFn: async () => {
-      const { data, error } = await (supabase as any)
-        .from("mototaxi_ride_requests")
-        .select("id,driver_id,passenger_name,passenger_phone,pickup_description,destination_description,pickup_lat,pickup_lng,destination_lat,destination_lng,estimated_distance_m,fare_estimate_kz,payment_method,commission_rate_pct,commission_amount_kz,commission_status,commission_paid_at,commission_payment_reference,status,created_at,expires_at,responded_at,accepted_at,arrived_at,started_at,completed_at,trip_events,mototaxi_drivers(full_name,phone,municipality),mototaxi_ride_reviews(rating,comment,created_at)")
-        .order("created_at", { ascending: false })
-        .limit(300);
-      if (error) throw error;
-      return data ?? [];
+      const all: any[] = [];
+      const pageSize = 1000;
+      for (let offset = 0; ; offset += pageSize) {
+        const { data, error } = await (supabase as any)
+          .from("mototaxi_ride_requests")
+          .select("id,driver_id,passenger_name,passenger_phone,pickup_description,destination_description,pickup_lat,pickup_lng,destination_lat,destination_lng,estimated_distance_m,fare_estimate_kz,payment_method,commission_rate_pct,commission_amount_kz,commission_status,commission_paid_at,commission_payment_reference,status,created_at,expires_at,responded_at,accepted_at,arrived_at,started_at,completed_at,trip_events,mototaxi_drivers(full_name,phone,municipality),mototaxi_ride_reviews(rating,comment,created_at)")
+          .order("created_at", { ascending: false })
+          .range(offset, offset + pageSize - 1);
+        if (error) throw error;
+        all.push(...(data ?? []));
+        if (!data || data.length < pageSize) break;
+      }
+      return all;
     },
     refetchInterval: 10000,
   });
