@@ -432,10 +432,16 @@ export type Database = {
       mototaxi_ride_requests: {
         Row: {
           accepted_at: string | null
+          arrived_at: string | null
+          completed_at: string | null
           created_at: string
           destination_description: string
+          destination_lat: number | null
+          destination_lng: number | null
           driver_id: string
+          estimated_distance_m: number | null
           expires_at: string
+          fare_estimate_kz: number | null
           id: string
           passenger_name: string
           passenger_phone: string
@@ -445,14 +451,22 @@ export type Database = {
           pickup_lat: number
           pickup_lng: number
           responded_at: string | null
+          started_at: string | null
           status: string
+          trip_events: Json
         }
         Insert: {
           accepted_at?: string | null
+          arrived_at?: string | null
+          completed_at?: string | null
           created_at?: string
           destination_description?: string
+          destination_lat?: number | null
+          destination_lng?: number | null
           driver_id: string
+          estimated_distance_m?: number | null
           expires_at?: string
+          fare_estimate_kz?: number | null
           id?: string
           passenger_name: string
           passenger_phone: string
@@ -462,14 +476,22 @@ export type Database = {
           pickup_lat: number
           pickup_lng: number
           responded_at?: string | null
+          started_at?: string | null
           status?: string
+          trip_events?: Json
         }
         Update: {
           accepted_at?: string | null
+          arrived_at?: string | null
+          completed_at?: string | null
           created_at?: string
           destination_description?: string
+          destination_lat?: number | null
+          destination_lng?: number | null
           driver_id?: string
+          estimated_distance_m?: number | null
           expires_at?: string
+          fare_estimate_kz?: number | null
           id?: string
           passenger_name?: string
           passenger_phone?: string
@@ -479,7 +501,9 @@ export type Database = {
           pickup_lat?: number
           pickup_lng?: number
           responded_at?: string | null
+          started_at?: string | null
           status?: string
+          trip_events?: Json
         }
         Relationships: [
           {
