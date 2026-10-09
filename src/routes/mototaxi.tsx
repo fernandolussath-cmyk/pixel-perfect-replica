@@ -69,6 +69,11 @@ function MototaxiPassengerPage() {
   const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
+  const [manualLocationOpen, setManualLocationOpen] = useState(false);
+  const [manualLocation, setManualLocation] = useState("Cuito");
+  const [manualPickupArea, setManualPickupArea] = useState("");
+  const [manualDistanceKm, setManualDistanceKm] = useState("");
+  const [manualMode, setManualMode] = useState(false);
   const [selected, setSelected] = useState<NearbyDriver | null>(null);
   const [ride, setRide] = useState<RideRef | null>(null);
   const [name, setName] = useState("");
@@ -167,7 +172,14 @@ function MototaxiPassengerPage() {
         const selectedPlace = selectedDestination && selectedDestination.label === destination.trim() && selectedDestination.lat !== 0 && selectedDestination.lng !== 0 ? selectedDestination : null;
         const result = await runQuote({ data: { pickupLat: position.lat, pickupLng: position.lng, destinationDescription: destination.trim(), municipality: destinationMunicipality, ...(selectedPlace ? { destinationLat: selectedPlace.lat, destinationLng: selectedPlace.lng, resolvedDestination: selectedPlace.label } : {}) } });
         if (!cancelled) {
-          setQuote(result as RideQuote);
+          const computed = result as RideQuote;
+          const manualKm = manualMode ? Number(manualDistanceKm) : 0;
+          if (manualMode && Number.isFinite(manualKm) && manualKm > 0) {
+            const meters = Math.round(manualKm * 1000);
+            setQuote({ ...computed, distanceMeters: meters, distanceKm: Math.round(meters / 100) / 10, fareKz: Math.max(100, Math.ceil(meters / 200) * 100), distanceSource: "distância aproximada indicada pelo passageiro" });
+          } else {
+            setQuote(computed);
+          }
           setQuoteFor(destination.trim());
         }
       } catch (err) {
@@ -177,7 +189,7 @@ function MototaxiPassengerPage() {
       }
     }, 650);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [destination, destinationMunicipality, position, phase, runQuote, selectedDestination]);
+  }, [destination, destinationMunicipality, position, phase, runQuote, selectedDestination, manualMode, manualDistanceKm]);
 
   const nearby = useQuery({
     queryKey: ["mototaxi-nearby", position?.lat, position?.lng],
@@ -276,6 +288,7 @@ function MototaxiPassengerPage() {
           destinationLat: quote.destinationLat,
           destinationLng: quote.destinationLng,
           paymentMethod: selected.acceptedPaymentMethods.includes(paymentMethod) ? paymentMethod : (selected.acceptedPaymentMethods[0] ?? "Dinheiro"),
+          ...(manualMode && Number(manualDistanceKm) > 0 ? { approximateDistanceKm: Number(manualDistanceKm) } : {}),
         },
       });
       const ref = { requestId: result.requestId, token: result.token };
@@ -373,6 +386,15 @@ function MototaxiPassengerPage() {
             </button>
             {geoError && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{geoError}</p>}
             <p className="text-xs text-muted-foreground">A localização só é usada para encontrar motoqueiros próximos. Não precisas de estar no Cuito para permitir o acesso à localização.</p>
+            <button type="button" onClick={() => setManualLocationOpen((open) => !open)} className="w-full rounded-xl border border-border px-4 py-3 text-sm font-bold">{manualLocationOpen ? "Fechar localização manual" : "Não consigo localizar-me no mapa"}</button>
+            {manualLocationOpen && <div className="space-y-3 rounded-xl border border-border p-3">
+              <p className="text-sm font-semibold">Indica a zona aproximada onde estás</p>
+              <label className="block space-y-1 text-sm font-semibold">Município<select value={manualLocation} onChange={(e) => setManualLocation(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"><option value="Cuito">Cuito</option><option value="Cunhinga">Cunhinga</option></select></label>
+              <label className="block space-y-1 text-sm font-semibold">Bairro ou ponto de referência<input value={manualPickupArea} onChange={(e) => setManualPickupArea(e.target.value)} required maxLength={240} placeholder="Ex.: perto da escola, mercado ou paragem" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"/></label>
+              <button type="button" disabled={manualPickupArea.trim().length < 2} onClick={() => { const p = manualLocation === "Cunhinga" ? {lat:-12.23386,lng:16.78177} : {lat:-12.3833,lng:16.9333}; setPosition(p); setLocationAccuracy(null); setManualMode(true); setPickup(manualPickupArea.trim()); setGeoError(null); setPhase("choose"); }} className="min-h-11 w-full rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">Continuar com localização aproximada</button>
+              <p className="text-xs text-muted-foreground">O mapa usará o centro do município apenas como referência. No pedido, poderás indicar uma distância aproximada para estimar o preço.</p>
+            </div>}
+
           </div>
         )}
 
@@ -394,7 +416,7 @@ function MototaxiPassengerPage() {
               </Suspense>
             )}
             <div className="rounded-xl border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
-              Coordenadas GPS: {position.lat.toFixed(6)}, {position.lng.toFixed(6)}
+              {manualMode ? `Localização aproximada: ${manualPickupArea}, ${manualLocation}` : `Coordenadas GPS: ${position.lat.toFixed(6)}, ${position.lng.toFixed(6)}`}
               {locationAccuracy !== null && <> · Precisão estimada: ±{Math.round(locationAccuracy)} m</>}
               <button type="button" onClick={requestLocation} disabled={locating} className="ml-2 font-bold text-primary">{locating ? "A localizar…" : "Atualizar GPS"}</button>
             </div>
@@ -483,6 +505,7 @@ function MototaxiPassengerPage() {
                   <p className="font-bold">{passengerProfile.data?.full_name}</p>
                   <p className="text-muted-foreground">{passengerProfile.data?.phone} · BI {passengerProfile.data?.bi_status === "verificado" ? "verificado" : "em verificação"}</p>
                 </div>
+                {manualMode && <label className="block space-y-1 text-sm font-semibold">Distância aproximada até ao destino (km)<input type="number" min="0.1" max="100" step="0.1" value={manualDistanceKm} onChange={(e) => setManualDistanceKm(e.target.value)} placeholder="Ex.: 3.5" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"/><span className="text-xs font-normal text-muted-foreground">Se o destino não puder ser medido no mapa, indica uma estimativa. O preço será calculado automaticamente e identificado como aproximado.</span></label>}
                 <label className="block space-y-1 text-sm font-semibold">
                   Ponto de encontro (opcional)
                   <input maxLength={240} value={pickup} onChange={(e) => setPickup(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Ex.: perto do mercado municipal" />
