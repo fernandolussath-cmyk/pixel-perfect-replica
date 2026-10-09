@@ -305,6 +305,7 @@ export type Database = {
       }
       mototaxi_drivers: {
         Row: {
+          accepted_payment_methods: string[]
           approval_status: string
           bi_number: string | null
           bi_status: string
@@ -333,6 +334,8 @@ export type Database = {
           vehicle_plate: string
         }
         Insert: {
+          accepted_payment_methods?: string[]
+          accepted_payment_methods?: string[]
           approval_status?: string
           bi_number?: string | null
           bi_status?: string
@@ -475,7 +478,13 @@ export type Database = {
         Row: {
           accepted_at: string | null
           arrived_at: string | null
+          commission_amount_kz: number
+          commission_paid_at: string | null
+          commission_payment_reference: string | null
+          commission_rate_pct: number
+          commission_status: string
           completed_at: string | null
+          payment_method: string | null
           created_at: string
           destination_description: string
           destination_lat: number | null
@@ -500,7 +509,19 @@ export type Database = {
         Insert: {
           accepted_at?: string | null
           arrived_at?: string | null
+          commission_amount_kz?: number
+          commission_paid_at?: string | null
+          commission_payment_reference?: string | null
+          commission_rate_pct?: number
+          commission_status?: string
+          commission_amount_kz?: number
+          commission_paid_at?: string | null
+          commission_payment_reference?: string | null
+          commission_rate_pct?: number
+          commission_status?: string
           completed_at?: string | null
+          payment_method?: string | null
+          payment_method?: string | null
           created_at?: string
           destination_description?: string
           destination_lat?: number | null
