@@ -7,6 +7,13 @@ export const Route = createFileRoute("/_authenticated")({
     const { data, error } = await supabase.auth.getUser();
     if (error || !data.user) {
       if (location.pathname === "/admin") throw redirect({ to: "/admin-login" });
+      if (location.pathname === "/mototaxi-motorista" && typeof window !== "undefined") {
+        try {
+          window.sessionStorage.setItem("bazar-do-bie:mototaxi-return-path", "/mototaxi-motorista");
+        } catch {
+          // O acesso à autenticação continua disponível mesmo sem sessionStorage.
+        }
+      }
       throw redirect({ to: "/auth" });
     }
     return { user: data.user };

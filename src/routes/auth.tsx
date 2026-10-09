@@ -25,6 +25,19 @@ function AuthPage() {
   const up = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
   async function goHome(userId: string) {
+    // Retoma o painel do motoqueiro apenas quando o utilizador veio desse destino.
+    // O fluxo normal de login e de cadastro de vendedores permanece inalterado.
+    if (typeof window !== "undefined") {
+      try {
+        if (window.sessionStorage.getItem("bazar-do-bie:mototaxi-return-path") === "/mototaxi-motorista") {
+          window.sessionStorage.removeItem("bazar-do-bie:mototaxi-return-path");
+          navigate({ to: "/mototaxi-motorista", replace: true });
+          return;
+        }
+      } catch {
+        // Se o armazenamento da sessão estiver bloqueado, continua com o fluxo normal.
+      }
+    }
     const { data } = await supabase.from("user_roles").select("role").eq("user_id", userId).eq("role", "admin").maybeSingle();
     navigate({ to: data ? "/admin" : "/painel", replace: true });
   }
