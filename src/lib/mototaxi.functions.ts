@@ -886,7 +886,23 @@ export const getAdminMototaxiReports = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data, error } = await supabaseAdmin.from("mototaxi_ride_requests").select("*").order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
-    return { rides: data ?? [] };
+    const rides = data ?? [];
+    if (!rides.length) return { rides: [] };
+    const driverIds = [...new Set(rides.map((r: any) => r.driver_id).filter(Boolean))];
+    const rideIds = rides.map((r: any) => r.id);
+    const [driverResult, reviewResult] = await Promise.all([
+      driverIds.length ? supabaseAdmin.from("mototaxi_drivers").select("id,full_name,phone,municipality").in("id", driverIds) : Promise.resolve({ data: [], error: null }),
+      supabaseAdmin.from("mototaxi_ride_reviews").select("ride_request_id,rating,comment,created_at").in("ride_request_id", rideIds),
+    ]);
+    if (driverResult.error) throw new Error(driverResult.error.message);
+    if (reviewResult.error) throw new Error(reviewResult.error.message);
+    const driversById = new Map((driverResult.data ?? []).map((d: any) => [d.id, d]));
+    const reviewsByRide = new Map((reviewResult.data ?? []).map((r: any) => [r.ride_request_id, r]));
+    return { rides: rides.map((ride: any) => ({
+      ...ride,
+      mototaxi_drivers: driversById.get(ride.driver_id) ?? null,
+      mototaxi_ride_reviews: reviewsByRide.get(ride.id) ?? null,
+    })) };
   });
 
 export const adminMarkMototaxiCommissionPaid = createServerFn({ method: "POST" })
