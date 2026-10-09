@@ -626,14 +626,14 @@ export const listDriverRequests = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("mototaxi_ride_requests")
       .select(
-        "id, passenger_name, passenger_phone, pickup_lat, pickup_lng, pickup_description, destination_description, created_at, expires_at",
+        "id, passenger_name, passenger_phone, pickup_lat, pickup_lng, pickup_description, destination_description, destination_lat, destination_lng, estimated_distance_m, fare_estimate_kz, trip_events, status, created_at, expires_at",
       )
       .eq("driver_id", driver.id)
-      .eq("status", "pendente")
-      .gt("expires_at", new Date().toISOString())
+      .in("status", ["pendente", "aceite", "a_caminho", "chegou_passageiro", "em_viagem"])
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
-    return { requests: data ?? [] };
+    const requests = (data ?? []).filter((r) => r.status !== "pendente" || new Date(r.expires_at).getTime() > Date.now());
+    return { requests };
   });
 
 export const respondToRideRequest = createServerFn({ method: "POST" })
