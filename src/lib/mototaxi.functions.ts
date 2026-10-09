@@ -189,7 +189,64 @@ const rideRequestInput = z.object({
   pickupLng: geoLng,
   pickupDescription: z.string().trim().max(240).default(""),
   destinationDescription: z.string().trim().max(240).default(""),
+  destinationLat: geoLat.optional(),
+  destinationLng: geoLng.optional(),
 });
+
+
+// Geocodificação e estimativa de percurso para o destino. Usa distância rodoviária
+// quando o serviço de rotas responde; caso contrário, apresenta uma estimativa conservadora.
+async function routeDistanceMeters(fromLat: number, fromLng: number, toLat: number, toLng: number) {
+  try {
+    const url = `https://router.project-osrm.org/route/v1/driving/${fromLng},${fromLat};${toLng},${toLat}?overview=false`;
+    const response = await fetch(url, { signal: AbortSignal.timeout(7000) });
+    if (response.ok) {
+      const data = await response.json() as { routes?: Array<{ distance?: number }> };
+      const meters = data.routes?.[0]?.distance;
+      if (typeof meters === "number" && meters > 0) return { meters: Math.round(meters), source: "percurso rodoviário" as const };
+    }
+  } catch { /* usa estimativa se o serviço de rotas não responder */ }
+  return { meters: Math.max(100, Math.round(haversineKm(fromLat, fromLng, toLat, toLng) * 1000 * 1.35)), source: "estimativa aproximada" as const };
+}
+
+async function geocodeDestination(destination: string) {
+  const query = `${destination}, Bié, Angola`;
+  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&q=${encodeURIComponent(query)}`;
+  const response = await fetch(url, {
+    headers: { "Accept": "application/json", "User-Agent": "BazarDoBieMototaxi/1.0 (Angola)" },
+    signal: AbortSignal.timeout(7000),
+  });
+  if (!response.ok) throw new Error("Não foi possível localizar esse destino no mapa. Tenta escrever o bairro e o município.");
+  const places = await response.json() as Array<{ lat: string; lon: string; display_name?: string }>;
+  if (!places.length) throw new Error("Não encontrei esse bairro no mapa. Confirma o nome ou indica um ponto de referência.");
+  return { lat: Number(places[0].lat), lng: Number(places[0].lon), label: places[0].display_name ?? destination };
+}
+
+function fareForDistance(meters: number) {
+  // Regra inicial do serviço: 100 Kz por cada 200 metros iniciados.
+  return Math.max(100, Math.ceil(meters / 200) * 100);
+}
+
+export const quoteMototaxiRide = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({
+    pickupLat: geoLat, pickupLng: geoLng,
+    destinationDescription: z.string().trim().min(2, "Indica o bairro ou destino.").max(240),
+  }).parse(data))
+  .handler(async ({ data }) => {
+    const destination = await geocodeDestination(data.destinationDescription);
+    const route = await routeDistanceMeters(data.pickupLat, data.pickupLng, destination.lat, destination.lng);
+    return {
+      destinationLat: destination.lat,
+      destinationLng: destination.lng,
+      resolvedDestination: destination.label,
+      distanceMeters: route.meters,
+      distanceKm: Math.round(route.meters / 100) / 10,
+      fareKz: fareForDistance(route.meters),
+      distanceSource: route.source,
+      rateText: "100 Kz por cada 200 metros iniciados",
+    };
+  });
 
 export const createRideRequest = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => rideRequestInput.parse(data))
@@ -215,7 +272,13 @@ export const createRideRequest = createServerFn({ method: "POST" })
       throw new Error("Este motoqueiro já não está disponível. Escolhe outro, por favor.");
     }
 
+    if (typeof data.destinationLat !== "number" || typeof data.destinationLng !== "number" || !data.destinationDescription.trim()) {
+      throw new Error("Indica o destino e aguarda o cálculo da distância e do preço.");
+    }
+    const route = await routeDistanceMeters(data.pickupLat, data.pickupLng, data.destinationLat, data.destinationLng);
+    const fareKz = fareForDistance(route.meters);
     const token = crypto.randomUUID();
+    const now = new Date().toISOString();
     const { data: request, error: insertError } = await supabaseAdmin
       .from("mototaxi_ride_requests")
       .insert({
@@ -227,15 +290,22 @@ export const createRideRequest = createServerFn({ method: "POST" })
         pickup_lng: data.pickupLng,
         pickup_description: data.pickupDescription,
         destination_description: data.destinationDescription,
+        destination_lat: data.destinationLat,
+        destination_lng: data.destinationLng,
+        estimated_distance_m: route.meters,
+        fare_estimate_kz: fareKz,
+        trip_events: [{ status: "pendente", at: now, label: "Pedido criado" }],
         status: "pendente",
       })
-      .select("id, expires_at")
+      .select("id, expires_at, estimated_distance_m, fare_estimate_kz")
       .single();
     if (insertError || !request) throw new Error("Não foi possível enviar o pedido. Tenta novamente.");
     return {
       requestId: request.id as string,
       token,
       expiresAt: request.expires_at as string,
+      distanceMeters: request.estimated_distance_m as number,
+      fareKz: request.fare_estimate_kz as number,
     };
   });
 
@@ -247,7 +317,7 @@ export const getRideStatus = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: req, error } = await supabaseAdmin
       .from("mototaxi_ride_requests")
-      .select("id, status, expires_at, driver_id, passenger_token")
+      .select("id, status, expires_at, driver_id, passenger_token, destination_description, destination_lat, destination_lng, estimated_distance_m, fare_estimate_kz, trip_events, arrived_at, started_at, completed_at, pickup_lat, pickup_lng, pickup_description")
       .eq("id", data.requestId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -273,7 +343,7 @@ export const getRideStatus = createServerFn({ method: "GET" })
       tripsCount: number;
     } | null = null;
 
-    if (status === "aceite") {
+    if (["aceite", "a_caminho", "chegou_passageiro", "em_viagem", "concluida"].includes(status)) {
       const { data: d } = await supabaseAdmin
         .from("mototaxi_drivers")
         .select(
@@ -302,7 +372,21 @@ export const getRideStatus = createServerFn({ method: "GET" })
       }
     }
 
-    return { status, driver, expiresAt: req.expires_at as string | null };
+    return {
+      status, driver, expiresAt: req.expires_at as string | null,
+      destination: req.destination_description as string,
+      destinationLat: req.destination_lat as number | null,
+      destinationLng: req.destination_lng as number | null,
+      pickup: req.pickup_description as string,
+      pickupLat: req.pickup_lat as number,
+      pickupLng: req.pickup_lng as number,
+      distanceMeters: req.estimated_distance_m as number | null,
+      fareKz: req.fare_estimate_kz as number | null,
+      events: req.trip_events ?? [],
+      arrivedAt: req.arrived_at as string | null,
+      startedAt: req.started_at as string | null,
+      completedAt: req.completed_at as string | null,
+    };
   });
 
 export const cancelRideRequest = createServerFn({ method: "POST" })
@@ -569,7 +653,7 @@ export const respondToRideRequest = createServerFn({ method: "POST" })
 
     const { data: req, error } = await context.supabase
       .from("mototaxi_ride_requests")
-      .select("id, status")
+      .select("id, status, trip_events, created_at")
       .eq("id", data.requestId)
       .eq("driver_id", driver.id)
       .maybeSingle();
@@ -584,24 +668,71 @@ export const respondToRideRequest = createServerFn({ method: "POST" })
         status: data.accept ? "aceite" : "recusado",
         responded_at: now,
         accepted_at: data.accept ? now : null,
+        trip_events: [...((Array.isArray(req.trip_events) ? req.trip_events : [{ status: "pendente", at: req.created_at, label: "Pedido criado" }]) as Array<{status:string;at:string;label?:string}>), { status: data.accept ? "aceite" : "recusado", at: now, label: data.accept ? "Viagem aceite pelo motoqueiro" : "Pedido recusado" }],
       })
       .eq("id", req.id)
       .eq("status", "pendente");
     if (updateError) throw new Error("Não foi possível responder ao pedido. Tenta novamente.");
 
-    if (data.accept) {
-      // trips_count é protegido por trigger: só o servidor (service_role) incrementa.
-      const { data: current } = await supabaseAdmin
-        .from("mototaxi_drivers")
-        .select("trips_count")
-        .eq("id", driver.id)
-        .maybeSingle();
-      await supabaseAdmin
-        .from("mototaxi_drivers")
-        .update({ trips_count: (current?.trips_count ?? 0) + 1 })
-        .eq("id", driver.id);
-    }
     return { ok: true };
+  });
+
+
+// Atualiza a viagem passo a passo e regista cada alteração com data/hora.
+export const advanceMototaxiRide = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({
+    requestId: z.string().uuid(),
+    nextStatus: z.enum(["a_caminho", "chegou_passageiro", "em_viagem", "concluida"]),
+  }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: driver, error: driverError } = await context.supabase
+      .from("mototaxi_drivers").select("id").eq("user_id", context.userId).maybeSingle();
+    if (driverError) throw new Error(driverError.message);
+    if (!driver) throw new Error("Perfil de motoqueiro não encontrado.");
+    const { data: ride, error } = await supabaseAdmin
+      .from("mototaxi_ride_requests")
+      .select("id, driver_id, status, trip_events")
+      .eq("id", data.requestId).maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!ride || ride.driver_id !== driver.id) throw new Error("Esta viagem não pertence à tua conta.");
+    const allowed: Record<string, string> = {
+      aceite: "a_caminho",
+      a_caminho: "chegou_passageiro",
+      chegou_passageiro: "em_viagem",
+      em_viagem: "concluida",
+    };
+    if (allowed[ride.status] !== data.nextStatus) throw new Error("Esta etapa já foi registada ou não corresponde à etapa anterior.");
+    const labels: Record<string, string> = {
+      a_caminho: "Motoqueiro a caminho do passageiro",
+      chegou_passageiro: "Motoqueiro chegou ao passageiro",
+      em_viagem: "Viagem iniciada — a caminho do destino",
+      concluida: "Passageiro chegou ao destino — viagem concluída",
+    };
+    const now = new Date().toISOString();
+    const events = Array.isArray(ride.trip_events) ? ride.trip_events : [];
+    const updates: Record<string, unknown> = {
+      status: data.nextStatus,
+      trip_events: [...events, { status: data.nextStatus, at: now, label: labels[data.nextStatus] }],
+    };
+    if (data.nextStatus === "chegou_passageiro") updates["arrived_at"] = now;
+    if (data.nextStatus === "em_viagem") updates["started_at"] = now;
+    if (data.nextStatus === "concluida") updates["completed_at"] = now;
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from("mototaxi_ride_requests")
+      .update(updates)
+      .eq("id", ride.id)
+      .eq("status", ride.status)
+      .select("id")
+      .maybeSingle();
+    if (updateError) throw new Error(updateError.message);
+    if (!updated) throw new Error("A viagem foi atualizada noutro dispositivo. Atualiza o painel.");
+    if (data.nextStatus === "concluida") {
+      const { data: current } = await supabaseAdmin.from("mototaxi_drivers").select("trips_count").eq("id", driver.id).maybeSingle();
+      await supabaseAdmin.from("mototaxi_drivers").update({ trips_count: (current?.trips_count ?? 0) + 1, is_available: true }).eq("id", driver.id);
+    }
+    return { ok: true, status: data.nextStatus, at: now };
   });
 
 // ============ Administração (aproveitar/rejeitar motoqueiros) ============
