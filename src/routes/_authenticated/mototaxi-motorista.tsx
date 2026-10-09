@@ -13,6 +13,7 @@ import {
   getMyDriverProfile,
   listDriverRequests,
   respondToRideRequest,
+  advanceMototaxiRide,
   saveMyDriverProfile,
   setDriverAvailability,
   updateDriverLocation,
@@ -70,6 +71,7 @@ function MototaxiDriverPage() {
   const runLocation = useServerFn(updateDriverLocation);
   const runListRequests = useServerFn(listDriverRequests);
   const runRespond = useServerFn(respondToRideRequest);
+  const runAdvance = useServerFn(advanceMototaxiRide);
 
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
@@ -177,6 +179,18 @@ function MototaxiDriverPage() {
       toast.success(accept ? "Pedido aceite! Contacta o passageiro." : "Pedido recusado.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível responder ao pedido.");
+      await qc.invalidateQueries({ queryKey: ["mototaxi-driver-requests"] });
+    }
+  }
+
+  async function advance(requestId: string, nextStatus: "a_caminho" | "chegou_passageiro" | "em_viagem" | "concluida") {
+    try {
+      await runAdvance({ data: { requestId, nextStatus } });
+      await qc.invalidateQueries({ queryKey: ["mototaxi-driver-requests"] });
+      await qc.invalidateQueries({ queryKey: ["mototaxi-profile", user?.id] });
+      toast.success(({ a_caminho: "Estado registado: a caminho do passageiro.", chegou_passageiro: "Chegada ao passageiro registada.", em_viagem: "Início da viagem registado.", concluida: "Viagem concluída e registada." } as Record<string,string>)[nextStatus]);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível atualizar a viagem.");
       await qc.invalidateQueries({ queryKey: ["mototaxi-driver-requests"] });
     }
   }
@@ -328,10 +342,25 @@ function MototaxiDriverPage() {
                   >
                     <MapPin className="h-3.5 w-3.5" /> Ver origem no Google Maps
                   </a>
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    <button onClick={() => respond(r.id, true)} className="min-h-11 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">Aceitar</button>
-                    <button onClick={() => respond(r.id, false)} className="min-h-11 rounded-xl border border-border px-3 py-2 text-sm font-semibold">Recusar</button>
-                  </div>
+                  {r.status === "pendente" ? (
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <button onClick={() => respond(r.id, true)} className="min-h-11 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">Aceitar</button>
+                      <button onClick={() => respond(r.id, false)} className="min-h-11 rounded-xl border border-border px-3 py-2 text-sm font-semibold">Recusar</button>
+                    </div>
+                  ) : (
+                    <div className="space-y-2 pt-2">
+                      <div className="rounded-xl bg-primary/5 p-3 text-sm">
+                        <p className="font-bold">{({ aceite: "Viagem aceite", a_caminho: "A caminho do passageiro", chegou_passageiro: "Chegaste ao passageiro", em_viagem: "Viagem em andamento" } as Record<string,string>)[r.status] ?? r.status}</p>
+                        {r.estimated_distance_m != null && <p className="mt-1 text-muted-foreground">Distância estimada: {(r.estimated_distance_m / 1000).toLocaleString("pt-AO", { maximumFractionDigits: 1 })} km</p>}
+                        {r.fare_estimate_kz != null && <p className="text-lg font-black">{r.fare_estimate_kz.toLocaleString("pt-AO")} Kz (estimativa)</p>}
+                        {Array.isArray(r.trip_events) && <div className="mt-2 space-y-1">{(r.trip_events as Array<{label?:string;at?:string}>).map((event, i) => <p key={i} className="text-xs text-muted-foreground">✓ {event.label} {event.at ? "· " + new Date(event.at).toLocaleString("pt-AO") : ""}</p>)}</div>}
+                      </div>
+                      {r.status === "aceite" && <button onClick={() => advance(r.id, "a_caminho")} className="min-h-11 w-full rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">Estou a caminho do passageiro</button>}
+                      {r.status === "a_caminho" && <button onClick={() => advance(r.id, "chegou_passageiro")} className="min-h-11 w-full rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">Cheguei ao passageiro</button>}
+                      {r.status === "chegou_passageiro" && <button onClick={() => advance(r.id, "em_viagem")} className="min-h-11 w-full rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">Iniciar viagem</button>}
+                      {r.status === "em_viagem" && <button onClick={() => advance(r.id, "concluida")} className="min-h-11 w-full rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white">Cheguei ao destino — concluir</button>}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
