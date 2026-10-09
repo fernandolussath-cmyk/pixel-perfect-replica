@@ -3,6 +3,7 @@ import { seoHead } from "@/lib/seo";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useSession } from "@/hooks/use-session";
+import { supabase } from "@/integrations/supabase/client";
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { AlertTriangle, Bike, CheckCircle2, Loader2, MapPin, Phone, Star, XCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -54,6 +55,36 @@ function vehicleText(v: NearbyDriver["vehicle"]) {
   return parts.length ? parts.join(" · ") : "Moto sem identificação indicada";
 }
 
+function isMototaxiAuthError(error: unknown) {
+  const value = error as { status?: unknown; statusCode?: unknown; message?: unknown } | null;
+  const status = value && (value.status ?? value.statusCode);
+  const message = error instanceof Error ? error.message : typeof value?.message === "string" ? value.message : String(error);
+  return status === 401 || status === 403 || /unauthori[sz]ed|invalid token|no authorization header|jwt expired|token (has )?expired|session (is )?expired/i.test(message);
+}
+
+// A pré-visualização pode partilhar a sessão do editor; o domínio público tem
+// sessão própria. Se o token público expirou, renova-o uma vez e repete a
+// operação sem contornar as verificações do servidor.
+async function withFreshMototaxiSession<T>(operation: () => Promise<T>): Promise<T> {
+  try {
+    return await operation();
+  } catch (error) {
+    if (!isMototaxiAuthError(error)) throw error;
+    const { data, error: refreshError } = await supabase.auth.refreshSession();
+    if (refreshError || !data.session) {
+      throw new Error("A sessão do site público não está ativa ou expirou. Entra novamente em bazardo-bieang.lovable.app e regressa ao Mototáxi.");
+    }
+    try {
+      return await operation();
+    } catch (retryError) {
+      if (isMototaxiAuthError(retryError)) {
+        throw new Error("Não foi possível validar a sessão deste navegador. Entra novamente no site público e tenta outra vez.");
+      }
+      throw retryError;
+    }
+  }
+}
+
 function MototaxiPassengerPage() {
   const runListNearby = useServerFn(listNearbyDrivers);
   const runCreate = useServerFn(createRideRequest);
@@ -92,6 +123,8 @@ function MototaxiPassengerPage() {
   const [quoteFor, setQuoteFor] = useState("");
   const [quoting, setQuoting] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [quoteRetry, setQuoteRetry] = useState(0);
+  const [requestError, setRequestError] = useState<string | null>(null);
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
   const [reviewSending, setReviewSending] = useState(false);
@@ -99,7 +132,7 @@ function MototaxiPassengerPage() {
   const passengerProfile = useQuery({
     queryKey: ["mototaxi-passenger-profile", user?.id],
     enabled: !!user,
-    queryFn: async () => runPassengerProfile(),
+    queryFn: async () => withFreshMototaxiSession(() => runPassengerProfile()),
   });
 
   // Retoma o pedido em aberto ao recarregar a página.
@@ -211,7 +244,7 @@ function MototaxiPassengerPage() {
     const timer = window.setTimeout(async () => {
       setSearchingDestinations(true);
       try {
-        const result = await runSearchPlaces({ data: { query, municipality: serviceArea?.municipality === "Cunhinga" ? "Cunhinga" : "Cuito" } });
+        const result = await withFreshMototaxiSession(() => runSearchPlaces({ data: { query, municipality: serviceArea?.municipality === "Cunhinga" ? "Cunhinga" : "Cuito" } }));
         if (!cancelled) setDestinationSuggestions(result.places ?? []);
       } catch {
         if (!cancelled) setDestinationSuggestions([]);
@@ -257,7 +290,7 @@ function MototaxiPassengerPage() {
       setQuoting(true);
       setQuoteError(null);
       try {
-        const result = await runQuote({ data: {
+        const result = await withFreshMototaxiSession(() => runQuote({ data: {
           pickupLat: position.lat, pickupLng: position.lng,
           destinationDescription: query,
           municipality: serviceArea?.municipality === "Cunhinga" ? "Cunhinga" : "Cuito",
@@ -266,7 +299,7 @@ function MototaxiPassengerPage() {
             destinationLng: selectedDestination.lng,
             resolvedDestination: selectedDestination.label,
           } : {}),
-        } });
+        } }));
         if (!cancelled) {
           setQuote(result);
           setQuoteFor(query);
@@ -282,7 +315,7 @@ function MototaxiPassengerPage() {
       }
     }, 350);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [destination, selectedDestination, phase, position, manualDestinationDistance, manualDistanceKm, runQuote, serviceArea?.municipality]);
+  }, [destination, selectedDestination, phase, position, manualDestinationDistance, manualDistanceKm, runQuote, serviceArea?.municipality, quoteRetry]);
 
   async function requestLocation() {
     setLocating(true);
@@ -307,7 +340,7 @@ function MototaxiPassengerPage() {
       (err) => {
         if (err.code === err.PERMISSION_DENIED) {
           setLocating(false);
-          setGeoError("A permissão de localização foi recusada. Nas definições do telemóvel, permite a localização para o navegador e ativa a localização precisa.");
+          setGeoError("O Chrome recusou a localização deste endereço. No Chrome, abre as informações do site (ícone junto ao endereço) → Permissões → Localização → Permitir; confirma também que a localização do telemóvel está ligada. Depois toca em Tentar novamente. Em alternativa, usa a localização manual abaixo.");
           return;
         }
         // Segunda tentativa com localização do dispositivo menos exigente: evita falhas
@@ -341,8 +374,9 @@ function MototaxiPassengerPage() {
       return;
     }
     setSending(true);
+    setRequestError(null);
     try {
-      const result = await runCreate({
+      const result = await withFreshMototaxiSession(() => runCreate({
         data: {
           driverId: selected.id,
           passengerName: passengerProfile.data?.full_name ?? "",
@@ -355,13 +389,15 @@ function MototaxiPassengerPage() {
           paymentMethod: selected.acceptedPaymentMethods.includes(paymentMethod) ? paymentMethod : (selected.acceptedPaymentMethods[0] ?? "Dinheiro"),
           ...((manualMode || manualDestinationDistance) && Number(manualDistanceKm) > 0 ? { approximateDistanceKm: Number(manualDistanceKm) } : {}),
         },
-      });
+      }));
       const ref = { requestId: result.requestId, token: result.token };
       localStorage.setItem(RIDE_KEY, JSON.stringify(ref));
       setRide(ref);
       setPhase("waiting");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Não foi possível pedir a viagem.");
+      const message = err instanceof Error ? err.message : "Não foi possível pedir a viagem. Verifica a ligação e tenta novamente.";
+      setRequestError(message);
+      toast.error(message);
     } finally {
       setSending(false);
     }
@@ -414,11 +450,20 @@ function MototaxiPassengerPage() {
         {!user && (
           <div className="space-y-3 rounded-2xl border border-primary/20 bg-primary/5 p-4">
             <h2 className="font-display text-lg font-black">Cadastro necessário</h2>
-            <p className="text-sm text-muted-foreground">Para solicitar um mototáxi, primeiro cria o teu perfil com BI e fotografia tipo passe. Isso ajuda a manter as viagens identificadas.</p>
+            <p className="text-sm text-muted-foreground">Para solicitar um mototáxi, entra na tua conta neste site público e cria o perfil com BI e fotografia tipo passe. A sessão da pré-visualização do Lovable não é partilhada automaticamente com o site público.</p>
             <Link to="/mototaxi-cadastro" className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground">
               Criar cadastro de passageiro
             </Link>
             <Link to="/auth" className="block text-center text-sm font-bold text-primary">Já tenho conta — Entrar</Link>
+          </div>
+        )}
+
+        {user && passengerProfile.isError && (
+          <div className="space-y-3 rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
+            <h2 className="font-display text-lg font-black">Não foi possível validar o cadastro neste navegador</h2>
+            <p className="text-sm text-muted-foreground">{passengerProfile.error instanceof Error ? passengerProfile.error.message : "Verifica a sessão e a ligação à internet."}</p>
+            <button type="button" onClick={() => void passengerProfile.refetch()} disabled={passengerProfile.isFetching} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border px-4 py-2 text-sm font-bold disabled:opacity-50">{passengerProfile.isFetching ? "A verificar…" : "Tentar novamente"}</button>
+            <Link to="/auth" className="block text-center text-sm font-bold text-primary">Entrar novamente no site público</Link>
           </div>
         )}
 
@@ -507,7 +552,14 @@ function MototaxiPassengerPage() {
                   </button>
                 </div>
                 {nearby.isLoading && <p className="text-sm text-muted-foreground">A procurar motoqueiros…</p>}
-                {!nearby.isLoading && serviceArea?.inside && drivers.length === 0 && (
+                {nearby.isError && (
+                  <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
+                    <p className="font-semibold">Não foi possível consultar os motoqueiros disponíveis.</p>
+                    <p className="text-muted-foreground">{nearby.error instanceof Error ? nearby.error.message : "Verifica a ligação e tenta novamente."}</p>
+                    <button type="button" onClick={() => void nearby.refetch()} disabled={nearby.isFetching} className="font-bold underline disabled:opacity-50">{nearby.isFetching ? "A atualizar…" : "Tentar novamente"}</button>
+                  </div>
+                )}
+                {!nearby.isLoading && !nearby.isError && serviceArea?.inside && drivers.length === 0 && (
                   <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
                     Ainda não há motoqueiros disponíveis perto de ti. Volta a tentar dentro de alguns minutos.
                   </p>
@@ -595,13 +647,14 @@ function MototaxiPassengerPage() {
                   </div>}
                   <p className="text-xs text-muted-foreground">As sugestões incluem os dois municípios, mesmo que estejas no outro. Experimenta pesquisar: hospital, escola, administração, jardim ou paragem.</p>
                   {quoting && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> A localizar o destino e calcular a distância…</p>}
-                  {quoteError && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{quoteError}</p>}
+                  {quoteError && <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm"><p>{quoteError}</p>{!manualDestinationDistance && <button type="button" onClick={() => setQuoteRetry((value) => value + 1)} disabled={quoting} className="font-bold underline disabled:opacity-50">{quoting ? "A tentar calcular…" : "Tentar calcular novamente"}</button>}</div>}
                   <button type="button" onClick={() => setManualDestinationDistance((value) => !value)} className="text-left text-xs font-bold text-primary">{manualDestinationDistance ? "Usar cálculo pelo mapa" : "Não encontraste o bairro no mapa? Informar distância aproximada"}</button>
                   {manualDestinationDistance && <label className="block space-y-1 text-sm font-semibold">Distância aproximada até ao destino (km)<input type="number" min="0.1" max="100" step="0.1" value={manualDistanceKm} onChange={(e) => setManualDistanceKm(e.target.value)} placeholder="Ex.: 3.5" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"/><span className="text-xs font-normal text-muted-foreground">Podes indicar o bairro mesmo que ele não exista no mapa. O preço será calculado automaticamente pela distância indicada.</span></label>}
                   {quote && quoteFor === destination.trim() && <div className="space-y-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm"><p className="font-bold">Estimativa automática: {quote.fareKz.toLocaleString("pt-AO")} Kz</p><p>Distância aproximada: {quote.distanceKm.toLocaleString("pt-AO")} km ({quote.distanceSource}).</p><p className="text-xs text-muted-foreground">Destino localizado: {quote.resolvedDestination}</p><p className="text-xs text-muted-foreground">{quote.rateText}. O valor final pode variar conforme o percurso real.</p></div>}
                 </label>
+                {requestError && <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm" role="alert"><p className="font-semibold">O pedido não foi enviado.</p><p>{requestError}</p>{/sessão|entra novamente|validar a sessão/i.test(requestError) && <Link to="/auth" className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-3 py-2 font-bold text-primary">Entrar novamente</Link>}<p className="text-xs text-muted-foreground">Os requisitos de cadastro, BI verificado e disponibilidade do motoqueiro continuam obrigatórios.</p></div>}
                 <button disabled={sending} className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
-                  {sending ? "A enviar pedido…" : "Enviar pedido de viagem"}
+                  {sending ? "A enviar pedido…" : requestError ? "Tentar enviar pedido novamente" : "Enviar pedido de viagem"}
                 </button>
                 <button type="button" onClick={() => setPhase("choose")} className="w-full text-xs font-semibold text-muted-foreground">
                   Escolher outro motoqueiro
