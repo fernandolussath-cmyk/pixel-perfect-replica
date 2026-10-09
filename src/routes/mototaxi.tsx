@@ -114,14 +114,15 @@ function MototaxiPassengerPage() {
     : "Cuito";
 
   // Sugestões dos dois municípios: a origem não limita o destino.
+  // Locais fixos limitados a referências e bairros já usados pelo projecto.
+  // Hospitais, escolas, administrações, jardins e paragens são procurados no mapa em tempo real,
+  // para não apresentar nomes de estabelecimentos sem coordenadas confirmadas.
   const localPlaceSuggestions = [
     "Cuito, centro", "Bairro Catraio, Cuito", "Bairro Chitumba, Cuito", "Bairro Mayaya, Cuito",
     "Bairro Embala, Cuito", "Centralidade do Cuito", "Hospital Sanatório do Cuito",
-    "Hospital Provincial do Bié, Cuito", "Administração Municipal do Cuito", "Jardim do Cuito",
-    "Escola de Formação de Professores do Bié", "Estação Ferroviária do Cuito", "Paragem central do Cuito",
+    "Avenida Joaquim Capango, Cuito", "Estação Ferroviária do Cuito",
     "Cunhinga, centro", "Bairro 4 de Abril, Cunhinga", "Samumba, Cunhinga",
-    "Hospital Municipal de Cunhinga", "Administração Municipal de Cunhinga", "Escola primária de Cunhinga",
-    "Jardim de Cunhinga", "Paragem de Cunhinga", "Estação Ferroviária de Cunhinga",
+    "Comando Municipal da Polícia, Cunhinga", "Belo Horizonte, Cunhinga", "Estação Ferroviária de Cunhinga",
   ];
 
   useEffect(() => {
