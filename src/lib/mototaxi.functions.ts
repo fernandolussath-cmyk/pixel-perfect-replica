@@ -482,6 +482,7 @@ const driverProfileInput = z.object({
   biNumber: z.string().trim().transform(normalizeBi).refine((value) => /^[A-Z0-9]{14}$/.test(value), "O número do BI deve conter exatamente 14 caracteres."),
   photoPath: z.string().trim().max(500).nullable().optional(),
   vehiclePhotoPath: z.string().trim().max(500).nullable().optional(),
+  acceptedPaymentMethods: z.array(z.enum(["Dinheiro", "Multicaixa Express", "Transferência bancária", "TPA" ]),min(1).max(4).default(["Dinheiro"]),
 });
 
 export const getMyDriverProfile = createServerFn({ method: "GET" })
@@ -518,6 +519,7 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
       bi_number: data.biNumber,
       photo_path: data.photoPath ?? existing?.photo_path ?? null,
       vehicle_photo_path: data.vehiclePhotoPath ?? existing?.vehicle_photo_path ?? null,
+      accepted_payment_methods: data.acceptedPaymentMethods,
     };
 
     if (existing) {
@@ -785,6 +787,12 @@ export const advanceMototaxiRide = createServerFn({ method: "POST" })
       status: data.nextStatus,
       trip_events: [...events, { status: data.nextStatus, at: now, label: labels[data.nextStatus] }],
     };
+    if (data.nextStatus === "concluida") {
+      const { data: fareRow } = await supabaseAdmin.from("mototaxi_ride_requests").select("fare_estimate_kz, commission_rate_pct").eq("id", ride.id).maybeSingle();
+      const fare = fareRow?.fare_estimate_kz ?? 0;
+      updates["commission_amount_kz"] = Math.round(fare * Number(fareRow?.commission_rate_pct ?? 5) / 100);
+      updates["commission_status"] = "pendente";
+    }
     if (data.nextStatus === "chegou_passageiro") updates["arrived_at"] = now;
     if (data.nextStatus === "em_viagem") updates["started_at"] = now;
     if (data.nextStatus === "concluida") updates["completed_at"] = now;
@@ -813,6 +821,33 @@ async function requireAdminRole(context: { supabase: any; userId: string }) {
   });
   if (!isAdmin) throw new Error("Apenas o administrador pode fazer isto.");
 }
+
+
+export const adminMarkMototaxiCommissionPaid = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({
+    rideId: z.string().uuid(),
+    reference: z.string().trim().max(160).optional().default(""),
+  }).parse(data))
+  .handler(async ({ data, context }) => {
+    await requireAdminRole(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: ride, error: readError } = await supabaseAdmin
+      .from("mototaxi_ride_requests")
+      .select("id,status,commission_status")
+      .eq("id", data.rideId)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!ride || ride.status !== "concluida") throw new Error("Só podes liquidar a comissão de uma viagem concluída.");
+    if (ride.commission_status === "pago") throw new Error("A comissão desta viagem já foi marcada como paga.");
+    const { error } = await supabaseAdmin.from("mototaxi_ride_requests").update({
+      commission_status: "pago",
+      commission_paid_at: new Date().toISOString(),
+      commission_payment_reference: data.reference.trim() || null,
+    }).eq("id", data.rideId).eq("commission_status", "pendente");
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
 
 export const adminListMototaxiDrivers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
