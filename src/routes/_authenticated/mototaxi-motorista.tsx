@@ -190,7 +190,7 @@ function MototaxiDriverPage() {
       <div className="flex items-center gap-2">
         <Bike className="h-6 w-6 text-primary" />
         <h1 className="font-display text-2xl font-black">Painel do Motoqueiro</h1>
-        <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">Cuito</span>
+        <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">Cuito e Cunhinga</span>
       </div>
 
       {profileQuery.isLoading && <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />}
@@ -203,7 +203,12 @@ function MototaxiDriverPage() {
             <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
             <label className="block space-y-1 text-sm font-semibold">Telefone<input required minLength={6} maxLength={40} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="+244 923 000 000" /></label>
             <label className="block space-y-1 text-sm font-semibold">Número do BI<input required minLength={14} maxLength={14} value={form.biNumber} onChange={(e) => setForm({ ...form, biNumber: e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 14) })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm uppercase" placeholder="14 caracteres" /></label>
-            <label className="block space-y-1 text-sm font-semibold">Município<input required maxLength={80} value={form.municipality} onChange={(e) => setForm({ ...form, municipality: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
+            <label className="block space-y-1 text-sm font-semibold">Município de operação
+              <select required value={form.municipality} onChange={(e) => setForm({ ...form, municipality: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">
+                <option value="Cuito">Cuito</option>
+                <option value="Cunhinga">Cunhinga</option>
+              </select>
+            </label>
             <label className="block space-y-1 text-sm font-semibold">Marca da moto<input maxLength={60} value={form.vehicleMake} onChange={(e) => setForm({ ...form, vehicleMake: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Ex.: Honda" /></label>
             <label className="block space-y-1 text-sm font-semibold">Modelo<input maxLength={60} value={form.vehicleModel} onChange={(e) => setForm({ ...form, vehicleModel: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
             <label className="block space-y-1 text-sm font-semibold">Cor<input maxLength={60} value={form.vehicleColor} onChange={(e) => setForm({ ...form, vehicleColor: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
