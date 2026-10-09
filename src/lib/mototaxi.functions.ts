@@ -323,6 +323,11 @@ export const getRideStatus = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message);
     // O token funciona como chave de acesso do passageiro (que não tem conta).
     if (!req || req.passenger_token !== data.token) throw new Error("Pedido não encontrado.");
+    const { data: review } = await supabaseAdmin
+      .from("mototaxi_ride_reviews")
+      .select("rating, comment, created_at")
+      .eq("ride_request_id", req.id)
+      .maybeSingle();
 
     let status = req.status;
     if (status === "pendente" && new Date(req.expires_at as string).getTime() <= Date.now()) {
@@ -386,6 +391,9 @@ export const getRideStatus = createServerFn({ method: "GET" })
       arrivedAt: req.arrived_at as string | null,
       startedAt: req.started_at as string | null,
       completedAt: req.completed_at as string | null,
+      reviewSubmitted: !!review,
+      reviewRating: review?.rating ?? null,
+      reviewComment: review?.comment ?? null,
     };
   });
 
