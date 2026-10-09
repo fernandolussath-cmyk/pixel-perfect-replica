@@ -38,69 +38,45 @@ function PassengerArea() {
   });
   const [selectedDriverId, setSelectedDriverId] = useState<string | null>(null);
   const selectedDriver = (nearby.data?.drivers ?? []).find((d: any) => d.id === selectedDriverId) ?? nearby.data?.drivers?.[0] ?? null;
-  const estimatedFare = selectedDriver ? Math.max(100, Math.ceil(selectedDriver.distanceKm * 500 / 100) * 100) : 0;
+
 
   async function locate() {
     setGeoBusy(true);
     setGeoError(null);
-
-    if ("geolocation" in navigator) {
-      const success = (p: GeolocationPosition, source: "gps" | "network") => {
-        setPosition({ lat: p.coords.latitude, lng: p.coords.longitude });
-        setGeoSource(source);
-        setGeoBusy(false);
-      };
-
-      const networkFallback = async () => {
-        try {
-          const response = await fetch("https://ipapi.co/json/", { headers: { Accept: "application/json" } });
-          if (!response.ok) throw new Error("IP location failed");
-          const data = await response.json() as { latitude?: number; longitude?: number };
-          if (typeof data.latitude === "number" && typeof data.longitude === "number") {
-            setPosition({ lat: data.latitude, lng: data.longitude });
-            setGeoSource("network");
-            setGeoBusy(false);
-            setGeoError("Usámos uma localização aproximada pela internet porque o GPS não respondeu. Para uma posição exata, ativa o GPS.");
-            return;
-          }
-          throw new Error("No coordinates");
-        } catch {
-          setGeoBusy(false);
-          setGeoError("Não foi possível obter a localização. Ativa o GPS/localização do telemóvel e verifica a permissão deste site.");
-        }
-      };
-
-      navigator.geolocation.getCurrentPosition(
-        p => success(p, "gps"),
-        err => {
-          if (err.code === err.PERMISSION_DENIED) {
-            networkFallback();
-          } else {
-            navigator.geolocation.getCurrentPosition(
-              p => success(p, "network"),
-              () => networkFallback(),
-              { enableHighAccuracy: false, timeout: 10000, maximumAge: 120000 },
-            );
-          }
-        },
-        { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
-      );
+    if (!window.isSecureContext || !("geolocation" in navigator)) {
+      setGeoBusy(false);
+      setGeoError("Abre o Bazar do Bié no Chrome através de HTTPS e ativa a localização do telemóvel.");
       return;
     }
 
-    try {
-      const response = await fetch("https://ipapi.co/json/", { headers: { Accept: "application/json" } });
-      if (!response.ok) throw new Error("IP location failed");
-      const data = await response.json() as { latitude?: number; longitude?: number };
-      if (typeof data.latitude !== "number" || typeof data.longitude !== "number") throw new Error("No coordinates");
-      setPosition({ lat: data.latitude, lng: data.longitude });
-      setGeoSource("network");
+    const setDevicePosition = (p: GeolocationPosition, source: "gps" | "network") => {
+      setPosition({ lat: p.coords.latitude, lng: p.coords.longitude });
+      setGeoSource(source);
       setGeoBusy(false);
-      setGeoError("O navegador não suporta GPS. Mostramos uma localização aproximada pela internet.");
-    } catch {
-      setGeoBusy(false);
-      setGeoError("O navegador não suporta localização e não foi possível obter uma posição aproximada.");
-    }
+      if (source === "network" || p.coords.accuracy > 100) {
+        setGeoError("Localização do dispositivo obtida com precisão aproximada de ±" + Math.round(p.coords.accuracy) + " m. Tenta novamente num local aberto para melhorar.");
+      }
+    };
+
+    navigator.geolocation.getCurrentPosition(
+      p => setDevicePosition(p, "gps"),
+      err => {
+        if (err.code === err.PERMISSION_DENIED) {
+          setGeoBusy(false);
+          setGeoError("A permissão de localização foi recusada. Permite o acesso à localização nas definições do navegador.");
+          return;
+        }
+        navigator.geolocation.getCurrentPosition(
+          p => setDevicePosition(p, "network"),
+          () => {
+            setGeoBusy(false);
+            setGeoError("Não foi possível obter a localização. Ativa o GPS e tenta novamente num local aberto.");
+          },
+          { enableHighAccuracy: false, timeout: 7000, maximumAge: 60000 },
+        );
+      },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 30000 },
+    );
   }
 
   if (loading) return <Shell><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></Shell>;
@@ -169,7 +145,7 @@ function PassengerArea() {
                   <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary text-primary-foreground"><MapPin className="h-5 w-5"/></span>
                   <div className="min-w-0 flex-1">
                     <p className="font-bold">{position ? "A tua localização atual" : "Localização por definir"}</p>
-                    <p className="truncate text-xs text-muted-foreground">{geoSource === "network" ? "Localização aproximada pela internet" : position ? "GPS / localização do dispositivo" : "Toca em usar a minha localização"}</p>
+                    <p className="truncate text-xs text-muted-foreground">{geoSource === "network" ? "Localização aproximada do dispositivo" : position ? "GPS / localização do dispositivo" : "Toca em usar a minha localização"}</p>
                   </div>
                   {position && <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-xs font-bold text-emerald-700">Localizado</span>}
                 </div>
@@ -208,7 +184,7 @@ function PassengerArea() {
                       <div className="flex items-center gap-3">
                         <div className="h-16 w-16 overflow-hidden rounded-xl bg-secondary">{selectedDriver.vehiclePhotoUrl ? <img src={selectedDriver.vehiclePhotoUrl} alt="" className="h-full w-full object-cover"/> : <Bike className="m-4 h-8 w-8 text-muted-foreground"/>}</div>
                         <div className="flex-1"><p className="font-display text-lg font-black">{selectedDriver.fullName}</p><p className="text-xs text-muted-foreground">{[selectedDriver.vehicle.make,selectedDriver.vehicle.model,selectedDriver.vehicle.color].filter(Boolean).join(" · ")}</p></div>
-                        <div className="text-right"><p className="text-xs text-muted-foreground">Estimativa</p><p className="text-xl font-black">{estimatedFare.toLocaleString("pt-AO")} Kz</p></div>
+                        <div className="text-right"><p className="text-xs text-muted-foreground">Preço</p><p className="max-w-28 text-sm font-bold">Após indicar o destino</p></div>
                       </div>
                       <p className="mt-2 text-xs text-muted-foreground">Estimativa baseada na distância até ao motoqueiro (500 Kz/km). O valor final pode variar conforme o percurso.</p>
                     </div>
