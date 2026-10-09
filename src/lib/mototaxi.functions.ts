@@ -618,7 +618,7 @@ export const listDriverRequests = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data: driver, error: driverError } = await context.supabase
       .from("mototaxi_drivers")
-      .select("id")
+      .select("id, is_available")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (driverError) throw new Error(driverError.message);
@@ -632,7 +632,10 @@ export const listDriverRequests = createServerFn({ method: "GET" })
       .in("status", ["pendente", "aceite", "a_caminho", "chegou_passageiro", "em_viagem"])
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
-    const requests = (data ?? []).filter((r) => r.status !== "pendente" || new Date(r.expires_at).getTime() > Date.now());
+    const requests = (data ?? []).filter((r) => {
+      if (r.status === "pendente") return driver.is_available && new Date(r.expires_at).getTime() > Date.now();
+      return true;
+    });
     return { requests };
   });
 
@@ -673,6 +676,13 @@ export const respondToRideRequest = createServerFn({ method: "POST" })
       .eq("id", req.id)
       .eq("status", "pendente");
     if (updateError) throw new Error("Não foi possível responder ao pedido. Tenta novamente.");
+    if (data.accept) {
+      const { error: availabilityError } = await supabaseAdmin
+        .from("mototaxi_drivers")
+        .update({ is_available: false })
+        .eq("id", driver.id);
+      if (availabilityError) throw new Error("A viagem foi aceite, mas não foi possível bloquear novos pedidos.");
+    }
 
     return { ok: true };
   });
