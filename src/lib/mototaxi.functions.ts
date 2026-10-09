@@ -933,10 +933,16 @@ export const advanceMototaxiRide = createServerFn({ method: "POST" })
       trip_events: [...events, { status: data.nextStatus, at: now, label: labels[data.nextStatus] }],
     };
     if (data.nextStatus === "concluida") {
-      const { data: fareRow } = await supabaseAdmin.from("mototaxi_ride_requests").select("fare_estimate_kz, commission_rate_pct").eq("id", ride.id).maybeSingle();
-      const fare = fareRow?.fare_estimate_kz ?? 0;
-      updates["commission_amount_kz"] = Math.round(fare * Number(fareRow?.commission_rate_pct ?? 5) / 100);
-      updates["commission_status"] = "pendente";
+      const { data: fareRow } = await supabaseAdmin.from("mototaxi_ride_requests").select("fare_estimate_kz, commission_status").eq("id", ride.id).maybeSingle();
+      const fare = Number(fareRow?.fare_estimate_kz ?? 0);
+      const weekdayInAngola = new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Luanda", weekday: "short" }).format(new Date(now));
+      const rate = weekdayInAngola === "Sat" || weekdayInAngola === "Sun" ? 7.6 : 10;
+      // The status compare-and-set below prevents a second completion and duplicate commission calculation.
+      if (fareRow?.commission_status !== "pago" && fareRow?.commission_status !== "isento") {
+        updates["commission_rate_pct"] = rate;
+        updates["commission_amount_kz"] = Math.round(fare * rate / 100);
+        updates["commission_status"] = "pendente";
+      }
     }
     if (data.nextStatus === "chegou_passageiro") updates["arrived_at"] = now;
     if (data.nextStatus === "em_viagem") updates["started_at"] = now;
@@ -979,7 +985,7 @@ export const listMyMototaxiReports = createServerFn({ method: "GET" })
     if (!driver) return { rides: [], totals: { completed: 0, fare: 0, commission: 0, pendingCommission: 0, paidCommission: 0 } };
     const { data, error } = await context.supabase
       .from("mototaxi_ride_requests")
-      .select("id,passenger_name,passenger_phone,pickup_description,destination_description,estimated_distance_m,fare_estimate_kz,payment_method,commission_rate_pct,commission_amount_kz,commission_status,commission_paid_at,commission_payment_reference,trip_events,status,created_at,accepted_at,arrived_at,started_at,completed_at")
+      .select("id,passenger_name,passenger_phone,pickup_description,destination_description,estimated_distance_m,fare_estimate_kz,payment_method,commission_rate_pct,commission_amount_kz,commission_status,commission_paid_at,commission_payment_reference,commission_payment_date,commission_payment_proof_path,commission_payment_submitted_at,trip_events,status,created_at,accepted_at,arrived_at,started_at,completed_at")
       .eq("driver_id", driver.id)
       .order("created_at", { ascending: false })
       .limit(500);
@@ -988,9 +994,60 @@ export const listMyMototaxiReports = createServerFn({ method: "GET" })
     const completed = rides.filter((r: any) => r.status === "concluida");
     const fare = completed.reduce((sum: number, r: any) => sum + Number(r.fare_estimate_kz ?? 0), 0);
     const commission = completed.reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? Math.round(Number(r.fare_estimate_kz ?? 0) * Number(r.commission_rate_pct ?? 5) / 100)), 0);
-    const pendingCommission = completed.filter((r: any) => r.commission_status !== "pago" && r.commission_status !== "isento").reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? 0), 0);
+    const pendingCommission = completed.filter((r: any) => !["pago", "isento", "em_analise"].includes(r.commission_status)).reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? 0), 0);
+    const reviewCommission = completed.filter((r: any) => r.commission_status === "em_analise").reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? 0), 0);
     const paidCommission = completed.filter((r: any) => r.commission_status === "pago").reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? 0), 0);
-    return { rides, totals: { completed: completed.length, fare, commission, pendingCommission, paidCommission } };
+    return { rides, totals: { completed: completed.length, fare, commission, pendingCommission, reviewCommission, paidCommission } };
+  });
+
+
+export const submitMototaxiCommissionPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({
+    requestId: z.string().uuid(),
+    amount: z.number().positive(),
+    paidOn: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),
+    proofPath: z.string().trim().min(1).max(500),
+  }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: driver, error: driverError } = await context.supabase
+      .from("mototaxi_drivers").select("id,full_name").eq("user_id", context.userId).maybeSingle();
+    if (driverError) throw new Error(driverError.message);
+    if (!driver) throw new Error("Perfil de motoqueiro não encontrado.");
+    if (!data.proofPath.startsWith(`${context.userId}/`)) throw new Error("O comprovativo não pertence à tua sessão.");
+    const { data: ride, error: rideError } = await supabaseAdmin
+      .from("mototaxi_ride_requests")
+      .select("id,driver_id,status,commission_status,commission_amount_kz,commission_payment_submitted_at")
+      .eq("id", data.requestId).maybeSingle();
+    if (rideError) throw new Error(rideError.message);
+    if (!ride || ride.driver_id !== driver.id) throw new Error("Viagem não encontrada na tua conta.");
+    if (ride.status !== "concluida") throw new Error("Só podes regularizar comissões de viagens concluídas.");
+    if (ride.commission_status === "pago" || ride.commission_status === "isento") throw new Error("Esta comissão já está regularizada.");
+    if (ride.commission_status === "em_analise" || ride.commission_payment_submitted_at) throw new Error("O comprovativo desta comissão já foi enviado e está em análise.");
+    const amount = Number(ride.commission_amount_kz ?? 0);
+    if (amount <= 0 || Math.abs(amount - data.amount) > 0.01) throw new Error("O valor deve corresponder exatamente à comissão calculada pelo sistema.");
+    const { data: updated, error: updateError } = await supabaseAdmin
+      .from("mototaxi_ride_requests")
+      .update({
+        commission_status: "em_analise",
+        commission_payment_date: data.paidOn,
+        commission_payment_proof_path: data.proofPath,
+        commission_payment_submitted_at: new Date().toISOString(),
+      })
+      .eq("id", ride.id)
+      .eq("driver_id", driver.id)
+      .not("commission_status", "in", '("em_analise","pago","isento")')
+      .select("id").maybeSingle();
+    if (updateError) throw new Error(updateError.message);
+    if (!updated) throw new Error("O estado da comissão mudou. Atualiza o painel e verifica o relatório.");
+    const { error: notificationError } = await supabaseAdmin.from("notifications").insert({
+      type: "pagamento_informado",
+      message: `Motoqueiro ${driver.full_name} enviou comprovativo de comissão de ${amount} Kz para análise.`,
+      metadata: { mototaxi_ride_id: ride.id, driver_id: driver.id, amount, payment_date: data.paidOn },
+    });
+    if (notificationError) console.error("Não foi possível criar a notificação do comprovativo Mototáxi:", notificationError.message);
+    return { ok: true };
   });
 
 // ============ Administração (aproveitar/rejeitar motoqueiros) ============
