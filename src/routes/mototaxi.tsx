@@ -19,7 +19,7 @@ import {
 const MototaxiMap = lazy(() => import("@/components/mototaxi-map"));
 
 export const Route = createFileRoute("/mototaxi")({
-  head: () => seoHead({ path: "/mototaxi", title: "Mototáxi no Cuito — Bazar do Bié", description: "Encontra motoqueiros aprovados e disponíveis perto de ti no Cuito, Bié, e pede uma viagem." }),
+  head: () => seoHead({ path: "/mototaxi", title: "Mototáxi no Cuito e Cunhinga — Bazar do Bié", description: "Encontra motoqueiros aprovados e disponíveis no Cuito e em Cunhinga, Bié, e pede uma viagem." }),
 
   component: MototaxiPassengerPage,
 });
@@ -201,12 +201,12 @@ function MototaxiPassengerPage() {
           <Bike className="h-6 w-6 text-primary" />
           <h1 className="font-display text-2xl font-black">Mototáxi</h1>
           <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-            Município do Cuito
+            Cuito e Cunhinga
           </span>
           {user && <Link to="/mototaxi-passageiro" className="text-xs font-bold text-primary">Minha área</Link>}
         </div>
         <p className="text-sm text-muted-foreground">
-          Permite a localização onde quer que estejas. O sistema verifica automaticamente se estás dentro da área de atendimento do Cuito.
+          Permite a localização onde quer que estejas. O sistema verifica automaticamente se estás dentro da área de atendimento do Cuito ou de Cunhinga.
         </p>
 
         {!user && (
@@ -273,15 +273,15 @@ function MototaxiPassengerPage() {
                     <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
                     <div>
                       <p className="font-bold">Estás fora da área de atendimento</p>
-                      <p className="mt-1 text-sm text-muted-foreground">A tua localização foi obtida corretamente, mas o Mototáxi Bazar do Bié está disponível apenas no município do Cuito, num raio de {serviceArea.radiusKm} km.</p>
-                      <p className="mt-1 text-xs text-muted-foreground">Distância aproximada ao centro do Cuito: {serviceArea.distanceFromCenterKm} km.</p>
+                      <p className="mt-1 text-sm text-muted-foreground">A tua localização foi obtida corretamente, mas o Mototáxi Bazar do Bié atende o Cuito e Cunhinga, num raio de {serviceArea.radiusKm} km de cada centro.</p>
+                      <p className="mt-1 text-xs text-muted-foreground">Distância aproximada ao centro de {serviceArea.municipality}: {serviceArea.distanceFromCenterKm} km.</p>
                     </div>
                   </div>
                 )}
                 {serviceArea?.inside && (
                   <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    <span>Estás dentro da área de atendimento do Cuito.</span>
+                    <span>Estás dentro da área de atendimento de {serviceArea.municipality}.</span>
                   </div>
                 )}
                 <div className="flex items-center justify-between">
