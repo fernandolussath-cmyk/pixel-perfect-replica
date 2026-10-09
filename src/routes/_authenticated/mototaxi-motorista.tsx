@@ -325,7 +325,7 @@ function MototaxiDriverPage() {
             )}
           </div>
 
-          {approved && available && (
+          {approved && (available || activeRide) && (
             <div className="space-y-3">
               <h2 className="font-display text-lg font-black">Pedidos de viagem</h2>
               {requests.isLoading && <Loader2 className="h-6 w-6 animate-spin text-primary" />}
