@@ -57,6 +57,7 @@ function MototaxiPassengerPage() {
 
   const [phase, setPhase] = useState<Phase>("locate");
   const [position, setPosition] = useState<{ lat: number; lng: number } | null>(null);
+  const [locationAccuracy, setLocationAccuracy] = useState<number | null>(null);
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
   const [selected, setSelected] = useState<NearbyDriver | null>(null);
@@ -115,37 +116,33 @@ function MototaxiPassengerPage() {
     setLocating(true);
     setGeoError(null);
 
-    const useNetworkLocation = async () => {
-      try {
-        const response = await fetch("https://ipapi.co/json/", { headers: { Accept: "application/json" } });
-        if (!response.ok) throw new Error("IP location failed");
-        const data = await response.json() as { latitude?: number; longitude?: number };
-        if (typeof data.latitude !== "number" || typeof data.longitude !== "number") throw new Error("No coordinates");
-        setPosition({ lat: data.latitude, lng: data.longitude });
-        setLocating(false);
-        setPhase((p) => (p === "locate" ? "choose" : p));
-        setGeoError("Usámos uma localização aproximada pela internet porque o GPS não respondeu. Para uma posição exata, ativa o GPS.");
-      } catch {
-        setLocating(false);
-        setGeoError("Não foi possível obter a localização. Ativa o GPS/localização do telemóvel e verifica a permissão deste site.");
-      }
-    };
-
-    if (!("geolocation" in navigator)) {
-      await useNetworkLocation();
+    if (!window.isSecureContext || !("geolocation" in navigator)) {
+      setLocating(false);
+      setGeoError("O GPS precisa de uma ligação segura (HTTPS) e de um navegador compatível. Abre o Bazar do Bié no Chrome e ativa a localização.");
       return;
     }
 
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setLocationAccuracy(pos.coords.accuracy);
         setLocating(false);
         setPhase((p) => (p === "locate" ? "choose" : p));
+        if (pos.coords.accuracy > 100) {
+          setGeoError("A localização foi obtida, mas a precisão atual é de cerca de " + Math.round(pos.coords.accuracy) + " metros. Ativa a localização precisa/GPS e tenta novamente num local aberto.");
+        }
       },
-      async () => {
-        await useNetworkLocation();
+      (err) => {
+        setLocating(false);
+        if (err.code === err.PERMISSION_DENIED) {
+          setGeoError("A permissão de localização foi recusada. Nas definições do telemóvel, permite a localização para o navegador e ativa a localização precisa.");
+        } else if (err.code === err.TIMEOUT) {
+          setGeoError("O GPS demorou demasiado a responder. Ativa a localização do telemóvel, desativa o modo de poupança de bateria e tenta novamente num local aberto.");
+        } else {
+          setGeoError("Não foi possível determinar a posição. Confirma se a localização do telemóvel está ativa e tenta novamente.");
+        }
       },
-      { enableHighAccuracy: true, timeout: 10000, maximumAge: 30000 },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
     );
   }
 
@@ -251,10 +248,10 @@ function MototaxiPassengerPage() {
 
         {user && passengerProfile.data && position && ["choose", "form", "waiting", "accepted", "failed"].includes(phase) && (
           <>
-            {MAPS_KEY && (
+            {(
               <Suspense fallback={<div className="h-72 w-full rounded-2xl border border-border bg-card sm:h-80" />}>
                 <MototaxiMap
-                  apiKey={MAPS_KEY}
+                  apiKey={MAPS_KEY ?? ""}
                   center={position}
                   passenger={position}
                   drivers={drivers.map((d) => ({ id: d.id, lat: d.lat, lng: d.lng, fullName: d.fullName }))}
@@ -266,6 +263,11 @@ function MototaxiPassengerPage() {
                 />
               </Suspense>
             )}
+            <div className="rounded-xl border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
+              Coordenadas GPS: {position.lat.toFixed(6)}, {position.lng.toFixed(6)}
+              {locationAccuracy !== null && <> · Precisão estimada: ±{Math.round(locationAccuracy)} m</>}
+              <button type="button" onClick={requestLocation} disabled={locating} className="ml-2 font-bold text-primary">{locating ? "A localizar…" : "Atualizar GPS"}</button>
+            </div>
             {phase === "choose" && (
               <div className="space-y-3">
                 {serviceArea && !serviceArea.inside && (
