@@ -110,6 +110,38 @@ function MototaxiPassengerPage() {
     }
   }, []);
 
+  // Recebe a seleção feita na Área do Passageiro sem perder a localização/motoqueiro na navegação.
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem("mototaxi-pending-selection-v1");
+      if (!raw) return;
+      const pending = JSON.parse(raw) as { position?: { lat: number; lng: number }; driverId?: string };
+      if (pending.position && Number.isFinite(pending.position.lat) && Number.isFinite(pending.position.lng)) {
+        setPosition(pending.position);
+        setPhase("choose");
+      }
+      if (pending.driverId) sessionStorage.setItem("mototaxi-pending-driver-v1", pending.driverId);
+      sessionStorage.removeItem("mototaxi-pending-selection-v1");
+    } catch {
+      sessionStorage.removeItem("mototaxi-pending-selection-v1");
+    }
+  }, []);
+
+  // Quando a lista de motoqueiros carregar, restaura o escolhido e abre o formulário do pedido.
+  useEffect(() => {
+    if (!drivers.length) return;
+    const pendingDriverId = sessionStorage.getItem("mototaxi-pending-driver-v1");
+    if (!pendingDriverId) return;
+    const driver = drivers.find((item) => item.id === pendingDriverId);
+    if (driver) {
+      setSelected(driver);
+      setPhase("form");
+    } else {
+      toast.info("O motoqueiro escolhido já não está disponível. Escolhe outro, por favor.");
+    }
+    sessionStorage.removeItem("mototaxi-pending-driver-v1");
+  }, [drivers]);
+
   const destinationMunicipality = position
     ? (Math.hypot((position.lat + 12.3833) * 111, (position.lng - 16.9333) * 111 * Math.cos(position.lat * Math.PI / 180)) <= Math.hypot((position.lat + 12.23386) * 111, (position.lng - 16.78177) * 111 * Math.cos(position.lat * Math.PI / 180)) ? "Cuito" : "Cunhinga")
     : "Cuito";
