@@ -15,6 +15,7 @@ import {
   listNearbyDrivers,
   getMyPassengerProfile,
   quoteMototaxiRide,
+  submitMototaxiReview,
 } from "@/lib/mototaxi.functions";
 
 const MototaxiMap = lazy(() => import("@/components/mototaxi-map"));
@@ -56,6 +57,7 @@ function MototaxiPassengerPage() {
   const runCancel = useServerFn(cancelRideRequest);
   const runPassengerProfile = useServerFn(getMyPassengerProfile);
   const runQuote = useServerFn(quoteMototaxiRide);
+  const runReview = useServerFn(submitMototaxiReview);
   const { user } = useSession();
 
   const [phase, setPhase] = useState<Phase>("locate");
@@ -74,6 +76,9 @@ function MototaxiPassengerPage() {
   const [quoteFor, setQuoteFor] = useState("");
   const [quoting, setQuoting] = useState(false);
   const [quoteError, setQuoteError] = useState<string | null>(null);
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [reviewSending, setReviewSending] = useState(false);
 
   const passengerProfile = useQuery({
     queryKey: ["mototaxi-passenger-profile", user?.id],
@@ -226,6 +231,20 @@ function MototaxiPassengerPage() {
       toast.error(err instanceof Error ? err.message : "Não foi possível pedir a viagem.");
     } finally {
       setSending(false);
+    }
+  }
+
+  async function submitReview() {
+    if (!ride || !rideStatus.data || rideStatus.data.status !== "concluida") return;
+    setReviewSending(true);
+    try {
+      await runReview({ data: { requestId: ride.requestId, token: ride.token, rating: reviewRating, comment: reviewComment.trim() } });
+      await rideStatus.refetch();
+      toast.success("Obrigado! A tua avaliação foi guardada e vai ajudar outros passageiros.");
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível guardar a avaliação.");
+    } finally {
+      setReviewSending(false);
     }
   }
 
@@ -462,6 +481,30 @@ function MototaxiPassengerPage() {
                   ))}
                 </div>
                 {acceptedDriver.phone && <a href={`tel:${acceptedDriver.phone}`} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground"><Phone className="h-4 w-4" /> Ligar ao motoqueiro</a>}
+                {rideStatus.data?.status === "concluida" && (
+                  <div className="space-y-3 rounded-xl border border-border bg-background p-4">
+                    {rideStatus.data.reviewSubmitted ? (
+                      <div className="space-y-1 text-center">
+                        <p className="font-bold text-emerald-600">Obrigado pela tua avaliação!</p>
+                        <p className="text-sm">A tua classificação: {"★".repeat(rideStatus.data.reviewRating ?? 0)}{"☆".repeat(5 - (rideStatus.data.reviewRating ?? 0))}</p>
+                        <p className="text-xs text-muted-foreground">A avaliação contribui para a classificação deste motoqueiro nas próximas viagens.</p>
+                      </div>
+                    ) : (
+                      <>
+                        <div><p className="font-bold">Como foi a tua viagem?</p><p className="text-sm text-muted-foreground">Avalia o serviço do motoqueiro para ajudar os próximos passageiros.</p></div>
+                        <div className="grid grid-cols-5 gap-1">
+                          {[{n:1,label:"Muito má"},{n:2,label:"Má"},{n:3,label:"Regular"},{n:4,label:"Boa"},{n:5,label:"Excelente"}].map((item) => (
+                            <button key={item.n} type="button" onClick={() => setReviewRating(item.n)} aria-pressed={reviewRating === item.n} className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border p-1 text-xs ${reviewRating === item.n ? "border-primary bg-primary/10 text-primary" : "border-border"}`}>
+                              <Star className={`h-5 w-5 ${reviewRating >= item.n ? "fill-current" : ""}`} /><span>{item.label}</span>
+                            </button>
+                          ))}
+                        </div>
+                        <textarea value={reviewComment} onChange={(e) => setReviewComment(e.target.value)} maxLength={500} rows={2} placeholder="Comentário (opcional)" className="w-full rounded-xl border border-border bg-background p-3 text-sm" />
+                        <button onClick={submitReview} disabled={reviewSending} className="min-h-11 w-full rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-60">{reviewSending ? "A guardar avaliação…" : "Enviar avaliação"}</button>
+                      </>
+                    )}
+                  </div>
+                )}
                 {(rideStatus.data?.status === "concluida") && <button onClick={() => { localStorage.removeItem(RIDE_KEY); setRide(null); setSelected(null); setDestination(""); setQuote(null); setPhase("choose"); }} className="w-full rounded-xl border border-border px-4 py-3 text-sm font-bold">Concluir e voltar à lista</button>}
               </div>
             )}
