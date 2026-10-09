@@ -522,7 +522,7 @@ function AdminPage() {
 
           <section className="space-y-3">
             <h2 className="font-display text-xl font-black">Passageiros cadastrados</h2>
-            {mototaxiPassengers.isLoading ? <p>A carregar passageiros…</p> : (mototaxiPassengers.data ?? []).length === 0 ? <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não há passageiros cadastrados.</p> : <div className="space-y-3">
+            {mototaxiPassengers.isLoading ? <p>A carregar passageiros…</p> : mototaxiPassengers.isError ? <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><p className="font-semibold">Não foi possível carregar os passageiros de Mototáxi.</p><p className="text-muted-foreground">{mototaxiPassengers.error instanceof Error ? mototaxiPassengers.error.message : "Erro de consulta."}</p><button type="button" onClick={() => void mototaxiPassengers.refetch()} disabled={mototaxiPassengers.isFetching} className={outline}>Tentar carregar novamente</button></div> : (mototaxiPassengers.data ?? []).length === 0 ? <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não há passageiros cadastrados.</p> : <div className="space-y-3">
               {(mototaxiPassengers.data ?? []).map((p: any) => <article key={p.id} className="rounded-2xl border border-border bg-card p-4">
                 <div className="flex flex-wrap gap-4">
                   <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-secondary">
@@ -542,7 +542,7 @@ function AdminPage() {
 
           <section className="space-y-3">
             <h2 className="font-display text-xl font-black">Motoqueiros</h2>
-            {mototaxiDrivers.isLoading ? <p>A carregar motoqueiros…</p> : <div className="space-y-3">
+            {mototaxiDrivers.isLoading ? <p>A carregar motoqueiros…</p> : mototaxiDrivers.isError ? <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><p className="font-semibold">Não foi possível carregar os motoqueiros.</p><p className="text-muted-foreground">{mototaxiDrivers.error instanceof Error ? mototaxiDrivers.error.message : "Erro de consulta."}</p><button type="button" onClick={() => void mototaxiDrivers.refetch()} disabled={mototaxiDrivers.isFetching} className={outline}>Tentar carregar novamente</button></div> : <div className="space-y-3">
               {(mototaxiDrivers.data ?? []).map((d: any) => <article key={d.id} className="rounded-2xl border border-border bg-card p-4">
                 <div className="flex flex-wrap gap-4">
                   <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-secondary">

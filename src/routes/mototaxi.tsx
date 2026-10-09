@@ -608,9 +608,19 @@ function MototaxiPassengerPage() {
 
             {phase === "waiting" && (
               <div className="space-y-3 rounded-2xl border border-border bg-card p-4 text-center">
-                <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
-                <p className="font-bold">A aguardar a resposta do motoqueiro…</p>
-                <p className="text-sm text-muted-foreground">Se ele não responder a tempo, o pedido expira automaticamente.</p>
+                {rideStatus.isError ? (
+                  <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-left text-sm">
+                    <p className="font-bold">Não foi possível atualizar o estado do pedido.</p>
+                    <p className="text-muted-foreground">{rideStatus.error instanceof Error ? rideStatus.error.message : "Verifica a ligação à internet e tenta novamente."}</p>
+                    <button type="button" onClick={() => void rideStatus.refetch()} disabled={rideStatus.isFetching} className="font-bold underline disabled:opacity-50">{rideStatus.isFetching ? "A atualizar…" : "Tentar novamente"}</button>
+                  </div>
+                ) : (
+                  <>
+                    <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
+                    <p className="font-bold">A aguardar a resposta do motoqueiro…</p>
+                    <p className="text-sm text-muted-foreground">Se ele não responder a tempo, o pedido expira automaticamente.</p>
+                  </>
+                )}
                 <button onClick={cancelRide} className="w-full rounded-xl border border-border px-4 py-2.5 text-sm font-semibold">
                   Cancelar pedido
                 </button>

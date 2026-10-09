@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
@@ -213,7 +213,7 @@ function MototaxiDriverPage() {
   }
 
   if (loading) return <Shell><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></Shell>;
-  if (!user) return <Shell><p className="text-center text-sm">Entra na tua conta para abrir o painel do motoqueiro.</p></Shell>;
+  if (!user) return <Shell><div className="space-y-3 rounded-2xl border border-border bg-card p-5 text-center"><p className="text-sm">A tua sessão não está ativa. Entra na tua conta para abrir o painel do motoqueiro.</p><Link to="/auth" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Entrar na conta</Link></div></Shell>;
 
   return (
     <Shell>
@@ -226,7 +226,15 @@ function MototaxiDriverPage() {
 
       {profileQuery.isLoading && <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />}
 
-      {!profileQuery.isLoading && (!profile || editingProfile) && (
+      {profileQuery.isError && (
+        <div className="space-y-2 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+          <p className="font-bold">Não foi possível carregar o teu perfil de motoqueiro.</p>
+          <p className="text-muted-foreground">{profileQuery.error instanceof Error ? profileQuery.error.message : "Verifica a ligação e tenta novamente."}</p>
+          <button type="button" onClick={() => void profileQuery.refetch()} disabled={profileQuery.isFetching} className="inline-flex min-h-10 items-center justify-center rounded-xl border border-border px-4 py-2 font-semibold disabled:opacity-50">{profileQuery.isFetching ? "A tentar…" : "Tentar novamente"}</button>
+        </div>
+      )}
+
+      {!profileQuery.isLoading && !profileQuery.isError && (!profile || editingProfile) && (
         <form onSubmit={submitProfile} className="space-y-3 rounded-2xl border border-border bg-card p-4">
           <p className="font-display text-lg font-black">{editingProfile ? "Editar perfil do motoqueiro" : "Registo de motoqueiro"}</p>
           <p className="text-sm text-muted-foreground">Mantém os teus dados, fotografias e formas de pagamento sempre atualizados. As alterações ficam associadas ao teu perfil.</p>
@@ -360,7 +368,14 @@ function MototaxiDriverPage() {
             <div className="space-y-3">
               <h2 className="font-display text-lg font-black">Pedidos de viagem</h2>
               {requests.isLoading && <Loader2 className="h-6 w-6 animate-spin text-primary" />}
-              {requests.data && requests.data.length === 0 && (
+              {requests.isError && (
+                <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
+                  <p className="font-semibold">Não foi possível carregar os pedidos de viagem.</p>
+                  <p className="text-muted-foreground">{requests.error instanceof Error ? requests.error.message : "Verifica a ligação e tenta novamente."}</p>
+                  <button type="button" onClick={() => void requests.refetch()} disabled={requests.isFetching} className="font-bold underline disabled:opacity-50">{requests.isFetching ? "A tentar…" : "Tentar novamente"}</button>
+                </div>
+              )}
+              {!requests.isError && requests.data && requests.data.length === 0 && (
                 <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
                   Sem pedidos neste momento. Mantém-te disponível — os pedidos aparecem aqui automaticamente.
                 </p>
@@ -390,6 +405,7 @@ function MototaxiDriverPage() {
                         <p className="font-bold">{({ aceite: "Viagem aceite", a_caminho: "A caminho do passageiro", chegou_passageiro: "Chegaste ao passageiro", em_viagem: "Viagem em andamento" } as Record<string,string>)[r.status] ?? r.status}</p>
                         {r.estimated_distance_m != null && <p className="mt-1 text-muted-foreground">Distância estimada: {(r.estimated_distance_m / 1000).toLocaleString("pt-AO", { maximumFractionDigits: 1 })} km</p>}
                         {r.fare_estimate_kz != null && <p className="text-lg font-black">{r.fare_estimate_kz.toLocaleString("pt-AO")} Kz (estimativa)</p>}
+                        <p className="text-sm"><b>Pagamento:</b> {(r as any).payment_method || "Método não registado"}</p>
                         {Array.isArray(r.trip_events) && <div className="mt-2 space-y-1">{(r.trip_events as Array<{label?:string;at?:string}>).map((event, i) => <p key={i} className="text-xs text-muted-foreground">✓ {event.label} {event.at ? "· " + new Date(event.at).toLocaleString("pt-AO") : ""}</p>)}</div>}
                       </div>
                       {r.status === "aceite" && <button onClick={() => advance(r.id, "a_caminho")} className="min-h-11 w-full rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">Estou a caminho do passageiro</button>}
