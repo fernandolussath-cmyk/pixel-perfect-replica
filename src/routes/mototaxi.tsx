@@ -180,6 +180,12 @@ function MototaxiPassengerPage() {
     queryFn: async () => runStatus({ data: { requestId: ride!.requestId, token: ride!.token } }),
   });
 
+  // Define os dados derivados antes dos effects que os usam nas dependências.
+  // Declarados abaixo dos effects, causariam ReferenceError na renderização (Temporal Dead Zone).
+  const drivers = nearby.data?.drivers ?? [];
+  const serviceArea = nearby.data?.serviceArea;
+  const acceptedDriver = rideStatus.data?.driver ?? null;
+
   useEffect(() => {
     const status = rideStatus.data?.status;
     if (!status) return;
@@ -388,9 +394,6 @@ function MototaxiPassengerPage() {
     }
   }
 
-  const drivers = nearby.data?.drivers ?? [];
-  const serviceArea = nearby.data?.serviceArea;
-  const acceptedDriver = rideStatus.data?.driver ?? null;
 
   return (
     <div className="min-h-screen bg-background">
