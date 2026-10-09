@@ -429,6 +429,48 @@ export type Database = {
         }
         Relationships: []
       }
+      mototaxi_ride_reviews: {
+        Row: {
+          comment: string | null
+          created_at: string
+          driver_id: string
+          id: string
+          rating: number
+          ride_request_id: string
+        }
+        Insert: {
+          comment?: string | null
+          created_at?: string
+          driver_id: string
+          id?: string
+          rating: number
+          ride_request_id: string
+        }
+        Update: {
+          comment?: string | null
+          created_at?: string
+          driver_id?: string
+          id?: string
+          rating?: number
+          ride_request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mototaxi_ride_reviews_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "mototaxi_drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mototaxi_ride_reviews_ride_request_id_fkey"
+            columns: ["ride_request_id"]
+            isOneToOne: true
+            referencedRelation: "mototaxi_ride_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mototaxi_ride_requests: {
         Row: {
           accepted_at: string | null
