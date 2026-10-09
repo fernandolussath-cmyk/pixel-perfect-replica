@@ -482,7 +482,7 @@ const driverProfileInput = z.object({
   biNumber: z.string().trim().transform(normalizeBi).refine((value) => /^[A-Z0-9]{14}$/.test(value), "O número do BI deve conter exatamente 14 caracteres."),
   photoPath: z.string().trim().max(500).nullable().optional(),
   vehiclePhotoPath: z.string().trim().max(500).nullable().optional(),
-  acceptedPaymentMethods: z.array(z.enum(["Dinheiro", "Multicaixa Express", "Transferência bancária", "TPA" ]),min(1).max(4).default(["Dinheiro"]),
+  acceptedPaymentMethods: z.array(z.enum(["Dinheiro", "Multicaixa Express", "Transferência bancária", "TPA"])).min(1).max(4).default(["Dinheiro"]),
 });
 
 export const getMyDriverProfile = createServerFn({ method: "GET" })
