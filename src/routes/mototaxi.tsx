@@ -15,6 +15,7 @@ import {
   listNearbyDrivers,
   getMyPassengerProfile,
   quoteMototaxiRide,
+  searchMototaxiPlaces,
   submitMototaxiReview,
 } from "@/lib/mototaxi.functions";
 
@@ -41,6 +42,7 @@ type NearbyDriver = {
 
 type RideRef = { requestId: string; token: string };
 type RideQuote = { destinationLat: number; destinationLng: number; resolvedDestination: string; distanceMeters: number; distanceKm: number; fareKz: number; distanceSource: string; rateText: string };
+type DestinationSuggestion = { label: string; lat: number; lng: number; category?: string };
 type Phase = "locate" | "choose" | "form" | "waiting" | "accepted" | "failed";
 
 const RIDE_KEY = "mototaxi-ride-v1";
@@ -58,6 +60,7 @@ function MototaxiPassengerPage() {
   const runCancel = useServerFn(cancelRideRequest);
   const runPassengerProfile = useServerFn(getMyPassengerProfile);
   const runQuote = useServerFn(quoteMototaxiRide);
+  const runSearchPlaces = useServerFn(searchMototaxiPlaces);
   const runReview = useServerFn(submitMototaxiReview);
   const { user } = useSession();
 
@@ -72,6 +75,9 @@ function MototaxiPassengerPage() {
   const [phone, setPhone] = useState("");
   const [pickup, setPickup] = useState("");
   const [destination, setDestination] = useState("");
+  const [destinationSuggestions, setDestinationSuggestions] = useState<DestinationSuggestion[]>([]);
+  const [selectedDestination, setSelectedDestination] = useState<DestinationSuggestion | null>(null);
+  const [searchingDestinations, setSearchingDestinations] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState("Dinheiro");
   const [sending, setSending] = useState(false);
   const [quote, setQuote] = useState<RideQuote | null>(null);
@@ -98,6 +104,44 @@ function MototaxiPassengerPage() {
     }
   }, []);
 
+  const destinationMunicipality = position
+    ? (Math.hypot((position.lat + 12.3833) * 111, (position.lng - 16.9333) * 111 * Math.cos(position.lat * Math.PI / 180)) <= Math.hypot((position.lat + 12.23386) * 111, (position.lng - 16.78177) * 111 * Math.cos(position.lat * Math.PI / 180)) ? "Cuito" : "Cunhinga")
+    : "Cuito";
+
+  const localPlaceSuggestions = destinationMunicipality === "Cunhinga"
+    ? ["Cunhinga, centro", "Bairro 4 de Abril, Cunhinga", "Samumba, Cunhinga", "Estação Ferroviária de Cunhinga", "Comando Municipal da Polícia, Cunhinga", "Belo Horizonte, Cunhinga"]
+    : ["Cuito, centro", "Bairro Catraio, Cuito", "Sousa Bairro, Cuito", "Bairro Chitumba, Cuito", "Bairro Mayaya, Cuito", "Bairro Embala, Cuito", "Centralidade do Cuito", "Hospital Sanatório do Cuito", "Avenida Joaquim Capango, Cuito", "Estação Ferroviária do Cuito"];
+
+  useEffect(() => {
+    if (phase !== "form" || destination.trim().length < 2) {
+      setDestinationSuggestions([]);
+      setSearchingDestinations(false);
+      return;
+    }
+    let cancelled = false;
+    const timer = window.setTimeout(async () => {
+      setSearchingDestinations(true);
+      try {
+        const result = await runSearchPlaces({ data: { query: destination.trim(), municipality: destinationMunicipality } });
+        if (!cancelled) {
+          const live = (result.places ?? []) as DestinationSuggestion[];
+          const local = localPlaceSuggestions
+            .filter((label) => label.toLocaleLowerCase("pt-AO").includes(destination.trim().toLocaleLowerCase("pt-AO")))
+            .map((label) => ({ label, lat: 0, lng: 0, category: "Bairro ou referência local" }));
+          const combined = [...live, ...local].filter((place, index, all) => all.findIndex((other) => other.label.toLowerCase() === place.label.toLowerCase()) === index).slice(0, 7);
+          setDestinationSuggestions(combined);
+        }
+      } catch {
+        if (!cancelled) setDestinationSuggestions(localPlaceSuggestions
+          .filter((label) => label.toLocaleLowerCase("pt-AO").includes(destination.trim().toLocaleLowerCase("pt-AO")))
+          .map((label) => ({ label, lat: 0, lng: 0, category: "Bairro ou referência local" })));
+      } finally {
+        if (!cancelled) setSearchingDestinations(false);
+      }
+    }, 850);
+    return () => { cancelled = true; window.clearTimeout(timer); };
+  }, [destination, destinationMunicipality, phase, runSearchPlaces]);
+
   useEffect(() => {
     if (phase !== "form" || !position || destination.trim().length < 2) {
       setQuote(null);
@@ -113,7 +157,8 @@ function MototaxiPassengerPage() {
     setQuoting(true);
     const timer = window.setTimeout(async () => {
       try {
-        const result = await runQuote({ data: { pickupLat: position.lat, pickupLng: position.lng, destinationDescription: destination.trim() } });
+        const selectedPlace = selectedDestination && selectedDestination.label === destination.trim() && selectedDestination.lat !== 0 && selectedDestination.lng !== 0 ? selectedDestination : null;
+        const result = await runQuote({ data: { pickupLat: position.lat, pickupLng: position.lng, destinationDescription: destination.trim(), municipality: destinationMunicipality, ...(selectedPlace ? { destinationLat: selectedPlace.lat, destinationLng: selectedPlace.lng, resolvedDestination: selectedPlace.label } : {}) } });
         if (!cancelled) {
           setQuote(result as RideQuote);
           setQuoteFor(destination.trim());
@@ -125,7 +170,7 @@ function MototaxiPassengerPage() {
       }
     }, 650);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [destination, position, phase, runQuote]);
+  }, [destination, destinationMunicipality, position, phase, runQuote, selectedDestination]);
 
   const nearby = useQuery({
     queryKey: ["mototaxi-nearby", position?.lat, position?.lng],
@@ -444,7 +489,14 @@ function MototaxiPassengerPage() {
                 </label>
                 <label className="block space-y-1 text-sm font-semibold">
                   Para onde vais? (obrigatório)
-                  <input required maxLength={240} value={destination} onChange={(e) => setDestination(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Ex.: bairro Sandulo, Cuito" />
+                  <input required maxLength={240} value={destination} onChange={(e) => { setDestination(e.target.value); setSelectedDestination(null); }} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder={destinationMunicipality === "Cunhinga" ? "Ex.: Bairro 4 de Abril, Cunhinga" : "Ex.: Bairro Catraio, Cuito"} autoComplete="off" />
+                  {searchingDestinations && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> A procurar bairros e pontos de referência de {destinationMunicipality}…</p>}
+                  {destinationSuggestions.length > 0 && <div className="max-h-56 overflow-y-auto rounded-xl border border-border bg-background shadow-sm" role="listbox" aria-label={`Sugestões de ${destinationMunicipality}`}>
+                    {destinationSuggestions.map((place, index) => <button key={`${place.label}-${index}`} type="button" role="option" onClick={() => { setDestination(place.label); setSelectedDestination(place); setDestinationSuggestions([]); }} className="flex min-h-11 w-full items-start gap-2 border-b border-border/60 px-3 py-2 text-left text-sm last:border-0 hover:bg-secondary">
+                      <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span><span className="block font-semibold">{place.label}</span>{place.category && <span className="block text-xs text-muted-foreground">{place.category}</span>}</span>
+                    </button>)}
+                  </div>}
+                  <p className="text-xs text-muted-foreground">Sugestões adaptadas à zona do {destinationMunicipality}. Se não encontrares o local, escreve também um ponto de referência conhecido.</p>
                   {quoting && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> A localizar o destino e calcular a distância…</p>}
                   {quoteError && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{quoteError}</p>}
                   {quote && quoteFor === destination.trim() && <div className="space-y-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm"><p className="font-bold">Estimativa automática: {quote.fareKz.toLocaleString("pt-AO")} Kz</p><p>Distância aproximada: {quote.distanceKm.toLocaleString("pt-AO")} km ({quote.distanceSource}).</p><p className="text-xs text-muted-foreground">Destino localizado: {quote.resolvedDestination}</p><p className="text-xs text-muted-foreground">{quote.rateText}. O valor final pode variar conforme o percurso real.</p></div>}
@@ -516,7 +568,7 @@ function MototaxiPassengerPage() {
                     )}
                   </div>
                 )}
-                {(rideStatus.data?.status === "concluida") && <button onClick={() => { localStorage.removeItem(RIDE_KEY); setRide(null); setSelected(null); setDestination(""); setQuote(null); setPhase("choose"); }} className="w-full rounded-xl border border-border px-4 py-3 text-sm font-bold">Concluir e voltar à lista</button>}
+                {(rideStatus.data?.status === "concluida") && <button onClick={() => { localStorage.removeItem(RIDE_KEY); setRide(null); setSelected(null); setDestination(""); setSelectedDestination(null); setDestinationSuggestions([]); setQuote(null); setPhase("choose"); }} className="w-full rounded-xl border border-border px-4 py-3 text-sm font-bold">Concluir e voltar à lista</button>}
               </div>
             )}
 
