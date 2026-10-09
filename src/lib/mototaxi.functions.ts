@@ -54,7 +54,7 @@ export const listNearbyDrivers = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("mototaxi_drivers")
-      .select("id, full_name, phone, photo_path, vehicle_photo_path, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, municipality, rating, trips_count, lat, lng, location_updated_at, approval_status, is_available")
+      .select("id, full_name, phone, photo_path, vehicle_photo_path, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, municipality, rating, trips_count, lat, lng, location_updated_at, approval_status, is_available, accepted_payment_methods")
       .eq("approval_status", "aprovado")
       .eq("is_available", true)
       .not("lat", "is", null)
@@ -84,6 +84,7 @@ export const listNearbyDrivers = createServerFn({ method: "GET" })
             vehiclePhotoUrl: publicPhoto(d.vehicle_photo_path),
             rating: Number(d.rating ?? 0),
             tripsCount: d.trips_count ?? 0,
+            acceptedPaymentMethods: Array.isArray(d.accepted_payment_methods) && d.accepted_payment_methods.length ? d.accepted_payment_methods : ["Dinheiro"],
             vehicle: {
               make: d.vehicle_make ?? "",
               model: d.vehicle_model ?? "",
@@ -191,6 +192,7 @@ const rideRequestInput = z.object({
   destinationDescription: z.string().trim().max(240).default(""),
   destinationLat: geoLat.optional(),
   destinationLng: geoLng.optional(),
+  paymentMethod: z.enum(["Dinheiro", "Multicaixa Express", "Transferência bancária", "TPA"]).default("Dinheiro"),
 });
 
 
@@ -271,6 +273,9 @@ export const createRideRequest = createServerFn({ method: "POST" })
     if (driver.approval_status !== "aprovado" || !driver.is_available) {
       throw new Error("Este motoqueiro já não está disponível. Escolhe outro, por favor.");
     }
+    const { data: paymentDriver } = await supabaseAdmin.from("mototaxi_drivers").select("accepted_payment_methods").eq("id", data.driverId).maybeSingle();
+    const acceptedMethods = paymentDriver?.accepted_payment_methods?.length ? paymentDriver.accepted_payment_methods : ["Dinheiro"];
+    if (!acceptedMethods.includes(data.paymentMethod)) throw new Error("Este motoqueiro não aceita essa forma de pagamento. Escolhe uma das opções disponíveis.");
 
     if (typeof data.destinationLat !== "number" || typeof data.destinationLng !== "number" || !data.destinationDescription.trim()) {
       throw new Error("Indica o destino e aguarda o cálculo da distância e do preço.");
@@ -294,6 +299,9 @@ export const createRideRequest = createServerFn({ method: "POST" })
         destination_lng: data.destinationLng,
         estimated_distance_m: route.meters,
         fare_estimate_kz: fareKz,
+        payment_method: data.paymentMethod,
+        commission_rate_pct: 5,
+        commission_amount_kz: Math.round(fareKz * 0.05),
         trip_events: [{ status: "pendente", at: now, label: "Pedido criado" }],
         status: "pendente",
       })
