@@ -96,16 +96,32 @@ function AdminPage() {
       const all: any[] = [];
       const pageSize = 1000;
       for (let offset = 0; ; offset += pageSize) {
+        // Evita joins que podem falhar se as relações não estiverem configuradas no PostgREST.
         const { data, error } = await (supabase as any)
           .from("mototaxi_ride_requests")
-          .select("id,driver_id,passenger_name,passenger_phone,pickup_description,destination_description,pickup_lat,pickup_lng,destination_lat,destination_lng,estimated_distance_m,fare_estimate_kz,payment_method,commission_rate_pct,commission_amount_kz,commission_status,commission_paid_at,commission_payment_reference,status,created_at,expires_at,responded_at,accepted_at,arrived_at,started_at,completed_at,trip_events,mototaxi_drivers(full_name,phone,municipality),mototaxi_ride_reviews(rating,comment,created_at)")
+          .select("*")
           .order("created_at", { ascending: false })
           .range(offset, offset + pageSize - 1);
         if (error) throw error;
         all.push(...(data ?? []));
         if (!data || data.length < pageSize) break;
       }
-      return all;
+      if (!all.length) return [];
+      const driverIds = [...new Set(all.map((r) => r.driver_id).filter(Boolean))];
+      const rideIds = all.map((r) => r.id).filter(Boolean);
+      const [driverResult, reviewResult] = await Promise.all([
+        driverIds.length ? (supabase as any).from("mototaxi_drivers").select("id,full_name,phone,municipality").in("id", driverIds) : Promise.resolve({ data: [], error: null }),
+        rideIds.length ? (supabase as any).from("mototaxi_ride_reviews").select("ride_request_id,rating,comment,created_at").in("ride_request_id", rideIds) : Promise.resolve({ data: [], error: null }),
+      ]);
+      if (driverResult.error) throw driverResult.error;
+      if (reviewResult.error) throw reviewResult.error;
+      const driverById = new Map((driverResult.data ?? []).map((d: any) => [d.id, d]));
+      const reviewByRideId = new Map((reviewResult.data ?? []).map((v: any) => [v.ride_request_id, v]));
+      return all.map((r) => ({
+        ...r,
+        mototaxi_drivers: driverById.get(r.driver_id) ?? null,
+        mototaxi_ride_reviews: reviewByRideId.get(r.id) ?? null,
+      }));
     },
     refetchInterval: 10000,
   });
@@ -596,7 +612,7 @@ function AdminPage() {
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                   {statCards.map(([label, value]) => <article key={label} className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-black">{value}</p></article>)}
                 </div>
-                {mototaxiRides.isLoading ? <p>A carregar viagens…</p> : <div className="space-y-3">
+                {mototaxiRides.isLoading ? <p>A carregar viagens…</p> : mototaxiRides.error ? <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4"><p className="text-sm font-semibold">Não foi possível carregar o relatório de Mototáxi.</p><p className="text-xs text-muted-foreground">{mototaxiRides.error instanceof Error ? mototaxiRides.error.message : "Erro de consulta à base de dados."}</p><button type="button" onClick={() => void mototaxiRides.refetch()} className={outline}>Tentar carregar novamente</button></div> : <div className="space-y-3">
                   {all.map((r: any) => {
                     const driver = Array.isArray(r.mototaxi_drivers) ? r.mototaxi_drivers[0] : r.mototaxi_drivers;
                     const review = Array.isArray(r.mototaxi_ride_reviews) ? r.mototaxi_ride_reviews[0] : r.mototaxi_ride_reviews;
