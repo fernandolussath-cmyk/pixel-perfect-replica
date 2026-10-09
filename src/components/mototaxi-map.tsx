@@ -18,10 +18,20 @@ export default function MototaxiMap({
   selectedDriverId: string | null;
   onSelectDriver: (id: string) => void;
 }) {
+  if (!apiKey.trim()) {
+    return (
+      <div className="flex h-72 w-full flex-col items-center justify-center gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-center sm:h-80">
+        <p className="font-bold">Mapa indisponível</p>
+        <p className="text-sm">A chave do Google Maps não está configurada. A localização GPS pode ser obtida, mas o mapa não consegue carregar.</p>
+        <p className="text-xs text-muted-foreground">Coordenadas: {center.lat.toFixed(6)}, {center.lng.toFixed(6)}</p>
+      </div>
+    );
+  }
+
   return (
     <div className="h-72 w-full overflow-hidden rounded-2xl border border-border sm:h-80">
       <APIProvider apiKey={apiKey}>
-        <Map defaultCenter={center} defaultZoom={15} gestureHandling="greedy" disableDefaultUI>
+        <Map center={center} zoom={16} gestureHandling="greedy" disableDefaultUI>
           {passenger && (
             <Marker
               position={passenger}
