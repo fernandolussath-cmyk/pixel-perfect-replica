@@ -481,6 +481,9 @@ export type Database = {
           commission_amount_kz: number
           commission_paid_at: string | null
           commission_payment_reference: string | null
+          commission_payment_date: string | null
+          commission_payment_proof_path: string | null
+          commission_payment_submitted_at: string | null
           commission_rate_pct: number
           commission_status: string
           completed_at: string | null
@@ -511,7 +514,13 @@ export type Database = {
           arrived_at?: string | null
           commission_amount_kz?: number
           commission_paid_at?: string | null
+          commission_payment_date?: string | null
+          commission_payment_proof_path?: string | null
+          commission_payment_submitted_at?: string | null
           commission_payment_reference?: string | null
+          commission_payment_date?: string | null
+          commission_payment_proof_path?: string | null
+          commission_payment_submitted_at?: string | null
           commission_rate_pct?: number
           commission_status?: string
           commission_amount_kz?: number
