@@ -180,7 +180,7 @@ function PassengerArea() {
               {position && nearby.data?.serviceArea && !nearby.data.serviceArea.inside && (
                 <div className="flex items-start gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
                   <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600"/>
-                  <div><p className="font-bold">Estás fora do raio de atendimento</p><p className="mt-1 text-sm text-muted-foreground">A localização foi obtida, mas o Mototáxi Bazar do Bié funciona apenas no Cuito.</p></div>
+                  <div><p className="font-bold">Estás fora do raio de atendimento</p><p className="mt-1 text-sm text-muted-foreground">A localização foi obtida, mas o Mototáxi Bazar do Bié funciona apenas nas zonas de atendimento do Cuito e de Cunhinga.</p></div>
                 </div>
               )}
 
