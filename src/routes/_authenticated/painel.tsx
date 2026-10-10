@@ -110,8 +110,8 @@ function SellerDashboard() {
     const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,sold_count,created_at,rejection_reason,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
     if(error)throw error; return data??[];
   }});
-  const sales = useQuery({queryKey:["my-sales",seller?.id],enabled:!!seller,queryFn:async()=>{
-    const {data,error}=await supabase.from("sales").select("id,product_id,buyer_name,buyer_phone,buyer_address,public_landmarks,payment_method,amount,quantity,sold_at,status,created_at").eq("seller_id",seller!.id).order("sold_at",{ascending:false}).limit(200);
+  const sales = useQuery<any[]>({queryKey:["my-sales",seller?.id],enabled:!!seller,queryFn:async()=>{
+    const {data,error}=await (supabase.from("sales") as any).select("id,product_id,buyer_name,buyer_phone,buyer_address,public_landmarks,payment_method,amount,quantity,sold_at,status,created_at").eq("seller_id",seller!.id).order("sold_at",{ascending:false}).limit(200);
     if(error)throw error; return data??[];
   }});
   const sellerPayments = useQuery({queryKey:["seller-payment-settings",seller?.id],enabled:!!seller,queryFn:async()=>{const table=await (supabase.from("seller_payment_methods") as any).select("method").eq("seller_id",seller!.id).order("method");if(!table.error&&Array.isArray(table.data))return {payment_methods:table.data.map((row:any)=>row.method)};const {data,error}=await (supabase.from("sellers") as any).select("payment_methods").eq("id",seller!.id).single();if(!error&&Array.isArray(data?.payment_methods))return {payment_methods:data.payment_methods};const legacy=await (supabase.from("sellers") as any).select("payment_details").eq("id",seller!.id).single();if(legacy.error)throw (error??legacy.error);const methods=legacy.data?.payment_details?.methods;return {payment_methods:Array.isArray(methods)?methods:[]};}});
@@ -493,9 +493,9 @@ function SellerDashboard() {
           <Stat title="Unidades vendidas" value={(sales.data??[]).reduce((sum,sale)=>sum+Number(sale.quantity??1),0)}/>
         </div>
         {sales.isLoading ? <p className="text-sm text-muted-foreground">A carregar vendas…</p> : sales.error ? <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><p className="font-semibold">Não foi possível carregar o relatório de vendas.</p><p className="text-muted-foreground">{sales.error instanceof Error?sales.error.message:"Erro ao consultar vendas."}</p><button type="button" onClick={()=>void sales.refetch()} className={outline}>Tentar novamente</button></div> : !sales.data?.length ? <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não existem vendas concluídas registadas.</p> : <div className="space-y-2">
-          {(sales.data??[]).map(sale=>{
+          {(sales.data??[]).map((sale:any)=>{
             const productName=(products.data??[]).find(product=>product.id===sale.product_id)?.name??"Produto";
-            const commission=(commissions.data??[]).find(item=>item.sale_id===sale.id);
+            const commission=(commissions.data??[]).find((item:any)=>item.sale_id===sale.id);
             const paymentLabel=sale.payment_method==="keche"?"CASH":sale.payment_method==="iban"?"Transferência bancária":sale.payment_method==="express"?"Multicaixa Express":sale.payment_method||"Não indicado";
             const statusLabel=sale.status==="registada"||sale.status==="concluida"||sale.status==="confirmada"?"Concluída":sale.status;
             return <details key={sale.id} className="overflow-hidden rounded-xl border border-border">
