@@ -591,6 +591,11 @@ export const reserveProduct = createServerFn({ method: "POST" })
         .select("name,price,contact_phone,seller_id")
         .eq("id", data.productId)
         .maybeSingle();
+
+      if (product?.seller_id) {
+        const { pushEvents } = await import("@/lib/push.server");
+        await pushEvents.newOrderToSeller(product.seller_id, product.name || "Produto", data.quantity);
+      }
       const { data: seller } = product?.seller_id
         ? await supabaseAdmin.from("sellers").select("phone").eq("id", product.seller_id).maybeSingle()
         : { data: null };

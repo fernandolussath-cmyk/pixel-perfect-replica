@@ -48,12 +48,13 @@ export const sendTestPush = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { sendPushToUsers } = await import("./push.server");
-    return sendPushToUsers([context.userId], {
+    const result = await sendPushToUsers([context.userId], {
       type: "teste",
       title: "Bazar do Bié",
       body: "As notificações estão a funcionar neste dispositivo.",
       url: "/notificacoes",
     });
+    return { ...result, configured: Boolean(process.env["VAPID_PRIVATE_JWK"]) };
   });
 
 /** Called by the sender after inserting a chat message; pushes to the other participant. */

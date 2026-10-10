@@ -59,25 +59,6 @@ function playReservationNotificationSound() {
   }
 }
 
-function showReservationSystemNotification(reservationId: string, productName: string, buyerName: string, quantity: number) {
-  if (typeof window === "undefined" || !("Notification" in window) || Notification.permission !== "granted") return;
-  const title = "Novo pedido de compra — Bazar do Bié";
-  const body = `${productName} · ${quantity} unidade(s) · ${buyerName}`;
-  try {
-    const notification = new Notification(title, {
-      body,
-      tag: `bazar-do-bie-reservation-${reservationId}`,
-      requireInteraction: true,
-    });
-    notification.onclick = () => {
-      window.focus();
-      notification.close();
-    };
-  } catch {
-    // Some mobile browsers require a service worker for system notifications.
-  }
-}
-
 function SellerDashboard() {
   const qc = useQueryClient();
   const { user } = useSession();
@@ -177,7 +158,7 @@ function SellerDashboard() {
     } else {
       toast.info("Novo pedido de compra recebido. Ativa os alertas no painel para ouvir o som.", { duration: 5000 });
     }
-    showReservationSystemNotification(reservationId,productName,buyerName,quantity);
+    // System notification is delivered by Web Push through public/sw.js.
   }
 
   useEffect(()=>{
@@ -374,6 +355,13 @@ function SellerDashboard() {
     <header className="sticky top-0 z-20 border-b border-border/80 bg-background/90 backdrop-blur-xl"><div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4"><Link to="/" className="flex items-center gap-3 font-display text-lg font-black"><img src="/bazar-do-bie-logo.svg" alt="Logótipo Bazar do Bié" className="h-10 w-10 shrink-0 rounded-xl object-contain" /><span>Bazar do <span className="text-primary">Bié</span><span className="mt-0.5 block font-sans text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Área do vendedor</span></span></Link><div className="flex items-center gap-2"><span className="hidden text-sm text-muted-foreground sm:block">{seller.store_name||seller.full_name}</span><button onClick={()=>void signOut()} className={outline}><LogOut className="h-4 w-4"/> Sair</button></div></div></header>
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
       <section className="relative overflow-hidden rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-7"><div className="relative z-10"><p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">O teu negócio, num só lugar</p><h1 className="mt-2 font-display text-2xl font-black sm:text-3xl">Olá, {seller.full_name||"vendedor"}!</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Gere os teus produtos, divulga os teus serviços, regista vendas e acompanha as comissões num só lugar.</p></div><Store className="absolute -bottom-5 -right-4 h-32 w-32 text-primary/5" /></section>
+      <section className="flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="font-bold">Recebe pedidos mesmo com o site fechado</p>
+          <p className="mt-1 text-sm text-muted-foreground">Ativa as notificações deste dispositivo uma vez para receber alertas de novas compras.</p>
+        </div>
+        <Link to="/notificacoes" className={primary + " shrink-0"}>Ativar notificações</Link>
+      </section>
       {!seller.can_publish&&<div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm"><b>Publicação temporariamente bloqueada.</b><p className="mt-1">{seller.block_reason||"Contacta o administrador para regularizar a tua conta."}</p></div>}
       <div className="grid gap-3 sm:grid-cols-3"><Stat title="Produtos" value={products.data?.length??0}/><Stat title="Aguardam aprovação" value={pending}/><Stat title="Comissões por regularizar" value={formatKz(due)}/></div>
 

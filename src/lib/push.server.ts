@@ -122,14 +122,14 @@ export const pushEvents = {
         tag: "chat-" + conversationId,
       }),
     ),
-  rideRequestToDriver: (driverUserId: string | null, passengerName: string, destination: string) =>
+  rideRequestToDriver: (driverUserId: string | null, passengerName: string, destination: string, requestId: string) =>
     safe(() =>
       sendPushToUsers([driverUserId], {
         type: "mototaxi_pedido",
         title: "Nova solicitação de corrida",
         body: `${passengerName} quer ir para ${destination}. Responde rapidamente.`,
         url: "/mototaxi-motorista",
-        tag: "mototaxi-pedido",
+        tag: `mototaxi-pedido-${requestId}`,
       }),
     ),
   rideResponseToPassenger: (passengerUserId: string | null, accepted: boolean) =>

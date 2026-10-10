@@ -310,7 +310,7 @@ export const createRideRequest = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: driver, error } = await supabaseAdmin
       .from("mototaxi_drivers")
-      .select("id, approval_status, is_available")
+      .select("id, user_id, approval_status, is_available")
       .eq("id", data.driverId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -356,6 +356,18 @@ export const createRideRequest = createServerFn({ method: "POST" })
       .select("id, expires_at, estimated_distance_m, fare_estimate_kz")
       .single();
     if (insertError || !request) throw new Error("Não foi possível enviar o pedido. Tenta novamente.");
+    try {
+      const { pushEvents } = await import("@/lib/push.server");
+      await pushEvents.rideRequestToDriver(
+        driver.user_id ?? null,
+        passenger.full_name,
+        data.destinationDescription,
+        request.id as string,
+      );
+    } catch (pushError) {
+      // A falha de notificações nunca invalida um pedido de viagem já criado.
+      console.error("[push] não foi possível notificar o motoqueiro:", pushError);
+    }
     return {
       requestId: request.id as string,
       token,

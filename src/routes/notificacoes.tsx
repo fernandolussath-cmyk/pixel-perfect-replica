@@ -49,7 +49,7 @@ function NotificationsPage() {
             <p className="text-sm text-muted-foreground">Inicia sessão para ativar as notificações.</p>
           ) : state === "on" ? (
             <div className="flex flex-wrap gap-2">
-              <button disabled={busy} onClick={() => run(async () => { const r = await test(); toast.success(r.sent ? "Notificação de teste enviada." : "Nenhum dispositivo recebeu o teste."); })} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Enviar teste</button>
+              <button disabled={busy} onClick={() => run(async () => { const r = await test(); if (!r.configured) toast.error("O servidor ainda não tem VAPID_PRIVATE_JWK configurado."); else if (r.sent) toast.success("Notificação de teste enviada."); else toast.error("O servidor não conseguiu enviar a notificação. Confirma a subscrição e a configuração do servidor."); })} className="rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Enviar teste</button>
               <button disabled={busy} onClick={() => run(disable)} className="rounded-xl border border-border px-4 py-2 text-sm font-bold">Desativar</button>
             </div>
           ) : state === "off" ? (
