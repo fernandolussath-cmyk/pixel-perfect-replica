@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
-import { Bell, Bike, Check, CircleAlert, CreditCard, LayoutDashboard, LogOut, MessageSquare, Package, RefreshCw, Settings, ShieldCheck, ShoppingCart, Store, Tags, TrendingUp, Users, Wallet, X, Truck } from "lucide-react";
+import { Bell, Bike, Check, CircleAlert, CreditCard, ImagePlus, LayoutDashboard, LogOut, MessageSquare, Package, RefreshCw, Settings, ShieldCheck, ShoppingCart, Store, Tags, TrendingUp, Users, Wallet, X, Truck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: AdminPage,
 });
 
-type Tab = "resumo" | "produtos" | "compras" | "servicos" | "vendedores" | "mototaxi" | "express" | "pagamentos" | "categorias" | "comentarios" | "definicoes" | "notificacoes";
+type Tab = "resumo" | "produtos" | "compras" | "servicos" | "vendedores" | "mototaxi" | "express" | "pagamentos" | "categorias" | "comentarios" | "publicidade" | "definicoes" | "notificacoes";
 type MototaxiAdminSection = "viagens" | "passageiros" | "motoqueiros";
 type MototaxiVerificationFilter = "todos" | "verificados" | "nao_verificados";
 
@@ -63,6 +63,8 @@ function AdminPage() {
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [sheetsBusy, setSheetsBusy] = useState(false);
   const [migrationBusy, setMigrationBusy] = useState(false);
+  const [homepageAdFiles, setHomepageAdFiles] = useState<File[]>([]);
+  const [homepageAdUploadBusy, setHomepageAdUploadBusy] = useState(false);
   const [settingsForm, setSettingsForm] = useState({contactEmail:"",adminEmail:"",whatsapp:"",instagramUrl:"",deliveryNote:""});
 
   const products = useQuery({ queryKey: ["admin-products"], enabled: isAdmin, queryFn: async () => {
@@ -141,6 +143,19 @@ function AdminPage() {
     if (error) throw error;
     return {site:data};
   }});
+  const homepageAds = useQuery({
+    queryKey: ["admin-homepage-ads"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("homepage_ads")
+        .select("id,storage_path,position,active,created_at")
+        .order("position", { ascending: true })
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
   const notifications = useQuery({ queryKey: ["admin-notifications"], enabled: isAdmin, queryFn: async () => {
     const { data, error } = await supabase.from("notifications").select("id,type,message,read,created_at").order("created_at", {ascending:false}).limit(100);
     if (error) throw error; return data ?? [];
@@ -357,6 +372,77 @@ function AdminPage() {
     finally{setSettingsBusy(false);}
   }
 
+  async function uploadHomepageAds(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const form = e.currentTarget;
+    if (homepageAdFiles.length === 0) {
+      toast.error("Seleciona pelo menos uma imagem.");
+      return;
+    }
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp"];
+    const invalidFile = homepageAdFiles.find((file) => !allowedTypes.includes(file.type) || file.size > 10 * 1024 * 1024);
+    if (invalidFile) {
+      toast.error("Usa imagens JPG, PNG ou WEBP com no máximo 10 MB cada.");
+      return;
+    }
+
+    setHomepageAdUploadBusy(true);
+    let published = 0;
+    try {
+      let nextPosition = Math.max(-1, ...(homepageAds.data ?? []).map((ad: any) => Number(ad.position))) + 1;
+      for (const file of homepageAdFiles) {
+        const safeName = file.name.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^A-Za-z0-9._-]/g, "-").slice(-120) || "publicidade";
+        const storagePath = `${user.id}/${crypto.randomUUID()}-${safeName}`;
+        const { error: uploadError } = await supabase.storage.from("homepage-ads").upload(storagePath, file, {
+          contentType: file.type,
+          cacheControl: "3600",
+          upsert: false,
+        });
+        if (uploadError) throw new Error(uploadError.message);
+
+        const { error: insertError } = await (supabase as any).from("homepage_ads").insert({
+          storage_path: storagePath,
+          position: nextPosition++,
+          active: true,
+        });
+        if (insertError) {
+          await supabase.storage.from("homepage-ads").remove([storagePath]);
+          throw new Error(insertError.message);
+        }
+        published++;
+      }
+      setHomepageAdFiles([]);
+      form.reset();
+      await homepageAds.refetch();
+      toast.success(published === 1 ? "Imagem publicada no painel publicitário." : `${published} imagens publicadas no painel publicitário.`);
+    } catch (error) {
+      await homepageAds.refetch();
+      toast.error(published > 0
+        ? `${published} imagem(ns) publicada(s); a restante operação falhou: ${error instanceof Error ? error.message : "erro desconhecido"}`
+        : error instanceof Error ? error.message : "Não foi possível publicar as imagens.");
+    } finally {
+      setHomepageAdUploadBusy(false);
+    }
+  }
+
+  async function removeHomepageAd(ad: { id: string; storage_path: string }) {
+    setBusyId(ad.id);
+    try {
+      const { error } = await (supabase as any).from("homepage_ads").delete().eq("id", ad.id);
+      if (error) throw new Error(error.message);
+      const { error: storageError } = await supabase.storage.from("homepage-ads").remove([ad.storage_path]);
+      await homepageAds.refetch();
+      if (storageError) {
+        console.warn("A imagem foi retirada do painel, mas o ficheiro não foi eliminado:", storageError.message);
+      }
+      toast.success("Imagem retirada do painel publicitário.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível retirar a imagem.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
   if (loading || !user) return <main className="grid min-h-screen place-items-center p-6"><p className="text-sm text-muted-foreground">A verificar a sessão…</p></main>;
   if (!isAdmin) return <main className="flex min-h-screen items-center justify-center px-4 py-10"><section className="max-w-md rounded-2xl border border-border bg-card p-6 text-center"><ShieldCheck className="mx-auto h-10 w-10 text-primary"/><h1 className="mt-3 font-display text-xl font-black">Acesso reservado</h1><p className="mt-2 text-sm text-muted-foreground">A tua conta está autenticada, mas ainda não tem a função de administrador.</p><Link to="/admin-login" className={primary + " mt-5"}>Configurar acesso de administrador</Link></section></main>;
 
@@ -391,7 +477,7 @@ function AdminPage() {
     <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8 lg:py-8">
       <aside className="space-y-2 lg:sticky lg:top-24 lg:self-start">
         <div className="mb-4 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-sm"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary"><ShieldCheck className="h-5 w-5"/></div><p className="mt-3 font-display font-bold">Painel administrativo</p><p className="mt-1 break-all text-xs text-muted-foreground">{user.email}</p><span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400"/> Acesso autorizado</span></div>
-        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["compras","Compras",ShoppingCart],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["mototaxi","Mototáxi",Bike],["express","Bazar do Bié Express",Truck],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="compras"&&pendingPurchases>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPurchases}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="mototaxi"&&(pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length)>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
+        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["compras","Compras",ShoppingCart],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["mototaxi","Mototáxi",Bike],["express","Bazar do Bié Express",Truck],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["publicidade","Publicidade",ImagePlus],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="compras"&&pendingPurchases>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPurchases}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="mototaxi"&&(pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length)>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
       </aside>
       <section className="min-w-0 space-y-5">
         {tab==="resumo" && <>
@@ -766,6 +852,50 @@ function AdminPage() {
         {tab==="pagamentos" && <><h1 className="font-display text-2xl font-black">Revisão de pagamentos</h1>{payments.isLoading?<p>A carregar pagamentos…</p>:<div className="space-y-3">{(payments.data??[]).map(p=><article key={p.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-bold">{formatKz(p.amount)}</h2><p className="text-sm text-muted-foreground">{(p.sellers as any)?.store_name||(p.sellers as any)?.full_name||"Vendedor"} · {p.method} · {p.paid_on}</p><p className="mt-1 text-xs">Estado: {p.status}{p.reference?" · Referência: "+p.reference:""}</p>{p.proof_path&&<button className={outline+" mt-2"} onClick={async()=>{const url=await signedProofUrl(p.proof_path!);if(url)window.open(url,"_blank","noopener,noreferrer");else toast.error("Não foi possível abrir o comprovativo.");}}>Abrir comprovativo</button>}{p.admin_note&&<p className="text-xs">Nota: {p.admin_note}</p>}</div>{p.status==="em_analise"&&<div className="flex gap-2"><button disabled={busyId===p.id} onClick={()=>void reviewPayment(p.id,true)} className={primary}><Check className="h-4 w-4"/> Confirmar</button><button disabled={busyId===p.id} onClick={()=>void reviewPayment(p.id,false)} className={outline}><X className="h-4 w-4"/> Rejeitar</button></div>}</div></article>)}</div>}</>}
         {tab==="categorias" && <><h1 className="font-display text-2xl font-black">Categorias</h1><form onSubmit={addCategory} className="grid gap-2 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]"><input required minLength={2} maxLength={60} value={categoryName} onChange={e=>setCategoryName(e.target.value)} placeholder="Nome da categoria" className="h-11 rounded-xl border border-border bg-background px-3 text-sm"/><input maxLength={200} value={categoryDescription} onChange={e=>setCategoryDescription(e.target.value)} placeholder="Descrição (opcional)" className="h-11 rounded-xl border border-border bg-background px-3 text-sm"/><button disabled={categoryBusy} className={primary}>Adicionar</button></form><div className="space-y-2">{(categories.data??[]).map(c=><article key={c.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3"><div><p className="font-semibold">{c.name}</p><p className="text-xs text-muted-foreground">{c.slug} · {c.active?"ativa":"inativa"}</p></div><button onClick={()=>void removeCategory(c.id)} className={outline}>Eliminar</button></article>)}</div></>}
         {tab==="comentarios" && <><h1 className="font-display text-2xl font-black">Moderação de comentários</h1>{comments.isLoading?<p>A carregar comentários…</p>:<div className="space-y-3">{(comments.data??[]).map(c=><article key={c.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="font-bold">{c.author_name}</p><p className="mt-1 text-sm">{c.text}</p><p className="mt-1 text-xs text-muted-foreground">Produto: {(c.products as any)?.name||"Produto removido"} · {formatDate(c.created_at)} · {c.status}</p></div><div className="flex flex-wrap gap-2">{c.status!=="publicado"&&<button className={primary} onClick={()=>void moderateComment(c.id,"publicado")}>Publicar</button>}{c.status==="publicado"&&<button className={outline} onClick={()=>void moderateComment(c.id,"oculto")}>Ocultar</button>}<button className={outline} onClick={()=>void removeComment(c.id)}>Eliminar</button></div></div></article>)}</div>}</>}
+        {tab==="publicidade" && <>
+          <div>
+            <h1 className="font-display text-2xl font-black">Painel publicitário</h1>
+            <p className="mt-1 text-sm text-muted-foreground">As imagens publicadas passam automaticamente no espaço “Bié, Angola” da página inicial.</p>
+          </div>
+          <form onSubmit={uploadHomepageAds} className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+            <h2 className="font-bold">Adicionar imagens</h2>
+            <p className="text-sm text-muted-foreground">Podes selecionar várias imagens. Usa JPG, PNG ou WEBP; máximo de 10 MB por imagem.</p>
+            <input
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              required
+              onChange={(e) => setHomepageAdFiles(Array.from(e.target.files ?? []))}
+              className="block w-full rounded-xl border border-border bg-background p-3 text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:font-bold file:text-primary-foreground"
+            />
+            {homepageAdFiles.length > 0 && <p className="text-xs text-muted-foreground">{homepageAdFiles.length} imagem(ns) selecionada(s).</p>}
+            <button type="submit" disabled={homepageAdUploadBusy || homepageAdFiles.length === 0} className={primary}>
+              <ImagePlus className="h-4 w-4"/>{homepageAdUploadBusy ? "A publicar imagens…" : "Publicar no site"}
+            </button>
+          </form>
+          <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-bold">Imagens publicadas</h2>
+              <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold">{homepageAds.data?.length ?? 0}</span>
+            </div>
+            {homepageAds.isLoading ? <p className="text-sm text-muted-foreground">A carregar imagens…</p> :
+              homepageAds.isError ? <div className="rounded-xl bg-destructive/5 p-3 text-sm text-destructive">Não foi possível carregar as imagens publicitárias.</div> :
+              (homepageAds.data ?? []).length === 0 ? <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não há imagens publicitárias. As imagens que publicares aparecem automaticamente na página inicial.</p> :
+              <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                {(homepageAds.data ?? []).map((ad: any) => (
+                  <article key={ad.id} className="overflow-hidden rounded-xl border border-border bg-background">
+                    <img src={supabase.storage.from("homepage-ads").getPublicUrl(ad.storage_path).data.publicUrl} alt="Imagem publicitária publicada" className="aspect-[4/3] w-full object-cover"/>
+                    <div className="flex items-center justify-between gap-2 p-3">
+                      <p className="min-w-0 break-all text-xs text-muted-foreground">{ad.storage_path.split("/").pop()}</p>
+                      <button type="button" disabled={busyId === ad.id} onClick={() => void removeHomepageAd(ad)} className={outline + " shrink-0 text-destructive"}>
+                        <Trash2 className="h-4 w-4"/>{busyId === ad.id ? "A remover…" : "Remover"}
+                      </button>
+                    </div>
+                  </article>
+                ))}
+              </div>}
+          </section>
+        </>}
         {tab==="definicoes" && <><h1 className="font-display text-2xl font-black">Definições da plataforma</h1><p className="text-sm text-muted-foreground">Estes dados aparecem no site e ajudam os vendedores a identificar como pagar as comissões.</p><form onSubmit={saveAdminSettings} className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
           <h2 className="font-bold">Contacto e redes sociais</h2><div className="grid gap-3 sm:grid-cols-2">
           {([["contactEmail","Email de contacto","email"],["adminEmail","Email do administrador","email"],["whatsapp","WhatsApp (com indicativo)","tel"],["instagramUrl","URL do Instagram","url"]] as const).map(([key,label,type])=><label key={key} className="space-y-1 text-sm font-semibold">{label}<input required={key!=="instagramUrl"} type={type} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal" value={settingsForm[key]} onChange={e=>setSettingsForm(v=>({...v,[key]:e.target.value}))}/></label>)}

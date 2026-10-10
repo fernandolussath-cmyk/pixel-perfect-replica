@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { seoHead, SITE_URL, SITE_NAME } from "@/lib/seo";
 import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 import { Instagram, Truck } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
@@ -24,6 +25,37 @@ export const Route = createFileRoute("/")({
 function Index() {
   const { data: categories } = useCategories();
   const { data: settings } = useSiteSettings();
+  const homepageAds = useQuery({
+    queryKey: ["homepage-ads"],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("homepage_ads")
+        .select("id,storage_path,position")
+        .eq("active", true)
+        .order("position", { ascending: true })
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return (data ?? []).map((ad: any) => ({
+        ...ad,
+        imageUrl: supabase.storage.from("homepage-ads").getPublicUrl(ad.storage_path).data.publicUrl,
+      }));
+    },
+    staleTime: 30_000,
+  });
+  const [homepageAdIndex, setHomepageAdIndex] = useState(0);
+  const homepageAdCount = homepageAds.data?.length ?? 0;
+  useEffect(() => {
+    if (homepageAdCount < 2) {
+      setHomepageAdIndex(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setHomepageAdIndex((current) => (current + 1) % homepageAdCount);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, [homepageAdCount]);
+  const activeHomepageAdIndex = homepageAdCount ? homepageAdIndex % homepageAdCount : 0;
+
   const recent = useQuery({
     queryKey: ["home-recent"],
     queryFn: async () => {
@@ -114,13 +146,26 @@ function Index() {
             </div>
             <div className="relative min-w-0">
               <div className="group relative aspect-[4/3] overflow-hidden rounded-[1.5rem] border border-white/20 bg-slate-900 shadow-2xl shadow-black/25 sm:rounded-[2rem]">
-                <img
-                  src="/images/praca-central-bie.webp"
-                  alt="Vista da praça central e dos edifícios da cidade do Bié, Angola"
-                  className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.03]"
-                  loading="eager"
-                  fetchPriority="high"
-                />
+                {homepageAdCount > 0 ? (
+                  homepageAds.data!.map((ad: any, index: number) => (
+                    <img
+                      key={ad.id}
+                      src={ad.imageUrl}
+                      alt="Publicidade do Bazar do Bié"
+                      className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${index === activeHomepageAdIndex ? "opacity-100" : "opacity-0"}`}
+                      loading={index === activeHomepageAdIndex ? "eager" : "lazy"}
+                      fetchPriority={index === activeHomepageAdIndex ? "high" : "auto"}
+                    />
+                  ))
+                ) : (
+                  <img
+                    src="/images/praca-central-bie.webp"
+                    alt="Vista da praça central e dos edifícios da cidade do Bié, Angola"
+                    className="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-[1.03]"
+                    loading="eager"
+                    fetchPriority="high"
+                  />
+                )}
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/10 to-slate-950/10" />
                 <div className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full border border-white/25 bg-slate-950/45 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-white shadow-lg backdrop-blur-md sm:left-5 sm:top-5 sm:text-xs">
                   <span className="h-2 w-2 rounded-full bg-emerald-400" /> Bié, Angola
