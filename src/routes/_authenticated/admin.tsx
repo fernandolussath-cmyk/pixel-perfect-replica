@@ -20,6 +20,8 @@ export const Route = createFileRoute("/_authenticated/admin")({
 });
 
 type Tab = "resumo" | "produtos" | "compras" | "servicos" | "vendedores" | "mototaxi" | "express" | "pagamentos" | "categorias" | "comentarios" | "definicoes" | "notificacoes";
+type MototaxiAdminSection = "viagens" | "passageiros" | "motoqueiros";
+type MototaxiVerificationFilter = "todos" | "verificados" | "nao_verificados";
 
 const btn = "inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition disabled:opacity-50";
 const primary = btn + " bg-primary text-primary-foreground";
@@ -51,6 +53,9 @@ function AdminPage() {
   const { user } = useSession();
   const { isAdmin, loading } = useIsAdmin();
   const [tab, setTab] = useState<Tab>("resumo");
+  const [mototaxiSection, setMototaxiSection] = useState<MototaxiAdminSection>("viagens");
+  const [mototaxiPassengerFilter, setMototaxiPassengerFilter] = useState<MototaxiVerificationFilter>("todos");
+  const [mototaxiDriverFilter, setMototaxiDriverFilter] = useState<MototaxiVerificationFilter>("todos");
   const [busyId, setBusyId] = useState("");
   const [categoryName, setCategoryName] = useState("");
   const [categoryDescription, setCategoryDescription] = useState("");
@@ -182,6 +187,24 @@ function AdminPage() {
 
   const pendingMototaxiDrivers = (mototaxiDrivers.data ?? []).filter((d: any) => d.approval_status === "pendente" || d.approval_status === "em_analise");
   const pendingMototaxiPassengers = (mototaxiPassengers.data ?? []).filter((p: any) => p.bi_status === "pendente");
+
+  const verifiedMototaxiPassengers = (mototaxiPassengers.data ?? []).filter((p: any) => p.bi_status === "verificado");
+  const visibleMototaxiPassengers = (mototaxiPassengers.data ?? []).filter((p: any) =>
+    mototaxiPassengerFilter === "todos" ||
+    (mototaxiPassengerFilter === "verificados" ? p.bi_status === "verificado" : p.bi_status !== "verificado"),
+  );
+  const verifiedMototaxiDrivers = (mototaxiDrivers.data ?? []).filter((d: any) =>
+    d.approval_status === "aprovado" && d.bi_status === "verificado" &&
+    d.documents_status === "verificado" && d.test_drive_status === "apto",
+  );
+  const visibleMototaxiDrivers = (mototaxiDrivers.data ?? []).filter((d: any) =>
+    mototaxiDriverFilter === "todos" ||
+    (mototaxiDriverFilter === "verificados"
+      ? d.approval_status === "aprovado" && d.bi_status === "verificado" &&
+        d.documents_status === "verificado" && d.test_drive_status === "apto"
+      : !(d.approval_status === "aprovado" && d.bi_status === "verificado" &&
+        d.documents_status === "verificado" && d.test_drive_status === "apto")),
+  );
 
   async function reviewMototaxiPassengerRegistration(passengerId: string, action: "verificar_bi" | "rejeitar_bi") {
     setBusyId(passengerId);
@@ -506,10 +529,7 @@ function AdminPage() {
           ) : <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não existem compras registadas.</p>}
         </>}
 
-        {tab==="servicos" && <><h1 className="font-display text-2xl font-black">Moderação de serviços</h1><p className="text-sm text-muted-foreground">Revê a especialidade, o preço, a zona de atendimento e a disponibilidade antes de publicar um serviço.</p>{services.isLoading?<p>A carregar serviços…</p>:services.isError?<p className="rounded-xl border border-amber-500/30 p-4 text-sm">Não foi possível carregar os serviços. Confirma se a migração de serviços foi aplicada no Supabase.</p>:<div className="space-y-3">{(services.data??[]).map((s:any)=><article key={s.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wider text-primary">{s.category}</p><h2 className="mt-1 font-display text-lg font-black">{s.title}</h2><p className="text-sm text-muted-foreground">{s.sellers?.store_name||s.sellers?.full_name||"Prestador"} · {s.municipality} · {s.contact_phone}</p><p className="mt-2 text-sm">{s.description}</p><p className="mt-2 text-xs text-muted-foreground">Estado: <b>{s.status}</b> · {s.is_available?"Aceita clientes":"Indisponível"} · {s.travel_mode==="desloca"?"Desloca-se":s.travel_mode==="recebe_clientes"?"Recebe no local":"Desloca-se e recebe clientes"}{s.service_area?" · Zona: "+s.service_area:""}{s.working_days?.length?" · Dias: "+s.working_days.join(", "):""}{s.working_hours?" · Horário: "+s.working_hours:""}</p>{s.price_from!==null&&s.price_from!==undefined&&<p className="mt-1 font-bold text-primary">Desde {formatKz(s.price_from)}</p>}</div><div className="flex flex-wrap gap-2">{s.status!=="aprovado"&&<button disabled={busyId===s.id} onClick={()=>void changeService(s.id,"aprovado")} className={primary}><Check className="h-4 w-4"/> Aprovar</button>}{s.status!=="rejeitado"&&<button disabled={busyId===s.id} onClick={()=>void changeService(s.id,"rejeitado")} className={outline}><X className="h-4 w-4"/> Rejeitar</button>}</div></div></article>)}</div>}</>}
-         {tab==="vendedores" && <><h1 className="font-display text-2xl font-black">Gestão de vendedores</h1>{sellers.isLoading?<p>A carregar vendedores…</p>:<div className="space-y-3">{(sellers.data??[]).map(s=><article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"><div><h2 className="font-bold">{s.store_name||s.full_name}</h2><p className="text-sm text-muted-foreground">{s.phone} · {s.municipality}</p><p className="mt-1 text-xs">Conta: {s.account_status} · Publicação: {s.can_publish?"ativa":"bloqueada"}</p>{s.block_reason&&<p className="text-xs text-muted-foreground">{s.block_reason}</p>}</div><button disabled={busyId===s.id} onClick={()=>void toggleSeller(s)} className={s.can_publish?outline:primary}>{s.can_publish?"Bloquear":"Desbloquear"}</button></article>)}</div>}</>}
-        {tab==="express" && <ExpressAdminPanel />}
-        {tab==="mototaxi" && <>
+        {tab==="servicos" && <><h1 className="font-display text-2xl font-black">Moderação de serviços</h1><p className="text-sm text-muted-foreground">Revê a especialidade, o preço, a zona de atendimento e a disponibilidade antes de publicar um serviço.</p>{services.isLoading?<p>A carregar serviços…</p>:services.isError?<p className="rounded-xl border border-amber-500/30 p-4 text-sm">Não foi possível carregar os serviços. Confirma se a migração de serviços foi aplicada no Supabase.</p>:<div className="space-y-3">{(services.data??[]).map((s:any)=><article key={s.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wider text-primary">{s.category}</p><h2 className="mt-1 font-display text-lg font-black">{s.title}</h2><p className="text-sm text-muted-foreground">{s.sellers?.store_name||s.sellers?.full_name||"Prestador"} · {s.municipality} · {s.contact_phone}</p><p className="mt-2 text-sm">{s.description}</p><p className="mt-2 text-xs text-muted-foreground">Estado: <b>{s.status}</b> · {s.is_available?"Aceita clientes":"Indisponível"} · {s.travel_mode==="desloca"?"Desloca-se":s.travel_mode==="recebe_clientes"?"Recebe no local":"Desloca-se e recebe clientes"}{s.service_area?" · Zona: "+s.service_area:""}{s.working_days?.length?" · Dias: "+s.working_d{tab==="mototaxi" && <>
           {pendingMototaxiDrivers.length > 0 && (
             <section className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
               <div>
@@ -558,10 +578,30 @@ function AdminPage() {
             </div>
           </div>
 
+
+          <nav className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="tablist" aria-label="Secções de gestão do Mototáxi">
+            <button type="button" role="tab" aria-selected={mototaxiSection === "viagens"} onClick={() => setMototaxiSection("viagens")} className={mototaxiSection === "viagens" ? primary + " min-h-12 justify-between" : outline + " min-h-12 justify-between"}>
+              <span>Viagens</span><span className="rounded-full bg-background/25 px-2 py-0.5 text-xs">{(mototaxiRides.data ?? []).length}</span>
+            </button>
+            <button type="button" role="tab" aria-selected={mototaxiSection === "passageiros"} onClick={() => setMototaxiSection("passageiros")} className={mototaxiSection === "passageiros" ? primary + " min-h-12 justify-between" : outline + " min-h-12 justify-between"}>
+              <span>Passageiros</span><span className="rounded-full bg-background/25 px-2 py-0.5 text-xs">{(mototaxiPassengers.data ?? []).length}</span>
+            </button>
+            <button type="button" role="tab" aria-selected={mototaxiSection === "motoqueiros"} onClick={() => setMototaxiSection("motoqueiros")} className={mototaxiSection === "motoqueiros" ? primary + " min-h-12 justify-between" : outline + " min-h-12 justify-between"}>
+              <span>Motoqueiros</span><span className="rounded-full bg-background/25 px-2 py-0.5 text-xs">{(mototaxiDrivers.data ?? []).length}</span>
+            </button>
+          </nav>
+
+          {mototaxiSection === "passageiros" && <>
           <section className="space-y-3">
             <h2 className="font-display text-xl font-black">Passageiros cadastrados</h2>
-            {mototaxiPassengers.isLoading ? <p>A carregar passageiros…</p> : mototaxiPassengers.isError ? <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><p className="font-semibold">Não foi possível carregar os passageiros de Mototáxi.</p><p className="text-muted-foreground">{mototaxiPassengers.error instanceof Error ? mototaxiPassengers.error.message : "Erro de consulta."}</p><button type="button" onClick={() => void mototaxiPassengers.refetch()} disabled={mototaxiPassengers.isFetching} className={outline}>Tentar carregar novamente</button></div> : (mototaxiPassengers.data ?? []).length === 0 ? <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não há passageiros cadastrados.</p> : <div className="space-y-3">
-              {(mototaxiPassengers.data ?? []).map((p: any) => <article key={p.id} className="rounded-2xl border border-border bg-card p-4">
+            <p className="text-sm text-muted-foreground">Consulta os passageiros verificados e os que ainda aguardam verificação do BI.</p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar passageiros por verificação">
+              <button type="button" onClick={() => setMototaxiPassengerFilter("todos")} aria-pressed={mototaxiPassengerFilter === "todos"} className={mototaxiPassengerFilter === "todos" ? primary : outline}>Todos ({(mototaxiPassengers.data ?? []).length})</button>
+              <button type="button" onClick={() => setMototaxiPassengerFilter("verificados")} aria-pressed={mototaxiPassengerFilter === "verificados"} className={mototaxiPassengerFilter === "verificados" ? primary : outline}>Verificados ({verifiedMototaxiPassengers.length})</button>
+              <button type="button" onClick={() => setMototaxiPassengerFilter("nao_verificados")} aria-pressed={mototaxiPassengerFilter === "nao_verificados"} className={mototaxiPassengerFilter === "nao_verificados" ? primary : outline}>Não verificados ({(mototaxiPassengers.data ?? []).length - verifiedMototaxiPassengers.length})</button>
+            </div>
+            {mototaxiPassengers.isLoading ? <p>A carregar passageiros…</p> : mototaxiPassengers.isError ? <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><p className="font-semibold">Não foi possível carregar os passageiros de Mototáxi.</p><p className="text-muted-foreground">{mototaxiPassengers.error instanceof Error ? mototaxiPassengers.error.message : "Erro de consulta."}</p><button type="button" onClick={() => void mototaxiPassengers.refetch()} disabled={mototaxiPassengers.isFetching} className={outline}>Tentar carregar novamente</button></div> : visibleMototaxiPassengers.length === 0 ? <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{mototaxiPassengerFilter === "todos" ? "Ainda não há passageiros cadastrados." : "Não há passageiros nesta categoria."}</p> : <div className="space-y-3">
+              {visibleMototaxiPassengers.map((p: any) => <article key={p.id} className="rounded-2xl border border-border bg-card p-4">
                 <div className="flex flex-wrap gap-4">
                   <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-secondary">
                     {p.photo_path ? <button className="h-full w-full text-xs font-bold" title="Abrir fotografia" onClick={async()=>{const {data,error}=await supabase.storage.from("mototaxi-profile-photos").createSignedUrl(p.photo_path,600);if(error||!data?.signedUrl){toast.error("Não foi possível abrir a fotografia.");return;}window.open(data.signedUrl,"_blank","noopener,noreferrer");}}>Ver foto</button> : <Users className="h-7 w-7 text-muted-foreground"/>}
@@ -578,10 +618,54 @@ function AdminPage() {
             </div>}
           </section>
 
+
+          </>}
+          {mototaxiSection === "motoqueiros" && <>
+          {pendingMototaxiDrivers.length > 0 && (
+            <section className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-700">Ação necessária</p>
+                <h2 className="mt-1 font-display text-xl font-black">Pedidos de motoqueiros pendentes</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Analisa BI, fotografias, dados da moto e teste de condução antes de aprovar.</p>
+              </div>
+              <div className="space-y-3">
+                {pendingMototaxiDrivers.map((d: any) => (
+                  <article key={d.id} className="rounded-2xl border border-border bg-card p-4">
+                    <div className="flex flex-wrap gap-4">
+                      <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-secondary">
+                        {d.photo_path ? <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + d.photo_path} alt={d.full_name} className="h-full w-full object-cover" /> : <Bike className="h-8 w-8 text-muted-foreground" />}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">{d.full_name}</h3><span className="rounded-full bg-amber-500/15 px-2 py-1 text-[10px] font-bold uppercase text-amber-700">{d.approval_status}</span></div>
+                        <p className="mt-1 text-sm text-muted-foreground">{d.phone} · {d.municipality}</p>
+                        <p className="mt-2 text-sm"><b>BI:</b> {d.bi_number || "—"}</p>
+                        <p className="mt-1 text-sm"><b>Documentos:</b> {d.documents_status} · <b>Teste:</b> {d.test_drive_status}</p>
+                        <p className="mt-1 text-sm"><b>Motorizada:</b> {[d.vehicle_make,d.vehicle_model,d.vehicle_color,d.vehicle_plate].filter(Boolean).join(" · ") || "Não preenchida"}</p>
+                        {d.vehicle_photo_path && <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + d.vehicle_photo_path} alt="Motorizada" className="mt-3 h-28 w-44 rounded-xl object-cover" />}
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          {d.bi_status !== "verificado" || d.documents_status !== "verificado" ? <button disabled={busyId===d.id} onClick={()=>void reviewMototaxi(d.id,"verificar_documentos")} className={outline}><Check className="h-4 w-4"/> Verificar BI/documentos</button> : <span className="rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700">BI/documentos verificados</span>}
+                          {d.test_drive_status === "apto" ? <span className="rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700">Teste apto</span> : <><button disabled={busyId===d.id} onClick={()=>void reviewMototaxi(d.id,"teste_apto")} className={outline}>Teste: apto</button><button disabled={busyId===d.id} onClick={()=>void reviewMototaxi(d.id,"teste_nao_apto")} className={outline}>Teste: não apto</button></>}
+                          <button disabled={busyId===d.id || d.bi_status !== "verificado" || d.documents_status !== "verificado" || d.test_drive_status !== "apto"} onClick={()=>void reviewMototaxi(d.id,"aprovar")} className={primary}><Check className="h-4 w-4"/> Aprovar</button>
+                          <button disabled={busyId===d.id} onClick={()=>void reviewMototaxi(d.id,"rejeitar")} className={outline}><X className="h-4 w-4"/> Rejeitar</button>
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </section>
+          )}
+
           <section className="space-y-3">
             <h2 className="font-display text-xl font-black">Motoqueiros</h2>
-            {mototaxiDrivers.isLoading ? <p>A carregar motoqueiros…</p> : mototaxiDrivers.isError ? <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><p className="font-semibold">Não foi possível carregar os motoqueiros.</p><p className="text-muted-foreground">{mototaxiDrivers.error instanceof Error ? mototaxiDrivers.error.message : "Erro de consulta."}</p><button type="button" onClick={() => void mototaxiDrivers.refetch()} disabled={mototaxiDrivers.isFetching} className={outline}>Tentar carregar novamente</button></div> : <div className="space-y-3">
-              {(mototaxiDrivers.data ?? []).map((d: any) => <article key={d.id} className="rounded-2xl border border-border bg-card p-4">
+            <p className="text-sm text-muted-foreground">Separa os motoqueiros com cadastro completamente aprovado dos que ainda precisam de verificação, documentos ou teste.</p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar motoqueiros por verificação">
+              <button type="button" onClick={() => setMototaxiDriverFilter("todos")} aria-pressed={mototaxiDriverFilter === "todos"} className={mototaxiDriverFilter === "todos" ? primary : outline}>Todos ({(mototaxiDrivers.data ?? []).length})</button>
+              <button type="button" onClick={() => setMototaxiDriverFilter("verificados")} aria-pressed={mototaxiDriverFilter === "verificados"} className={mototaxiDriverFilter === "verificados" ? primary : outline}>Verificados/aprovados ({verifiedMototaxiDrivers.length})</button>
+              <button type="button" onClick={() => setMototaxiDriverFilter("nao_verificados")} aria-pressed={mototaxiDriverFilter === "nao_verificados"} className={mototaxiDriverFilter === "nao_verificados" ? primary : outline}>Não verificados ({(mototaxiDrivers.data ?? []).length - verifiedMototaxiDrivers.length})</button>
+            </div>
+            {mototaxiDrivers.isLoading ? <p>A carregar motoqueiros…</p> : mototaxiDrivers.isError ? <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><p className="font-semibold">Não foi possível carregar os motoqueiros.</p><p className="text-muted-foreground">{mototaxiDrivers.error instanceof Error ? mototaxiDrivers.error.message : "Erro de consulta."}</p><button type="button" onClick={() => void mototaxiDrivers.refetch()} disabled={mototaxiDrivers.isFetching} className={outline}>Tentar carregar novamente</button></div> : visibleMototaxiDrivers.length === 0 ? <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Não há motoqueiros nesta categoria.</p> : <div className="space-y-3">
+              {visibleMototaxiDrivers.map((d: any) => <article key={d.id} className="rounded-2xl border border-border bg-card p-4">
                 <div className="flex flex-wrap gap-4">
                   <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-secondary">
                     {d.photo_path ? <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + d.photo_path} alt={d.full_name} className="h-full w-full object-cover" /> : <Bike className="h-7 w-7 text-muted-foreground"/>}
@@ -600,6 +684,9 @@ function AdminPage() {
             </div>}
           </section>
 
+
+          </>}
+          {mototaxiSection === "viagens" && <>
           <section className="space-y-4">
             <div>
               <h2 className="font-display text-xl font-black">Relatório de viagens e comissões</h2>
@@ -685,6 +772,30 @@ function AdminPage() {
                                   const result = await runGetAdminMototaxiCommissionProofUrl({ data: { rideId: r.id } });
                                   if (!result?.url) { toast.error("Não foi possível abrir o comprovativo."); return; }
                                   window.open(result.url, "_blank", "noopener,noreferrer");
+                                } catch (error) {
+                                  toast.error(error instanceof Error ? error.message : "Não foi possível abrir o comprovativo.");
+                                }
+                              }}>Abrir comprovativo</button>
+                              <div className="flex flex-wrap gap-2">
+                                <button disabled={busyId===r.id} onClick={() => void markMototaxiCommissionPaid(r.id)} className={primary}><Check className="h-4 w-4"/> Confirmar pagamento</button>
+                                <button disabled={busyId===r.id} onClick={() => void rejectMototaxiCommissionPayment(r.id)} className={outline}><X className="h-4 w-4"/> Rejeitar comprovativo</button>
+                              </div>
+                            </div>}
+                            {r.status === "concluida" && r.commission_status === "pendente" && <p className="rounded-lg bg-amber-500/10 p-3 text-xs text-muted-foreground">A aguardar o comprovativo de pagamento enviado pelo motoqueiro.</p>}
+                          </article>;
+                        })}
+                      </div>
+                    </details>;
+                  })}
+                  {all.length === 0 && <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não há viagens registadas.</p>}
+                </div>}
+              </>;
+            })()}
+          </section>
+          </>}
+        </>}
+
+        pen(result.url, "_blank", "noopener,noreferrer");
                                 } catch (error) {
                                   toast.error(error instanceof Error ? error.message : "Não foi possível abrir o comprovativo.");
                                 }
