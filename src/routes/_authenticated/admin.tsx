@@ -646,12 +646,12 @@ function AdminPage() {
                       <summary className="cursor-pointer list-none p-4 marker:hidden">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="min-w-0">
-                            <p className="font-display font-black">${mototaxiReportDayLabel(day)}</p>
-                            <p className="mt-1 text-sm text-muted-foreground">${dayRides.length} pedido(s) · ${dayCompleted.length} concluída(s) · Valor das viagens: <strong>${formatKz(dayFare)}</strong></p>
+                            <p className="font-display font-black">{mototaxiReportDayLabel(day)}</p>
+                            <p className="mt-1 text-sm text-muted-foreground">{dayRides.length} pedido(s) · {dayCompleted.length} concluída(s) · Valor das viagens: <strong>{formatKz(dayFare)}</strong></p>
                           </div>
                           <div className="text-left sm:text-right">
-                            <p className="font-bold">Comissões calculadas: ${formatKz(dayCommission)}</p>
-                            <p className="mt-1 text-xs text-muted-foreground">Por regularizar: ${formatKz(dayPending)} · Em análise: ${formatKz(dayReview)} · Pagas: ${formatKz(dayPaid)}</p>
+                            <p className="font-bold">Comissões calculadas: {formatKz(dayCommission)}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">Por regularizar: {formatKz(dayPending)} · Em análise: {formatKz(dayReview)} · Pagas: {formatKz(dayPaid)}</p>
                             <p className="mt-2 text-xs font-bold text-primary">Seleciona para ver os detalhes ▾</p>
                           </div>
                         </div>
