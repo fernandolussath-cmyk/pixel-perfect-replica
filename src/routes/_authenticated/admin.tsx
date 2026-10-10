@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, deleteComment, ensureConfiguredAdmin } from "@/lib/admin.functions";
-import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid, getAdminMototaxiReports } from "@/lib/mototaxi.functions";
+import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid, adminRejectMototaxiCommissionPayment, getAdminMototaxiReports } from "@/lib/mototaxi.functions";
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
 import { formatKz, formatDate, formatDateTime } from "@/lib/format";
@@ -24,6 +24,26 @@ type Tab = "resumo" | "produtos" | "compras" | "servicos" | "vendedores" | "moto
 const btn = "inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition disabled:opacity-50";
 const primary = btn + " bg-primary text-primary-foreground";
 const outline = btn + " border border-border bg-background hover:bg-secondary";
+
+function mototaxiReportDayKey(value: string | null | undefined) {
+  if (!value) return "sem-data";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "sem-data";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Luanda", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+function mototaxiReportDayLabel(key: string) {
+  if (key === "sem-data") return "Data não registada";
+  const [year, month, day] = key.split("-").map(Number);
+  const label = new Intl.DateTimeFormat("pt-AO", {
+    timeZone: "Africa/Luanda", weekday: "long", day: "numeric", month: "long", year: "numeric",
+  }).format(new Date(Date.UTC(year, month - 1, day, 12)));
+  return label.charAt(0).toLocaleUpperCase("pt-AO") + label.slice(1);
+}
 
 function AdminPage() {
   const qc = useQueryClient();
@@ -157,6 +177,7 @@ function AdminPage() {
   const runReviewMototaxi = useServerFn(reviewMototaxiDriver);
   const runReviewMototaxiPassenger = useServerFn(reviewMototaxiPassenger);
   const runMarkMototaxiCommissionPaid = useServerFn(adminMarkMototaxiCommissionPaid);
+  const runRejectMototaxiCommissionPayment = useServerFn(adminRejectMototaxiCommissionPayment);
 
   const pendingMototaxiDrivers = (mototaxiDrivers.data ?? []).filter((d: any) => d.approval_status === "pendente" || d.approval_status === "em_analise");
   const pendingMototaxiPassengers = (mototaxiPassengers.data ?? []).filter((p: any) => p.bi_status === "pendente");
@@ -195,15 +216,31 @@ function AdminPage() {
     }
   }
 
+
   async function markMototaxiCommissionPaid(rideId: string) {
-    const reference = window.prompt("Referência/comprovativo da comissão (opcional):") ?? "";
     setBusyId(rideId);
     try {
-      await runMarkMototaxiCommissionPaid({ data: { rideId, reference } });
-      toast.success("Comissão marcada como paga.");
+      await runMarkMototaxiCommissionPaid({ data: { rideId, reference: "926892288" } });
+      toast.success("Pagamento da comissão aprovado e registado.");
       await mototaxiRides.refetch();
+      await notifications.refetch();
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Não foi possível registar o pagamento da comissão.");
+      toast.error(e instanceof Error ? e.message : "Não foi possível aprovar o pagamento da comissão.");
+    } finally {
+      setBusyId("");
+    }
+  }
+
+  async function rejectMototaxiCommissionPayment(rideId: string) {
+    if (!window.confirm("Rejeitar este comprovativo? A comissão voltará a ficar por regularizar e o motoqueiro poderá enviar outro.")) return;
+    setBusyId(rideId);
+    try {
+      await runRejectMototaxiCommissionPayment({ data: { rideId } });
+      toast.success("Comprovativo rejeitado. A comissão voltou a ficar por regularizar.");
+      await mototaxiRides.refetch();
+      await notifications.refetch();
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Não foi possível rejeitar o comprovativo.");
     } finally {
       setBusyId("");
     }
@@ -330,7 +367,7 @@ function AdminPage() {
     <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8 lg:py-8">
       <aside className="space-y-2 lg:sticky lg:top-24 lg:self-start">
         <div className="mb-4 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-sm"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary"><ShieldCheck className="h-5 w-5"/></div><p className="mt-3 font-display font-bold">Painel administrativo</p><p className="mt-1 break-all text-xs text-muted-foreground">{user.email}</p><span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400"/> Acesso autorizado</span></div>
-        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["compras","Compras",ShoppingCart],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["mototaxi","Mototáxi",Bike],["express","Bazar do Bié Express",Truck],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="compras"&&pendingPurchases>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPurchases}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="mototaxi"&&(pendingMototaxiDrivers.length+pendingMototaxiPassengers.length)>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingMototaxiDrivers.length+pendingMototaxiPassengers.length}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
+        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["compras","Compras",ShoppingCart],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["mototaxi","Mototáxi",Bike],["express","Bazar do Bié Express",Truck],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="compras"&&pendingPurchases>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPurchases}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="mototaxi"&&(pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length)>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingMototaxiDrivers.length+pendingMototaxiPassengers.length}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
       </aside>
       <section className="min-w-0 space-y-5">
         {tab==="resumo" && <>
@@ -568,18 +605,28 @@ function AdminPage() {
               <p className="mt-1 text-sm text-muted-foreground">Histórico completo, custos estimados, formas de pagamento e comissão de 5% por viagem concluída.</p>
             </div>
             {(() => {
+
               const all = mototaxiRides.data ?? [];
               const completed = all.filter((r: any) => r.status === "concluida");
+              const commissionFor = (r: any) => Number(r.commission_amount_kz ?? Math.round(Number(r.fare_estimate_kz ?? 0) * Number(r.commission_rate_pct ?? 5) / 100));
               const totalFare = completed.reduce((sum: number, r: any) => sum + Number(r.fare_estimate_kz ?? 0), 0);
-              const totalCommission = completed.reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? Math.round(Number(r.fare_estimate_kz ?? 0) * 0.05)), 0);
-              const paidCommission = completed.filter((r: any) => r.commission_status === "pago").reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? 0), 0);
-              const pendingCommission = completed.filter((r: any) => r.commission_status !== "pago" && r.commission_status !== "isento").reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? Math.round(Number(r.fare_estimate_kz ?? 0) * 0.05)), 0);
+              const totalCommission = completed.reduce((sum: number, r: any) => sum + commissionFor(r), 0);
+              const paidCommission = completed.filter((r: any) => r.commission_status === "pago").reduce((sum: number, r: any) => sum + commissionFor(r), 0);
+              const reviewCommission = completed.filter((r: any) => r.commission_status === "em_analise").reduce((sum: number, r: any) => sum + commissionFor(r), 0);
+              const pendingCommission = completed.filter((r: any) => !["pago", "isento", "em_analise"].includes(r.commission_status)).reduce((sum: number, r: any) => sum + commissionFor(r), 0);
+              const byDay = new Map<string, any[]>();
+              for (const ride of all) {
+                const day = mototaxiReportDayKey(ride.completed_at || ride.created_at);
+                byDay.set(day, [...(byDay.get(day) ?? []), ride]);
+              }
+              const days = [...byDay.entries()].sort(([a], [b]) => b.localeCompare(a));
               const statCards = [
                 ["Pedidos registados", String(all.length)],
                 ["Viagens concluídas", String(completed.length)],
                 ["Valor das viagens concluídas", formatKz(totalFare)],
-                ["Comissões calculadas (5%)", formatKz(totalCommission)],
-                ["Comissões por receber", formatKz(pendingCommission)],
+                ["Comissões calculadas", formatKz(totalCommission)],
+                ["Comissões por regularizar", formatKz(pendingCommission)],
+                ["Comissões em análise", formatKz(reviewCommission)],
                 ["Comissões pagas", formatKz(paidCommission)],
               ];
               return <>
@@ -587,28 +634,66 @@ function AdminPage() {
                   {statCards.map(([label, value]) => <article key={label} className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-xl font-black">{value}</p></article>)}
                 </div>
                 {mototaxiRides.isLoading ? <p>A carregar viagens…</p> : mototaxiRides.error ? <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4"><p className="text-sm font-semibold">Não foi possível carregar o relatório de Mototáxi.</p><p className="text-xs text-muted-foreground">{mototaxiRides.error instanceof Error ? mototaxiRides.error.message : "Erro de consulta à base de dados."}</p><button type="button" onClick={() => void mototaxiRides.refetch()} className={outline}>Tentar carregar novamente</button></div> : <div className="space-y-3">
-                  {all.map((r: any) => {
-                    const driver = Array.isArray(r.mototaxi_drivers) ? r.mototaxi_drivers[0] : r.mototaxi_drivers;
-                    const review = Array.isArray(r.mototaxi_ride_reviews) ? r.mototaxi_ride_reviews[0] : r.mototaxi_ride_reviews;
-                    const fare = Number(r.fare_estimate_kz ?? 0);
-                    const commission = Number(r.commission_amount_kz ?? Math.round(fare * 0.05));
-                    const events = Array.isArray(r.trip_events) ? r.trip_events : [];
-                    return <article key={r.id} className="space-y-3 rounded-2xl border border-border bg-card p-4">
-                      <div className="flex flex-wrap items-start justify-between gap-2">
-                        <div><p className="font-bold">{r.passenger_name} · {r.passenger_phone}</p><p className="text-sm text-muted-foreground">Motoqueiro: {driver?.full_name ?? "Não identificado"} · {driver?.phone ?? "—"} · {driver?.municipality ?? "—"}</p><p className="mt-1 text-sm">{r.pickup_description || "Origem GPS"} → {r.destination_description || "Destino não indicado"}</p></div>
-                        <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold uppercase">{r.status}</span>
+                  {days.map(([day, dayRides]) => {
+                    const dayCompleted = dayRides.filter((r: any) => r.status === "concluida");
+                    const dayFare = dayCompleted.reduce((sum: number, r: any) => sum + Number(r.fare_estimate_kz ?? 0), 0);
+                    const dayCommission = dayCompleted.reduce((sum: number, r: any) => sum + commissionFor(r), 0);
+                    const dayPending = dayCompleted.filter((r: any) => !["pago", "isento", "em_analise"].includes(r.commission_status)).reduce((sum: number, r: any) => sum + commissionFor(r), 0);
+                    const dayReview = dayCompleted.filter((r: any) => r.commission_status === "em_analise").reduce((sum: number, r: any) => sum + commissionFor(r), 0);
+                    const dayPaid = dayCompleted.filter((r: any) => r.commission_status === "pago").reduce((sum: number, r: any) => sum + commissionFor(r), 0);
+                    return <details key={day} className="overflow-hidden rounded-2xl border border-border bg-card">
+                      <summary className="cursor-pointer list-none p-4 marker:hidden">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="font-display font-black">${mototaxiReportDayLabel(day)}</p>
+                            <p className="mt-1 text-sm text-muted-foreground">${dayRides.length} pedido(s) · ${dayCompleted.length} concluída(s) · Valor das viagens: <strong>${formatKz(dayFare)}</strong></p>
+                          </div>
+                          <div className="text-left sm:text-right">
+                            <p className="font-bold">Comissões calculadas: ${formatKz(dayCommission)}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">Por regularizar: ${formatKz(dayPending)} · Em análise: ${formatKz(dayReview)} · Pagas: ${formatKz(dayPaid)}</p>
+                            <p className="mt-2 text-xs font-bold text-primary">Seleciona para ver os detalhes ▾</p>
+                          </div>
+                        </div>
+                      </summary>
+                      <div className="space-y-3 border-t border-border p-3">
+                        {dayRides.map((r: any) => {
+                          const driver = Array.isArray(r.mototaxi_drivers) ? r.mototaxi_drivers[0] : r.mototaxi_drivers;
+                          const review = Array.isArray(r.mototaxi_ride_reviews) ? r.mototaxi_ride_reviews[0] : r.mototaxi_ride_reviews;
+                          const fare = Number(r.fare_estimate_kz ?? 0);
+                          const commission = commissionFor(r);
+                          const events = Array.isArray(r.trip_events) ? r.trip_events : [];
+                          const commissionStatusLabel = r.commission_status === "pago" ? "Comissão paga" : r.commission_status === "isento" ? "Isenta" : r.commission_status === "em_analise" ? "Comprovativo em análise" : "Por regularizar";
+                          return <article key={r.id} className="space-y-3 rounded-2xl border border-border bg-card p-4">
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div><p className="font-bold">{r.passenger_name} · {r.passenger_phone}</p><p className="text-sm text-muted-foreground">Motoqueiro: {driver?.full_name ?? "Não identificado"} · {driver?.phone ?? "—"} · {driver?.municipality ?? "—"}</p><p className="mt-1 text-sm">{r.pickup_description || "Origem GPS"} → {r.destination_description || "Destino não indicado"}</p></div>
+                              <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold uppercase">{r.status}</span>
+                            </div>
+                            <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
+                              <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Distância estimada</p><p className="font-bold">{r.estimated_distance_m == null ? "—" : (Number(r.estimated_distance_m)/1000).toLocaleString("pt-AO",{maximumFractionDigits:2})+" km"}</p></div>
+                              <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Preço estimado</p><p className="font-bold">{formatKz(fare)}</p></div>
+                              <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Comissão da plataforma ({Number(r.commission_rate_pct ?? 5)}%)</p><p className="font-bold">{r.status === "concluida" ? formatKz(commission) : "Após conclusão: "+formatKz(Math.round(fare * Number(r.commission_rate_pct ?? 5)/100))}</p></div>
+                              <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Pagamento / comissão</p><p className="font-bold">{r.payment_method || "Método não registado"} · {commissionStatusLabel}</p></div>
+                            </div>
+                            <div className="rounded-xl border border-border bg-secondary/30 p-3"><p className="text-sm font-bold">Linha do tempo — hora exata de cada etapa</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{events.map((ev: any, idx: number) => <div key={idx} className="rounded-lg bg-background p-2 text-xs"><span className="font-semibold">{ev.label ?? ev.status}</span><span className="ml-2 text-muted-foreground">{ev.at ? formatDateTime(ev.at) : "Hora não registada"}</span></div>)}</div></div>
+                            {review && <div className="rounded-lg bg-secondary/50 p-3 text-sm"><b>Avaliação:</b> {"★".repeat(Number(review.rating))}{"☆".repeat(5-Number(review.rating))}{review.comment ? " · "+review.comment : ""}</div>}
+                            {r.commission_status === "em_analise" && r.commission_payment_proof_path && <div className="space-y-2 rounded-xl border border-blue-500/30 bg-blue-500/5 p-3">
+                              <p className="text-sm font-bold text-blue-700">Comprovativo enviado para análise</p>
+                              <p className="text-xs text-muted-foreground">Data do pagamento: {r.commission_payment_date || "Não indicada"} · Enviado em: {r.commission_payment_submitted_at ? formatDateTime(r.commission_payment_submitted_at) : "—"}.</p>
+                              <button type="button" className={outline} onClick={async () => {
+                                const { data, error } = await supabase.storage.from("mototaxi-commission-proofs").createSignedUrl(r.commission_payment_proof_path, 600);
+                                if (error || !data?.signedUrl) { toast.error("Não foi possível abrir o comprovativo."); return; }
+                                window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+                              }}>Abrir comprovativo</button>
+                              <div className="flex flex-wrap gap-2">
+                                <button disabled={busyId===r.id} onClick={() => void markMototaxiCommissionPaid(r.id)} className={primary}><Check className="h-4 w-4"/> Confirmar pagamento</button>
+                                <button disabled={busyId===r.id} onClick={() => void rejectMototaxiCommissionPayment(r.id)} className={outline}><X className="h-4 w-4"/> Rejeitar comprovativo</button>
+                              </div>
+                            </div>}
+                            {r.status === "concluida" && r.commission_status === "pendente" && <p className="rounded-lg bg-amber-500/10 p-3 text-xs text-muted-foreground">A aguardar o comprovativo de pagamento enviado pelo motoqueiro.</p>}
+                          </article>;
+                        })}
                       </div>
-                      <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
-                        <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Distância estimada</p><p className="font-bold">{r.estimated_distance_m == null ? "—" : (Number(r.estimated_distance_m)/1000).toLocaleString("pt-AO",{maximumFractionDigits:2})+" km"}</p></div>
-                        <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Preço estimado</p><p className="font-bold">{formatKz(fare)}</p></div>
-                        <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Comissão da plataforma ({Number(r.commission_rate_pct ?? 5)}%)</p><p className="font-bold">{r.status === "concluida" ? formatKz(commission) : "Após conclusão: "+formatKz(Math.round(fare * Number(r.commission_rate_pct ?? 5)/100))}</p></div>
-                        <div className="rounded-lg bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">Pagamento / comissão</p><p className="font-bold">{r.payment_method || "Método não registado"} · {r.commission_status === "pago" ? "Comissão paga" : r.commission_status === "isento" ? "Isenta" : "Por pagar"}</p></div>
-                      </div>
-                      <div className="rounded-xl border border-border bg-secondary/30 p-3"><p className="text-sm font-bold">Linha do tempo — hora exata de cada etapa</p><div className="mt-2 grid gap-2 sm:grid-cols-2">{events.map((ev: any, idx: number) => <div key={idx} className="rounded-lg bg-background p-2 text-xs"><span className="font-semibold">{ev.label ?? ev.status}</span><span className="ml-2 text-muted-foreground">{ev.at ? formatDateTime(ev.at) : "Hora não registada"}</span></div>)}</div></div>
-                      
-                      {review && <div className="rounded-lg bg-secondary/50 p-3 text-sm"><b>Avaliação:</b> {"★".repeat(Number(review.rating))}{"☆".repeat(5-Number(review.rating))}{review.comment ? " · "+review.comment : ""}</div>}
-                      {r.status === "concluida" && r.commission_status !== "pago" && <button disabled={busyId===r.id} onClick={() => void markMototaxiCommissionPaid(r.id)} className={primary}>{busyId===r.id ? "A guardar…" : "Registar comissão paga"}</button>}
-                    </article>;
+                    </details>;
                   })}
                   {all.length === 0 && <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não há viagens registadas.</p>}
                 </div>}
