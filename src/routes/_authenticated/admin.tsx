@@ -20,6 +20,8 @@ export const Route = createFileRoute("/_authenticated/admin")({
 });
 
 type Tab = "resumo" | "produtos" | "compras" | "servicos" | "vendedores" | "mototaxi" | "express" | "pagamentos" | "categorias" | "comentarios" | "definicoes" | "notificacoes";
+type MototaxiAdminSection = "viagens" | "passageiros" | "motoqueiros";
+type MototaxiVerificationFilter = "todos" | "verificados" | "nao_verificados";
 
 const btn = "inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition disabled:opacity-50";
 const primary = btn + " bg-primary text-primary-foreground";
@@ -51,6 +53,9 @@ function AdminPage() {
   const { user } = useSession();
   const { isAdmin, loading } = useIsAdmin();
   const [tab, setTab] = useState<Tab>("resumo");
+  const [mototaxiSection, setMototaxiSection] = useState<MototaxiAdminSection>("viagens");
+  const [mototaxiPassengerFilter, setMototaxiPassengerFilter] = useState<MototaxiVerificationFilter>("todos");
+  const [mototaxiDriverFilter, setMototaxiDriverFilter] = useState<MototaxiVerificationFilter>("todos");
   const [busyId, setBusyId] = useState("");
   const [categoryName, setCategoryName] = useState("");
   const [categoryDescription, setCategoryDescription] = useState("");
@@ -182,6 +187,24 @@ function AdminPage() {
 
   const pendingMototaxiDrivers = (mototaxiDrivers.data ?? []).filter((d: any) => d.approval_status === "pendente" || d.approval_status === "em_analise");
   const pendingMototaxiPassengers = (mototaxiPassengers.data ?? []).filter((p: any) => p.bi_status === "pendente");
+
+  const verifiedMototaxiPassengers = (mototaxiPassengers.data ?? []).filter((p: any) => p.bi_status === "verificado");
+  const visibleMototaxiPassengers = (mototaxiPassengers.data ?? []).filter((p: any) =>
+    mototaxiPassengerFilter === "todos" ||
+    (mototaxiPassengerFilter === "verificados" ? p.bi_status === "verificado" : p.bi_status !== "verificado"),
+  );
+  const verifiedMototaxiDrivers = (mototaxiDrivers.data ?? []).filter((d: any) =>
+    d.approval_status === "aprovado" && d.bi_status === "verificado" &&
+    d.documents_status === "verificado" && d.test_drive_status === "apto",
+  );
+  const visibleMototaxiDrivers = (mototaxiDrivers.data ?? []).filter((d: any) =>
+    mototaxiDriverFilter === "todos" ||
+    (mototaxiDriverFilter === "verificados"
+      ? d.approval_status === "aprovado" && d.bi_status === "verificado" &&
+        d.documents_status === "verificado" && d.test_drive_status === "apto"
+      : !(d.approval_status === "aprovado" && d.bi_status === "verificado" &&
+        d.documents_status === "verificado" && d.test_drive_status === "apto")),
+  );
 
   async function reviewMototaxiPassengerRegistration(passengerId: string, action: "verificar_bi" | "rejeitar_bi") {
     setBusyId(passengerId);
@@ -510,6 +533,62 @@ function AdminPage() {
          {tab==="vendedores" && <><h1 className="font-display text-2xl font-black">Gestão de vendedores</h1>{sellers.isLoading?<p>A carregar vendedores…</p>:<div className="space-y-3">{(sellers.data??[]).map(s=><article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"><div><h2 className="font-bold">{s.store_name||s.full_name}</h2><p className="text-sm text-muted-foreground">{s.phone} · {s.municipality}</p><p className="mt-1 text-xs">Conta: {s.account_status} · Publicação: {s.can_publish?"ativa":"bloqueada"}</p>{s.block_reason&&<p className="text-xs text-muted-foreground">{s.block_reason}</p>}</div><button disabled={busyId===s.id} onClick={()=>void toggleSeller(s)} className={s.can_publish?outline:primary}>{s.can_publish?"Bloquear":"Desbloquear"}</button></article>)}</div>}</>}
         {tab==="express" && <ExpressAdminPanel />}
         {tab==="mototaxi" && <>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Gestão de mobilidade</p>
+              <h1 className="mt-1 font-display text-2xl font-black">Mototáxi</h1>
+              <p className="mt-1 text-sm text-muted-foreground">Passageiros, motoqueiros, aprovação, teste de condução e viagens.</p>
+            </div>
+            <div className="flex gap-2 text-xs font-bold">
+              <span className="rounded-full bg-primary/10 px-3 py-2">{mototaxiPassengers.data?.length ?? 0} passageiros · {pendingMototaxiPassengers.length} pendentes</span>
+              <span className="rounded-full bg-primary/10 px-3 py-2">{mototaxiDrivers.data?.length ?? 0} motoqueiros · {pendingMototaxiDrivers.length} pendentes</span>
+              <span className="rounded-full bg-primary/10 px-3 py-2">{mototaxiRides.data?.length ?? 0} viagens</span>
+            </div>
+          </div>
+
+
+          <nav className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="tablist" aria-label="Secções de gestão do Mototáxi">
+            <button type="button" role="tab" aria-selected={mototaxiSection === "viagens"} onClick={() => setMototaxiSection("viagens")} className={mototaxiSection === "viagens" ? primary + " min-h-12 justify-between" : outline + " min-h-12 justify-between"}>
+              <span>Viagens</span><span className="rounded-full bg-background/25 px-2 py-0.5 text-xs">{(mototaxiRides.data ?? []).length}</span>
+            </button>
+            <button type="button" role="tab" aria-selected={mototaxiSection === "passageiros"} onClick={() => setMototaxiSection("passageiros")} className={mototaxiSection === "passageiros" ? primary + " min-h-12 justify-between" : outline + " min-h-12 justify-between"}>
+              <span>Passageiros</span><span className="rounded-full bg-background/25 px-2 py-0.5 text-xs">{(mototaxiPassengers.data ?? []).length}</span>
+            </button>
+            <button type="button" role="tab" aria-selected={mototaxiSection === "motoqueiros"} onClick={() => setMototaxiSection("motoqueiros")} className={mototaxiSection === "motoqueiros" ? primary + " min-h-12 justify-between" : outline + " min-h-12 justify-between"}>
+              <span>Motoqueiros</span><span className="rounded-full bg-background/25 px-2 py-0.5 text-xs">{(mototaxiDrivers.data ?? []).length}</span>
+            </button>
+          </nav>
+
+          {mototaxiSection === "passageiros" && <>
+          <section className="space-y-3">
+            <h2 className="font-display text-xl font-black">Passageiros cadastrados</h2>
+            <p className="text-sm text-muted-foreground">Consulta os passageiros verificados e os que ainda aguardam verificação do BI.</p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar passageiros por verificação">
+              <button type="button" onClick={() => setMototaxiPassengerFilter("todos")} aria-pressed={mototaxiPassengerFilter === "todos"} className={mototaxiPassengerFilter === "todos" ? primary : outline}>Todos ({(mototaxiPassengers.data ?? []).length})</button>
+              <button type="button" onClick={() => setMototaxiPassengerFilter("verificados")} aria-pressed={mototaxiPassengerFilter === "verificados"} className={mototaxiPassengerFilter === "verificados" ? primary : outline}>Verificados ({verifiedMototaxiPassengers.length})</button>
+              <button type="button" onClick={() => setMototaxiPassengerFilter("nao_verificados")} aria-pressed={mototaxiPassengerFilter === "nao_verificados"} className={mototaxiPassengerFilter === "nao_verificados" ? primary : outline}>Não verificados ({(mototaxiPassengers.data ?? []).length - verifiedMototaxiPassengers.length})</button>
+            </div>
+            {mototaxiPassengers.isLoading ? <p>A carregar passageiros…</p> : mototaxiPassengers.isError ? <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><p className="font-semibold">Não foi possível carregar os passageiros de Mototáxi.</p><p className="text-muted-foreground">{mototaxiPassengers.error instanceof Error ? mototaxiPassengers.error.message : "Erro de consulta."}</p><button type="button" onClick={() => void mototaxiPassengers.refetch()} disabled={mototaxiPassengers.isFetching} className={outline}>Tentar carregar novamente</button></div> : visibleMototaxiPassengers.length === 0 ? <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">{mototaxiPassengerFilter === "todos" ? "Ainda não há passageiros cadastrados." : "Não há passageiros nesta categoria."}</p> : <div className="space-y-3">
+              {visibleMototaxiPassengers.map((p: any) => <article key={p.id} className="rounded-2xl border border-border bg-card p-4">
+                <div className="flex flex-wrap gap-4">
+                  <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-secondary">
+                    {p.photo_path ? <button className="h-full w-full text-xs font-bold" title="Abrir fotografia" onClick={async()=>{const {data,error}=await supabase.storage.from("mototaxi-profile-photos").createSignedUrl(p.photo_path,600);if(error||!data?.signedUrl){toast.error("Não foi possível abrir a fotografia.");return;}window.open(data.signedUrl,"_blank","noopener,noreferrer");}}>Ver foto</button> : <Users className="h-7 w-7 text-muted-foreground"/>}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">{p.full_name}</h3><span className="rounded-full bg-secondary px-2 py-1 text-[10px] font-bold uppercase">{p.bi_status}</span></div>
+                    <p className="mt-1 text-sm text-muted-foreground">{p.phone}</p>
+                    <p className="mt-2 text-sm"><b>BI:</b> {p.bi_number}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">Cadastrado em {formatDate(p.created_at)} · Termos: {p.terms_accepted_at ? "aceites" : "não registados"}</p>
+                    {p.bi_status === "pendente" && <div className="mt-3 flex flex-wrap gap-2"><button disabled={busyId===p.id} onClick={()=>void reviewMototaxiPassengerRegistration(p.id,"verificar_bi")} className={primary}><Check className="h-4 w-4"/> Verificar BI</button><button disabled={busyId===p.id} onClick={()=>void reviewMototaxiPassengerRegistration(p.id,"rejeitar_bi")} className={outline}><X className="h-4 w-4"/> Rejeitar BI</button></div>}
+                  </div>
+                </div>
+              </article>)}
+            </div>}
+          </section>
+
+
+          </>}
+          {mototaxiSection === "motoqueiros" && <>
           {pendingMototaxiDrivers.length > 0 && (
             <section className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
               <div>
@@ -545,43 +624,16 @@ function AdminPage() {
             </section>
           )}
 
-          <div className="flex flex-wrap items-end justify-between gap-3">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Gestão de mobilidade</p>
-              <h1 className="mt-1 font-display text-2xl font-black">Mototáxi</h1>
-              <p className="mt-1 text-sm text-muted-foreground">Passageiros, motoqueiros, aprovação, teste de condução e viagens.</p>
-            </div>
-            <div className="flex gap-2 text-xs font-bold">
-              <span className="rounded-full bg-primary/10 px-3 py-2">{mototaxiPassengers.data?.length ?? 0} passageiros · {pendingMototaxiPassengers.length} pendentes</span>
-              <span className="rounded-full bg-primary/10 px-3 py-2">{mototaxiDrivers.data?.length ?? 0} motoqueiros · {pendingMototaxiDrivers.length} pendentes</span>
-              <span className="rounded-full bg-primary/10 px-3 py-2">{mototaxiRides.data?.length ?? 0} viagens</span>
-            </div>
-          </div>
-
-          <section className="space-y-3">
-            <h2 className="font-display text-xl font-black">Passageiros cadastrados</h2>
-            {mototaxiPassengers.isLoading ? <p>A carregar passageiros…</p> : mototaxiPassengers.isError ? <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><p className="font-semibold">Não foi possível carregar os passageiros de Mototáxi.</p><p className="text-muted-foreground">{mototaxiPassengers.error instanceof Error ? mototaxiPassengers.error.message : "Erro de consulta."}</p><button type="button" onClick={() => void mototaxiPassengers.refetch()} disabled={mototaxiPassengers.isFetching} className={outline}>Tentar carregar novamente</button></div> : (mototaxiPassengers.data ?? []).length === 0 ? <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não há passageiros cadastrados.</p> : <div className="space-y-3">
-              {(mototaxiPassengers.data ?? []).map((p: any) => <article key={p.id} className="rounded-2xl border border-border bg-card p-4">
-                <div className="flex flex-wrap gap-4">
-                  <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-secondary">
-                    {p.photo_path ? <button className="h-full w-full text-xs font-bold" title="Abrir fotografia" onClick={async()=>{const {data,error}=await supabase.storage.from("mototaxi-profile-photos").createSignedUrl(p.photo_path,600);if(error||!data?.signedUrl){toast.error("Não foi possível abrir a fotografia.");return;}window.open(data.signedUrl,"_blank","noopener,noreferrer");}}>Ver foto</button> : <Users className="h-7 w-7 text-muted-foreground"/>}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">{p.full_name}</h3><span className="rounded-full bg-secondary px-2 py-1 text-[10px] font-bold uppercase">{p.bi_status}</span></div>
-                    <p className="mt-1 text-sm text-muted-foreground">{p.phone}</p>
-                    <p className="mt-2 text-sm"><b>BI:</b> {p.bi_number}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">Cadastrado em {formatDate(p.created_at)} · Termos: {p.terms_accepted_at ? "aceites" : "não registados"}</p>
-                    {p.bi_status === "pendente" && <div className="mt-3 flex flex-wrap gap-2"><button disabled={busyId===p.id} onClick={()=>void reviewMototaxiPassengerRegistration(p.id,"verificar_bi")} className={primary}><Check className="h-4 w-4"/> Verificar BI</button><button disabled={busyId===p.id} onClick={()=>void reviewMototaxiPassengerRegistration(p.id,"rejeitar_bi")} className={outline}><X className="h-4 w-4"/> Rejeitar BI</button></div>}
-                  </div>
-                </div>
-              </article>)}
-            </div>}
-          </section>
-
           <section className="space-y-3">
             <h2 className="font-display text-xl font-black">Motoqueiros</h2>
-            {mototaxiDrivers.isLoading ? <p>A carregar motoqueiros…</p> : mototaxiDrivers.isError ? <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><p className="font-semibold">Não foi possível carregar os motoqueiros.</p><p className="text-muted-foreground">{mototaxiDrivers.error instanceof Error ? mototaxiDrivers.error.message : "Erro de consulta."}</p><button type="button" onClick={() => void mototaxiDrivers.refetch()} disabled={mototaxiDrivers.isFetching} className={outline}>Tentar carregar novamente</button></div> : <div className="space-y-3">
-              {(mototaxiDrivers.data ?? []).map((d: any) => <article key={d.id} className="rounded-2xl border border-border bg-card p-4">
+            <p className="text-sm text-muted-foreground">Consulta os motoqueiros com BI, documentos e teste verificados, ou os que ainda aguardam aprovação.</p>
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar motoqueiros por verificação">
+              <button type="button" onClick={() => setMototaxiDriverFilter("todos")} aria-pressed={mototaxiDriverFilter === "todos"} className={mototaxiDriverFilter === "todos" ? primary : outline}>Todos ({(mototaxiDrivers.data ?? []).length})</button>
+              <button type="button" onClick={() => setMototaxiDriverFilter("verificados")} aria-pressed={mototaxiDriverFilter === "verificados"} className={mototaxiDriverFilter === "verificados" ? primary : outline}>Verificados/aprovados ({verifiedMototaxiDrivers.length})</button>
+              <button type="button" onClick={() => setMototaxiDriverFilter("nao_verificados")} aria-pressed={mototaxiDriverFilter === "nao_verificados"} className={mototaxiDriverFilter === "nao_verificados" ? primary : outline}>Não verificados ({(mototaxiDrivers.data ?? []).length - verifiedMototaxiDrivers.length})</button>
+            </div>
+            {mototaxiDrivers.isLoading ? <p>A carregar motoqueiros…</p> : mototaxiDrivers.isError ? <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><p className="font-semibold">Não foi possível carregar os motoqueiros.</p><p className="text-muted-foreground">{mototaxiDrivers.error instanceof Error ? mototaxiDrivers.error.message : "Erro de consulta."}</p><button type="button" onClick={() => void mototaxiDrivers.refetch()} disabled={mototaxiDrivers.isFetching} className={outline}>Tentar carregar novamente</button></div> : visibleMototaxiDrivers.length === 0 ? <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Não há motoqueiros nesta categoria.</p> : <div className="space-y-3">
+              {visibleMototaxiDrivers.map((d: any) => <article key={d.id} className="rounded-2xl border border-border bg-card p-4">
                 <div className="flex flex-wrap gap-4">
                   <div className="grid h-20 w-20 shrink-0 place-items-center overflow-hidden rounded-2xl bg-secondary">
                     {d.photo_path ? <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + d.photo_path} alt={d.full_name} className="h-full w-full object-cover" /> : <Bike className="h-7 w-7 text-muted-foreground"/>}
@@ -600,6 +652,9 @@ function AdminPage() {
             </div>}
           </section>
 
+
+          </>}
+          {mototaxiSection === "viagens" && <>
           <section className="space-y-4">
             <div>
               <h2 className="font-display text-xl font-black">Relatório de viagens e comissões</h2>
@@ -704,7 +759,9 @@ function AdminPage() {
                 </div>}
               </>;
             })()}
-          </section>        </>}
+          </section>
+          </>}
+        </>}
 
         {tab==="pagamentos" && <><h1 className="font-display text-2xl font-black">Revisão de pagamentos</h1>{payments.isLoading?<p>A carregar pagamentos…</p>:<div className="space-y-3">{(payments.data??[]).map(p=><article key={p.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-bold">{formatKz(p.amount)}</h2><p className="text-sm text-muted-foreground">{(p.sellers as any)?.store_name||(p.sellers as any)?.full_name||"Vendedor"} · {p.method} · {p.paid_on}</p><p className="mt-1 text-xs">Estado: {p.status}{p.reference?" · Referência: "+p.reference:""}</p>{p.proof_path&&<button className={outline+" mt-2"} onClick={async()=>{const url=await signedProofUrl(p.proof_path!);if(url)window.open(url,"_blank","noopener,noreferrer");else toast.error("Não foi possível abrir o comprovativo.");}}>Abrir comprovativo</button>}{p.admin_note&&<p className="text-xs">Nota: {p.admin_note}</p>}</div>{p.status==="em_analise"&&<div className="flex gap-2"><button disabled={busyId===p.id} onClick={()=>void reviewPayment(p.id,true)} className={primary}><Check className="h-4 w-4"/> Confirmar</button><button disabled={busyId===p.id} onClick={()=>void reviewPayment(p.id,false)} className={outline}><X className="h-4 w-4"/> Rejeitar</button></div>}</div></article>)}</div>}</>}
         {tab==="categorias" && <><h1 className="font-display text-2xl font-black">Categorias</h1><form onSubmit={addCategory} className="grid gap-2 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]"><input required minLength={2} maxLength={60} value={categoryName} onChange={e=>setCategoryName(e.target.value)} placeholder="Nome da categoria" className="h-11 rounded-xl border border-border bg-background px-3 text-sm"/><input maxLength={200} value={categoryDescription} onChange={e=>setCategoryDescription(e.target.value)} placeholder="Descrição (opcional)" className="h-11 rounded-xl border border-border bg-background px-3 text-sm"/><button disabled={categoryBusy} className={primary}>Adicionar</button></form><div className="space-y-2">{(categories.data??[]).map(c=><article key={c.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3"><div><p className="font-semibold">{c.name}</p><p className="text-xs text-muted-foreground">{c.slug} · {c.active?"ativa":"inativa"}</p></div><button onClick={()=>void removeCategory(c.id)} className={outline}>Eliminar</button></article>)}</div></>}
