@@ -407,7 +407,7 @@ function SellerDashboard() {
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3">
         <h2 className="font-display text-lg font-bold">Métodos de pagamento aceites</h2>
         <p className="text-sm text-muted-foreground">Marca apenas as formas de pagamento que aceitas. Não precisas de inserir números de telefone, IBAN ou dados bancários. Os métodos selecionados serão apresentados nos detalhes dos teus produtos para os compradores saberem como podem pagar.</p>
-        <div className="grid gap-2 sm:grid-cols-3">{([["keche","Keche"],["iban","Transferência bancária"],["express","Multicaixa Express"]] as const).map(([value,label])=><label key={value} className="flex items-center gap-2 rounded-xl border border-border p-3 text-sm font-semibold"><input type="checkbox" disabled={savingPaymentMethods} checked={paymentMethods.includes(value)} onChange={e=>void togglePaymentMethod(value,e.target.checked)}/>{label}</label>)}</div>
+        <div className="grid gap-2 sm:grid-cols-3">{([["keche","CASH"],["iban","Transferência bancária"],["express","Multicaixa Express"]] as const).map(([value,label])=><label key={value} className="flex items-center gap-2 rounded-xl border border-border p-3 text-sm font-semibold"><input type="checkbox" disabled={savingPaymentMethods} checked={paymentMethods.includes(value)} onChange={e=>void togglePaymentMethod(value,e.target.checked)}/>{label}</label>)}</div>
         <p aria-live="polite" className="text-xs text-muted-foreground">{savingPaymentMethods?"A guardar automaticamente…":"As alterações são guardadas automaticamente ao marcar ou desmarcar um método."}</p>
       </section>
       <section className="space-y-3 rounded-2xl border border-primary/30 bg-card p-4 sm:p-5">
@@ -428,7 +428,7 @@ function SellerDashboard() {
               <p><span className="text-muted-foreground">Total estimado: </span><strong>{formatKz(Number(request.product?.price??0)*Number(request.requested_quantity??1))}</strong></p>
               <p className="sm:col-span-2"><span className="text-muted-foreground">Morada/localização: </span>{request.buyer_address||"Não indicada"}</p>
               <p className="sm:col-span-2"><span className="text-muted-foreground">Pontos de referência: </span>{request.public_landmarks||"Não indicados"}</p>
-              <p><span className="text-muted-foreground">Pagamento: </span>{request.payment_method==="keche"?"Keche":request.payment_method==="iban"?"Transferência bancária":"Multicaixa Express"}</p>
+              <p><span className="text-muted-foreground">Pagamento: </span>{request.payment_method==="keche"?"CASH":request.payment_method==="iban"?"Transferência bancária":"Multicaixa Express"}</p>
               <p><span className="text-muted-foreground">Comissão prevista (5%): </span><strong>{formatKz(Number(request.product?.price??0)*Number(request.requested_quantity??1)*0.05)}</strong></p>
             </div>
             <button disabled={!!confirmingReservationId||busy} onClick={()=>void onConfirmReservation(request.id)} className={primary+" w-full"}>
@@ -487,7 +487,7 @@ function SellerDashboard() {
             </label>
             <label className="space-y-1 text-sm font-semibold">Forma de pagamento
               <select required className={input} value={salePaymentMethod} onChange={e=>setSalePaymentMethod(e.target.value as "keche"|"iban"|"express"|"outro")}>
-                <option value="express">Multicaixa Express</option><option value="keche">Keche</option><option value="iban">Transferência bancária</option><option value="outro">Dinheiro / Outro</option>
+                <option value="express">Multicaixa Express</option><option value="keche">CASH</option><option value="iban">Transferência bancária</option><option value="outro">Dinheiro / Outro</option>
               </select>
             </label>
           </div>
