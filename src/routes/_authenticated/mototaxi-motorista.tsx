@@ -65,6 +65,26 @@ const APPROVAL_LABEL: Record<string, string> = {
   suspenso: "Suspenso — contacta o administrador",
 };
 
+function mototaxiReportDayKey(value: string | null | undefined) {
+  if (!value) return "sem-data";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "sem-data";
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Africa/Luanda", year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
+  return `${part("year")}-${part("month")}-${part("day")}`;
+}
+
+function mototaxiReportDayLabel(key: string) {
+  if (key === "sem-data") return "Data não registada";
+  const [year, month, day] = key.split("-").map(Number);
+  const label = new Intl.DateTimeFormat("pt-AO", {
+    timeZone: "Africa/Luanda", weekday: "long", day: "numeric", month: "long", year: "numeric",
+  }).format(new Date(Date.UTC(year, month - 1, day, 12)));
+  return label.charAt(0).toLocaleUpperCase("pt-AO") + label.slice(1);
+}
+
 function MototaxiDriverPage() {
   const { user, loading } = useSession();
   const qc = useQueryClient();
@@ -478,37 +498,72 @@ function MototaxiDriverPage() {
                     {[
                       ["Viagens concluídas", String(driverReports.data?.totals.completed ?? 0)],
                       ["Valor das viagens", `${Number(driverReports.data?.totals.fare ?? 0).toLocaleString("pt-AO")} Kz`],
+                      ["Comissões acumuladas", `${Number(driverReports.data?.totals.commission ?? 0).toLocaleString("pt-AO")} Kz`],
                       ["Comissões por regularizar", `${Number(driverReports.data?.totals.pendingCommission ?? 0).toLocaleString("pt-AO")} Kz`],
                       ["Comissões em análise", `${Number(driverReports.data?.totals.reviewCommission ?? 0).toLocaleString("pt-AO")} Kz`],
                       ["Comissões regularizadas", `${Number(driverReports.data?.totals.paidCommission ?? 0).toLocaleString("pt-AO")} Kz`],
                     ].map(([label, value]) => <div key={label} className="rounded-xl bg-secondary/60 p-3"><p className="text-xs text-muted-foreground">{label}</p><p className="mt-1 text-lg font-black">{value}</p></div>)}
                   </div>
+
                   <div className="space-y-3">
-                    {(driverReports.data?.rides ?? []).filter((r: any) => r.status === "concluida").map((r: any) => {
-                      const events = Array.isArray(r.trip_events) ? r.trip_events : [];
-                      return <article key={r.id} className="rounded-xl border border-border p-3">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div><p className="font-bold">{r.pickup_description || "Origem GPS"} → {r.destination_description || "Destino"}</p><p className="text-xs text-muted-foreground">Passageiro: {r.passenger_name} · {r.payment_method || "Pagamento não registado"}</p></div>
-                          <span className={`rounded-full px-2 py-1 text-xs font-bold ${r.commission_status === "pago" ? "bg-emerald-500/15 text-emerald-600" : r.commission_status === "isento" ? "bg-secondary text-muted-foreground" : r.commission_status === "em_analise" ? "bg-blue-500/15 text-blue-600" : "bg-amber-500/15 text-amber-600"}`}>{r.commission_status === "pago" ? "Pago" : r.commission_status === "isento" ? "Isento" : r.commission_status === "em_analise" ? "Em análise" : "Por regularizar"}</span>
-                        </div>
-                        <p className="mt-2 text-sm"><b>Viagem:</b> {Number(r.fare_estimate_kz ?? 0).toLocaleString("pt-AO")} Kz · <b>Taxa:</b> {Number(r.commission_rate_pct ?? 0).toLocaleString("pt-AO")}% · <b>Comissão:</b> {Number(r.commission_amount_kz ?? 0).toLocaleString("pt-AO")} Kz</p>
-                        <p className="mt-1 text-xs text-muted-foreground">Solicitada: {r.created_at ? new Date(r.created_at).toLocaleString("pt-AO") : "—"} · Chegada: {r.arrived_at ? new Date(r.arrived_at).toLocaleString("pt-AO") : "—"} · Concluída: {r.completed_at ? new Date(r.completed_at).toLocaleString("pt-AO") : "—"}</p>
-                        {events.length > 0 && <div className="mt-2 space-y-1 rounded-lg bg-secondary/40 p-2">{events.map((ev: any, i: number) => <p key={i} className="text-xs text-muted-foreground">• {ev.label ?? ev.status} — {ev.at ? new Date(ev.at).toLocaleString("pt-AO") : "Hora não registada"}</p>)}</div>}
-                        {r.commission_status === "pago" && r.commission_paid_at && <p className="mt-2 text-xs font-semibold text-emerald-600">Comissão confirmada em {new Date(r.commission_paid_at).toLocaleString("pt-AO")}{r.commission_payment_reference ? ` · Ref.: ${r.commission_payment_reference}` : ""}</p>}
-                        {r.commission_status === "em_analise" && <p className="mt-2 rounded-lg bg-blue-500/10 p-2 text-xs text-blue-700">Comprovativo enviado{r.commission_payment_date ? ` em ${new Date(r.commission_payment_date + "T12:00:00").toLocaleDateString("pt-AO")}` : ""}. Aguarda a verificação do administrador.</p>}
-                        {!["pago", "isento", "em_analise"].includes(r.commission_status) && <div className="mt-3 space-y-3 rounded-xl bg-secondary/40 p-3">
-                          {commissionPaymentRideId !== r.id ? <button type="button" onClick={() => { setCommissionPaymentRideId(r.id); setCommissionPaymentDate(new Date().toISOString().slice(0, 10)); setCommissionProof(null); }} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"><Wallet className="h-4 w-4" /> Informar pagamento</button> : <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void submitCommissionPayment(r); }}>
-                            <h3 className="font-bold">Pagamento da comissão por referência</h3>
-                            <p className="text-sm text-muted-foreground">Paga com Entidade <strong>00116</strong> e Referência <strong>926892288</strong>. Não é necessário IBAN.</p>
-                            <label className="block space-y-1 text-sm font-semibold">Valor da comissão (Kz)<input readOnly value={Number(r.commission_amount_kz ?? 0)} className="h-11 w-full rounded-xl border border-border bg-background px-3" /></label>
-                            <label className="block space-y-1 text-sm font-semibold">Data do pagamento<input required type="date" value={commissionPaymentDate} onChange={(e) => setCommissionPaymentDate(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3" /></label>
-                            <label className="block space-y-1 text-sm font-semibold">Comprovativo (obrigatório)<input required type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setCommissionProof(e.target.files?.[0] ?? null)} className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:font-semibold file:text-primary-foreground" /></label>
-                            <p className="text-xs text-muted-foreground">JPG, PNG, WEBP ou PDF · máximo 8 MB.</p>
-                            <div className="flex flex-wrap gap-2"><button type="submit" disabled={commissionPaymentBusy || !commissionProof} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{commissionPaymentBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} Enviar comprovativo</button><button type="button" onClick={() => { setCommissionPaymentRideId(null); setCommissionProof(null); }} className="min-h-10 rounded-xl border border-border px-4 py-2 text-sm font-semibold">Cancelar</button></div>
-                          </form>}
-                        </div>}
-                      </article>;
-                    })}
+                    {(() => {
+                      const completedRides = (driverReports.data?.rides ?? []).filter((r: any) => r.status === "concluida");
+                      const byDay = new Map<string, any[]>();
+                      for (const ride of completedRides) {
+                        const day = mototaxiReportDayKey(ride.completed_at || ride.created_at);
+                        byDay.set(day, [...(byDay.get(day) ?? []), ride]);
+                      }
+                      const days = [...byDay.entries()].sort(([a], [b]) => b.localeCompare(a));
+                      return days.map(([day, dayRides]) => {
+                        const dayFare = dayRides.reduce((sum: number, r: any) => sum + Number(r.fare_estimate_kz ?? 0), 0);
+                        const dayCommission = dayRides.reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? 0), 0);
+                        const dayPending = dayRides.filter((r: any) => !["pago", "isento", "em_analise"].includes(r.commission_status)).reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? 0), 0);
+                        const dayReview = dayRides.filter((r: any) => r.commission_status === "em_analise").reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? 0), 0);
+                        const dayPaid = dayRides.filter((r: any) => r.commission_status === "pago").reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? 0), 0);
+                        return <details key={day} className="overflow-hidden rounded-2xl border border-border bg-card">
+                          <summary className="cursor-pointer list-none p-4 marker:hidden">
+                            <div className="flex flex-wrap items-start justify-between gap-3">
+                              <div className="min-w-0">
+                                <p className="font-display font-black">${mototaxiReportDayLabel(day)}</p>
+                                <p className="mt-1 text-sm text-muted-foreground">${dayRides.length} viagem(ns) concluída(s) · Valor das viagens: <strong>${dayFare.toLocaleString("pt-AO")} Kz</strong></p>
+                              </div>
+                              <div className="text-left sm:text-right">
+                                <p className="font-bold">Comissões: ${dayCommission.toLocaleString("pt-AO")} Kz</p>
+                                <p className="mt-1 text-xs text-muted-foreground">Por regularizar: ${dayPending.toLocaleString("pt-AO")} Kz · Em análise: ${dayReview.toLocaleString("pt-AO")} Kz · Pagas: ${dayPaid.toLocaleString("pt-AO")} Kz</p>
+                                <p className="mt-2 text-xs font-bold text-primary">Seleciona para ver as viagens ▾</p>
+                              </div>
+                            </div>
+                          </summary>
+                          <div className="space-y-3 border-t border-border p-3">
+                            {dayRides.map((r: any) => {
+                              const events = Array.isArray(r.trip_events) ? r.trip_events : [];
+                              return <article key={r.id} className="rounded-xl border border-border p-3">
+                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                  <div><p className="font-bold">${r.pickup_description || "Origem GPS"} → ${r.destination_description || "Destino"}</p><p className="text-xs text-muted-foreground">Passageiro: ${r.passenger_name} · ${r.payment_method || "Pagamento não registado"}</p></div>
+                                  <span className={`rounded-full px-2 py-1 text-xs font-bold ${r.commission_status === "pago" ? "bg-emerald-500/15 text-emerald-600" : r.commission_status === "isento" ? "bg-secondary text-muted-foreground" : r.commission_status === "em_analise" ? "bg-blue-500/15 text-blue-600" : "bg-amber-500/15 text-amber-600"}`}>${r.commission_status === "pago" ? "Pago" : r.commission_status === "isento" ? "Isento" : r.commission_status === "em_analise" ? "Em análise" : "Por regularizar"}</span>
+                                </div>
+                                <p className="mt-2 text-sm"><b>Viagem:</b> ${Number(r.fare_estimate_kz ?? 0).toLocaleString("pt-AO")} Kz · <b>Taxa:</b> ${Number(r.commission_rate_pct ?? 0).toLocaleString("pt-AO")}% · <b>Comissão:</b> ${Number(r.commission_amount_kz ?? 0).toLocaleString("pt-AO")} Kz</p>
+                                <p className="mt-1 text-xs text-muted-foreground">Solicitada: ${r.created_at ? new Date(r.created_at).toLocaleString("pt-AO", { timeZone: "Africa/Luanda" }) : "—"} · Chegada: ${r.arrived_at ? new Date(r.arrived_at).toLocaleString("pt-AO", { timeZone: "Africa/Luanda" }) : "—"} · Concluída: ${r.completed_at ? new Date(r.completed_at).toLocaleString("pt-AO", { timeZone: "Africa/Luanda" }) : "—"}</p>
+                                {events.length > 0 && <div className="mt-2 space-y-1 rounded-lg bg-secondary/40 p-2">{events.map((ev: any, i: number) => <p key={i} className="text-xs text-muted-foreground">• {ev.label ?? ev.status} — {ev.at ? new Date(ev.at).toLocaleString("pt-AO", { timeZone: "Africa/Luanda" }) : "Hora não registada"}</p>)}</div>}
+                                {r.commission_status === "pago" && r.commission_paid_at && <p className="mt-2 text-xs font-semibold text-emerald-600">Comissão confirmada em {new Date(r.commission_paid_at).toLocaleString("pt-AO", { timeZone: "Africa/Luanda" })}{r.commission_payment_reference ? ` · Ref.: ${r.commission_payment_reference}` : ""}</p>}
+                                {r.commission_status === "em_analise" && <p className="mt-2 rounded-lg bg-blue-500/10 p-2 text-xs text-blue-700">Comprovativo enviado${r.commission_payment_date ? ` em ${new Date(r.commission_payment_date + "T12:00:00").toLocaleDateString("pt-AO", { timeZone: "Africa/Luanda" })}` : ""}. Aguarda a verificação do administrador.</p>}
+                                {![ "pago", "isento", "em_analise" ].includes(r.commission_status) && <div className="mt-3 space-y-3 rounded-xl bg-secondary/40 p-3">
+                                  {commissionPaymentRideId !== r.id ? <button type="button" onClick={() => { setCommissionPaymentRideId(r.id); setCommissionPaymentDate(new Date().toISOString().slice(0, 10)); setCommissionProof(null); }} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"><Wallet className="h-4 w-4" /> Informar pagamento</button> : <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); void submitCommissionPayment(r); }}>
+                                    <h3 className="font-bold">Pagamento da comissão por referência</h3>
+                                    <p className="text-sm text-muted-foreground">Paga com Entidade <strong>00116</strong> e Referência <strong>926892288</strong>. Não é necessário IBAN.</p>
+                                    <label className="block space-y-1 text-sm font-semibold">Valor da comissão (Kz)<input readOnly value={Number(r.commission_amount_kz ?? 0)} className="h-11 w-full rounded-xl border border-border bg-background px-3" /></label>
+                                    <label className="block space-y-1 text-sm font-semibold">Data do pagamento<input required type="date" value={commissionPaymentDate} onChange={(e) => setCommissionPaymentDate(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3" /></label>
+                                    <label className="block space-y-1 text-sm font-semibold">Comprovativo (obrigatório)<input required type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(e) => setCommissionProof(e.target.files?.[0] ?? null)} className="block w-full text-sm file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3 file:py-2 file:font-semibold file:text-primary-foreground" /></label>
+                                    <p className="text-xs text-muted-foreground">JPG, PNG, WEBP ou PDF · máximo 8 MB.</p>
+                                    <div className="flex flex-wrap gap-2"><button type="submit" disabled={commissionPaymentBusy || !commissionProof} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{commissionPaymentBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileUp className="h-4 w-4" />} Enviar comprovativo</button><button type="button" onClick={() => { setCommissionPaymentRideId(null); setCommissionProof(null); }} className="min-h-10 rounded-xl border border-border px-4 py-2 text-sm font-semibold">Cancelar</button></div>
+                                  </form>}
+                                </div>}
+                              </article>;
+                            })}
+                          </div>
+                        </details>;
+                      });
+                    })()}
                     {(driverReports.data?.rides ?? []).filter((r: any) => r.status === "concluida").length === 0 && <p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">Ainda não tens viagens concluídas.</p>}
                   </div>
                 </>
