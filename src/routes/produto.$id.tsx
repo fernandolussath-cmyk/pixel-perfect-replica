@@ -118,7 +118,7 @@ function ProductPage() {
     if (!purchaseSuccess) return;
     const timeout = window.setTimeout(() => {
       void navigate({ to: "/" });
-    }, 7000);
+    }, 17000);
     return () => window.clearTimeout(timeout);
   }, [purchaseSuccess, navigate]);
 
@@ -155,7 +155,7 @@ function ProductPage() {
             O vendedor entrará em contacto contigo em breve para confirmar a compra e combinar a entrega. Mantém o teu WhatsApp disponível.
           </p>
           <p className="mt-6 text-sm font-semibold text-emerald-700">
-            Vais regressar à página inicial em 7 segundos.
+            Vais regressar à página inicial em 17 segundos.
           </p>
         </section>
       </main>
