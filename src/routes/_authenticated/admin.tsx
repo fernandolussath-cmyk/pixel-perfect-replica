@@ -602,7 +602,7 @@ function AdminPage() {
           <section className="space-y-4">
             <div>
               <h2 className="font-display text-xl font-black">Relatório de viagens e comissões</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Histórico completo, custos estimados, formas de pagamento e comissão de 5% por viagem concluída.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Resumo diário de viagens, valores e comissões. Abre cada dia para consultar os detalhes e rever os comprovativos submetidos.</p>
             </div>
             {(() => {
 
