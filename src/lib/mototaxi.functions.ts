@@ -1118,6 +1118,30 @@ export const adminMarkMototaxiCommissionPaid = createServerFn({ method: "POST" }
     return { ok: true };
   });
 
+
+export const getAdminMototaxiCommissionProofUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ rideId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await requireAdminRole(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: ride, error } = await supabaseAdmin
+      .from("mototaxi_ride_requests")
+      .select("id,commission_status,commission_payment_proof_path")
+      .eq("id", data.rideId)
+      .maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!ride || ride.commission_status !== "em_analise" || !ride.commission_payment_proof_path) {
+      throw new Error("Não existe comprovativo pendente de análise para esta viagem.");
+    }
+    const { data: signed, error: signedError } = await supabaseAdmin.storage
+      .from("mototaxi-commission-proofs")
+      .createSignedUrl(ride.commission_payment_proof_path, 600);
+    if (signedError || !signed?.signedUrl) throw new Error("Não foi possível gerar um acesso seguro ao comprovativo.");
+    return { url: signed.signedUrl };
+  });
+
+
 export const adminRejectMototaxiCommissionPayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ rideId: z.string().uuid() }).parse(data))
