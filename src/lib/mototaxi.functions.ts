@@ -1044,7 +1044,7 @@ export const submitMototaxiCommissionPayment = createServerFn({ method: "POST" }
     const { error: notificationError } = await supabaseAdmin.from("notifications").insert({
       recipient: "admin",
       type: "mototaxi_comissao_comprovativo",
-      message: `Novo comprovativo de comissão Mototáxi: ${driver.full_name}, ${amount} Kz, pagamento em ${data.paidOn}. Aguarda análise e aprovação.`
+      message: `Novo comprovativo de comissão Mototáxi: ${driver.full_name}, ${amount} Kz, pagamento em ${data.paidOn}. Aguarda análise e aprovação.`,
       metadata: { mototaxi_ride_id: ride.id, driver_id: driver.id, amount, payment_date: data.paidOn },
     });
     if (notificationError) console.error("Não foi possível criar a notificação do comprovativo Mototáxi:", notificationError.message);
