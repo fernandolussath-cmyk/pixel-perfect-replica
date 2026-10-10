@@ -502,7 +502,7 @@ function AdminPage() {
                 const product = purchase.products;
                 const seller = purchase.sellers;
                 const statusLabel = purchase.status === "active" ? "Reserva ativa" : purchase.status === "expired_sold" ? "Compra concluída" : purchase.status === "confirmed" ? "Confirmada" : purchase.status === "cancelled" ? "Cancelada" : purchase.status;
-                const paymentLabel = purchase.payment_method === "keche" ? "Keche" : purchase.payment_method === "iban" ? "Transferência bancária" : purchase.payment_method === "express" ? "Multicaixa Express" : purchase.payment_method;
+                const paymentLabel = purchase.payment_method === "keche" ? "CASH" : purchase.payment_method === "iban" ? "Transferência bancária" : purchase.payment_method === "express" ? "Multicaixa Express" : purchase.payment_method;
                 return <article key={purchase.id} className="rounded-2xl border border-border bg-card p-4 shadow-sm">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div className="min-w-0">
