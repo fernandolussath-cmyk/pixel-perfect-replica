@@ -482,7 +482,7 @@ function SellerDashboard() {
 
       </>}
 
-      {sellerSection==="sales" && <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+      {sellerSection==="sales" && (<section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
         <div>
           <h2 className="font-display text-xl font-black">Relatório de vendas concluídas</h2>
           <p className="mt-1 text-sm text-muted-foreground">Consulta as vendas registadas, os compradores, os valores recebidos e as comissões correspondentes.</p>
@@ -525,8 +525,8 @@ function SellerDashboard() {
             </details>;
           })}
         </div>
-      </section>}
-      {sellerSection==="commissions" && <>
+      </section>)}
+      {sellerSection==="commissions" && (<>
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><Wallet className="h-5 w-5 text-primary"/> Comissões e pagamentos</h2><p className="mt-1 text-sm text-muted-foreground">A comissão padrão é 5% do valor da venda. Envia o comprovativo para revisão.</p>
         <div className="mt-4 rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/10 via-card to-card p-4">
           <div className="flex items-start gap-3">
@@ -546,7 +546,7 @@ function SellerDashboard() {
         {paymentFor&&<form onSubmit={onPayment} className="mt-4 grid gap-3 rounded-xl bg-secondary/60 p-3 sm:grid-cols-2"><h3 className="font-bold sm:col-span-2">Informar pagamento</h3><label className="space-y-1 text-sm">Valor da comissão a pagar (Kz)<input required type="number" min="1" className={input+" font-bold"} value={paymentAmount} readOnly aria-readonly="true"/><span className="block text-xs text-muted-foreground">Preenchido automaticamente com o valor exato da comissão.</span></label><label className="space-y-1 text-sm">Data do pagamento<input required type="date" className={input} value={paymentDate} onChange={e=>setPaymentDate(e.target.value)}/></label><label className="space-y-1 text-sm">Método<input className={input} value="Pagamento por referência" readOnly /></label><label className="space-y-1 text-sm">Referência<input className={input} value="926892288" readOnly aria-readonly="true" /></label><label className="space-y-1 text-sm sm:col-span-2">Comprovativo (opcional)<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className={input+" pt-2"} onChange={e=>setProof(e.target.files?.[0]??null)}/></label><div className="flex gap-2 sm:col-span-2"><button disabled={busy} className={primary}>{busy?"A enviar…":"Enviar pagamento"}</button><button type="button" onClick={()=>setPaymentFor("")} className={outline}>Cancelar</button></div></form>}
         <div className="mt-4 border-t border-border pt-4"><h3 className="font-semibold">Histórico de pagamentos</h3>{(payments.data??[]).map(p=><p key={p.id} className="mt-2 text-sm">{formatKz(p.amount)} · {p.method} · {p.status} · {formatDate(p.paid_on)}{p.reference?` · Ref. ${p.reference}`:""}{p.admin_note?" — "+p.admin_note:""}</p>)}</div>
       </section>
-      </>}
+      </>)}
 
     </div>
       {saleProduct&&<div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="sale-dialog-title">
