@@ -529,42 +529,10 @@ function AdminPage() {
           ) : <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não existem compras registadas.</p>}
         </>}
 
-        {tab==="servicos" && <><h1 className="font-display text-2xl font-black">Moderação de serviços</h1><p className="text-sm text-muted-foreground">Revê a especialidade, o preço, a zona de atendimento e a disponibilidade antes de publicar um serviço.</p>{services.isLoading?<p>A carregar serviços…</p>:services.isError?<p className="rounded-xl border border-amber-500/30 p-4 text-sm">Não foi possível carregar os serviços. Confirma se a migração de serviços foi aplicada no Supabase.</p>:<div className="space-y-3">{(services.data??[]).map((s:any)=><article key={s.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wider text-primary">{s.category}</p><h2 className="mt-1 font-display text-lg font-black">{s.title}</h2><p className="text-sm text-muted-foreground">{s.sellers?.store_name||s.sellers?.full_name||"Prestador"} · {s.municipality} · {s.contact_phone}</p><p className="mt-2 text-sm">{s.description}</p><p className="mt-2 text-xs text-muted-foreground">Estado: <b>{s.status}</b> · {s.is_available?"Aceita clientes":"Indisponível"} · {s.travel_mode==="desloca"?"Desloca-se":s.travel_mode==="recebe_clientes"?"Recebe no local":"Desloca-se e recebe clientes"}{s.service_area?" · Zona: "+s.service_area:""}{s.working_days?.length?" · Dias: "+s.working_d{tab==="mototaxi" && <>
-          {pendingMototaxiDrivers.length > 0 && (
-            <section className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.18em] text-amber-700">Ação necessária</p>
-                <h2 className="mt-1 font-display text-xl font-black">Pedidos de motoqueiros pendentes</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Analisa BI, fotografias, dados da moto e teste de condução antes de aprovar.</p>
-              </div>
-              <div className="space-y-3">
-                {pendingMototaxiDrivers.map((d: any) => (
-                  <article key={d.id} className="rounded-2xl border border-border bg-card p-4">
-                    <div className="flex flex-wrap gap-4">
-                      <div className="grid h-24 w-24 shrink-0 place-items-center overflow-hidden rounded-2xl bg-secondary">
-                        {d.photo_path ? <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + d.photo_path} alt={d.full_name} className="h-full w-full object-cover" /> : <Bike className="h-8 w-8 text-muted-foreground" />}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">{d.full_name}</h3><span className="rounded-full bg-amber-500/15 px-2 py-1 text-[10px] font-bold uppercase text-amber-700">{d.approval_status}</span></div>
-                        <p className="mt-1 text-sm text-muted-foreground">{d.phone} · {d.municipality}</p>
-                        <p className="mt-2 text-sm"><b>BI:</b> {d.bi_number || "—"}</p>
-                        <p className="mt-1 text-sm"><b>Documentos:</b> {d.documents_status} · <b>Teste:</b> {d.test_drive_status}</p>
-                        <p className="mt-1 text-sm"><b>Motorizada:</b> {[d.vehicle_make,d.vehicle_model,d.vehicle_color,d.vehicle_plate].filter(Boolean).join(" · ") || "Não preenchida"}</p>
-                        {d.vehicle_photo_path && <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + d.vehicle_photo_path} alt="Motorizada" className="mt-3 h-28 w-44 rounded-xl object-cover" />}
-                        <div className="mt-4 flex flex-wrap gap-2">
-                          {d.bi_status !== "verificado" || d.documents_status !== "verificado" ? <button disabled={busyId===d.id} onClick={()=>void reviewMototaxi(d.id,"verificar_documentos")} className={outline}><Check className="h-4 w-4"/> Verificar BI/documentos</button> : <span className="rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700">BI/documentos verificados</span>}
-                          {d.test_drive_status === "apto" ? <span className="rounded-xl bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700">Teste apto</span> : <><button disabled={busyId===d.id} onClick={()=>void reviewMototaxi(d.id,"teste_apto")} className={outline}>Teste: apto</button><button disabled={busyId===d.id} onClick={()=>void reviewMototaxi(d.id,"teste_nao_apto")} className={outline}>Teste: não apto</button></>}
-                          <button disabled={busyId===d.id || d.bi_status !== "verificado" || d.documents_status !== "verificado" || d.test_drive_status !== "apto"} onClick={()=>void reviewMototaxi(d.id,"aprovar")} className={primary}><Check className="h-4 w-4"/> Aprovar</button>
-                          <button disabled={busyId===d.id} onClick={()=>void reviewMototaxi(d.id,"rejeitar")} className={outline}><X className="h-4 w-4"/> Rejeitar</button>
-                        </div>
-                      </div>
-                    </div>
-                  </article>
-                ))}
-              </div>
-            </section>
-          )}
-
+        {tab==="servicos" && <><h1 className="font-display text-2xl font-black">Moderação de serviços</h1><p className="text-sm text-muted-foreground">Revê a especialidade, o preço, a zona de atendimento e a disponibilidade antes de publicar um serviço.</p>{services.isLoading?<p>A carregar serviços…</p>:services.isError?<p className="rounded-xl border border-amber-500/30 p-4 text-sm">Não foi possível carregar os serviços. Confirma se a migração de serviços foi aplicada no Supabase.</p>:<div className="space-y-3">{(services.data??[]).map((s:any)=><article key={s.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 flex-1"><p className="text-xs font-bold uppercase tracking-wider text-primary">{s.category}</p><h2 className="mt-1 font-display text-lg font-black">{s.title}</h2><p className="text-sm text-muted-foreground">{s.sellers?.store_name||s.sellers?.full_name||"Prestador"} · {s.municipality} · {s.contact_phone}</p><p className="mt-2 text-sm">{s.description}</p><p className="mt-2 text-xs text-muted-foreground">Estado: <b>{s.status}</b> · {s.is_available?"Aceita clientes":"Indisponível"} · {s.travel_mode==="desloca"?"Desloca-se":s.travel_mode==="recebe_clientes"?"Recebe no local":"Desloca-se e recebe clientes"}{s.service_area?" · Zona: "+s.service_area:""}{s.working_days?.length?" · Dias: "+s.working_days.join(", "):""}{s.working_hours?" · Horário: "+s.working_hours:""}</p>{s.price_from!==null&&s.price_from!==undefined&&<p className="mt-1 font-bold text-primary">Desde {formatKz(s.price_from)}</p>}</div><div className="flex flex-wrap gap-2">{s.status!=="aprovado"&&<button disabled={busyId===s.id} onClick={()=>void changeService(s.id,"aprovado")} className={primary}><Check className="h-4 w-4"/> Aprovar</button>}{s.status!=="rejeitado"&&<button disabled={busyId===s.id} onClick={()=>void changeService(s.id,"rejeitado")} className={outline}><X className="h-4 w-4"/> Rejeitar</button>}</div></div></article>)}</div>}</>}
+         {tab==="vendedores" && <><h1 className="font-display text-2xl font-black">Gestão de vendedores</h1>{sellers.isLoading?<p>A carregar vendedores…</p>:<div className="space-y-3">{(sellers.data??[]).map(s=><article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"><div><h2 className="font-bold">{s.store_name||s.full_name}</h2><p className="text-sm text-muted-foreground">{s.phone} · {s.municipality}</p><p className="mt-1 text-xs">Conta: {s.account_status} · Publicação: {s.can_publish?"ativa":"bloqueada"}</p>{s.block_reason&&<p className="text-xs text-muted-foreground">{s.block_reason}</p>}</div><button disabled={busyId===s.id} onClick={()=>void toggleSeller(s)} className={s.can_publish?outline:primary}>{s.can_publish?"Bloquear":"Desbloquear"}</button></article>)}</div>}</>}
+        {tab==="express" && <ExpressAdminPanel />}
+        {tab==="mototaxi" && <>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Gestão de mobilidade</p>
@@ -658,7 +626,7 @@ function AdminPage() {
 
           <section className="space-y-3">
             <h2 className="font-display text-xl font-black">Motoqueiros</h2>
-            <p className="text-sm text-muted-foreground">Separa os motoqueiros com cadastro completamente aprovado dos que ainda precisam de verificação, documentos ou teste.</p>
+            <p className="text-sm text-muted-foreground">Consulta os motoqueiros com BI, documentos e teste verificados, ou os que ainda aguardam aprovação.</p>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar motoqueiros por verificação">
               <button type="button" onClick={() => setMototaxiDriverFilter("todos")} aria-pressed={mototaxiDriverFilter === "todos"} className={mototaxiDriverFilter === "todos" ? primary : outline}>Todos ({(mototaxiDrivers.data ?? []).length})</button>
               <button type="button" onClick={() => setMototaxiDriverFilter("verificados")} aria-pressed={mototaxiDriverFilter === "verificados"} className={mototaxiDriverFilter === "verificados" ? primary : outline}>Verificados/aprovados ({verifiedMototaxiDrivers.length})</button>
@@ -794,28 +762,6 @@ function AdminPage() {
           </section>
           </>}
         </>}
-
-        pen(result.url, "_blank", "noopener,noreferrer");
-                                } catch (error) {
-                                  toast.error(error instanceof Error ? error.message : "Não foi possível abrir o comprovativo.");
-                                }
-                              }}>Abrir comprovativo</button>
-                              <div className="flex flex-wrap gap-2">
-                                <button disabled={busyId===r.id} onClick={() => void markMototaxiCommissionPaid(r.id)} className={primary}><Check className="h-4 w-4"/> Confirmar pagamento</button>
-                                <button disabled={busyId===r.id} onClick={() => void rejectMototaxiCommissionPayment(r.id)} className={outline}><X className="h-4 w-4"/> Rejeitar comprovativo</button>
-                              </div>
-                            </div>}
-                            {r.status === "concluida" && r.commission_status === "pendente" && <p className="rounded-lg bg-amber-500/10 p-3 text-xs text-muted-foreground">A aguardar o comprovativo de pagamento enviado pelo motoqueiro.</p>}
-                          </article>;
-                        })}
-                      </div>
-                    </details>;
-                  })}
-                  {all.length === 0 && <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não há viagens registadas.</p>}
-                </div>}
-              </>;
-            })()}
-          </section>        </>}
 
         {tab==="pagamentos" && <><h1 className="font-display text-2xl font-black">Revisão de pagamentos</h1>{payments.isLoading?<p>A carregar pagamentos…</p>:<div className="space-y-3">{(payments.data??[]).map(p=><article key={p.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-bold">{formatKz(p.amount)}</h2><p className="text-sm text-muted-foreground">{(p.sellers as any)?.store_name||(p.sellers as any)?.full_name||"Vendedor"} · {p.method} · {p.paid_on}</p><p className="mt-1 text-xs">Estado: {p.status}{p.reference?" · Referência: "+p.reference:""}</p>{p.proof_path&&<button className={outline+" mt-2"} onClick={async()=>{const url=await signedProofUrl(p.proof_path!);if(url)window.open(url,"_blank","noopener,noreferrer");else toast.error("Não foi possível abrir o comprovativo.");}}>Abrir comprovativo</button>}{p.admin_note&&<p className="text-xs">Nota: {p.admin_note}</p>}</div>{p.status==="em_analise"&&<div className="flex gap-2"><button disabled={busyId===p.id} onClick={()=>void reviewPayment(p.id,true)} className={primary}><Check className="h-4 w-4"/> Confirmar</button><button disabled={busyId===p.id} onClick={()=>void reviewPayment(p.id,false)} className={outline}><X className="h-4 w-4"/> Rejeitar</button></div>}</div></article>)}</div>}</>}
         {tab==="categorias" && <><h1 className="font-display text-2xl font-black">Categorias</h1><form onSubmit={addCategory} className="grid gap-2 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]"><input required minLength={2} maxLength={60} value={categoryName} onChange={e=>setCategoryName(e.target.value)} placeholder="Nome da categoria" className="h-11 rounded-xl border border-border bg-background px-3 text-sm"/><input maxLength={200} value={categoryDescription} onChange={e=>setCategoryDescription(e.target.value)} placeholder="Descrição (opcional)" className="h-11 rounded-xl border border-border bg-background px-3 text-sm"/><button disabled={categoryBusy} className={primary}>Adicionar</button></form><div className="space-y-2">{(categories.data??[]).map(c=><article key={c.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3"><div><p className="font-semibold">{c.name}</p><p className="text-xs text-muted-foreground">{c.slug} · {c.active?"ativa":"inativa"}</p></div><button onClick={()=>void removeCategory(c.id)} className={outline}>Eliminar</button></article>)}</div></>}
