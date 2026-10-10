@@ -100,6 +100,7 @@ function SellerDashboard() {
   const [salePaymentMethod,setSalePaymentMethod]=useState<"keche"|"iban"|"express"|"outro">("express");
   const [saleAmount,setSaleAmount]=useState("");
   const [confirmingReservationId,setConfirmingReservationId]=useState<string|null>(null);
+  const [sellerSection,setSellerSection]=useState<"overview"|"orders"|"products"|"sales"|"publish"|"paymentMethods"|"commissions"|"messages"|"express">("overview");
   const [notificationSoundEnabled,setNotificationSoundEnabled]=useState(false);
   const pendingReservationIdsRef=useRef<Set<string>|null>(null);
   const alertedReservationIdsRef=useRef<Set<string>>(new Set());
@@ -107,6 +108,10 @@ function SellerDashboard() {
 
   const products = useQuery({queryKey:["my-products",seller?.id],enabled:!!seller,queryFn:async()=>{
     const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,sold_count,created_at,rejection_reason,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
+    if(error)throw error; return data??[];
+  }});
+  const sales = useQuery<any[]>({queryKey:["my-sales",seller?.id],enabled:!!seller,queryFn:async()=>{
+    const {data,error}=await (supabase.from("sales") as any).select("id,product_id,buyer_name,buyer_phone,buyer_address,public_landmarks,payment_method,amount,quantity,sold_at,status,created_at").eq("seller_id",seller!.id).order("sold_at",{ascending:false}).limit(200);
     if(error)throw error; return data??[];
   }});
   const sellerPayments = useQuery({queryKey:["seller-payment-settings",seller?.id],enabled:!!seller,queryFn:async()=>{const table=await (supabase.from("seller_payment_methods") as any).select("method").eq("seller_id",seller!.id).order("method");if(!table.error&&Array.isArray(table.data))return {payment_methods:table.data.map((row:any)=>row.method)};const {data,error}=await (supabase.from("sellers") as any).select("payment_methods").eq("id",seller!.id).single();if(!error&&Array.isArray(data?.payment_methods))return {payment_methods:data.payment_methods};const legacy=await (supabase.from("sellers") as any).select("payment_details").eq("id",seller!.id).single();if(legacy.error)throw (error??legacy.error);const methods=legacy.data?.payment_details?.methods;return {payment_methods:Array.isArray(methods)?methods:[]};}});
@@ -243,7 +248,7 @@ function SellerDashboard() {
     }
   }
 
-  async function refresh() { await Promise.all([products.refetch(),commissions.refetch(),payments.refetch(),pendingReservations.refetch(),refetchSeller()]); }
+  async function refresh() { await Promise.all([products.refetch(),sales.refetch(),commissions.refetch(),payments.refetch(),pendingReservations.refetch(),refetchSeller()]); }
   async function onConfirmReservation(reservationId:string) {
     if(confirmingReservationId)return;
     setConfirmingReservationId(reservationId);
@@ -369,16 +374,32 @@ function SellerDashboard() {
     <header className="sticky top-0 z-20 border-b border-border/80 bg-background/90 backdrop-blur-xl"><div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4"><Link to="/" className="flex items-center gap-3 font-display text-lg font-black"><img src="/bazar-do-bie-logo.svg" alt="Logótipo Bazar do Bié" className="h-10 w-10 shrink-0 rounded-xl object-contain" /><span>Bazar do <span className="text-primary">Bié</span><span className="mt-0.5 block font-sans text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Área do vendedor</span></span></Link><div className="flex items-center gap-2"><span className="hidden text-sm text-muted-foreground sm:block">{seller.store_name||seller.full_name}</span><button onClick={()=>void signOut()} className={outline}><LogOut className="h-4 w-4"/> Sair</button></div></div></header>
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
       <section className="relative overflow-hidden rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-7"><div className="relative z-10"><p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">O teu negócio, num só lugar</p><h1 className="mt-2 font-display text-2xl font-black sm:text-3xl">Olá, {seller.full_name||"vendedor"}!</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Gere os teus produtos, divulga os teus serviços, regista vendas e acompanha as comissões num só lugar.</p></div><Store className="absolute -bottom-5 -right-4 h-32 w-32 text-primary/5" /></section>
-      <section><ChatInbox /></section>
-      <SellerExpressPanel seller={{ id:seller.id, full_name:seller.full_name, store_name:seller.store_name, phone:seller.phone, address:seller.address }} />
       {!seller.can_publish&&<div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm"><b>Publicação temporariamente bloqueada.</b><p className="mt-1">{seller.block_reason||"Contacta o administrador para regularizar a tua conta."}</p></div>}
       <div className="grid gap-3 sm:grid-cols-3"><Stat title="Produtos" value={products.data?.length??0}/><Stat title="Aguardam aprovação" value={pending}/><Stat title="Comissões por regularizar" value={formatKz(due)}/></div>
+
+      <nav className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-5" role="tablist" aria-label="Navegação do painel do vendedor">
+        {([
+          ["overview","Visão geral",null],
+          ["orders","Pedidos de compra",pendingReservations.data?.length??0],
+          ["products","Produtos existentes",products.data?.length??0],
+          ["sales","Vendas concluídas",sales.data?.length??0],
+          ["publish","Publicar produto",null],
+          ["paymentMethods","Métodos de pagamento",paymentMethods.length],
+          ["commissions","Comissões e pagamentos",commissions.data?.filter(c=>c.status!=="pago").length??0],
+          ["messages","Mensagens",null],
+          ["express","Pedidos Express",null],
+        ] as const).map(([key,label,count])=><button key={key} type="button" role="tab" aria-selected={sellerSection===key} onClick={()=>setSellerSection(key)} className={(sellerSection===key?primary:outline)+" min-h-12 justify-between text-left"}>
+          <span>{label}</span>{count!==null&&<span className="rounded-full bg-background/25 px-2 py-0.5 text-xs">{count}</span>}
+        </button>)}
+      </nav>
+
+      {sellerSection==="overview" && <>
       <section className="grid gap-4 md:grid-cols-2">
         <article className="rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/10 via-card to-card p-5">
           <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/15 text-primary"><PackagePlus className="h-5 w-5"/></span>
           <h2 className="mt-3 font-display text-lg font-black">Vender um produto</h2>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">Anuncia artigos físicos com preço, quantidade, estado, fotografias e local de entrega.</p>
-          <a href="#publicar-produto" className={primary+" mt-4"}>Preencher dados do produto</a>
+          <button type="button" onClick={()=>setSellerSection("publish")} className={primary+" mt-4"}>Preencher dados do produto</button>
         </article>
         <article className="rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-cyan-500/10 via-card to-card p-5">
           <span className="grid h-11 w-11 place-items-center rounded-xl bg-cyan-500/15 text-cyan-700"><Store className="h-5 w-5"/></span>
@@ -387,6 +408,17 @@ function SellerDashboard() {
           <Link to="/servicos" className={outline+" mt-4"}>Abrir formulário de serviços <span aria-hidden="true">→</span></Link>
         </article>
       </section>
+
+      </>}
+      {sellerSection==="messages" && <>
+      <section><ChatInbox /></section>
+
+      </>}
+      {sellerSection==="express" && <>
+      <SellerExpressPanel seller={{ id:seller.id, full_name:seller.full_name, store_name:seller.store_name, phone:seller.phone, address:seller.address }} />
+
+      </>}
+      {sellerSection==="publish" && <>
       <section id="publicar-produto" className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><PackagePlus className="h-5 w-5 text-primary"/> Formulário de produto</h2><p className="mt-1 text-sm text-muted-foreground">Os produtos novos ficam pendentes até serem aprovados pelo administrador. Até 8 imagens, máximo 5 MB cada.</p>
         <form onSubmit={onCreate} className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm font-semibold">Nome do produto<input required minLength={2} maxLength={120} className={input} value={name} onChange={e=>setName(e.target.value)} placeholder="Ex.: Telefone Samsung"/></label>
@@ -404,12 +436,18 @@ function SellerDashboard() {
           <div className="sm:col-span-2"><button disabled={busy||!seller.can_publish} className={primary}><Upload className="h-4 w-4"/>{busy?"A processar…":"Enviar para aprovação"}</button></div>
         </form>
       </section>
+
+      </>}
+      {sellerSection==="paymentMethods" && <>
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3">
         <h2 className="font-display text-lg font-bold">Métodos de pagamento aceites</h2>
         <p className="text-sm text-muted-foreground">Marca apenas as formas de pagamento que aceitas. Não precisas de inserir números de telefone, IBAN ou dados bancários. Os métodos selecionados serão apresentados nos detalhes dos teus produtos para os compradores saberem como podem pagar.</p>
         <div className="grid gap-2 sm:grid-cols-3">{([["keche","CASH"],["iban","Transferência bancária"],["express","Multicaixa Express"]] as const).map(([value,label])=><label key={value} className="flex items-center gap-2 rounded-xl border border-border p-3 text-sm font-semibold"><input type="checkbox" disabled={savingPaymentMethods} checked={paymentMethods.includes(value)} onChange={e=>void togglePaymentMethod(value,e.target.checked)}/>{label}</label>)}</div>
         <p aria-live="polite" className="text-xs text-muted-foreground">{savingPaymentMethods?"A guardar automaticamente…":"As alterações são guardadas automaticamente ao marcar ou desmarcar um método."}</p>
       </section>
+
+      </>}
+      {sellerSection==="orders" && <>
       <section className="space-y-3 rounded-2xl border border-primary/30 bg-card p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><h2 className="font-display text-xl font-black">Pedidos de compra por confirmar</h2><p className="mt-1 text-sm text-muted-foreground">O stock e a comissão só são atualizados depois de confirmares a venda.</p></div>
@@ -437,7 +475,58 @@ function SellerDashboard() {
           </article>)}
         </div>}
       </section>
+
+      </>}
+      {sellerSection==="products" && <>
       <section className="space-y-3"><h2 className="font-display text-xl font-black">Os meus produtos</h2>{products.isLoading?<p>A carregar…</p>:!products.data?.length?<p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não publicaste produtos.</p>:<div className="grid gap-3 sm:grid-cols-2">{products.data.map(p=><article key={p.id} className="flex gap-3 rounded-2xl border border-border bg-card p-3"><div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{p.product_images[0]&&imageUrls?.[p.product_images[0].url]?<img src={imageUrls[p.product_images[0].url]} alt={p.name} className="h-full w-full object-cover"/>:<div className="grid h-full place-items-center"><Store className="h-6 w-6 text-muted-foreground"/></div>}</div><div className="min-w-0 flex-1"><h3 className="font-bold">{p.name}</h3><p className="text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{p.status} · Disponível: {p.quantity} · Vendidas: {p.sold_count ?? 0} · {formatDate(p.created_at)}</p>{p.rejection_reason&&<p className="mt-1 text-xs text-destructive">{p.rejection_reason}</p>}{p.status==="aprovado"&&p.quantity>0&&<button disabled={busy} onClick={()=>void sold(p)} className={primary+" mt-2"}><CheckCircle2 className="h-4 w-4"/> Registar venda</button>}</div></article>)}</div>}</section>
+
+      </>}
+
+      {sellerSection==="sales" && <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <div>
+          <h2 className="font-display text-xl font-black">Relatório de vendas concluídas</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Consulta as vendas registadas, os compradores, os valores recebidos e as comissões correspondentes.</p>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Stat title="Vendas registadas" value={sales.data?.length??0}/>
+          <Stat title="Valor total vendido" value={formatKz((sales.data??[]).reduce((sum,sale)=>sum+Number(sale.amount??0),0))}/>
+          <Stat title="Unidades vendidas" value={(sales.data??[]).reduce((sum,sale)=>sum+Number(sale.quantity??1),0)}/>
+        </div>
+        {sales.isLoading ? <p className="text-sm text-muted-foreground">A carregar vendas…</p> : sales.error ? <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><p className="font-semibold">Não foi possível carregar o relatório de vendas.</p><p className="text-muted-foreground">{sales.error instanceof Error?sales.error.message:"Erro ao consultar vendas."}</p><button type="button" onClick={()=>void sales.refetch()} className={outline}>Tentar novamente</button></div> : !sales.data?.length ? <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não existem vendas concluídas registadas.</p> : <div className="space-y-2">
+          {(sales.data??[]).map((sale:any)=>{
+            const productName=(products.data??[]).find(product=>product.id===sale.product_id)?.name??"Produto";
+            const commission=(commissions.data??[]).find((item:any)=>item.sale_id===sale.id);
+            const paymentLabel=sale.payment_method==="keche"?"CASH":sale.payment_method==="iban"?"Transferência bancária":sale.payment_method==="express"?"Multicaixa Express":sale.payment_method||"Não indicado";
+            const statusLabel=sale.status==="registada"||sale.status==="concluida"||sale.status==="confirmada"?"Concluída":sale.status;
+            return <details key={sale.id} className="overflow-hidden rounded-xl border border-border">
+              <summary className="cursor-pointer list-none p-3 sm:p-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="font-bold">{productName}</p>
+                    <p className="mt-1 text-xs text-muted-foreground">{formatDate(sale.sold_at)} · {sale.quantity??1} unidade(s) · {sale.buyer_name||"Comprador não indicado"}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="font-display text-lg font-black text-primary">{formatKz(sale.amount)}</p>
+                    <span className="text-xs font-semibold text-emerald-700">{statusLabel}</span>
+                  </div>
+                </div>
+                <p className="mt-2 text-xs font-semibold text-primary">Abrir detalhes da venda ▾</p>
+              </summary>
+              <div className="grid gap-2 border-t border-border bg-secondary/25 p-3 text-sm sm:grid-cols-2 sm:p-4">
+                <p><span className="text-muted-foreground">Data:</span> {formatDate(sale.sold_at)}</p>
+                <p><span className="text-muted-foreground">Pagamento:</span> {paymentLabel}</p>
+                <p><span className="text-muted-foreground">Comprador:</span> {sale.buyer_name||"Não indicado"}</p>
+                <p><span className="text-muted-foreground">Telefone:</span> {sale.buyer_phone||"Não indicado"}</p>
+                <p className="sm:col-span-2"><span className="text-muted-foreground">Morada/localização:</span> {sale.buyer_address||"Não indicada"}</p>
+                {sale.public_landmarks&&<p className="sm:col-span-2"><span className="text-muted-foreground">Pontos de referência:</span> {sale.public_landmarks}</p>}
+                <p><span className="text-muted-foreground">Valor total:</span> <strong>{formatKz(sale.amount)}</strong></p>
+                <p><span className="text-muted-foreground">Comissão:</span> {commission?formatKz(commission.amount)+" ("+commission.percent+"%) · "+commission.status:"Ainda não registada"}</p>
+              </div>
+            </details>;
+          })}
+        </div>
+      </section>}
+      {sellerSection==="commissions" && <>
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><Wallet className="h-5 w-5 text-primary"/> Comissões e pagamentos</h2><p className="mt-1 text-sm text-muted-foreground">A comissão padrão é 5% do valor da venda. Envia o comprovativo para revisão.</p>
         <div className="mt-4 rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/10 via-card to-card p-4">
           <div className="flex items-start gap-3">
@@ -457,6 +546,8 @@ function SellerDashboard() {
         {paymentFor&&<form onSubmit={onPayment} className="mt-4 grid gap-3 rounded-xl bg-secondary/60 p-3 sm:grid-cols-2"><h3 className="font-bold sm:col-span-2">Informar pagamento</h3><label className="space-y-1 text-sm">Valor da comissão a pagar (Kz)<input required type="number" min="1" className={input+" font-bold"} value={paymentAmount} readOnly aria-readonly="true"/><span className="block text-xs text-muted-foreground">Preenchido automaticamente com o valor exato da comissão.</span></label><label className="space-y-1 text-sm">Data do pagamento<input required type="date" className={input} value={paymentDate} onChange={e=>setPaymentDate(e.target.value)}/></label><label className="space-y-1 text-sm">Método<input className={input} value="Pagamento por referência" readOnly /></label><label className="space-y-1 text-sm">Referência<input className={input} value="926892288" readOnly aria-readonly="true" /></label><label className="space-y-1 text-sm sm:col-span-2">Comprovativo (opcional)<input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className={input+" pt-2"} onChange={e=>setProof(e.target.files?.[0]??null)}/></label><div className="flex gap-2 sm:col-span-2"><button disabled={busy} className={primary}>{busy?"A enviar…":"Enviar pagamento"}</button><button type="button" onClick={()=>setPaymentFor("")} className={outline}>Cancelar</button></div></form>}
         <div className="mt-4 border-t border-border pt-4"><h3 className="font-semibold">Histórico de pagamentos</h3>{(payments.data??[]).map(p=><p key={p.id} className="mt-2 text-sm">{formatKz(p.amount)} · {p.method} · {p.status} · {formatDate(p.paid_on)}{p.reference?` · Ref. ${p.reference}`:""}{p.admin_note?" — "+p.admin_note:""}</p>)}</div>
       </section>
+      </>}
+
     </div>
       {saleProduct&&<div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="sale-dialog-title">
         <form onSubmit={onSoldSubmit} className="my-auto w-full max-w-2xl space-y-4 rounded-2xl border border-border bg-card p-4 shadow-2xl sm:p-6">
