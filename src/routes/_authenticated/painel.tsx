@@ -482,50 +482,60 @@ function SellerDashboard() {
 
       </>}
 
-      {sellerSection==="sales" && (<section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
-        <div>
-          <h2 className="font-display text-xl font-black">Relatório de vendas concluídas</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Consulta as vendas registadas, os compradores, os valores recebidos e as comissões correspondentes.</p>
-        </div>
-        <div className="grid gap-3 sm:grid-cols-3">
-          <Stat title="Vendas registadas" value={sales.data?.length??0}/>
-          <Stat title="Valor total vendido" value={formatKz((sales.data??[]).reduce((sum,sale)=>sum+Number(sale.amount??0),0))}/>
-          <Stat title="Unidades vendidas" value={(sales.data??[]).reduce((sum,sale)=>sum+Number(sale.quantity??1),0)}/>
-        </div>
-        {sales.isLoading ? <p className="text-sm text-muted-foreground">A carregar vendas…</p> : sales.error ? <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><p className="font-semibold">Não foi possível carregar o relatório de vendas.</p><p className="text-muted-foreground">{sales.error instanceof Error?sales.error.message:"Erro ao consultar vendas."}</p><button type="button" onClick={()=>void sales.refetch()} className={outline}>Tentar novamente</button></div> : !sales.data?.length ? <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não existem vendas concluídas registadas.</p> : <div className="space-y-2">
-          {(sales.data??[]).map((sale:any)=>{
-            const productName=(products.data??[]).find(product=>product.id===sale.product_id)?.name??"Produto";
-            const commission=(commissions.data??[]).find((item:any)=>item.sale_id===sale.id);
-            const paymentLabel=sale.payment_method==="keche"?"CASH":sale.payment_method==="iban"?"Transferência bancária":sale.payment_method==="express"?"Multicaixa Express":sale.payment_method||"Não indicado";
-            const statusLabel=sale.status==="registada"||sale.status==="concluida"||sale.status==="confirmada"?"Concluída":sale.status;
-            return <details key={sale.id} className="overflow-hidden rounded-xl border border-border">
-              <summary className="cursor-pointer list-none p-3 sm:p-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="font-bold">{productName}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">{formatDate(sale.sold_at)} · {sale.quantity??1} unidade(s) · {sale.buyer_name||"Comprador não indicado"}</p>
+      {sellerSection==="sales" && (
+        <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+          <div>
+            <h2 className="font-display text-xl font-black">Relatório de vendas concluídas</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Consulta as vendas registadas, os compradores, os valores recebidos e as comissões correspondentes.</p>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Stat title="Vendas registadas" value={sales.data?.length??0}/>
+            <Stat title="Valor total vendido" value={formatKz((sales.data??[]).reduce((sum,sale)=>sum+Number(sale.amount??0),0))}/>
+            <Stat title="Unidades vendidas" value={(sales.data??[]).reduce((sum,sale)=>sum+Number(sale.quantity??1),0)}/>
+          </div>
+          {sales.isLoading ? (
+            <p className="text-sm text-muted-foreground">A carregar vendas…</p>
+          ) : sales.error ? (
+            <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+              <p className="font-semibold">Não foi possível carregar o relatório de vendas.</p>
+              <p className="text-muted-foreground">{sales.error instanceof Error?sales.error.message:"Erro ao consultar vendas."}</p>
+              <button type="button" onClick={()=>void sales.refetch()} className={outline}>Tentar novamente</button>
+            </div>
+          ) : !sales.data?.length ? (
+            <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não existem vendas concluídas registadas.</p>
+          ) : (
+            <div className="space-y-2">
+              {(sales.data??[]).map((sale:any) => (
+                <details key={sale.id} className="overflow-hidden rounded-xl border border-border">
+                  <summary className="cursor-pointer list-none p-3 sm:p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="font-bold">{(products.data??[]).find(product=>product.id===sale.product_id)?.name??"Produto"}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">{formatDate(sale.sold_at)} · {sale.quantity??1} unidade(s) · {sale.buyer_name||"Comprador não indicado"}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-display text-lg font-black text-primary">{formatKz(sale.amount)}</p>
+                        <span className="text-xs font-semibold text-emerald-700">{sale.status==="registada"||sale.status==="concluida"||sale.status==="confirmada"?"Concluída":sale.status}</span>
+                      </div>
+                    </div>
+                    <p className="mt-2 text-xs font-semibold text-primary">Abrir detalhes da venda ▾</p>
+                  </summary>
+                  <div className="grid gap-2 border-t border-border bg-secondary/25 p-3 text-sm sm:grid-cols-2 sm:p-4">
+                    <p><span className="text-muted-foreground">Data:</span> {formatDate(sale.sold_at)}</p>
+                    <p><span className="text-muted-foreground">Pagamento:</span> {sale.payment_method==="keche"?"CASH":sale.payment_method==="iban"?"Transferência bancária":sale.payment_method==="express"?"Multicaixa Express":sale.payment_method||"Não indicado"}</p>
+                    <p><span className="text-muted-foreground">Comprador:</span> {sale.buyer_name||"Não indicado"}</p>
+                    <p><span className="text-muted-foreground">Telefone:</span> {sale.buyer_phone||"Não indicado"}</p>
+                    <p className="sm:col-span-2"><span className="text-muted-foreground">Morada/localização:</span> {sale.buyer_address||"Não indicada"}</p>
+                    {sale.public_landmarks&&<p className="sm:col-span-2"><span className="text-muted-foreground">Pontos de referência:</span> {sale.public_landmarks}</p>}
+                    <p><span className="text-muted-foreground">Valor total:</span> <strong>{formatKz(sale.amount)}</strong></p>
+                    <p><span className="text-muted-foreground">Comissão:</span> {((commissions.data??[]).find((item:any)=>item.sale_id===sale.id)) ? formatKz((commissions.data??[]).find((item:any)=>item.sale_id===sale.id).amount)+" ("+(commissions.data??[]).find((item:any)=>item.sale_id===sale.id).percent+"%) · "+(commissions.data??[]).find((item:any)=>item.sale_id===sale.id).status : "Ainda não registada"}</p>
                   </div>
-                  <div className="text-right">
-                    <p className="font-display text-lg font-black text-primary">{formatKz(sale.amount)}</p>
-                    <span className="text-xs font-semibold text-emerald-700">{statusLabel}</span>
-                  </div>
-                </div>
-                <p className="mt-2 text-xs font-semibold text-primary">Abrir detalhes da venda ▾</p>
-              </summary>
-              <div className="grid gap-2 border-t border-border bg-secondary/25 p-3 text-sm sm:grid-cols-2 sm:p-4">
-                <p><span className="text-muted-foreground">Data:</span> {formatDate(sale.sold_at)}</p>
-                <p><span className="text-muted-foreground">Pagamento:</span> {paymentLabel}</p>
-                <p><span className="text-muted-foreground">Comprador:</span> {sale.buyer_name||"Não indicado"}</p>
-                <p><span className="text-muted-foreground">Telefone:</span> {sale.buyer_phone||"Não indicado"}</p>
-                <p className="sm:col-span-2"><span className="text-muted-foreground">Morada/localização:</span> {sale.buyer_address||"Não indicada"}</p>
-                {sale.public_landmarks&&<p className="sm:col-span-2"><span className="text-muted-foreground">Pontos de referência:</span> {sale.public_landmarks}</p>}
-                <p><span className="text-muted-foreground">Valor total:</span> <strong>{formatKz(sale.amount)}</strong></p>
-                <p><span className="text-muted-foreground">Comissão:</span> {commission?formatKz(commission.amount)+" ("+commission.percent+"%) · "+commission.status:"Ainda não registada"}</p>
-              </div>
-            </details>;
-          })}
-        </div>
-      </section>)}
+                </details>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
       {sellerSection==="commissions" && (<>
       <section className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><Wallet className="h-5 w-5 text-primary"/> Comissões e pagamentos</h2><p className="mt-1 text-sm text-muted-foreground">A comissão padrão é 5% do valor da venda. Envia o comprovativo para revisão.</p>
         <div className="mt-4 rounded-2xl border border-emerald-500/25 bg-gradient-to-br from-emerald-500/10 via-card to-card p-4">
