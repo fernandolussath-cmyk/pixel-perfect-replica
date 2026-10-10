@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, deleteComment, ensureConfiguredAdmin } from "@/lib/admin.functions";
-import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid, adminRejectMototaxiCommissionPayment, getAdminMototaxiReports } from "@/lib/mototaxi.functions";
+import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid, adminRejectMototaxiCommissionPayment, getAdminMototaxiCommissionProofUrl, getAdminMototaxiReports } from "@/lib/mototaxi.functions";
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
 import { formatKz, formatDate, formatDateTime } from "@/lib/format";
@@ -178,6 +178,7 @@ function AdminPage() {
   const runReviewMototaxiPassenger = useServerFn(reviewMototaxiPassenger);
   const runMarkMototaxiCommissionPaid = useServerFn(adminMarkMototaxiCommissionPaid);
   const runRejectMototaxiCommissionPayment = useServerFn(adminRejectMototaxiCommissionPayment);
+  const runGetAdminMototaxiCommissionProofUrl = useServerFn(getAdminMototaxiCommissionProofUrl);
 
   const pendingMototaxiDrivers = (mototaxiDrivers.data ?? []).filter((d: any) => d.approval_status === "pendente" || d.approval_status === "em_analise");
   const pendingMototaxiPassengers = (mototaxiPassengers.data ?? []).filter((p: any) => p.bi_status === "pendente");
@@ -680,9 +681,13 @@ function AdminPage() {
                               <p className="text-sm font-bold text-blue-700">Comprovativo enviado para análise</p>
                               <p className="text-xs text-muted-foreground">Data do pagamento: {r.commission_payment_date || "Não indicada"} · Enviado em: {r.commission_payment_submitted_at ? formatDateTime(r.commission_payment_submitted_at) : "—"}.</p>
                               <button type="button" className={outline} onClick={async () => {
-                                const { data, error } = await supabase.storage.from("mototaxi-commission-proofs").createSignedUrl(r.commission_payment_proof_path, 600);
-                                if (error || !data?.signedUrl) { toast.error("Não foi possível abrir o comprovativo."); return; }
-                                window.open(data.signedUrl, "_blank", "noopener,noreferrer");
+                                try {
+                                  const result = await runGetAdminMototaxiCommissionProofUrl({ data: { rideId: r.id } });
+                                  if (!result?.url) { toast.error("Não foi possível abrir o comprovativo."); return; }
+                                  window.open(result.url, "_blank", "noopener,noreferrer");
+                                } catch (error) {
+                                  toast.error(error instanceof Error ? error.message : "Não foi possível abrir o comprovativo.");
+                                }
                               }}>Abrir comprovativo</button>
                               <div className="flex flex-wrap gap-2">
                                 <button disabled={busyId===r.id} onClick={() => void markMototaxiCommissionPaid(r.id)} className={primary}><Check className="h-4 w-4"/> Confirmar pagamento</button>
