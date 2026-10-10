@@ -204,8 +204,8 @@ function ProductPage() {
     try {
       const result = await runReserve({ data: { productId: id, buyerName, buyerPhone, buyerAddress, publicLandmarks, paymentMethod, quantity: purchaseQuantity } });
       setReservationExpiresAt(result.expiresAt);
-      await qc.invalidateQueries({ queryKey: ["product", id] });
       setPurchaseSuccess(true);
+      await qc.invalidateQueries({ queryKey: ["product", id] });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível reservar o produto.");
     } finally {
