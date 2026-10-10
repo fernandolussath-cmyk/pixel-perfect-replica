@@ -1015,7 +1015,7 @@ export const submitMototaxiCommissionPayment = createServerFn({ method: "POST" }
       .from("mototaxi_drivers").select("id,full_name").eq("user_id", context.userId).maybeSingle();
     if (driverError) throw new Error(driverError.message);
     if (!driver) throw new Error("Perfil de motoqueiro não encontrado.");
-    if (!data.proofPath.startsWith(`${context.userId}/`)) throw new Error("O comprovativo não pertence à tua sessão.");
+    if (!data.proofPath.startsWith(`${context.userId}/${data.requestId}/`)) throw new Error("O comprovativo não pertence a esta viagem ou sessão.");
     const { data: ride, error: rideError } = await supabaseAdmin
       .from("mototaxi_ride_requests")
       .select("id,driver_id,status,commission_status,commission_amount_kz,commission_payment_submitted_at")
@@ -1037,13 +1037,14 @@ export const submitMototaxiCommissionPayment = createServerFn({ method: "POST" }
       })
       .eq("id", ride.id)
       .eq("driver_id", driver.id)
-      .not("commission_status", "in", '("em_analise","pago","isento")')
+      .eq("commission_status", "pendente")
       .select("id").maybeSingle();
     if (updateError) throw new Error(updateError.message);
     if (!updated) throw new Error("O estado da comissão mudou. Atualiza o painel e verifica o relatório.");
     const { error: notificationError } = await supabaseAdmin.from("notifications").insert({
-      type: "pagamento_informado",
-      message: `Motoqueiro ${driver.full_name} enviou comprovativo de comissão de ${amount} Kz para análise.`,
+      recipient: "admin",
+      type: "mototaxi_comissao_comprovativo",
+      message: `Novo comprovativo de comissão Mototáxi: ${driver.full_name}, ${amount} Kz, pagamento em ${data.paidOn}. Aguarda análise e aprovação.`
       metadata: { mototaxi_ride_id: ride.id, driver_id: driver.id, amount, payment_date: data.paidOn },
     });
     if (notificationError) console.error("Não foi possível criar a notificação do comprovativo Mototáxi:", notificationError.message);
@@ -1087,29 +1088,60 @@ export const getAdminMototaxiReports = createServerFn({ method: "GET" })
     })) };
   });
 
+
 export const adminMarkMototaxiCommissionPaid = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({
     rideId: z.string().uuid(),
-    reference: z.string().trim().max(160).optional().default(""),
+    reference: z.string().trim().max(160).optional().default("926892288"),
   }).parse(data))
   .handler(async ({ data, context }) => {
     await requireAdminRole(context);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: ride, error: readError } = await supabaseAdmin
       .from("mototaxi_ride_requests")
-      .select("id,status,commission_status")
+      .select("id,status,commission_status,commission_payment_proof_path")
       .eq("id", data.rideId)
       .maybeSingle();
     if (readError) throw new Error(readError.message);
     if (!ride || ride.status !== "concluida") throw new Error("Só podes liquidar a comissão de uma viagem concluída.");
-    if (ride.commission_status === "pago") throw new Error("A comissão desta viagem já foi marcada como paga.");
-    const { error } = await supabaseAdmin.from("mototaxi_ride_requests").update({
+    if (ride.commission_status !== "em_analise" || !ride.commission_payment_proof_path) {
+      throw new Error("Antes de aprovar, abre e verifica o comprovativo enviado pelo motoqueiro.");
+    }
+    const { data: updated, error } = await supabaseAdmin.from("mototaxi_ride_requests").update({
       commission_status: "pago",
       commission_paid_at: new Date().toISOString(),
-      commission_payment_reference: data.reference.trim() || null,
-    }).eq("id", data.rideId).eq("commission_status", "pendente");
+      commission_payment_reference: data.reference.trim() || "926892288",
+    }).eq("id", data.rideId).eq("commission_status", "em_analise").select("id").maybeSingle();
     if (error) throw new Error(error.message);
+    if (!updated) throw new Error("O estado do pagamento foi alterado. Atualiza o relatório.");
+    return { ok: true };
+  });
+
+export const adminRejectMototaxiCommissionPayment = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ rideId: z.string().uuid() }).parse(data))
+  .handler(async ({ data, context }) => {
+    await requireAdminRole(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: ride, error: readError } = await supabaseAdmin
+      .from("mototaxi_ride_requests")
+      .select("id,status,commission_status,commission_payment_proof_path")
+      .eq("id", data.rideId)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!ride || ride.status !== "concluida") throw new Error("Só podes rever comissões de viagens concluídas.");
+    if (ride.commission_status !== "em_analise" || !ride.commission_payment_proof_path) {
+      throw new Error("Esta viagem não tem um comprovativo pendente de análise.");
+    }
+    const { data: updated, error } = await supabaseAdmin.from("mototaxi_ride_requests").update({
+      commission_status: "pendente",
+      commission_payment_date: null,
+      commission_payment_proof_path: null,
+      commission_payment_submitted_at: null,
+    }).eq("id", data.rideId).eq("commission_status", "em_analise").select("id").maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!updated) throw new Error("O estado do pagamento foi alterado. Atualiza o relatório.");
     return { ok: true };
   });
 
