@@ -1,5 +1,11 @@
 -- Mototáxi: comprovativos de pagamento de comissões e taxas por dia de conclusão.
 ALTER TABLE public.mototaxi_ride_requests
+  DROP CONSTRAINT IF EXISTS mototaxi_ride_requests_commission_status_check;
+ALTER TABLE public.mototaxi_ride_requests
+  ADD CONSTRAINT mototaxi_ride_requests_commission_status_check
+  CHECK (commission_status IN ('pendente', 'em_analise', 'pago', 'isento'));
+
+ALTER TABLE public.mototaxi_ride_requests
   ADD COLUMN IF NOT EXISTS commission_payment_date date,
   ADD COLUMN IF NOT EXISTS commission_payment_proof_path text,
   ADD COLUMN IF NOT EXISTS commission_payment_submitted_at timestamptz;
@@ -34,4 +40,12 @@ ON storage.objects FOR SELECT TO authenticated
 USING (
   bucket_id = 'mototaxi-commission-proofs'
   AND (storage.foldername(name))[1] = auth.uid()::text
+);
+
+DROP POLICY IF EXISTS "Admin consulta comprovativos de comissão Mototáxi" ON storage.objects;
+CREATE POLICY "Admin consulta comprovativos de comissão Mototáxi"
+ON storage.objects FOR SELECT TO authenticated
+USING (
+  bucket_id = 'mototaxi-commission-proofs'
+  AND public.has_role(auth.uid(), 'admin')
 );
