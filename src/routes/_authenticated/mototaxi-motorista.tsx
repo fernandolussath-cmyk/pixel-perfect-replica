@@ -525,9 +525,9 @@ function MototaxiDriverPage() {
                           {pendingPayments.map((r: any) => <article key={r.id} className="rounded-xl border border-border p-3">
                             <div className="flex flex-wrap items-start justify-between gap-3">
                               <div className="min-w-0">
-                                <p className="font-semibold">${r.pickup_description || "Origem GPS"} → ${r.destination_description || "Destino"}</p>
-                                <p className="mt-1 text-xs text-muted-foreground">${r.completed_at ? new Date(r.completed_at).toLocaleDateString("pt-AO", { timeZone: "Africa/Luanda" }) : "Data não indicada"} · Taxa: ${Number(r.commission_rate_pct ?? 0).toLocaleString("pt-AO")}%</p>
-                                <p className="mt-1 text-sm font-black">Comissão por pagar: ${Number(r.commission_amount_kz ?? 0).toLocaleString("pt-AO")} Kz</p>
+                                <p className="font-semibold">{r.pickup_description || "Origem GPS"} → {r.destination_description || "Destino"}</p>
+                                <p className="mt-1 text-xs text-muted-foreground">{r.completed_at ? new Date(r.completed_at).toLocaleDateString("pt-AO", { timeZone: "Africa/Luanda" }) : "Data não indicada"} · Taxa: {Number(r.commission_rate_pct ?? 0).toLocaleString("pt-AO")}%</p>
+                                <p className="mt-1 text-sm font-black">Comissão por pagar: {Number(r.commission_amount_kz ?? 0).toLocaleString("pt-AO")} Kz</p>
                               </div>
                               <button type="button" onClick={() => { setCommissionPaymentRideId(r.id); setCommissionPaymentDate(new Date().toISOString().slice(0, 10)); setCommissionProof(null); }} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"><Wallet className="h-4 w-4" /> Informar pagamento</button>
                             </div>
@@ -540,7 +540,7 @@ function MototaxiDriverPage() {
                             </form>}
                           </article>)}
                           {inReviewPayments.map((r: any) => <div key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-blue-500/25 bg-blue-500/5 p-3">
-                            <div><p className="text-sm font-semibold">${r.pickup_description || "Origem GPS"} → ${r.destination_description || "Destino"}</p><p className="text-xs text-muted-foreground">Comprovativo enviado · Comissão de ${Number(r.commission_amount_kz ?? 0).toLocaleString("pt-AO")} Kz</p></div>
+                            <div><p className="text-sm font-semibold">{r.pickup_description || "Origem GPS"} → {r.destination_description || "Destino"}</p><p className="text-xs text-muted-foreground">Comprovativo enviado · Comissão de {Number(r.commission_amount_kz ?? 0).toLocaleString("pt-AO")} Kz</p></div>
                             <span className="rounded-full bg-blue-500/10 px-3 py-1 text-xs font-bold text-blue-700">Em análise</span>
                           </div>)}
                           {pendingPayments.length === 0 && inReviewPayments.length === 0 && <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">Não tens comissões por pagar neste momento.</p>}
