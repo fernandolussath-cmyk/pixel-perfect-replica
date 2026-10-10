@@ -480,11 +480,13 @@ export type Database = {
           arrived_at: string | null
           commission_amount_kz: number
           commission_paid_at: string | null
+          commission_payment_date: string | null
+          commission_payment_proof_path: string | null
           commission_payment_reference: string | null
+          commission_payment_submitted_at: string | null
           commission_rate_pct: number
           commission_status: string
           completed_at: string | null
-          payment_method: string | null
           created_at: string
           destination_description: string
           destination_lat: number | null
@@ -498,6 +500,7 @@ export type Database = {
           passenger_phone: string
           passenger_token: string
           passenger_user_id: string | null
+          payment_method: string | null
           pickup_description: string
           pickup_lat: number
           pickup_lng: number
@@ -511,17 +514,13 @@ export type Database = {
           arrived_at?: string | null
           commission_amount_kz?: number
           commission_paid_at?: string | null
+          commission_payment_date?: string | null
+          commission_payment_proof_path?: string | null
           commission_payment_reference?: string | null
-          commission_rate_pct?: number
-          commission_status?: string
-          commission_amount_kz?: number
-          commission_paid_at?: string | null
-          commission_payment_reference?: string | null
+          commission_payment_submitted_at?: string | null
           commission_rate_pct?: number
           commission_status?: string
           completed_at?: string | null
-          payment_method?: string | null
-          payment_method?: string | null
           created_at?: string
           destination_description?: string
           destination_lat?: number | null
@@ -535,6 +534,7 @@ export type Database = {
           passenger_phone: string
           passenger_token: string
           passenger_user_id?: string | null
+          payment_method?: string | null
           pickup_description?: string
           pickup_lat: number
           pickup_lng: number
@@ -546,6 +546,14 @@ export type Database = {
         Update: {
           accepted_at?: string | null
           arrived_at?: string | null
+          commission_amount_kz?: number
+          commission_paid_at?: string | null
+          commission_payment_date?: string | null
+          commission_payment_proof_path?: string | null
+          commission_payment_reference?: string | null
+          commission_payment_submitted_at?: string | null
+          commission_rate_pct?: number
+          commission_status?: string
           completed_at?: string | null
           created_at?: string
           destination_description?: string
@@ -560,6 +568,7 @@ export type Database = {
           passenger_phone?: string
           passenger_token?: string
           passenger_user_id?: string | null
+          payment_method?: string | null
           pickup_description?: string
           pickup_lat?: number
           pickup_lng?: number
