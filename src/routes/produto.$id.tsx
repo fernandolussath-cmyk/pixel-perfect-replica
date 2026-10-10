@@ -1,9 +1,9 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { seoHead, SITE_URL, NOINDEX, getProductSeo } from "@/lib/seo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
-import { MapPin, MessageCircle, Phone, Store } from "lucide-react";
+import { CheckCircle2, MapPin, MessageCircle, Phone, Store } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
@@ -80,6 +80,7 @@ function GoogleMapsLocationPreview({ sellerLocation, buyerLocation }: { sellerLo
 
 function ProductPage() {
   const { id } = Route.useParams();
+  const navigate = useNavigate();
   const runGetProductDetail = useServerFn(getPublicProductDetail);
   const { data: product, isLoading, error: productError } = useQuery({
     queryKey: ["product", id],
@@ -109,8 +110,17 @@ function ProductPage() {
   const [acceptPurchase, setAcceptPurchase] = useState(false);
   const [reserving, setReserving] = useState(false);
   const [reservationExpiresAt, setReservationExpiresAt] = useState<string | null>(null);
+  const [purchaseSuccess, setPurchaseSuccess] = useState(false);
   const runReserve = useServerFn(reserveProduct);
   const qc = useQueryClient();
+
+  useEffect(() => {
+    if (!purchaseSuccess) return;
+    const timeout = window.setTimeout(() => {
+      void navigate({ to: "/" });
+    }, 7000);
+    return () => window.clearTimeout(timeout);
+  }, [purchaseSuccess, navigate]);
 
   const others = useQuery({
     queryKey: ["seller-others", product?.seller_id, id],
@@ -126,6 +136,31 @@ function ProductPage() {
       return (data ?? []) as unknown as ProductListItem[];
     },
   });
+
+  if (purchaseSuccess) {
+    return (
+      <main
+        lang="pt-AO"
+        role="status"
+        aria-live="polite"
+        className="fixed inset-0 z-[1000] flex min-h-[100svh] w-full items-center justify-center overflow-y-auto bg-background px-5 py-8"
+      >
+        <section className="mx-auto flex w-full max-w-xl flex-col items-center rounded-3xl border border-emerald-500/20 bg-card px-6 py-10 text-center shadow-2xl sm:px-10 sm:py-12">
+          <CheckCircle2 aria-hidden="true" className="mb-6 h-24 w-24 text-emerald-500 sm:h-32 sm:w-32" strokeWidth={2.5} />
+          <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-600">Compra registada com sucesso</p>
+          <h1 className="mt-3 font-display text-2xl font-black leading-tight sm:text-3xl">
+            OBRIGADO POR COMPRAR NO BAZAR DO BIÉ!
+          </h1>
+          <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
+            O vendedor entrará em contacto contigo em breve para confirmar a compra e combinar a entrega. Mantém o teu WhatsApp disponível.
+          </p>
+          <p className="mt-6 text-sm font-semibold text-emerald-700">
+            Vais regressar à página inicial em 7 segundos.
+          </p>
+        </section>
+      </main>
+    );
+  }
 
   if (isLoading) return <Shell><EmptyState>A carregar…</EmptyState></Shell>;
   if (productError) return <Shell><EmptyState>Erro ao carregar o produto: {productError instanceof Error ? productError.message : "erro desconhecido"}</EmptyState></Shell>;
@@ -170,11 +205,7 @@ function ProductPage() {
       const result = await runReserve({ data: { productId: id, buyerName, buyerPhone, buyerAddress, publicLandmarks, paymentMethod, quantity: purchaseQuantity } });
       setReservationExpiresAt(result.expiresAt);
       await qc.invalidateQueries({ queryKey: ["product", id] });
-      toast.success(
-        result.whatsappSent
-          ? `Pedido enviado e notificação automática enviada ao WhatsApp do vendedor: ${purchaseQuantity} unidade(s).`
-          : `Pedido enviado ao vendedor para confirmação: ${purchaseQuantity} unidade(s). O stock e a comissão só serão atualizados quando o vendedor confirmar a venda.`,
-      );
+      setPurchaseSuccess(true);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível reservar o produto.");
     } finally {
