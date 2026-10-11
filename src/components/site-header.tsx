@@ -1,13 +1,28 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Search, Store, Shield, BriefcaseBusiness, Bike, UserRound, Menu, X, ShoppingBag, Home, MessageCircle, Bell, Truck } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { Search, Store, Shield, BriefcaseBusiness, Bike, UserRound, Menu, X, ShoppingBag, Home, MessageCircle, Bell, Truck, Sun, Moon } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 
 export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
   const navigate = useNavigate();
   const [q, setQ] = useState(initialQuery);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [darkTheme, setDarkTheme] = useState(false);
   const { user } = useSession();
+
+  useEffect(() => {
+    const savedTheme = localStorage.getItem("bazar-do-bie-theme");
+    const enabled = savedTheme === "dark";
+    document.documentElement.classList.toggle("dark", enabled);
+    setDarkTheme(enabled);
+  }, []);
+
+  function toggleTheme() {
+    const nextDark = !document.documentElement.classList.contains("dark");
+    document.documentElement.classList.toggle("dark", nextDark);
+    localStorage.setItem("bazar-do-bie-theme", nextDark ? "dark" : "light");
+    setDarkTheme(nextDark);
+  }
   const { isAdmin } = useIsAdmin();
 
   function onSubmit(e: FormEvent) {
@@ -30,6 +45,15 @@ export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
             </span>
           </Link>
           <div className="relative flex items-center gap-2">
+            <button
+              type="button"
+              onClick={toggleTheme}
+              aria-label={darkTheme ? "Activar tema claro" : "Activar tema escuro"}
+              title={darkTheme ? "Tema claro" : "Tema escuro"}
+              className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-sm transition hover:border-primary hover:bg-primary/5"
+            >
+              {darkTheme ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            </button>
             {user && (
               <Link to="/notificacoes" aria-label="Notificações" className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-sm hover:border-primary">
                 <Bell className="h-5 w-5" />
