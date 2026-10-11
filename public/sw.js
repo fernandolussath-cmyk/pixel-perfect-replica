@@ -14,14 +14,25 @@ self.addEventListener("push", (event) => {
       const visible = wins.some((c) => c.visibilityState === "visible" && new URL(c.url).pathname.startsWith("/mensagens"));
       if (visible) return;
     }
-    await self.registration.showNotification(title, {
+    const options = {
       body: data.body || "",
-      icon: "/bazar-do-bie-logo.svg",
-      badge: "/bazar-do-bie-logo.svg",
+      icon: "/favicon.ico",
+      badge: "/favicon.ico",
       tag: data.tag,
       renotify: !!data.tag,
       data: { url },
-    });
+    };
+    try {
+      await self.registration.showNotification(title, options);
+    } catch (error) {
+      // Older browsers may reject optional icon/badge/tag fields; retry with
+      // the minimal NotificationOptions supported by more implementations.
+      console.warn("[push] navegador rejeitou opções avançadas; a tentar formato simples", error);
+      await self.registration.showNotification(title, {
+        body: data.body || "",
+        data: { url },
+      });
+    }
   })());
 });
 
