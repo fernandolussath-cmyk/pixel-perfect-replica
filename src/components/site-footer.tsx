@@ -85,6 +85,7 @@ export function SiteFooter() {
               <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-emerald-300">Desenvolvimento e inovação</p>
               <p className="mt-0.5 font-display text-base font-extrabold tracking-tight text-emerald-50 sm:text-lg">Amândio Lussati</p>
               <p className="text-xs leading-5 text-emerald-100/70">Especialista em IA Generativa, certificado pelo Google</p>
+              <p className="text-xs leading-5 text-emerald-100/70">Engenharia de software</p>
             </div>
           </div>
 
