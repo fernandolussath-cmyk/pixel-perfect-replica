@@ -17,15 +17,18 @@ export const Route = createFileRoute("/notificacoes")({
 
 const LABELS = {
   loading: "A verificar…",
-  unsupported: "Não suportadas neste navegador",
+  unsupported: "Não disponíveis neste navegador ou modo",
+  install_required: "É necessário adicionar ao ecrã principal",
+  in_app_browser: "Abra no navegador externo",
   denied: "Bloqueadas pelo navegador",
   off: "Não ativadas",
   on: "Ativas neste dispositivo",
+  error: "Não foi possível verificar ou ativar",
 } as const;
 
 function NotificationsPage() {
   const { user } = useSession();
-  const { state, busy, enable, disable } = usePush();
+  const { state, busy, enable, disable, refresh } = usePush();
   const test = useServerFn(sendTestPush);
   const run = (fn: () => Promise<unknown>) => fn().catch((e) => toast.error(e instanceof Error ? e.message : "Erro"));
 
@@ -43,8 +46,31 @@ function NotificationsPage() {
         <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
           <p className="text-sm">Estado: <strong>{LABELS[state]}</strong></p>
           <p className="text-xs text-muted-foreground">
-            É preciso permitir notificações no navegador. Funciona com internet, em navegadores modernos. No iPhone, adiciona primeiro o site ao ecrã principal.
+            As notificações push dependem do suporte do navegador, da permissão do utilizador e de uma ligação à internet. Alguns navegadores internos de outras aplicações não permitem receber notificações em segundo plano.
           </p>
+          {state === "unsupported" && (
+            <p className="rounded-xl border border-border bg-muted/50 p-3 text-sm text-muted-foreground">
+              Este navegador ou modo de navegação não disponibiliza todas as funções necessárias para notificações push. Atualiza o navegador ou abre o Bazar do Bié no Chrome, Firefox ou Edge. Nenhum site consegue ativar notificações push nativas num navegador que não as suporta.
+            </p>
+          )}
+          {state === "install_required" && (
+            <p className="rounded-xl border border-border bg-muted/50 p-3 text-sm text-muted-foreground">
+              No iPhone/iPad, abre o Bazar do Bié no Safari, toca em Partilhar e escolhe “Adicionar ao ecrã principal”. Depois, abre o Bazar através do novo ícone e ativa as notificações. Esta função exige iOS/iPadOS 16.4 ou superior.
+            </p>
+          )}
+          {state === "in_app_browser" && (
+            <p className="rounded-xl border border-border bg-muted/50 p-3 text-sm text-muted-foreground">
+              Estás a usar o navegador interno de outra aplicação. Abre o menu do navegador e escolhe “Abrir no navegador” (Chrome, Safari ou Firefox); depois volta aqui para ativar as notificações.
+            </p>
+          )}
+          {state === "error" && (
+            <div className="rounded-xl border border-border bg-muted/50 p-3 text-sm text-muted-foreground">
+              Houve uma falha ao verificar ou registar este dispositivo. Confirma a ligação à internet e tenta novamente.
+              <div className="mt-2">
+                <button disabled={busy} onClick={() => run(refresh)} className="rounded-lg border border-border bg-background px-3 py-2 text-xs font-bold text-foreground">Verificar novamente</button>
+              </div>
+            </div>
+          )}
           {!user ? (
             <p className="text-sm text-muted-foreground">Inicia sessão para ativar as notificações.</p>
           ) : state === "on" ? (
