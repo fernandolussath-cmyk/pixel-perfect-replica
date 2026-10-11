@@ -16,8 +16,8 @@ self.addEventListener("push", (event) => {
     }
     const options = {
       body: data.body || "",
-      icon: "/favicon.ico",
-      badge: "/favicon.ico",
+      icon: "/bazar-do-bie-logo.svg",
+      badge: "/bazar-do-bie-logo.svg",
       tag: data.tag,
       renotify: !!data.tag,
       data: { url },
