@@ -84,6 +84,44 @@
   --chart-5: oklch(0.58 0.22 27);
 }
 
+
+/* Tema escuro opcional, escolhido pelo utilizador e guardado no dispositivo. */
+:root.dark {
+  color-scheme: dark;
+  --background: oklch(0.19 0.025 255);
+  --foreground: oklch(0.94 0.012 255);
+  --card: oklch(0.23 0.028 255);
+  --card-foreground: oklch(0.94 0.012 255);
+  --popover: oklch(0.23 0.028 255);
+  --popover-foreground: oklch(0.94 0.012 255);
+  --primary: oklch(0.72 0.17 48);
+  --primary-foreground: oklch(0.16 0.02 255);
+  --secondary: oklch(0.29 0.025 255);
+  --secondary-foreground: oklch(0.92 0.012 255);
+  --muted: oklch(0.29 0.025 255);
+  --muted-foreground: oklch(0.72 0.02 255);
+  --accent: oklch(0.31 0.045 75);
+  --accent-foreground: oklch(0.94 0.025 80);
+  --destructive: oklch(0.65 0.19 25);
+  --destructive-foreground: oklch(0.98 0 0);
+  --border: oklch(0.34 0.025 255);
+  --input: oklch(0.34 0.025 255);
+  --ring: oklch(0.72 0.17 48);
+  --frost: oklch(0.72 0.12 235);
+  --amber: oklch(0.78 0.15 70);
+  --mint: oklch(0.7 0.14 158);
+  --steel: oklch(0.29 0.025 255);
+  --chart-1: oklch(0.72 0.17 48);
+  --chart-2: oklch(0.7 0.14 158);
+  --chart-3: oklch(0.78 0.15 70);
+  --chart-4: oklch(0.72 0.15 265);
+  --chart-5: oklch(0.65 0.19 25);
+}
+
+html.dark {
+  color-scheme: dark;
+}
+
 @layer base {
   * {
     border-color: var(--color-border);
