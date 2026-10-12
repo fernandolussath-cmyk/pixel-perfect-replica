@@ -202,6 +202,20 @@ function AdminPage() {
     },
   });
 
+  const partnerPayments = useQuery({
+    queryKey: ["admin-partner-payments"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("partner_payment_records")
+        .select("id,partner_id,amount_kz,note,paid_at,paid_by,created_at")
+        .order("paid_at", { ascending: false })
+        .limit(2000);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   const runProductStatus = useServerFn(setProductStatus);
   const runServiceStatus = useServerFn(setServiceStatus);
   const runSellerBlock = useServerFn(setSellerBlock);
@@ -573,6 +587,73 @@ function AdminPage() {
       toast.success("Parceiro atualizado.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível guardar o parceiro.");
+    } finally {
+      setPartnerBusyId("");
+    }
+  }
+
+  async function registerPartnerPayment(partnerId: string) {
+    const partner = (partners.data ?? []).find((item: any) => item.id === partnerId);
+    if (!partner) return;
+    const partnerRewardRows = (partnerRewards.data ?? []).filter((item: any) => item.partner_id === partnerId);
+    const unpaidRewardTotal = partnerRewardRows
+      .filter((item: any) => item.status === "pendente")
+      .reduce((sum: number, item: any) => sum + Number(item.partner_reward_kz ?? 0), 0);
+    const alreadyRecorded = (partnerPayments.data ?? [])
+      .filter((item: any) => item.partner_id === partnerId)
+      .reduce((sum: number, item: any) => sum + Number(item.amount_kz ?? 0), 0);
+    const balanceDue = Math.max(0, unpaidRewardTotal - alreadyRecorded);
+    if (balanceDue <= 0) {
+      toast.info("Este parceiro não tem pagamentos pendentes.");
+      return;
+    }
+    const rawAmount = window.prompt(
+      `Valor pago a ${partner.owner_name} (Kz). Saldo por pagar: ${formatKz(balanceDue)}`,
+      balanceDue.toFixed(2),
+    );
+    if (rawAmount === null) return;
+    const amount = Number(rawAmount.trim().replace(/\\s/g, "").replace(",", "."));
+    if (!Number.isFinite(amount) || amount <= 0 || amount > balanceDue + 0.001) {
+      toast.error("Indica um valor válido, maior que zero e não superior ao saldo por pagar.");
+      return;
+    }
+    const note = window.prompt("Referência ou observação do pagamento (opcional):", "") ?? "";
+    setPartnerBusyId(partnerId);
+    try {
+      const { error } = await (supabase as any)
+        .from("partner_payment_records")
+        .insert({
+          partner_id: partnerId,
+          amount_kz: Math.round(amount * 100) / 100,
+          note: note.trim(),
+          paid_by: user?.id ?? null,
+          paid_at: new Date().toISOString(),
+        });
+      if (error) throw error;
+
+      const newTotalPaid = alreadyRecorded + amount;
+      if (newTotalPaid + 0.001 >= unpaidRewardTotal) {
+        const pendingIds = partnerRewardRows
+          .filter((item: any) => item.status === "pendente")
+          .map((item: any) => item.id);
+        if (pendingIds.length) {
+          const { error: rewardsError } = await (supabase as any)
+            .from("partner_rewards")
+            .update({ status: "pago", paid_at: new Date().toISOString() })
+            .in("id", pendingIds)
+            .eq("status", "pendente");
+          if (rewardsError) throw rewardsError;
+        }
+      }
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["admin-partner-payments"] }),
+        qc.invalidateQueries({ queryKey: ["admin-partner-rewards"] }),
+      ]);
+      toast.success(amount + 0.001 >= balanceDue
+        ? "Pagamento registado. O saldo pendente deste parceiro foi liquidado."
+        : "Pagamento parcial registado. O saldo por pagar foi reduzido.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível registar o pagamento.");
     } finally {
       setPartnerBusyId("");
     }
@@ -1033,7 +1114,7 @@ function AdminPage() {
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <article className="rounded-2xl border border-border bg-card p-4"><p className="text-sm text-muted-foreground">Códigos registados</p><p className="mt-1 text-2xl font-black">{(partners.data ?? []).length}</p></article>
             <article className="rounded-2xl border border-border bg-card p-4"><p className="text-sm text-muted-foreground">Utilizadores referidos</p><p className="mt-1 text-2xl font-black">{partnerReferralRows.length}</p></article>
-            <article className="rounded-2xl border border-border bg-card p-4"><p className="text-sm text-muted-foreground">Recompensas pendentes</p><p className="mt-1 text-2xl font-black">{formatKz(partnerRewardRows.filter((r: any) => r.status === "pendente").reduce((sum: number, r: any) => sum + Number(r.partner_reward_kz ?? 0), 0))}</p></article>
+            <article className="rounded-2xl border border-border bg-card p-4"><p className="text-sm text-muted-foreground">Saldo total por pagar</p><p className="mt-1 text-2xl font-black">{formatKz(Math.max(0, (partners.data ?? []).reduce((total: number, p: any) => total + partnerRewardRows.filter((r: any) => r.partner_id === p.id && r.status === "pendente").reduce((sum: number, r: any) => sum + Number(r.partner_reward_kz ?? 0), 0) - (partnerPayments.data ?? []).filter((pay: any) => pay.partner_id === p.id).reduce((sum: number, pay: any) => sum + Number(pay.amount_kz ?? 0), 0), 0)))}</p></article>
             <article className="rounded-2xl border border-border bg-card p-4"><p className="text-sm text-muted-foreground">Recompensas pagas</p><p className="mt-1 text-2xl font-black">{formatKz(partnerRewardRows.filter((r: any) => r.status === "pago").reduce((sum: number, r: any) => sum + Number(r.partner_reward_kz ?? 0), 0))}</p></article>
           </div>
 
@@ -1063,6 +1144,9 @@ function AdminPage() {
                 const rewardRows = partnerRewardRows.filter((item: any) => item.partner_id === partner.id);
                 const pendingReward = rewardRows.filter((item: any) => item.status === "pendente").reduce((sum: number, item: any) => sum + Number(item.partner_reward_kz ?? 0), 0);
                 const paidReward = rewardRows.filter((item: any) => item.status === "pago").reduce((sum: number, item: any) => sum + Number(item.partner_reward_kz ?? 0), 0);
+                const recordedPayments = (partnerPayments.data ?? []).filter((item: any) => item.partner_id === partner.id);
+                const recordedPaymentTotal = recordedPayments.reduce((sum: number, item: any) => sum + Number(item.amount_kz ?? 0), 0);
+                const pendingBalance = Math.max(0, rewardRows.filter((item: any) => item.status === "pendente").reduce((sum: number, item: any) => sum + Number(item.partner_reward_kz ?? 0), 0) - recordedPaymentTotal);
                 const expired = new Date(partner.expires_at).getTime() <= Date.now();
                 const referralLink = `${typeof window !== "undefined" ? window.location.origin : "https://bazardo-bieang.lovable.app"}/auth?ref=${encodeURIComponent(String(draft.code || partner.code))}`;
                 const setDraft = (key: string, value: any) => setPartnerDrafts((previous) => ({ ...previous, [partner.id]: { ...(previous[partner.id] ?? partner), [key]: value } }));
@@ -1082,7 +1166,14 @@ function AdminPage() {
                   <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(draft.active)} onChange={(e) => setDraft("active", e.target.checked)} className="h-4 w-4 accent-primary" /> Código ativo para novos registos</label>
                   <div className="rounded-xl bg-secondary/50 p-3"><p className="text-xs font-bold text-muted-foreground">Link de referência</p><p className="mt-1 break-all text-sm">{referralLink}</p><div className="mt-2 flex flex-wrap items-center gap-2"><button type="button" className={outline} onClick={async () => { try { await navigator.clipboard.writeText(referralLink); toast.success("Link copiado."); } catch { toast.error("Não foi possível copiar o link neste navegador."); } }}>Copiar link</button><span className="text-xs text-muted-foreground">{partner.starts_at ? `Início: ${new Date(partner.starts_at).toLocaleDateString("pt-AO")}` : ""}</span></div></div>
                   <div className="grid grid-cols-2 gap-2 text-sm"><div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Novos vendedores</p><p className="mt-1 font-bold">{linkedUsers.filter((item: any) => item.category === "vendedor").length}</p></div><div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Recompensa por pagar</p><p className="mt-1 font-bold">{formatKz(pendingReward)}</p></div><div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Recompensa paga</p><p className="mt-1 font-bold">{formatKz(paidReward)}</p></div><div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Comissão aguardada</p><p className="mt-1 font-bold">{formatKz(rewardRows.filter((item: any) => item.status === "aguarda_comissao").reduce((sum: number, item: any) => sum + Number(item.partner_reward_kz ?? 0), 0))}</p></div></div>
-                  <button type="button" disabled={partnerBusyId === partner.id} onClick={() => void savePartner(partner.id)} className={primary + " w-full"}>{partnerBusyId === partner.id ? "A guardar…" : "Guardar alterações"}</button>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <button type="button" disabled={partnerBusyId === partner.id || pendingBalance <= 0} onClick={() => void registerPartnerPayment(partner.id)} className={primary + " w-full"}>{partnerBusyId === partner.id ? "A registar…" : pendingBalance > 0 ? `Informar pagamento · ${formatKz(pendingBalance)}` : "Sem saldo por pagar"}</button>
+                    <button type="button" disabled={partnerBusyId === partner.id} onClick={() => void savePartner(partner.id)} className={outline + " w-full"}>{partnerBusyId === partner.id ? "A guardar…" : "Guardar alterações"}</button>
+                  </div>
+                  {recordedPayments.length > 0 && <div className="rounded-xl border border-border p-3">
+                    <div className="flex items-center justify-between gap-2"><p className="text-xs font-bold text-muted-foreground">Pagamentos registados</p><p className="text-sm font-bold">{formatKz(recordedPaymentTotal)}</p></div>
+                    <div className="mt-2 space-y-1">{recordedPayments.slice(0, 3).map((payment: any) => <p key={payment.id} className="text-xs text-muted-foreground">{new Date(payment.paid_at).toLocaleDateString("pt-AO")} · {formatKz(payment.amount_kz)}{payment.note ? ` · ${payment.note}` : ""}</p>)}</div>
+                  </div>}
                 </article>;
               })}
             </div>}
