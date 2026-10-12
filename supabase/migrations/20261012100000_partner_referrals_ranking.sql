@@ -350,7 +350,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $partner_body$
 BEGIN
   IF lower(trim(COALESCE(NEW.status, ''))) IN (
     'cancelado','cancelada','reembolsado','reembolsada','devolvido','devolvida','anulado'
@@ -364,7 +364,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$partner_body$;
 
 DROP TRIGGER IF EXISTS sales_partner_reward_refund ON public.sales;
 CREATE TRIGGER sales_partner_reward_refund
@@ -378,14 +378,14 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $partner_body$
 BEGIN
   UPDATE public.partner_referrals
   SET category = 'motoqueiro'
   WHERE referred_user_id = NEW.user_id;
   RETURN NEW;
 END;
-$;
+$partner_body$;
 
 DROP TRIGGER IF EXISTS partner_category_from_driver ON public.mototaxi_drivers;
 CREATE TRIGGER partner_category_from_driver
@@ -397,14 +397,14 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $partner_body$
 BEGIN
   UPDATE public.partner_referrals
   SET category = 'passageiro'
   WHERE referred_user_id = NEW.user_id;
   RETURN NEW;
 END;
-$;
+$partner_body$;
 
 DROP TRIGGER IF EXISTS partner_category_from_passenger ON public.mototaxi_passengers;
 CREATE TRIGGER partner_category_from_passenger
@@ -416,7 +416,7 @@ RETURNS trigger
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $
+AS $partner_body$
 DECLARE
   v_user_id uuid;
 BEGIN
@@ -431,7 +431,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$;
+$partner_body$;
 
 DROP TRIGGER IF EXISTS partner_category_from_service_provider ON public.services;
 CREATE TRIGGER partner_category_from_service_provider
