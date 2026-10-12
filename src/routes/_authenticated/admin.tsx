@@ -19,7 +19,7 @@ export const Route = createFileRoute("/_authenticated/admin")({
   component: AdminPage,
 });
 
-type Tab = "resumo" | "produtos" | "compras" | "servicos" | "vendedores" | "mototaxi" | "express" | "pagamentos" | "categorias" | "comentarios" | "publicidade" | "definicoes" | "notificacoes";
+type Tab = "resumo" | "produtos" | "compras" | "servicos" | "vendedores" | "parceiros" | "mototaxi" | "express" | "pagamentos" | "categorias" | "comentarios" | "publicidade" | "definicoes" | "notificacoes";
 type MototaxiAdminSection = "viagens" | "passageiros" | "motoqueiros";
 type MototaxiVerificationFilter = "todos" | "verificados" | "nao_verificados";
 
@@ -66,6 +66,9 @@ function AdminPage() {
   const [homepageAdFiles, setHomepageAdFiles] = useState<File[]>([]);
   const [homepageAdUploadBusy, setHomepageAdUploadBusy] = useState(false);
   const [settingsForm, setSettingsForm] = useState({contactEmail:"",adminEmail:"",whatsapp:"",instagramUrl:"",deliveryNote:""});
+  const [partnerDrafts, setPartnerDrafts] = useState<Record<string, any>>({});
+  const [partnerMonth, setPartnerMonth] = useState(new Date().toISOString().slice(0, 7));
+  const [partnerBusyId, setPartnerBusyId] = useState("");
 
   const products = useQuery({ queryKey: ["admin-products"], enabled: isAdmin, queryFn: async () => {
     const { data, error } = await supabase.from("products").select("id,name,price,quantity,sold_count,status,created_at,location,rejection_reason,seller_id,sellers(full_name,store_name,phone)").order("created_at", {ascending:false}).limit(200);
@@ -160,6 +163,45 @@ function AdminPage() {
     const { data, error } = await supabase.from("notifications").select("id,type,message,read,created_at").order("created_at", {ascending:false}).limit(100);
     if (error) throw error; return data ?? [];
   }});
+  const partners = useQuery({
+    queryKey: ["admin-partners"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("partner_codes")
+        .select("id,code,owner_name,avatar_url,active,status,starts_at,expires_at,created_at")
+        .order("created_at", { ascending: true });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const partnerReferrals = useQuery({
+    queryKey: ["admin-partner-referrals"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("partner_referrals")
+        .select("id,partner_id,referred_user_id,referred_name,category,created_at")
+        .order("created_at", { ascending: false })
+        .limit(5000);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const partnerRewards = useQuery({
+    queryKey: ["admin-partner-rewards"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any)
+        .from("partner_rewards")
+        .select("id,partner_id,referred_user_id,source_type,source_id,platform_commission_kz,partner_reward_kz,platform_share_kz,status,created_at,paid_at")
+        .order("created_at", { ascending: false })
+        .limit(2000);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+
   const runProductStatus = useServerFn(setProductStatus);
   const runServiceStatus = useServerFn(setServiceStatus);
   const runSellerBlock = useServerFn(setSellerBlock);
@@ -469,6 +511,91 @@ function AdminPage() {
   const recentNotifications = (notifications.data ?? []).slice(0, 4);
   const recentSellers = (sellers.data ?? []).slice(0, 3);
 
+  const partnerReferralRows = partnerReferrals.data ?? [];
+  const partnerRewardRows = partnerRewards.data ?? [];
+  const selectedPartnerMonthStart = new Date(`${partnerMonth}-01T00:00:00`);
+  const selectedPartnerMonthEnd = new Date(
+    selectedPartnerMonthStart.getFullYear(),
+    selectedPartnerMonthStart.getMonth() + 1,
+    1,
+  );
+  const partnerMonthReferrals = partnerReferralRows.filter((item: any) => {
+    const createdAt = new Date(item.created_at);
+    return createdAt >= selectedPartnerMonthStart && createdAt < selectedPartnerMonthEnd;
+  });
+  const partnerRanking = (partners.data ?? [])
+    .map((partner: any) => {
+      const referred = partnerMonthReferrals.filter((item: any) => item.partner_id === partner.id);
+      return {
+        ...partner,
+        referredCount: referred.length,
+        sellersCount: referred.filter((item: any) => item.category === "vendedor").length,
+        driversCount: referred.filter((item: any) => item.category === "motoqueiro").length,
+        providersCount: referred.filter((item: any) => item.category === "prestador").length,
+      };
+    })
+    .filter((partner: any) => partner.referredCount > 0)
+    .sort((a: any, b: any) => b.referredCount - a.referredCount || b.sellersCount - a.sellersCount)
+    .slice(0, 5);
+
+  async function savePartner(partnerId: string) {
+    const currentPartner = (partners.data ?? []).find((item: any) => item.id === partnerId);
+    const draft = partnerDrafts[partnerId] ?? currentPartner;
+    if (!draft) return;
+    const code = String(draft.code ?? "").trim().replace(/\\s+/g, "").toUpperCase();
+    const ownerName = String(draft.owner_name ?? "").trim();
+    if (!/^[A-Z0-9-]{3,30}$/.test(code)) {
+      toast.error("O código deve ter 3–30 caracteres: letras, números ou hífen.");
+      return;
+    }
+    if (!ownerName) {
+      toast.error("Indica o nome do parceiro.");
+      return;
+    }
+    setPartnerBusyId(partnerId);
+    try {
+      const expiryDate = String(draft.expires_at ?? currentPartner.expires_at).slice(0, 10);
+      const expiresAt = new Date(`${expiryDate}T23:59:59`).toISOString();
+      const { error } = await (supabase as any)
+        .from("partner_codes")
+        .update({
+          code,
+          owner_name: ownerName,
+          avatar_url: String(draft.avatar_url ?? "").trim() || null,
+          active: Boolean(draft.active),
+          status: draft.status,
+          expires_at: expiresAt,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", partnerId);
+      if (error) throw error;
+      await qc.invalidateQueries({ queryKey: ["admin-partners"] });
+      toast.success("Parceiro atualizado.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível guardar o parceiro.");
+    } finally {
+      setPartnerBusyId("");
+    }
+  }
+
+  async function markPartnerRewardPaid(rewardId: string) {
+    setPartnerBusyId(rewardId);
+    try {
+      const { error } = await (supabase as any)
+        .from("partner_rewards")
+        .update({ status: "pago", paid_at: new Date().toISOString() })
+        .eq("id", rewardId)
+        .eq("status", "pendente");
+      if (error) throw error;
+      await qc.invalidateQueries({ queryKey: ["admin-partner-rewards"] });
+      toast.success("Recompensa do parceiro marcada como paga.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível registar o pagamento.");
+    } finally {
+      setPartnerBusyId("");
+    }
+  }
+
   return <main className="min-h-screen bg-background">
     <header className="sticky top-0 z-30 border-b border-border/80 bg-background/90 backdrop-blur-xl"><div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-4">
       <Link to="/" className="flex items-center gap-3 font-display text-lg font-black"><img src="/bazar-do-bie-logo.svg" alt="Logótipo Bazar do Bié" className="h-10 w-10 shrink-0 rounded-2xl object-contain" /><span>Bazar do <span className="text-primary">Bié</span><span className="mt-0.5 block font-sans text-[10px] font-bold uppercase tracking-[0.2em] text-muted-foreground">Centro de gestão</span></span></Link>
@@ -477,7 +604,7 @@ function AdminPage() {
     <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8 lg:py-8">
       <aside className="space-y-2 lg:sticky lg:top-24 lg:self-start">
         <div className="mb-4 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-sm"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary"><ShieldCheck className="h-5 w-5"/></div><p className="mt-3 font-display font-bold">Painel administrativo</p><p className="mt-1 break-all text-xs text-muted-foreground">{user.email}</p><span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400"/> Acesso autorizado</span></div>
-        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["compras","Compras",ShoppingCart],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["mototaxi","Mototáxi",Bike],["express","Bazar do Bié Express",Truck],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["publicidade","Publicidade",ImagePlus],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="compras"&&pendingPurchases>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPurchases}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="mototaxi"&&(pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length)>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
+        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["compras","Compras",ShoppingCart],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["parceiros","Parceiros",Users],["mototaxi","Mototáxi",Bike],["express","Bazar do Bié Express",Truck],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["publicidade","Publicidade",ImagePlus],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="compras"&&pendingPurchases>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPurchases}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="mototaxi"&&(pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length)>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
       </aside>
       <section className="min-w-0 space-y-5">
         {tab==="resumo" && <>
@@ -894,6 +1021,94 @@ function AdminPage() {
                   </article>
                 ))}
               </div>}
+          </section>
+        </>}
+        {tab==="parceiros" && <>
+          <div className="space-y-2">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Aquisição e crescimento</p>
+            <h1 className="font-display text-2xl font-black">Parceiros do Bazar do Bié</h1>
+            <p className="text-sm text-muted-foreground">Cada parceiro tem um código e um link próprios. A parceria tem duração de 12 meses; pode ser pausada, encerrada ou renovada pela data de validade.</p>
+          </div>
+
+          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <article className="rounded-2xl border border-border bg-card p-4"><p className="text-sm text-muted-foreground">Códigos registados</p><p className="mt-1 text-2xl font-black">{(partners.data ?? []).length}</p></article>
+            <article className="rounded-2xl border border-border bg-card p-4"><p className="text-sm text-muted-foreground">Utilizadores referidos</p><p className="mt-1 text-2xl font-black">{partnerReferralRows.length}</p></article>
+            <article className="rounded-2xl border border-border bg-card p-4"><p className="text-sm text-muted-foreground">Recompensas pendentes</p><p className="mt-1 text-2xl font-black">{formatKz(partnerRewardRows.filter((r: any) => r.status === "pendente").reduce((sum: number, r: any) => sum + Number(r.partner_reward_kz ?? 0), 0))}</p></article>
+            <article className="rounded-2xl border border-border bg-card p-4"><p className="text-sm text-muted-foreground">Recompensas pagas</p><p className="mt-1 text-2xl font-black">{formatKz(partnerRewardRows.filter((r: any) => r.status === "pago").reduce((sum: number, r: any) => sum + Number(r.partner_reward_kz ?? 0), 0))}</p></article>
+          </div>
+
+          <section className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div><h2 className="font-display text-lg font-bold">Ranking mensal · Top 5</h2><p className="mt-1 text-sm text-muted-foreground">Ordenado por contas realmente registadas no mês; vendedores aparecem em destaque.</p></div>
+              <label className="space-y-1 text-xs font-bold text-muted-foreground">Mês
+                <input type="month" value={partnerMonth} onChange={(e) => setPartnerMonth(e.target.value)} className="block h-10 rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground" />
+              </label>
+            </div>
+            {partners.isLoading || partnerReferrals.isLoading ? <p className="text-sm text-muted-foreground">A carregar o ranking…</p> : partnerRanking.length === 0 ? <p className="rounded-xl bg-secondary/60 p-4 text-sm text-muted-foreground">Ainda não há referências registadas neste mês. O ranking será preenchido com contas reais.</p> : <div className="space-y-2">
+              {partnerRanking.map((partner: any, index: number) => <article key={partner.id} className="flex items-center gap-3 rounded-xl border border-border p-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-primary/10 font-display font-black text-primary">#{index + 1}</span>
+                {partner.avatar_url ? <img src={partner.avatar_url} alt={partner.owner_name} className="h-10 w-10 rounded-full border border-border object-cover" /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-secondary font-bold">{String(partner.owner_name || "P").slice(0, 1).toUpperCase()}</span>}
+                <div className="min-w-0 flex-1"><p className="truncate font-bold">{partner.owner_name}</p><p className="text-xs text-muted-foreground">{partner.code} · {partner.sellersCount} vendedor(es) · {partner.driversCount} motoqueiro(s) · {partner.providersCount} prestador(es)</p></div>
+                <div className="text-right"><p className="text-xl font-black">{partner.referredCount}</p><p className="text-[10px] uppercase text-muted-foreground">contas novas</p></div>
+              </article>)}
+            </div>}
+          </section>
+
+          <section className="space-y-3">
+            <div><h2 className="font-display text-lg font-bold">Gestão dos 20 parceiros</h2><p className="mt-1 text-sm text-muted-foreground">Edita o código, nome, fotografia, estado e validade. O link acompanha automaticamente o código atualizado.</p></div>
+            {partners.isLoading ? <p className="text-sm text-muted-foreground">A carregar parceiros…</p> : partners.isError ? <p className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive">Não foi possível carregar os parceiros. Confirma se a migração de parceiros foi aplicada na base de dados.</p> : <div className="grid gap-3 xl:grid-cols-2">
+              {(partners.data ?? []).map((partner: any, index: number) => {
+                const draft = partnerDrafts[partner.id] ?? partner;
+                const linkedUsers = partnerReferralRows.filter((item: any) => item.partner_id === partner.id);
+                const rewardRows = partnerRewardRows.filter((item: any) => item.partner_id === partner.id);
+                const pendingReward = rewardRows.filter((item: any) => item.status === "pendente").reduce((sum: number, item: any) => sum + Number(item.partner_reward_kz ?? 0), 0);
+                const paidReward = rewardRows.filter((item: any) => item.status === "pago").reduce((sum: number, item: any) => sum + Number(item.partner_reward_kz ?? 0), 0);
+                const expired = new Date(partner.expires_at).getTime() <= Date.now();
+                const referralLink = `${typeof window !== "undefined" ? window.location.origin : "https://bazardo-bieang.lovable.app"}/auth?ref=${encodeURIComponent(String(draft.code || partner.code))}`;
+                const setDraft = (key: string, value: any) => setPartnerDrafts((previous) => ({ ...previous, [partner.id]: { ...(previous[partner.id] ?? partner), [key]: value } }));
+                return <article key={partner.id} className="space-y-3 rounded-2xl border border-border bg-card p-4">
+                  <div className="flex items-center gap-3">
+                    {draft.avatar_url ? <img src={draft.avatar_url} alt={draft.owner_name || "Fotografia do parceiro"} className="h-12 w-12 rounded-full border border-border object-cover" /> : <span className="grid h-12 w-12 place-items-center rounded-full bg-secondary font-bold">{String(draft.owner_name || "P").slice(0, 1).toUpperCase()}</span>}
+                    <div className="min-w-0 flex-1"><p className="font-display font-bold">{draft.owner_name || `Parceiro ${String(index + 1).padStart(2, "0")}`}</p><p className="text-xs text-muted-foreground">{partner.code} · {linkedUsers.length} utilizador(es) referidos</p></div>
+                    <span className={`rounded-full px-2 py-1 text-[10px] font-bold ${expired || draft.status === "encerrado" ? "bg-rose-500/10 text-rose-700" : !draft.active || draft.status === "pausado" ? "bg-amber-500/10 text-amber-700" : "bg-emerald-500/10 text-emerald-700"}`}>{expired ? "Expirado" : draft.status === "encerrado" ? "Encerrado" : !draft.active || draft.status === "pausado" ? "Pausado" : "Ativo"}</span>
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <label className="space-y-1 text-xs font-bold text-muted-foreground">Nome do parceiro<input value={draft.owner_name ?? ""} onChange={(e) => setDraft("owner_name", e.target.value)} className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground" /></label>
+                    <label className="space-y-1 text-xs font-bold text-muted-foreground">Código único<input value={draft.code ?? ""} onChange={(e) => setDraft("code", e.target.value.toUpperCase())} className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium uppercase text-foreground" /></label>
+                    <label className="space-y-1 text-xs font-bold text-muted-foreground sm:col-span-2">URL da fotografia<input value={draft.avatar_url ?? ""} onChange={(e) => setDraft("avatar_url", e.target.value)} placeholder="https://…" type="url" className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground" /></label>
+                    <label className="space-y-1 text-xs font-bold text-muted-foreground">Estado<select value={draft.status ?? "ativo"} onChange={(e) => setDraft("status", e.target.value)} className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground"><option value="ativo">Ativo</option><option value="pausado">Pausado</option><option value="encerrado">Encerrado</option></select></label>
+                    <label className="space-y-1 text-xs font-bold text-muted-foreground">Válido até<input type="date" value={String(draft.expires_at ?? partner.expires_at).slice(0, 10)} onChange={(e) => setDraft("expires_at", e.target.value)} className="h-10 w-full rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground" /></label>
+                  </div>
+                  <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={Boolean(draft.active)} onChange={(e) => setDraft("active", e.target.checked)} className="h-4 w-4 accent-primary" /> Código ativo para novos registos</label>
+                  <div className="rounded-xl bg-secondary/50 p-3"><p className="text-xs font-bold text-muted-foreground">Link de referência</p><p className="mt-1 break-all text-sm">{referralLink}</p><div className="mt-2 flex flex-wrap items-center gap-2"><button type="button" className={outline} onClick={async () => { try { await navigator.clipboard.writeText(referralLink); toast.success("Link copiado."); } catch { toast.error("Não foi possível copiar o link neste navegador."); } }}>Copiar link</button><span className="text-xs text-muted-foreground">{partner.starts_at ? `Início: ${new Date(partner.starts_at).toLocaleDateString("pt-AO")}` : ""}</span></div></div>
+                  <div className="grid grid-cols-2 gap-2 text-sm"><div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Novos vendedores</p><p className="mt-1 font-bold">{linkedUsers.filter((item: any) => item.category === "vendedor").length}</p></div><div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Recompensa por pagar</p><p className="mt-1 font-bold">{formatKz(pendingReward)}</p></div><div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Recompensa paga</p><p className="mt-1 font-bold">{formatKz(paidReward)}</p></div><div className="rounded-xl border border-border p-3"><p className="text-xs text-muted-foreground">Comissão aguardada</p><p className="mt-1 font-bold">{formatKz(rewardRows.filter((item: any) => item.status === "aguarda_comissao").reduce((sum: number, item: any) => sum + Number(item.partner_reward_kz ?? 0), 0))}</p></div></div>
+                  <button type="button" disabled={partnerBusyId === partner.id} onClick={() => void savePartner(partner.id)} className={primary + " w-full"}>{partnerBusyId === partner.id ? "A guardar…" : "Guardar alterações"}</button>
+                </article>;
+              })}
+            </div>}
+          </section>
+
+          <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+            <div><h2 className="font-display text-lg font-bold">Recompensas e pagamentos</h2><p className="mt-1 text-sm text-muted-foreground">A recompensa corresponde a 40% da comissão real da plataforma; os outros 60% ficam no Bazar. O Express não participa neste programa.</p></div>
+            {partnerRewards.isLoading ? <p className="text-sm text-muted-foreground">A carregar recompensas…</p> : partnerRewardRows.length === 0 ? <p className="text-sm text-muted-foreground">Ainda não há operações com comissão elegível registada.</p> : <div className="space-y-2">
+              {partnerRewardRows.slice(0, 100).map((reward: any) => {
+                const partner = (partners.data ?? []).find((item: any) => item.id === reward.partner_id);
+                return <article key={reward.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3">
+                  <div className="min-w-0 flex-1"><p className="font-bold">{partner?.owner_name ?? "Parceiro"} · {reward.source_type === "mototaxi" ? "Mototáxi" : "Venda no mercado"}</p><p className="mt-1 text-xs text-muted-foreground">Comissão da plataforma: {formatKz(reward.platform_commission_kz)} · Quota do Bazar (60%): {formatKz(reward.platform_share_kz)}</p><p className="text-xs text-muted-foreground">{new Date(reward.created_at).toLocaleDateString("pt-AO")} · {reward.status === "aguarda_comissao" ? "À espera da comissão ser paga ao Bazar" : reward.status === "pendente" ? "Recompensa por pagar" : reward.status === "pago" ? "Recompensa paga" : "Anulada"}</p></div>
+                  <div className="text-right"><p className="font-display text-lg font-black">{formatKz(reward.partner_reward_kz)}</p>{reward.status === "pendente" && <button type="button" disabled={partnerBusyId === reward.id} onClick={() => void markPartnerRewardPaid(reward.id)} className={primary + " mt-2"}>{partnerBusyId === reward.id ? "A guardar…" : "Marcar como paga"}</button>}</div>
+                </article>;
+              })}
+            </div>}
+          </section>
+
+          <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+            <div><h2 className="font-display text-lg font-bold">Contas registadas por referência</h2><p className="mt-1 text-sm text-muted-foreground">A atribuição é guardada no registo inicial e não pode ser alterada pelo utilizador.</p></div>
+            {partnerReferrals.isLoading ? <p className="text-sm text-muted-foreground">A carregar referências…</p> : partnerReferralRows.length === 0 ? <p className="text-sm text-muted-foreground">Ainda não há contas com código de parceiro.</p> : <div className="space-y-2">
+              {partnerReferralRows.slice(0, 100).map((referral: any) => {
+                const partner = (partners.data ?? []).find((item: any) => item.id === referral.partner_id);
+                return <article key={referral.id} className="flex flex-wrap items-center gap-3 rounded-xl border border-border p-3"><div className="min-w-0 flex-1"><p className="font-bold">{referral.referred_name || "Utilizador registado"}</p><p className="mt-1 text-xs text-muted-foreground">{partner?.owner_name ?? "Parceiro"} · Código {partner?.code ?? "—"} · {referral.category}</p></div><div className="text-right"><p className="text-xs text-muted-foreground">{new Date(referral.created_at).toLocaleDateString("pt-AO")}</p><p className="font-mono text-[10px] text-muted-foreground">{String(referral.referred_user_id).slice(0, 8)}…</p></div></article>;
+              })}
+            </div>}
           </section>
         </>}
         {tab==="definicoes" && <><h1 className="font-display text-2xl font-black">Definições da plataforma</h1><p className="text-sm text-muted-foreground">Estes dados aparecem no site e ajudam os vendedores a identificar como pagar as comissões.</p><form onSubmit={saveAdminSettings} className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
