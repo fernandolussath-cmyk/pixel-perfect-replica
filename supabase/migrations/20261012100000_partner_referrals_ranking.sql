@@ -334,6 +334,73 @@ CREATE TRIGGER mototaxi_partner_reward
   ON public.mototaxi_ride_requests
   FOR EACH ROW EXECUTE FUNCTION public.record_mototaxi_partner_reward();
 
+-- Atualiza a categoria quando uma conta referida começa a operar como prestador,
+-- motoqueiro ou passageiro. A referência original permanece imutável.
+CREATE OR REPLACE FUNCTION public.sync_partner_category_for_driver()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $
+BEGIN
+  UPDATE public.partner_referrals
+  SET category = 'motoqueiro'
+  WHERE referred_user_id = NEW.user_id;
+  RETURN NEW;
+END;
+$;
+
+DROP TRIGGER IF EXISTS partner_category_from_driver ON public.mototaxi_drivers;
+CREATE TRIGGER partner_category_from_driver
+  AFTER INSERT OR UPDATE OF user_id ON public.mototaxi_drivers
+  FOR EACH ROW EXECUTE FUNCTION public.sync_partner_category_for_driver();
+
+CREATE OR REPLACE FUNCTION public.sync_partner_category_for_passenger()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $
+BEGIN
+  UPDATE public.partner_referrals
+  SET category = 'passageiro'
+  WHERE referred_user_id = NEW.user_id;
+  RETURN NEW;
+END;
+$;
+
+DROP TRIGGER IF EXISTS partner_category_from_passenger ON public.mototaxi_passengers;
+CREATE TRIGGER partner_category_from_passenger
+  AFTER INSERT OR UPDATE OF user_id ON public.mototaxi_passengers
+  FOR EACH ROW EXECUTE FUNCTION public.sync_partner_category_for_passenger();
+
+CREATE OR REPLACE FUNCTION public.sync_partner_category_for_service_provider()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $
+DECLARE
+  v_user_id uuid;
+BEGIN
+  SELECT user_id INTO v_user_id
+  FROM public.sellers
+  WHERE id = NEW.seller_id;
+
+  IF v_user_id IS NOT NULL THEN
+    UPDATE public.partner_referrals
+    SET category = 'prestador'
+    WHERE referred_user_id = v_user_id;
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+DROP TRIGGER IF EXISTS partner_category_from_service_provider ON public.services;
+CREATE TRIGGER partner_category_from_service_provider
+  AFTER INSERT OR UPDATE OF seller_id ON public.services
+  FOR EACH ROW EXECUTE FUNCTION public.sync_partner_category_for_service_provider();
+
 -- Só o administrador pode executar as operações de leitura/gestão das tabelas.
 NOTIFY pgrst, 'reload schema';
 COMMIT;
