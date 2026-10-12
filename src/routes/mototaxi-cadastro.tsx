@@ -62,7 +62,10 @@ function MototaxiPassengerSignup() {
     if (typeof window === "undefined") return;
     const referralCode = new URLSearchParams(window.location.search).get("ref");
     if (referralCode) {
-      update("partnerCode", referralCode.trim().toUpperCase());
+      setF((current) => ({
+        ...current,
+        partnerCode: current.partnerCode || referralCode.trim().toUpperCase(),
+      }));
     }
   }, []);
 
