@@ -22,6 +22,7 @@ CREATE TABLE IF NOT EXISTS public.partner_referrals (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   partner_id uuid NOT NULL REFERENCES public.partner_codes(id) ON DELETE RESTRICT,
   referred_user_id uuid NOT NULL UNIQUE REFERENCES auth.users(id) ON DELETE CASCADE,
+  referred_name text NOT NULL DEFAULT '',
   category text NOT NULL DEFAULT 'utilizador'
     CHECK (category IN ('vendedor','passageiro','motoqueiro','prestador','utilizador')),
   created_at timestamptz NOT NULL DEFAULT now()
@@ -148,8 +149,8 @@ BEGIN
     ELSE 'utilizador'
   END;
 
-  INSERT INTO public.partner_referrals (partner_id, referred_user_id, category)
-  VALUES (v_partner_id, NEW.id, v_category)
+  INSERT INTO public.partner_referrals (partner_id, referred_user_id, referred_name, category)
+  VALUES (v_partner_id, NEW.id, trim(COALESCE(NEW.raw_user_meta_data ->> 'full_name', NEW.raw_user_meta_data ->> 'name', '')), v_category)
   ON CONFLICT (referred_user_id) DO NOTHING;
 
   RETURN NEW;
