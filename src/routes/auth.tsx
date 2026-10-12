@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { seoHead } from "@/lib/seo";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useMunicipalities } from "@/lib/queries";
@@ -20,9 +20,21 @@ function AuthPage() {
   const [sent, setSent] = useState(false);
   const { data: municipalities } = useMunicipalities();
   const [f, setF] = useState({
-    email: "", password: "", confirm_password: "", full_name: "", store_name: "", phone: "", municipality: "Kuito", address: "",
+    email: "", password: "", confirm_password: "", full_name: "", store_name: "", phone: "", municipality: "Kuito", address: "", partner_code: "",
   });
   const up = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const referralCode = new URLSearchParams(window.location.search).get("ref");
+    if (referralCode) {
+      setF((current) => ({
+        ...current,
+        partner_code: current.partner_code || referralCode.trim().toUpperCase(),
+      }));
+      setMode("signup");
+    }
+  }, []);
 
   async function goHome(userId: string) {
     // Retoma o painel do motoqueiro apenas quando o utilizador veio desse destino.
@@ -66,6 +78,8 @@ function AuthPage() {
               phone: f.phone.trim(),
               municipality: f.municipality,
               address: f.address.trim(),
+              partner_code: f.partner_code.trim().toUpperCase(),
+              user_category: "vendedor",
             },
           },
         });
@@ -119,6 +133,10 @@ function AuthPage() {
                   {municipalities?.map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
                 </select>
                 <input required className={inputCls} placeholder="Endereço / bairro" value={f.address} onChange={up("address")} />
+                <label className="block space-y-1 text-sm font-semibold">Código de parceiro (opcional)
+                  <input className={inputCls} placeholder="Ex.: BIE2026-P01" value={f.partner_code} onChange={up("partner_code")} autoComplete="off" />
+                  <span className="text-xs font-normal text-muted-foreground">Podes criar a conta sem código.</span>
+                </label>
               </>
             )}
             <input required type="email" className={inputCls} placeholder="Email" value={f.email} onChange={up("email")} autoComplete="email" />
