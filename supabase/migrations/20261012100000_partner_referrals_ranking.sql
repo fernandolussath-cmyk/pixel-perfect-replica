@@ -52,6 +52,32 @@ CREATE TABLE IF NOT EXISTS public.partner_rewards (
 CREATE INDEX IF NOT EXISTS partner_rewards_partner_status_idx
   ON public.partner_rewards (partner_id, status, created_at DESC);
 
+-- Registo de pagamentos feitos pelo administrador a cada parceiro.
+-- Permite pagamentos parciais e reduz o saldo em dívida sem apagar o histórico.
+CREATE TABLE IF NOT EXISTS public.partner_payment_records (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  partner_id uuid NOT NULL REFERENCES public.partner_codes(id) ON DELETE RESTRICT,
+  amount_kz numeric(14,2) NOT NULL CHECK (amount_kz > 0),
+  note text NOT NULL DEFAULT '',
+  paid_at timestamptz NOT NULL DEFAULT now(),
+  paid_by uuid REFERENCES auth.users(id) ON DELETE SET NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS partner_payment_records_partner_paid_idx
+  ON public.partner_payment_records (partner_id, paid_at DESC);
+
+ALTER TABLE public.partner_payment_records ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT ON public.partner_payment_records TO authenticated;
+GRANT ALL ON public.partner_payment_records TO service_role;
+
+DROP POLICY IF EXISTS "Admin gere pagamentos de parceiros" ON public.partner_payment_records;
+CREATE POLICY "Admin gere pagamentos de parceiros" ON public.partner_payment_records
+  FOR ALL TO authenticated
+  USING (public.has_role(auth.uid(), 'admin'))
+  WITH CHECK (public.has_role(auth.uid(), 'admin'));
+
+
 ALTER TABLE public.partner_codes ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.partner_referrals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.partner_rewards ENABLE ROW LEVEL SECURITY;
