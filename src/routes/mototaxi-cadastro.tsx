@@ -34,6 +34,7 @@ function MototaxiPassengerSignup() {
     password: "",
     confirmPassword: "",
     terms: false,
+    partnerCode: "",
   });
 
   useEffect(() => {
@@ -56,6 +57,17 @@ function MototaxiPassengerSignup() {
   function update(key: keyof typeof f, value: string | boolean) {
     setF((v) => ({ ...v, [key]: value }));
   }
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const referralCode = new URLSearchParams(window.location.search).get("ref");
+    if (referralCode) {
+      setF((current) => ({
+        ...current,
+        partnerCode: current.partnerCode || referralCode.trim().toUpperCase(),
+      }));
+    }
+  }, []);
 
   function choosePhoto(file?: File) {
     if (!file) return;
@@ -125,7 +137,12 @@ function MototaxiPassengerSignup() {
         password: f.password,
         options: {
           emailRedirectTo: `${window.location.origin}/mototaxi`,
-          data: { full_name: f.fullName.trim(), phone: f.phone.trim() },
+          data: {
+            full_name: f.fullName.trim(),
+            phone: f.phone.trim(),
+            partner_code: f.partnerCode.trim().toUpperCase(),
+            user_category: "passageiro",
+          },
         },
       });
       if (error) throw error;
@@ -193,6 +210,9 @@ function MototaxiPassengerSignup() {
           </label>
 
           {!user && <>
+            <label className="block space-y-1 text-sm font-semibold">Código de parceiro (opcional)
+              <input className={inputCls} value={f.partnerCode} onChange={(e) => update("partnerCode", e.target.value)} placeholder="Ex.: BIE2026-P01" autoComplete="off" />
+            </label>
             <label className="block space-y-1 text-sm font-semibold">Email
               <input required type="email" className={inputCls} value={f.email} onChange={(e) => update("email", e.target.value)} autoComplete="email" />
             </label>
