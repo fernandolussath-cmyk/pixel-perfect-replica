@@ -202,8 +202,9 @@ BEGIN
         partner_reward_kz = ROUND(GREATEST(COALESCE(NEW.amount, 0), 0) * 0.40, 2),
         platform_share_kz = ROUND(GREATEST(COALESCE(NEW.amount, 0), 0) * 0.60, 2),
         status = CASE
-          WHEN public.partner_rewards.status IN ('pago','anulado') THEN public.partner_rewards.status
-          WHEN NEW.status = 'pago' THEN 'pendente'
+          WHEN public.partner_rewards.status = 'pago' THEN 'pago'
+          WHEN NEW.status IN ('isento','anulado','cancelado','cancelada') THEN 'anulado'
+          WHEN NEW.status = 'pago' AND public.partner_rewards.status <> 'anulado' THEN 'pendente'
           ELSE public.partner_rewards.status
         END
     WHERE id = v_existing.id;
@@ -222,7 +223,8 @@ BEGIN
     AND p.status = 'ativo'
   LIMIT 1;
 
-  IF NOT FOUND OR COALESCE(NEW.amount, 0) <= 0 THEN
+  IF NOT FOUND OR COALESCE(NEW.amount, 0) <= 0
+     OR NEW.status IN ('isento','anulado','cancelado','cancelada') THEN
     RETURN NEW;
   END IF;
 
@@ -263,6 +265,15 @@ DECLARE
   v_existing public.partner_rewards%ROWTYPE;
   v_commission numeric(14,2);
 BEGIN
+  IF lower(COALESCE(NEW.status, '')) IN ('cancelado','recusado','expirado','reembolsado','reembolsada','anulado') THEN
+    UPDATE public.partner_rewards
+    SET status = 'anulado'
+    WHERE source_type = 'mototaxi'
+      AND source_id = NEW.id
+      AND status <> 'pago';
+    RETURN NEW;
+  END IF;
+
   IF NEW.status <> 'concluida' OR NEW.completed_at IS NULL THEN
     RETURN NEW;
   END IF;
@@ -333,6 +344,32 @@ CREATE TRIGGER mototaxi_partner_reward
   AFTER INSERT OR UPDATE OF status, completed_at, commission_status, commission_amount_kz
   ON public.mototaxi_ride_requests
   FOR EACH ROW EXECUTE FUNCTION public.record_mototaxi_partner_reward();
+
+CREATE OR REPLACE FUNCTION public.cancel_marketplace_partner_reward_on_refund()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $
+BEGIN
+  IF lower(trim(COALESCE(NEW.status, ''))) IN (
+    'cancelado','cancelada','reembolsado','reembolsada','devolvido','devolvida','anulado'
+  ) THEN
+    -- Recompensas ainda não pagas são anuladas; o histórico de pagamentos feitos mantém-se.
+    UPDATE public.partner_rewards
+    SET status = 'anulado'
+    WHERE source_type = 'mercado'
+      AND source_id = NEW.id
+      AND status <> 'pago';
+  END IF;
+  RETURN NEW;
+END;
+$;
+
+DROP TRIGGER IF EXISTS sales_partner_reward_refund ON public.sales;
+CREATE TRIGGER sales_partner_reward_refund
+  AFTER UPDATE OF status ON public.sales
+  FOR EACH ROW EXECUTE FUNCTION public.cancel_marketplace_partner_reward_on_refund();
 
 -- Atualiza a categoria quando uma conta referida começa a operar como prestador,
 -- motoqueiro ou passageiro. A referência original permanece imutável.
