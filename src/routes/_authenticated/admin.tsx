@@ -11,7 +11,7 @@ import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommiss
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
 import { formatKz, formatDate, formatDateTime } from "@/lib/format";
-import { signedProofUrl } from "@/lib/images";
+import { signedProofUrl, useSignedImageUrls } from "@/lib/images";
 import { ExpressAdminPanel } from "@/components/express-admin";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -71,9 +71,13 @@ function AdminPage() {
   const [partnerBusyId, setPartnerBusyId] = useState("");
 
   const products = useQuery({ queryKey: ["admin-products"], enabled: isAdmin, queryFn: async () => {
-    const { data, error } = await supabase.from("products").select("id,name,price,quantity,sold_count,status,created_at,location,rejection_reason,seller_id,sellers(full_name,store_name,phone)").order("created_at", {ascending:false}).limit(200);
+    const { data, error } = await supabase.from("products").select("id,name,description,price,quantity,sold_count,status,created_at,location,rejection_reason,seller_id,product_images(url,position),sellers(full_name,store_name,phone)").order("created_at", {ascending:false}).limit(200);
     if (error) throw error; return data ?? [];
   }});
+  const productReviewImagePaths = (products.data ?? []).flatMap((product: any) =>
+    (product.product_images ?? []).map((image: any) => image.url).filter(Boolean),
+  );
+  const { data: productReviewImageUrls } = useSignedImageUrls(productReviewImagePaths);
   const purchases = useQuery({ queryKey: ["admin-purchases"], enabled: isAdmin, queryFn: async () => {
     const { data, error } = await (supabase as any)
       .from("product_reservations")
@@ -780,7 +784,80 @@ function AdminPage() {
             </div>
           </section>
         </>}
-        {tab==="produtos" && <><h1 className="font-display text-2xl font-black">Moderação de produtos</h1>{products.isLoading?<p>A carregar produtos…</p>:<div className="space-y-3">{(products.data??[]).map(p=><article key={p.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><h2 className="font-bold">{p.name}</h2><p className="mt-1 text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{(p.sellers as any)?.store_name || (p.sellers as any)?.full_name || "Vendedor"} · {p.location} · {formatDate(p.created_at)}</p><p className="mt-2 text-xs">Estado: <b>{p.status}</b>{p.rejection_reason? " · "+p.rejection_reason:""}</p></div><div className="flex flex-wrap gap-2">{p.status!=="aprovado"&&<button disabled={busyId===p.id} onClick={()=>void changeProduct(p.id,"aprovado")} className={primary}><Check className="h-4 w-4"/> Aprovar</button>}{p.status!=="rejeitado"&&<button disabled={busyId===p.id} onClick={()=>void changeProduct(p.id,"rejeitado")} className={outline}><X className="h-4 w-4"/> Rejeitar</button>}{p.status==="aprovado"&&<button disabled={busyId===p.id} onClick={()=>void changeProduct(p.id,"suspenso")} className={outline}>Suspender</button>}</div></div></article>)}</div>}</>}
+        {tab==="produtos" && <>
+          <div>
+            <h1 className="font-display text-2xl font-black">Moderação de produtos</h1>
+            <p className="mt-1 text-sm text-muted-foreground">Revê a fotografia e a descrição antes de aprovar ou rejeitar cada produto. Os produtos pendentes continuam ocultos ao público.</p>
+          </div>
+          {products.isLoading ? <p>A carregar produtos…</p> : products.error ? (
+            <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
+              <p className="font-semibold">Não foi possível carregar os produtos.</p>
+              <p className="mt-1 text-muted-foreground">{products.error instanceof Error ? products.error.message : "Erro de consulta."}</p>
+              <button type="button" onClick={() => void products.refetch()} disabled={products.isFetching} className={outline + " mt-3"}>Tentar novamente</button>
+            </div>
+          ) : (products.data ?? []).length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não existem produtos registados.</p>
+          ) : (
+            <div className="space-y-3">
+              {(products.data ?? []).map((p: any) => {
+                const reviewImages = [...(p.product_images ?? [])].sort((a: any, b: any) => Number(a.position ?? 0) - Number(b.position ?? 0));
+                const mainImagePath = reviewImages[0]?.url;
+                const mainImageUrl = mainImagePath ? productReviewImageUrls?.[mainImagePath] : null;
+                return (
+                  <article key={p.id} className="rounded-2xl border border-border bg-card p-4">
+                    <div className="grid gap-4 sm:grid-cols-[160px_minmax(0,1fr)]">
+                      <div className="space-y-2">
+                        <div className="grid aspect-square place-items-center overflow-hidden rounded-xl bg-secondary">
+                          {mainImageUrl ? (
+                            <a href={mainImageUrl} target="_blank" rel="noreferrer" aria-label={`Abrir fotografia de ${p.name}`} className="h-full w-full">
+                              <img src={mainImageUrl} alt={`Fotografia de ${p.name}`} className="h-full w-full object-cover" />
+                            </a>
+                          ) : (
+                            <div className="p-3 text-center text-xs text-muted-foreground">
+                              <ImagePlus className="mx-auto mb-2 h-7 w-7" />
+                              {reviewImages.length ? "A carregar fotografia…" : "O vendedor não enviou fotografia."}
+                            </div>
+                          )}
+                        </div>
+                        {reviewImages.length > 1 && (
+                          <div className="grid grid-cols-3 gap-2">
+                            {reviewImages.slice(1).map((image: any, index: number) => {
+                              const imageUrl = productReviewImageUrls?.[image.url];
+                              return imageUrl ? (
+                                <a key={image.url ?? index} href={imageUrl} target="_blank" rel="noreferrer" className="aspect-square overflow-hidden rounded-lg border border-border">
+                                  <img src={imageUrl} alt={`Fotografia ${index + 2} de ${p.name}`} className="h-full w-full object-cover" />
+                                </a>
+                              ) : null;
+                            })}
+                          </div>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <h2 className="font-display text-lg font-bold">{p.name}</h2>
+                            <p className="mt-1 text-sm font-bold text-primary">{formatKz(p.price)}</p>
+                            <p className="mt-1 text-xs text-muted-foreground">{(p.sellers as any)?.store_name || (p.sellers as any)?.full_name || "Vendedor"} · {p.location || "Localização não indicada"} · {formatDate(p.created_at)}</p>
+                            <p className="mt-2 text-xs">Estado: <b>{p.status}</b>{p.rejection_reason ? " · " + p.rejection_reason : ""}</p>
+                          </div>
+                        </div>
+                        <section className="mt-3 rounded-xl border border-border bg-secondary/40 p-3">
+                          <h3 className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Descrição do produto</h3>
+                          <p className="mt-2 whitespace-pre-line break-words text-sm leading-relaxed">{p.description?.trim() || "O vendedor não forneceu uma descrição."}</p>
+                        </section>
+                        <div className="mt-4 flex flex-wrap gap-2">
+                          {p.status !== "aprovado" && <button disabled={busyId === p.id} onClick={() => void changeProduct(p.id, "aprovado")} className={primary}><Check className="h-4 w-4" /> Aprovar</button>}
+                          {p.status !== "rejeitado" && <button disabled={busyId === p.id} onClick={() => void changeProduct(p.id, "rejeitado")} className={outline}><X className="h-4 w-4" /> Rejeitar</button>}
+                          {p.status === "aprovado" && <button disabled={busyId === p.id} onClick={() => void changeProduct(p.id, "suspenso")} className={outline}>Suspender</button>}
+                        </div>
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </>}
         {tab==="compras" && <>
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
