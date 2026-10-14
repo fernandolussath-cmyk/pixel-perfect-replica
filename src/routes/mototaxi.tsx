@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";
 import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, Bike, CheckCircle2, Loader2, MapPin, Phone, Star, XCircle } from "lucide-react";
+import { AlertTriangle, Bike, CarFront, CheckCircle2, Loader2, MapPin, Phone, Star, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -16,6 +16,7 @@ import {
   listNearbyDrivers,
   getMyPassengerProfile,
   quoteMototaxiRide,
+  respondToMototaxiFareProposal,
   searchMototaxiPlaces,
   submitMototaxiReview,
 } from "@/lib/mototaxi.functions";
@@ -23,7 +24,7 @@ import {
 const MototaxiMap = lazy(() => import("@/components/mototaxi-map"));
 
 export const Route = createFileRoute("/mototaxi")({
-  head: () => seoHead({ path: "/mototaxi", title: "Mototáxi no Cuito e Cunhinga — Bazar do Bié", description: "Encontra motoqueiros aprovados e disponíveis no Cuito e em Cunhinga, Bié, e pede uma viagem." }),
+  head: () => seoHead({ path: "/mototaxi", title: "Bazar do Bié Transportes — Cuito e Cunhinga", description: "Encontra motoristas de mota ou carro no Cuito e em Cunhinga, Bié, e solicita uma viagem." }),
 
   component: MototaxiPassengerPage,
 });
@@ -33,6 +34,7 @@ type NearbyDriver = {
   fullName: string;
   photoUrl: string | null;
   vehiclePhotoUrl: string | null;
+  vehicleType: "moto" | "carro";
   rating: number;
   tripsCount: number;
   acceptedPaymentMethods: string[];
@@ -42,7 +44,7 @@ type NearbyDriver = {
 };
 
 type RideRef = { requestId: string; token: string };
-type RideQuote = { destinationLat: number | null; destinationLng: number | null; resolvedDestination: string; distanceMeters: number; distanceKm: number; fareKz: number; distanceSource: string; rateText: string };
+type RideQuote = { foundOnMap: boolean; priceMode: "automatic" | "driver_proposal"; vehicleType: "moto" | "carro"; destinationLat: number | null; destinationLng: number | null; resolvedDestination: string; distanceMeters: number | null; distanceKm: number | null; fareKz: number | null; distanceSource: string; rateText: string };
 type DestinationSuggestion = { label: string; lat: number; lng: number; category?: string };
 type Phase = "locate" | "choose" | "form" | "waiting" | "accepted" | "failed";
 
@@ -52,7 +54,7 @@ const MAPS_KEY = import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY
 
 function vehicleText(v: NearbyDriver["vehicle"]) {
   const parts = [v.make, v.model, v.color, v.plate].filter(Boolean);
-  return parts.length ? parts.join(" · ") : "Moto sem identificação indicada";
+  return parts.length ? parts.join(" · ") : "Veículo sem identificação indicada";
 }
 
 function isMototaxiAuthError(error: unknown) {
@@ -92,6 +94,7 @@ function MototaxiPassengerPage() {
   const runCancel = useServerFn(cancelRideRequest);
   const runPassengerProfile = useServerFn(getMyPassengerProfile);
   const runQuote = useServerFn(quoteMototaxiRide);
+  const runRespondProposal = useServerFn(respondToMototaxiFareProposal);
   const runSearchPlaces = useServerFn(searchMototaxiPlaces);
   const runReview = useServerFn(submitMototaxiReview);
   const { user } = useSession();
@@ -105,9 +108,9 @@ function MototaxiPassengerPage() {
   const [manualLocationOpen, setManualLocationOpen] = useState(false);
   const [manualLocation, setManualLocation] = useState("Cuito");
   const [manualPickupArea, setManualPickupArea] = useState("");
-  const [manualDistanceKm, setManualDistanceKm] = useState("");
-  const [manualDestinationDistance, setManualDestinationDistance] = useState(false);
   const [manualMode, setManualMode] = useState(false);
+  const [vehicleType, setVehicleType] = useState<"moto" | "carro">("moto");
+  const [proposalDecisionBusy, setProposalDecisionBusy] = useState(false);
   const [selected, setSelected] = useState<NearbyDriver | null>(null);
   const [ride, setRide] = useState<RideRef | null>(null);
   const [name, setName] = useState("");
@@ -215,7 +218,8 @@ function MototaxiPassengerPage() {
 
   // Define os dados derivados antes dos effects que os usam nas dependências.
   // Declarados abaixo dos effects, causariam ReferenceError na renderização (Temporal Dead Zone).
-  const drivers = nearby.data?.drivers ?? [];
+  const availableDrivers = nearby.data?.drivers ?? [];
+  const drivers = availableDrivers.filter((driver) => driver.vehicleType === vehicleType);
   const serviceArea = nearby.data?.serviceArea;
   const acceptedDriver = rideStatus.data?.driver ?? null;
 
@@ -227,7 +231,7 @@ function MototaxiPassengerPage() {
     } else if (status === "recusado" || status === "expirado" || status === "cancelado") {
       localStorage.removeItem(RIDE_KEY);
       setPhase("choose");
-      if (status === "recusado") toast.info("O motoqueiro não pôde aceitar. Escolhe outro, por favor.");
+      if (status === "recusado") toast.info("O pedido foi recusado ou a proposta não foi aceite. Podes escolher outro motorista.");
       if (status === "expirado") toast.info("O pedido expirou. Escolhe um motoqueiro de novo.");
     }
   }, [rideStatus.data?.status]);
@@ -235,7 +239,7 @@ function MototaxiPassengerPage() {
   // Pesquisa destinos automaticamente e mantém o formulário utilizável em telemóveis.
   useEffect(() => {
     const query = destination.trim();
-    if (query.length < 2 || phase !== "form" || manualDestinationDistance) {
+    if (query.length < 2 || phase !== "form") {
       setDestinationSuggestions([]);
       setSearchingDestinations(false);
       return;
@@ -253,35 +257,15 @@ function MototaxiPassengerPage() {
       }
     }, 450);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [destination, phase, manualDestinationDistance, runSearchPlaces, serviceArea?.municipality]);
+  }, [destination, phase, runSearchPlaces, serviceArea?.municipality]);
 
-  // Calcula a tarifa assim que o destino é escolhido/digitado. Se o mapa não
-  // reconhecer o bairro, a distância manual continua a permitir obter um preço.
+  // Se o destino existir no mapa, o servidor calcula a tarifa. Caso contrário,
+  // o pedido fica à espera de uma proposta de preço do motorista.
   useEffect(() => {
     const query = destination.trim();
-    if (phase !== "form" || query.length < 2 || !position) {
+    if (phase !== "form" || query.length < 2 || !position || !selected) {
       setQuote(null);
       setQuoteFor("");
-      setQuoteError(null);
-      return;
-    }
-    if (manualDestinationDistance) {
-      const km = Number(manualDistanceKm);
-      if (!Number.isFinite(km) || km <= 0 || km > 100) {
-        setQuote(null);
-        setQuoteFor("");
-        setQuoteError("Indica uma distância aproximada válida em quilómetros para calcular o preço.");
-        return;
-      }
-      const meters = Math.round(km * 1000);
-      setQuote({
-        destinationLat: null, destinationLng: null, resolvedDestination: query,
-        distanceMeters: meters, distanceKm: Math.round(meters / 100) / 10,
-        fareKz: Math.max(100, Math.ceil(meters / 200) * 100),
-        distanceSource: "distância aproximada indicada pelo passageiro",
-        rateText: "100 Kz por cada 200 metros iniciados",
-      });
-      setQuoteFor(query);
       setQuoteError(null);
       return;
     }
@@ -291,9 +275,11 @@ function MototaxiPassengerPage() {
       setQuoteError(null);
       try {
         const result = await withFreshMototaxiSession(() => runQuote({ data: {
-          pickupLat: position.lat, pickupLng: position.lng,
+          pickupLat: position.lat,
+          pickupLng: position.lng,
           destinationDescription: query,
           municipality: serviceArea?.municipality === "Cunhinga" ? "Cunhinga" : "Cuito",
+          vehicleType,
           ...(selectedDestination ? {
             destinationLat: selectedDestination.lat,
             destinationLng: selectedDestination.lng,
@@ -308,14 +294,14 @@ function MototaxiPassengerPage() {
         if (!cancelled) {
           setQuote(null);
           setQuoteFor("");
-          setQuoteError(error instanceof Error ? error.message : "Não foi possível calcular a distância. Usa a opção de distância aproximada.");
+          setQuoteError(error instanceof Error ? error.message : "Não foi possível consultar o mapa. Tenta novamente.");
         }
       } finally {
         if (!cancelled) setQuoting(false);
       }
     }, 350);
     return () => { cancelled = true; window.clearTimeout(timer); };
-  }, [destination, selectedDestination, phase, position, manualDestinationDistance, manualDistanceKm, runQuote, serviceArea?.municipality, quoteRetry]);
+  }, [destination, selectedDestination, phase, position, selected, runQuote, serviceArea?.municipality, quoteRetry, vehicleType]);
 
   async function requestLocation() {
     setLocating(true);
@@ -370,7 +356,7 @@ function MototaxiPassengerPage() {
     e.preventDefault();
     if (!selected || !position) return;
     if (!destination.trim() || !quote || quoteFor !== destination.trim()) {
-      toast.error("Indica um destino válido e aguarda o cálculo automático da distância e do preço.");
+      toast.error("Indica o bairro ou destino e aguarda a verificação do mapa.");
       return;
     }
     setSending(true);
@@ -385,9 +371,9 @@ function MototaxiPassengerPage() {
           pickupLng: position.lng,
           pickupDescription: pickup.trim(),
           destinationDescription: destination.trim(),
+          priceMode: quote.priceMode,
           ...(quote.destinationLat != null && quote.destinationLng != null ? { destinationLat: quote.destinationLat, destinationLng: quote.destinationLng } : {}),
           paymentMethod: selected.acceptedPaymentMethods.includes(paymentMethod) ? paymentMethod : (selected.acceptedPaymentMethods[0] ?? "Dinheiro"),
-          ...((manualMode || manualDestinationDistance) && Number(manualDistanceKm) > 0 ? { approximateDistanceKm: Number(manualDistanceKm) } : {}),
         },
       }));
       const ref = { requestId: result.requestId, token: result.token };
@@ -400,6 +386,21 @@ function MototaxiPassengerPage() {
       toast.error(message);
     } finally {
       setSending(false);
+    }
+  }
+
+  async function respondToProposal(accept: boolean) {
+    if (!ride) return;
+    setProposalDecisionBusy(true);
+    try {
+      const result = await runRespondProposal({ data: { requestId: ride.requestId, token: ride.token, accept } });
+      toast.success(result.accepted ? "Proposta aceite. A aguardar a confirmação do motorista." : "Proposta recusada. Podes escolher outro motorista.");
+      await rideStatus.refetch();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível responder à proposta.");
+      await rideStatus.refetch();
+    } finally {
+      setProposalDecisionBusy(false);
     }
   }
 
@@ -436,8 +437,8 @@ function MototaxiPassengerPage() {
       <SiteHeader />
       <main className="mx-auto max-w-3xl space-y-5 px-4 py-5">
         <div className="flex items-center gap-2">
-          <Bike className="h-6 w-6 text-primary" />
-          <h1 className="font-display text-2xl font-black">Mototáxi</h1>
+          <CarFront className="h-6 w-6 text-primary" />
+          <h1 className="font-display text-2xl font-black">Bazar do Bié Transportes</h1>
           <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
             Cuito e Cunhinga
           </span>
@@ -450,7 +451,7 @@ function MototaxiPassengerPage() {
         {!user && (
           <div className="space-y-3 rounded-2xl border border-primary/20 bg-primary/5 p-4">
             <h2 className="font-display text-lg font-black">Cadastro necessário</h2>
-            <p className="text-sm text-muted-foreground">Para solicitar um mototáxi, entra na tua conta neste site público e cria o perfil com BI e fotografia tipo passe. A sessão da pré-visualização do Lovable não é partilhada automaticamente com o site público.</p>
+            <p className="text-sm text-muted-foreground">Para solicitar transporte, entra na tua conta neste site público e cria o perfil com BI e fotografia tipo passe. A sessão da pré-visualização do Lovable não é partilhada automaticamente com o site público.</p>
             <Link to="/mototaxi-cadastro" className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground">
               Criar cadastro de passageiro
             </Link>
@@ -507,13 +508,27 @@ function MototaxiPassengerPage() {
 
         {user && passengerProfile.data && position && ["choose", "form", "waiting", "accepted", "failed"].includes(phase) && (
           <>
+            {phase === "choose" && (
+              <section className="space-y-3 rounded-2xl border border-primary/25 bg-card p-4">
+                <p className="font-display text-lg font-black">Como queres viajar?</p>
+                <div className="grid grid-cols-2 gap-3">
+                  <button type="button" aria-pressed={vehicleType === "moto"} onClick={() => { setVehicleType("moto"); setSelected(null); }} className={`flex min-h-20 flex-col items-center justify-center gap-2 rounded-xl border p-3 font-bold ${vehicleType === "moto" ? "border-primary bg-primary/10 text-primary" : "border-border"}`}>
+                    <Bike className="h-7 w-7" /> Moto
+                  </button>
+                  <button type="button" aria-pressed={vehicleType === "carro"} onClick={() => { setVehicleType("carro"); setSelected(null); }} className={`flex min-h-20 flex-col items-center justify-center gap-2 rounded-xl border p-3 font-bold ${vehicleType === "carro" ? "border-primary bg-primary/10 text-primary" : "border-border"}`}>
+                    <CarFront className="h-7 w-7" /> Carro
+                    <span className="text-xs font-normal">Tarifa 4× a da moto</span>
+                  </button>
+                </div>
+              </section>
+            )}
             {(
               <Suspense fallback={<div className="h-72 w-full rounded-2xl border border-border bg-card sm:h-80" />}>
                 <MototaxiMap
                   apiKey={MAPS_KEY ?? ""}
                   center={position}
                   passenger={position}
-                  drivers={drivers.map((d) => ({ id: d.id, lat: d.lat, lng: d.lng, fullName: d.fullName }))}
+                  drivers={drivers.map((d) => ({ id: d.id, lat: d.lat, lng: d.lng, fullName: d.fullName, vehicleType: d.vehicleType }))}
                   selectedDriverId={selected?.id ?? null}
                   onSelectDriver={(id) => {
                     const d = drivers.find((x) => x.id === id);
@@ -546,7 +561,7 @@ function MototaxiPassengerPage() {
                   </div>
                 )}
                 <div className="flex items-center justify-between">
-                  <h2 className="font-display text-lg font-black">Motoqueiros disponíveis</h2>
+                  <h2 className="font-display text-lg font-black">Motoristas disponíveis</h2>
                   <button onClick={requestLocation} className="text-xs font-semibold text-primary">
                     Atualizar localização
                   </button>
@@ -561,7 +576,7 @@ function MototaxiPassengerPage() {
                 )}
                 {!nearby.isLoading && !nearby.isError && serviceArea?.inside && drivers.length === 0 && (
                   <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
-                    Ainda não há motoqueiros disponíveis perto de ti. Volta a tentar dentro de alguns minutos.
+                    Ainda não há motoristas deste tipo disponíveis perto de ti. Volta a tentar dentro de alguns minutos.
                   </p>
                 )}
                 <div className="grid w-full min-w-0 grid-cols-1 gap-3">
@@ -593,7 +608,7 @@ function MototaxiPassengerPage() {
                           <p className="text-muted-foreground">{d.tripsCount} viagens</p>
                         </div>
                       </div>
-                      {d.vehiclePhotoUrl && <img src={d.vehiclePhotoUrl} alt={"Motorizada de " + d.fullName} className="mt-3 h-24 w-full rounded-xl object-cover" />}
+                      {d.vehiclePhotoUrl && <img src={d.vehiclePhotoUrl} alt={"Veículo de " + d.fullName} className="mt-3 h-24 w-full rounded-xl object-cover" />}
                       <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                         <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-bold text-emerald-500">Disponível</span>
                         <span className="rounded-full border border-border px-2 py-0.5">≈ {d.distanceKm} km</span>
@@ -625,7 +640,7 @@ function MototaxiPassengerPage() {
                   <p className="font-bold">{passengerProfile.data?.full_name}</p>
                   <p className="text-muted-foreground">{passengerProfile.data?.phone} · BI {passengerProfile.data?.bi_status === "verificado" ? "verificado" : "em verificação"}</p>
                 </div>
-                {manualMode && <label className="block space-y-1 text-sm font-semibold">Distância aproximada até ao destino (km)<input type="number" min="0.1" max="100" step="0.1" value={manualDistanceKm} onChange={(e) => setManualDistanceKm(e.target.value)} placeholder="Ex.: 3.5" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"/><span className="text-xs font-normal text-muted-foreground">Se o destino não puder ser medido no mapa, indica uma estimativa. O preço será calculado automaticamente e identificado como aproximado.</span></label>}
+                
                 <label className="block space-y-1 text-sm font-semibold">
                   Ponto de encontro (opcional)
                   <input maxLength={240} value={pickup} onChange={(e) => setPickup(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Ex.: perto do mercado municipal" />
@@ -648,10 +663,9 @@ function MototaxiPassengerPage() {
                   </div>}
                   <p className="text-xs text-muted-foreground">As sugestões incluem os dois municípios, mesmo que estejas no outro. Experimenta pesquisar: hospital, escola, administração, jardim ou paragem.</p>
                   {quoting && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> A localizar o destino e calcular a distância…</p>}
-                  {quoteError && <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm"><p>{quoteError}</p>{!manualDestinationDistance && <button type="button" onClick={() => setQuoteRetry((value) => value + 1)} disabled={quoting} className="font-bold underline disabled:opacity-50">{quoting ? "A tentar calcular…" : "Tentar calcular novamente"}</button>}</div>}
-                  <button type="button" onClick={() => setManualDestinationDistance((value) => !value)} className="text-left text-xs font-bold text-primary">{manualDestinationDistance ? "Usar cálculo pelo mapa" : "Não encontraste o bairro no mapa? Informar distância aproximada"}</button>
-                  {manualDestinationDistance && <label className="block space-y-1 text-sm font-semibold">Distância aproximada até ao destino (km)<input type="number" min="0.1" max="100" step="0.1" value={manualDistanceKm} onChange={(e) => setManualDistanceKm(e.target.value)} placeholder="Ex.: 3.5" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"/><span className="text-xs font-normal text-muted-foreground">Podes indicar o bairro mesmo que ele não exista no mapa. O preço será calculado automaticamente pela distância indicada.</span></label>}
-                  {quote && quoteFor === destination.trim() && <div className="space-y-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm"><p className="font-bold">Estimativa automática: {quote.fareKz.toLocaleString("pt-AO")} Kz</p><p>Distância aproximada: {quote.distanceKm.toLocaleString("pt-AO")} km ({quote.distanceSource}).</p><p className="text-xs text-muted-foreground">Destino localizado: {quote.resolvedDestination}</p><p className="text-xs text-muted-foreground">{quote.rateText}. O valor final pode variar conforme o percurso real.</p></div>}
+                  {quoteError && <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm"><p>{quoteError}</p><button type="button" onClick={() => setQuoteRetry((value) => value + 1)} disabled={quoting} className="font-bold underline disabled:opacity-50">{quoting ? "A consultar…" : "Tentar consultar o mapa novamente"}</button></div>}
+                  {quote && quoteFor === destination.trim() && quote.foundOnMap && quote.fareKz !== null && quote.distanceKm !== null && <div className="space-y-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm"><p className="font-bold">Preço automático: {quote.fareKz.toLocaleString("pt-AO")} Kz</p><p>Distância estimada: {quote.distanceKm.toLocaleString("pt-AO")} km ({quote.distanceSource}).</p><p className="text-xs text-muted-foreground">Destino localizado: {quote.resolvedDestination}</p><p className="text-xs text-muted-foreground">{quote.rateText}. O valor usa o percurso rodoviário estimado.</p></div>}
+                  {quote && quoteFor === destination.trim() && !quote.foundOnMap && <div className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm"><p className="font-bold">Este bairro ou localidade não apareceu no mapa.</p><p>Não precisas de indicar quilómetros. O motorista vai analisar o local e enviar uma proposta de preço. A viagem só continua se aceitares o valor.</p></div>}
                 </label>
                 {requestError && <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm" role="alert"><p className="font-semibold">O pedido não foi enviado.</p><p>{requestError}</p>{/sessão|entra novamente|validar a sessão/i.test(requestError) && <Link to="/auth" className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-3 py-2 font-bold text-primary">Entrar novamente</Link>}<p className="text-xs text-muted-foreground">Os requisitos de cadastro, BI verificado e disponibilidade do motoqueiro continuam obrigatórios.</p></div>}
                 <button disabled={sending} className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
@@ -671,11 +685,22 @@ function MototaxiPassengerPage() {
                     <p className="text-muted-foreground">{rideStatus.error instanceof Error ? rideStatus.error.message : "Verifica a ligação à internet e tenta novamente."}</p>
                     <button type="button" onClick={() => void rideStatus.refetch()} disabled={rideStatus.isFetching} className="font-bold underline disabled:opacity-50">{rideStatus.isFetching ? "A atualizar…" : "Tentar novamente"}</button>
                   </div>
+                ) : rideStatus.data?.status === "proposta_enviada" && rideStatus.data.proposedFareKz !== null ? (
+                  <div className="space-y-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-left">
+                    <p className="font-bold">Proposta de preço recebida</p>
+                    <p className="text-sm text-muted-foreground">O motorista {acceptedDriver?.fullName ? acceptedDriver.fullName + " " : ""}propõe:</p>
+                    <p className="text-2xl font-black">{rideStatus.data.proposedFareKz.toLocaleString("pt-AO")} Kz</p>
+                    <p className="text-sm">Ao aceitar, confirmas este preço e o motorista receberá a solicitação de viagem. Se recusares, podes escolher outro motorista.</p>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button type="button" disabled={proposalDecisionBusy} onClick={() => void respondToProposal(true)} className="min-h-11 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{proposalDecisionBusy ? "A enviar…" : "Aceitar preço"}</button>
+                      <button type="button" disabled={proposalDecisionBusy} onClick={() => void respondToProposal(false)} className="min-h-11 rounded-xl border border-border px-3 py-2 text-sm font-bold disabled:opacity-50">Recusar proposta</button>
+                    </div>
+                  </div>
                 ) : (
                   <>
                     <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />
-                    <p className="font-bold">A aguardar a resposta do motoqueiro…</p>
-                    <p className="text-sm text-muted-foreground">Se ele não responder a tempo, o pedido expira automaticamente.</p>
+                    <p className="font-bold">{rideStatus.data?.status === "aguarda_proposta" ? "A aguardar que o motorista proponha um preço…" : "A aguardar a resposta do motorista…"}</p>
+                    <p className="text-sm text-muted-foreground">{rideStatus.data?.status === "aguarda_proposta" ? "O bairro não apareceu no mapa. O motorista receberá o pedido e indicará o preço; não precisas de informar quilómetros." : "Se o motorista não responder a tempo, o pedido expira automaticamente."}</p>
                   </>
                 )}
                 <button onClick={cancelRide} className="w-full rounded-xl border border-border px-4 py-2.5 text-sm font-semibold">
@@ -747,7 +772,7 @@ function MototaxiPassengerPage() {
         )}
 
         <Link to="/mototaxi-motorista" className="block rounded-2xl border border-border bg-card p-3 text-sm font-semibold">
-          És motoqueiro? Abre o teu painel Mototáxi →
+          És motorista? Abre o teu painel de Transportes →
         </Link>
       </main>
       <SiteFooter />
