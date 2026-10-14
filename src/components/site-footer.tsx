@@ -57,7 +57,7 @@ export function SiteFooter() {
             <a href={facebookUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm font-semibold transition hover:border-primary/50 hover:text-primary">
               <Facebook className="h-4 w-4" /> Facebook
             </a>
-            <span title="Link será adicionado quando for fornecido" className="inline-flex items-center gap-2 rounded-xl border border-border/70 px-3 py-2 text-sm text-muted-foreground"><Music2 className="h-4 w-4" /> TikTok · em breve</span>
+            <a href="https://www.tiktok.com/@amandiolussath19" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm font-semibold transition hover:border-primary/50 hover:text-primary"><Music2 className="h-4 w-4" /> TikTok</a>
           </div>
           {data?.contact_email && <a href={`mailto:${data.contact_email}`} className="inline-block text-sm font-medium text-primary hover:underline">{data.contact_email}</a>}
         </div>
@@ -95,7 +95,6 @@ export function SiteFooter() {
             <a href={instagramUrl || instagramSearchUrl} target="_blank" rel="noreferrer" aria-label="Instagram de Amândio Lussati" className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:text-primary">
               <Instagram className="h-4 w-4" /> Instagram
             </a>
-            <Link to="/admin-login" className="rounded-xl bg-primary px-3 py-2 text-xs font-bold text-primary-foreground shadow-sm transition hover:opacity-90">Administração</Link>
           </div>
         </div>
       </div>
