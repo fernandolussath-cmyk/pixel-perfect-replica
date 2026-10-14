@@ -174,7 +174,7 @@ function MototaxiPassengerSignup() {
   return (
     <div className="min-h-screen bg-background px-4 py-8">
       <div className="mx-auto max-w-lg space-y-5">
-        <Link to="/mototaxi" className="font-display text-xl font-black">Bazar do <span className="text-primary">Bié</span> · Mototáxi</Link>
+        <Link to="/mototaxi" className="font-display text-xl font-black">Bazar do <span className="text-primary">Bié</span> · Transportes</Link>
         <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
           <div className="flex items-center gap-2 font-bold"><ShieldCheck className="h-5 w-5 text-primary" /> Cadastro identificado</div>
           <p className="mt-1 text-sm text-muted-foreground">O BI e a fotografia ajudam a manter o serviço identificado. Estes dados não serão publicados para outros passageiros.</p>
@@ -226,7 +226,7 @@ function MototaxiPassengerSignup() {
 
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" checked={f.terms} onChange={(e) => update("terms", e.target.checked)} className="mt-1 h-4 w-4" />
-            <span>Aceito as regras de utilização do serviço Mototáxi e a utilização dos meus dados para identificação e segurança da viagem.</span>
+            <span>Aceito as regras de utilização do serviço de Transportes e a utilização dos meus dados para identificação e segurança da viagem.</span>
           </label>
 
           <button disabled={busy} className="h-12 w-full rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-50">

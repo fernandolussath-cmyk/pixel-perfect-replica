@@ -331,6 +331,7 @@ export type Database = {
           vehicle_make: string
           vehicle_model: string
           vehicle_photo_path: string | null
+          vehicle_type: string
           vehicle_plate: string
         }
         Insert: {
@@ -361,6 +362,7 @@ export type Database = {
           vehicle_make?: string
           vehicle_model?: string
           vehicle_photo_path?: string | null
+          vehicle_type?: string
           vehicle_plate?: string
         }
         Update: {
@@ -389,6 +391,7 @@ export type Database = {
           vehicle_make?: string
           vehicle_model?: string
           vehicle_photo_path?: string | null
+          vehicle_type?: string
           vehicle_plate?: string
         }
         Relationships: []
@@ -492,9 +495,11 @@ export type Database = {
           destination_lat: number | null
           destination_lng: number | null
           driver_id: string
+          driver_proposed_fare_kz: number | null
           estimated_distance_m: number | null
           expires_at: string
           fare_estimate_kz: number | null
+          price_mode: string
           id: string
           passenger_name: string
           passenger_phone: string
@@ -508,6 +513,7 @@ export type Database = {
           started_at: string | null
           status: string
           trip_events: Json
+          vehicle_type: string
         }
         Insert: {
           accepted_at?: string | null
@@ -534,6 +540,9 @@ export type Database = {
           passenger_phone: string
           passenger_token: string
           passenger_user_id?: string | null
+          price_mode?: string
+          driver_proposed_fare_kz?: number | null
+          vehicle_type?: string
           payment_method?: string | null
           pickup_description?: string
           pickup_lat: number
@@ -568,6 +577,9 @@ export type Database = {
           passenger_phone?: string
           passenger_token?: string
           passenger_user_id?: string | null
+          price_mode?: string
+          driver_proposed_fare_kz?: number | null
+          vehicle_type?: string
           payment_method?: string | null
           pickup_description?: string
           pickup_lat?: number

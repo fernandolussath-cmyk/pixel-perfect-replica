@@ -54,7 +54,7 @@ export const listNearbyDrivers = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("mototaxi_drivers")
-      .select("id, full_name, phone, photo_path, vehicle_photo_path, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, municipality, rating, trips_count, lat, lng, location_updated_at, approval_status, is_available, accepted_payment_methods")
+      .select("id, full_name, phone, photo_path, vehicle_photo_path, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, vehicle_type, municipality, rating, trips_count, lat, lng, location_updated_at, approval_status, is_available, accepted_payment_methods")
       .eq("approval_status", "aprovado")
       .eq("is_available", true)
       .not("lat", "is", null)
@@ -78,8 +78,9 @@ export const listNearbyDrivers = createServerFn({ method: "GET" })
       ? (rows ?? [])
           .map((d) => ({
             id: d.id,
-            fullName: d.full_name || "Motoqueiro",
+            fullName: d.full_name || "Motorista",
             phone: d.phone || "",
+            vehicleType: d.vehicle_type === "carro" ? "carro" as const : "moto" as const,
             photoUrl: publicPhoto(d.photo_path),
             vehiclePhotoUrl: publicPhoto(d.vehicle_photo_path),
             rating: Number(d.rating ?? 0),
@@ -194,6 +195,7 @@ const rideRequestInput = z.object({
   destinationLng: geoLng.optional(),
   paymentMethod: z.enum(["Dinheiro", "Multicaixa Express", "Transferência bancária", "TPA"]).default("Dinheiro"),
   approximateDistanceKm: z.number().positive().max(100).optional(),
+  priceMode: z.enum(["automatic", "driver_proposal"]).default("automatic"),
 });
 
 
@@ -265,9 +267,10 @@ export const searchMototaxiPlaces = createServerFn({ method: "POST" })
     };
   });
 
-function fareForDistance(meters: number) {
-  // Regra inicial do serviço: 100 Kz por cada 200 metros iniciados.
-  return Math.max(100, Math.ceil(meters / 200) * 100);
+function fareForDistance(meters: number, vehicleType: "moto" | "carro" = "moto") {
+  // Tarifa-base: 100 Kz por cada 200 metros iniciados; carro custa 4×.
+  const motorcycleFare = Math.max(100, Math.ceil(meters / 200) * 100);
+  return vehicleType === "carro" ? motorcycleFare * 4 : motorcycleFare;
 }
 
 export const quoteMototaxiRide = createServerFn({ method: "POST" })
@@ -276,22 +279,54 @@ export const quoteMototaxiRide = createServerFn({ method: "POST" })
     pickupLat: geoLat, pickupLng: geoLng,
     destinationDescription: z.string().trim().min(2, "Indica o bairro ou destino.").max(240),
     municipality: z.enum(["Cuito", "Cunhinga"]).default("Cuito"),
+    vehicleType: z.enum(["moto", "carro"]).default("moto"),
     destinationLat: geoLat.optional(),
     destinationLng: geoLng.optional(),
     resolvedDestination: z.string().trim().max(240).optional(),
   }).parse(data))
   .handler(async ({ data }) => {
-    const destination = await geocodeDestination(data.destinationDescription, data.municipality, typeof data.destinationLat === "number" && typeof data.destinationLng === "number" ? { lat: data.destinationLat, lng: data.destinationLng, label: data.resolvedDestination } : undefined);
+    let destination: { lat: number; lng: number; label: string };
+    try {
+      destination = await geocodeDestination(
+        data.destinationDescription,
+        data.municipality,
+        typeof data.destinationLat === "number" && typeof data.destinationLng === "number"
+          ? { lat: data.destinationLat, lng: data.destinationLng, label: data.resolvedDestination }
+          : undefined,
+      );
+    } catch (error) {
+      if (error instanceof Error && /Não encontrei/i.test(error.message)) {
+        return {
+          foundOnMap: false,
+          priceMode: "driver_proposal" as const,
+          vehicleType: data.vehicleType,
+          destinationLat: null,
+          destinationLng: null,
+          resolvedDestination: data.destinationDescription,
+          distanceMeters: null,
+          distanceKm: null,
+          fareKz: null,
+          distanceSource: "destino não localizado no mapa",
+          rateText: "O motorista propõe o preço para este local",
+        };
+      }
+      throw error;
+    }
     const route = await routeDistanceMeters(data.pickupLat, data.pickupLng, destination.lat, destination.lng);
     return {
+      foundOnMap: true,
+      priceMode: "automatic" as const,
+      vehicleType: data.vehicleType,
       destinationLat: destination.lat,
       destinationLng: destination.lng,
       resolvedDestination: destination.label,
       distanceMeters: route.meters,
       distanceKm: Math.round(route.meters / 100) / 10,
-      fareKz: fareForDistance(route.meters),
+      fareKz: fareForDistance(route.meters, data.vehicleType),
       distanceSource: route.source,
-      rateText: "100 Kz por cada 200 metros iniciados",
+      rateText: data.vehicleType === "carro"
+        ? "Tarifa do carro: 4× a tarifa da moto (100 Kz por cada 200 metros iniciados)"
+        : "100 Kz por cada 200 metros iniciados",
     };
   });
 
@@ -310,7 +345,7 @@ export const createRideRequest = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: driver, error } = await supabaseAdmin
       .from("mototaxi_drivers")
-      .select("id, user_id, approval_status, is_available")
+      .select("id, user_id, approval_status, is_available, vehicle_type, municipality")
       .eq("id", data.driverId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -322,14 +357,40 @@ export const createRideRequest = createServerFn({ method: "POST" })
     const acceptedMethods = paymentDriver?.accepted_payment_methods?.length ? paymentDriver.accepted_payment_methods : ["Dinheiro"];
     if (!acceptedMethods.includes(data.paymentMethod)) throw new Error("Este motoqueiro não aceita essa forma de pagamento. Escolhe uma das opções disponíveis.");
 
-    if (!data.destinationDescription.trim() || ((typeof data.destinationLat !== "number" || typeof data.destinationLng !== "number") && !data.approximateDistanceKm)) {
-      throw new Error("Indica o destino e aguarda o cálculo da distância e do preço, ou informa uma distância aproximada.");
+    if (!data.destinationDescription.trim()) throw new Error("Indica o bairro ou destino.");
+    const vehicleType = driver.vehicle_type === "carro" ? "carro" : "moto";
+    let resolvedDestinationLat: number | null = typeof data.destinationLat === "number" ? data.destinationLat : null;
+    let resolvedDestinationLng: number | null = typeof data.destinationLng === "number" ? data.destinationLng : null;
+    let effectiveMeters: number | null = null;
+    let fareKz: number | null = null;
+    const needsDriverProposal = data.priceMode === "driver_proposal";
+
+    if (needsDriverProposal) {
+      if (resolvedDestinationLat !== null || resolvedDestinationLng !== null || data.approximateDistanceKm) {
+        throw new Error("A proposta do motorista só pode ser usada quando o destino não foi localizado no mapa.");
+      }
+      try {
+        await geocodeDestination(data.destinationDescription, driver.municipality === "Cunhinga" ? "Cunhinga" : "Cuito");
+        throw new Error("O destino foi encontrado no mapa. Volta a calcular o preço automático.");
+      } catch (error) {
+        if (!(error instanceof Error) || !/Não encontrei/i.test(error.message)) throw error;
+      }
+    } else {
+      let destination = resolvedDestinationLat !== null && resolvedDestinationLng !== null
+        ? { lat: resolvedDestinationLat, lng: resolvedDestinationLng, label: data.destinationDescription }
+        : null;
+      if (!destination && !data.approximateDistanceKm) {
+        destination = await geocodeDestination(data.destinationDescription, driver.municipality === "Cunhinga" ? "Cunhinga" : "Cuito");
+        resolvedDestinationLat = destination.lat;
+        resolvedDestinationLng = destination.lng;
+      }
+      const route = destination
+        ? await routeDistanceMeters(data.pickupLat, data.pickupLng, destination.lat, destination.lng)
+        : { meters: Math.round((data.approximateDistanceKm ?? 1) * 1000), source: "distância aproximada" as const };
+      effectiveMeters = data.approximateDistanceKm ? Math.round(data.approximateDistanceKm * 1000) : route.meters;
+      fareKz = fareForDistance(effectiveMeters, vehicleType);
     }
-    const route = typeof data.destinationLat === "number" && typeof data.destinationLng === "number"
-      ? await routeDistanceMeters(data.pickupLat, data.pickupLng, data.destinationLat, data.destinationLng)
-      : { meters: Math.round((data.approximateDistanceKm ?? 1) * 1000), source: "distância aproximada indicada pelo passageiro" as const };
-    const effectiveMeters = data.approximateDistanceKm ? Math.round(data.approximateDistanceKm * 1000) : route.meters;
-    const fareKz = fareForDistance(effectiveMeters);
+    const initialStatus = needsDriverProposal ? "aguarda_proposta" : "pendente";
     const token = crypto.randomUUID();
     const now = new Date().toISOString();
     const { data: request, error: insertError } = await supabaseAdmin
@@ -342,18 +403,22 @@ export const createRideRequest = createServerFn({ method: "POST" })
         pickup_lat: data.pickupLat,
         pickup_lng: data.pickupLng,
         destination_description: data.destinationDescription,
-        destination_lat: data.destinationLat ?? null,
-        destination_lng: data.destinationLng ?? null,
+        destination_lat: resolvedDestinationLat,
+        destination_lng: resolvedDestinationLng,
         pickup_description: data.approximateDistanceKm ? `${data.pickupDescription} (localização/distância aproximada)` : data.pickupDescription,
         estimated_distance_m: effectiveMeters,
         fare_estimate_kz: fareKz,
+        driver_proposed_fare_kz: null,
+        vehicle_type: vehicleType,
+        price_mode: needsDriverProposal ? "driver_proposal" : "automatic",
+        passenger_user_id: context.userId,
         payment_method: data.paymentMethod,
         commission_rate_pct: 5,
-        commission_amount_kz: Math.round(fareKz * 0.05),
-        trip_events: [{ status: "pendente", at: now, label: "Pedido criado" }],
-        status: "pendente",
+        commission_amount_kz: fareKz === null ? 0 : Math.round(fareKz * 0.05),
+        trip_events: [{ status: initialStatus, at: now, label: needsDriverProposal ? "Pedido enviado: o motorista deve propor o preço" : "Pedido criado" }],
+        status: initialStatus,
       })
-      .select("id, expires_at, estimated_distance_m, fare_estimate_kz")
+      .select("id, expires_at, estimated_distance_m, fare_estimate_kz, status")
       .single();
     if (insertError || !request) throw new Error("Não foi possível enviar o pedido. Tenta novamente.");
     try {
@@ -373,7 +438,8 @@ export const createRideRequest = createServerFn({ method: "POST" })
       token,
       expiresAt: request.expires_at as string,
       distanceMeters: request.estimated_distance_m as number,
-      fareKz: request.fare_estimate_kz as number,
+      fareKz: request.fare_estimate_kz as number | null,
+      status: request.status as string,
     };
   });
 
@@ -385,7 +451,7 @@ export const getRideStatus = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: req, error } = await supabaseAdmin
       .from("mototaxi_ride_requests")
-      .select("id, status, expires_at, driver_id, passenger_token, destination_description, destination_lat, destination_lng, estimated_distance_m, fare_estimate_kz, trip_events, arrived_at, started_at, completed_at, pickup_lat, pickup_lng, pickup_description")
+      .select("id, status, expires_at, driver_id, passenger_token, passenger_user_id, destination_description, destination_lat, destination_lng, estimated_distance_m, fare_estimate_kz, driver_proposed_fare_kz, vehicle_type, price_mode, trip_events, arrived_at, started_at, completed_at, pickup_lat, pickup_lng, pickup_description")
       .eq("id", data.requestId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -398,7 +464,7 @@ export const getRideStatus = createServerFn({ method: "GET" })
       .maybeSingle();
 
     let status = req.status;
-    if (status === "pendente" && new Date(req.expires_at as string).getTime() <= Date.now()) {
+    if (["pendente", "aguarda_proposta", "proposta_enviada"].includes(status) && new Date(req.expires_at as string).getTime() <= Date.now()) {
       const now = new Date().toISOString();
       const events = Array.isArray(req.trip_events)
         ? req.trip_events as Array<{ status: string; at: string; label?: string }>
@@ -412,7 +478,7 @@ export const getRideStatus = createServerFn({ method: "GET" })
         })
         .eq("id", req.id)
         .eq("passenger_token", data.token)
-        .eq("status", "pendente")
+        .in("status", ["pendente", "aguarda_proposta", "proposta_enviada"])
         .select("id")
         .maybeSingle();
       if (expireError) throw new Error(expireError.message);
@@ -439,11 +505,11 @@ export const getRideStatus = createServerFn({ method: "GET" })
       tripsCount: number;
     } | null = null;
 
-    if (["aceite", "a_caminho", "chegou_passageiro", "em_viagem", "concluida"].includes(status)) {
+    if (["proposta_enviada", "aceite", "a_caminho", "chegou_passageiro", "em_viagem", "concluida"].includes(status)) {
       const { data: d } = await supabaseAdmin
         .from("mototaxi_drivers")
         .select(
-          "full_name, phone, photo_path, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, rating, trips_count",
+          "full_name, phone, photo_path, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, vehicle_type, rating, trips_count",
         )
         .eq("id", req.driver_id)
         .maybeSingle();
@@ -453,9 +519,10 @@ export const getRideStatus = createServerFn({ method: "GET" })
           ? `${baseUrl}/storage/v1/object/public/mototaxi-public-photos/${d.photo_path.split("/").map(encodeURIComponent).join("/")}`
           : null;
         driver = {
-          fullName: d.full_name || "Motoqueiro",
+          fullName: d.full_name || "Motorista",
           phone: d.phone || "",
           photoUrl,
+          vehicleType: d.vehicle_type === "carro" ? "carro" as const : "moto" as const,
           vehicle: {
             make: d.vehicle_make ?? "",
             model: d.vehicle_model ?? "",
@@ -478,6 +545,9 @@ export const getRideStatus = createServerFn({ method: "GET" })
       pickupLng: req.pickup_lng as number,
       distanceMeters: req.estimated_distance_m as number | null,
       fareKz: req.fare_estimate_kz as number | null,
+      proposedFareKz: req.driver_proposed_fare_kz as number | null,
+      vehicleType: req.vehicle_type === "carro" ? "carro" as const : "moto" as const,
+      priceMode: req.price_mode as string,
       events: req.trip_events ?? [],
       arrivedAt: req.arrived_at as string | null,
       startedAt: req.started_at as string | null,
@@ -567,7 +637,7 @@ export const cancelRideRequest = createServerFn({ method: "POST" })
       })
       .eq("id", req.id)
       .eq("passenger_token", data.token)
-      .eq("status", "pendente")
+      .in("status", ["pendente", "aguarda_proposta", "proposta_enviada"])
       .select("id")
       .maybeSingle();
     if (updateError) throw new Error(updateError.message);
@@ -581,6 +651,7 @@ const driverProfileInput = z.object({
   fullName: z.string().trim().min(2, "Indica o teu nome completo").max(120),
   phone: z.string().trim().min(6, "Indica um telefone válido").max(40),
   municipality: z.string().trim().min(2).max(80).default("Cuito"),
+  vehicleType: z.enum(["moto", "carro"]).default("moto"),
   vehicleMake: z.string().trim().max(60).default(""),
   vehicleModel: z.string().trim().max(60).default(""),
   vehicleColor: z.string().trim().max(60).default(""),
@@ -609,7 +680,7 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: existing, error: readError } = await context.supabase
       .from("mototaxi_drivers")
-      .select("id, approval_status, photo_path, vehicle_photo_path")
+      .select("id, approval_status, photo_path, vehicle_photo_path, vehicle_type")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (readError) throw new Error(readError.message);
@@ -618,6 +689,7 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
       full_name: data.fullName,
       phone: data.phone,
       municipality: data.municipality,
+      vehicle_type: data.vehicleType,
       vehicle_make: data.vehicleMake,
       vehicle_model: data.vehicleModel,
       vehicle_color: data.vehicleColor,
@@ -629,12 +701,14 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
     };
 
     if (existing) {
-      const { error } = await context.supabase
+      const { data: updated, error } = await context.supabase
         .from("mototaxi_drivers")
         .update(values)
-        .eq("id", existing.id);
+        .eq("id", existing.id)
+        .select("approval_status")
+        .single();
       if (error) throw new Error(error.message);
-      return { created: false, approvalStatus: existing.approval_status as string };
+      return { created: false, approvalStatus: (updated?.approval_status ?? existing.approval_status) as string };
     }
 
     const { data: created, error } = await context.supabase
@@ -779,7 +853,7 @@ export const listDriverRequests = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data: driver, error: driverError } = await context.supabase
       .from("mototaxi_drivers")
-      .select("id, is_available")
+      .select("id, is_available, vehicle_type")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (driverError) throw new Error(driverError.message);
@@ -789,9 +863,9 @@ export const listDriverRequests = createServerFn({ method: "GET" })
     const now = new Date().toISOString();
     const { data: expiredRequests, error: expiredReadError } = await supabaseAdmin
       .from("mototaxi_ride_requests")
-      .select("id, created_at, trip_events")
+      .select("id, created_at, trip_events, status")
       .eq("driver_id", driver.id)
-      .eq("status", "pendente")
+      .in("status", ["pendente", "aguarda_proposta", "proposta_enviada"])
       .lte("expires_at", now);
     if (expiredReadError) throw new Error(expiredReadError.message);
     for (const expired of expiredRequests ?? []) {
@@ -807,7 +881,7 @@ export const listDriverRequests = createServerFn({ method: "GET" })
         })
         .eq("id", expired.id)
         .eq("driver_id", driver.id)
-        .eq("status", "pendente")
+        .in("status", ["pendente", "aguarda_proposta", "proposta_enviada"])
         .lte("expires_at", now);
       if (expireError) throw new Error(expireError.message);
     }
@@ -815,17 +889,63 @@ export const listDriverRequests = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("mototaxi_ride_requests")
       .select(
-        "id, passenger_name, passenger_phone, pickup_lat, pickup_lng, pickup_description, destination_description, destination_lat, destination_lng, estimated_distance_m, fare_estimate_kz, payment_method, trip_events, status, created_at, expires_at",
+        "id, passenger_name, passenger_phone, pickup_lat, pickup_lng, pickup_description, destination_description, destination_lat, destination_lng, estimated_distance_m, fare_estimate_kz, driver_proposed_fare_kz, vehicle_type, price_mode, payment_method, trip_events, status, created_at, expires_at",
       )
       .eq("driver_id", driver.id)
-      .in("status", ["pendente", "aceite", "a_caminho", "chegou_passageiro", "em_viagem"])
+      .in("status", ["pendente", "aguarda_proposta", "proposta_enviada", "aceite", "a_caminho", "chegou_passageiro", "em_viagem"])
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
     const requests = (data ?? []).filter((r) => {
-      if (r.status === "pendente") return driver.is_available && new Date(r.expires_at).getTime() > Date.now();
+      if (r.status === "pendente" || r.status === "aguarda_proposta") return driver.is_available && new Date(r.expires_at).getTime() > Date.now();
+      if (r.status === "proposta_enviada") return new Date(r.expires_at).getTime() > Date.now();
       return true;
     });
     return { requests };
+  });
+
+export const proposeMototaxiFare = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ requestId: z.string().uuid(), fareKz: z.number().int().min(100).max(10_000_000) }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: driver, error: driverError } = await context.supabase.from("mototaxi_drivers")
+      .select("id, approval_status, is_available").eq("user_id", context.userId).maybeSingle();
+    if (driverError) throw new Error(driverError.message);
+    if (!driver || driver.approval_status !== "aprovado") throw new Error("Só um motorista aprovado pode propor um preço.");
+    if (!driver.is_available) throw new Error("Fica disponível antes de responder ao pedido.");
+    const { data: ride, error: rideError } = await supabaseAdmin.from("mototaxi_ride_requests")
+      .select("id, status, expires_at, trip_events").eq("id", data.requestId).eq("driver_id", driver.id).maybeSingle();
+    if (rideError) throw new Error(rideError.message);
+    if (!ride || ride.status !== "aguarda_proposta") throw new Error("Este pedido já não está à espera de uma proposta.");
+    const now = new Date().toISOString();
+    if (new Date(ride.expires_at).getTime() <= Date.now()) throw new Error("O pedido expirou. Atualiza a lista de viagens.");
+    const events = Array.isArray(ride.trip_events) ? ride.trip_events as Array<{ status: string; at: string; label?: string }> : [];
+    const { data: updated, error } = await supabaseAdmin.from("mototaxi_ride_requests").update({
+      status: "proposta_enviada", driver_proposed_fare_kz: data.fareKz, responded_at: now,
+      expires_at: new Date(Date.now() + 10 * 60 * 1000).toISOString(),
+      trip_events: [...events, { status: "proposta_enviada", at: now, label: `Motorista propôs ${data.fareKz.toLocaleString("pt-AO")} Kz para este local` }],
+    }).eq("id", ride.id).eq("driver_id", driver.id).eq("status", "aguarda_proposta").gt("expires_at", now).select("id").maybeSingle();
+    if (error) throw new Error(error.message);
+    if (!updated) throw new Error("O pedido expirou ou foi respondido noutro dispositivo.");
+    return { ok: true, fareKz: data.fareKz };
+  });
+
+export const respondToMototaxiFareProposal = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ requestId: z.string().uuid(), token: z.string().uuid(), accept: z.boolean() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    // A confirmação e a reserva do motorista são transacionais no PostgreSQL.
+    const { data: outcome, error } = await (supabaseAdmin as any).rpc("respond_mototaxi_fare_proposal", {
+      p_request_id: data.requestId,
+      p_passenger_user_id: context.userId,
+      p_passenger_token: data.token,
+      p_accept: data.accept,
+    });
+    if (error) throw new Error(error.message);
+    const result = outcome as { ok?: boolean; error?: string; accepted?: boolean; fareKz?: number | null } | null;
+    if (!result?.ok) throw new Error(result?.error ?? "Não foi possível responder à proposta.");
+    return { ok: true, accepted: result.accepted === true, fareKz: result.fareKz ?? null };
   });
 
 export const respondToRideRequest = createServerFn({ method: "POST" })
@@ -863,7 +983,7 @@ export const respondToRideRequest = createServerFn({ method: "POST" })
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!req) throw new Error("Pedido não encontrado.");
-    if (req.status !== "pendente") throw new Error("Este pedido já foi respondido.");
+    if (!["pendente", "aguarda_proposta", "proposta_enviada"].includes(req.status)) throw new Error("Este pedido já foi respondido.");
 
     const now = new Date().toISOString();
     const events = Array.isArray(req.trip_events)

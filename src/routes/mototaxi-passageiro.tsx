@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useSession } from "@/hooks/use-session";
 import { getMyPassengerProfile, listNearbyDrivers } from "@/lib/mototaxi.functions";
-import { AlertTriangle, Bike, CheckCircle2, Loader2, MapPin, Navigation, ShieldCheck, Star, UserRound } from "lucide-react";
+import { AlertTriangle, Bike, CarFront, CheckCircle2, Loader2, MapPin, Navigation, ShieldCheck, Star, UserRound } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ChatLauncher } from "@/components/chat";
@@ -13,7 +13,7 @@ import { lazy, Suspense, useState } from "react";
 const MototaxiMap = lazy(() => import("@/components/mototaxi-map"));
 
 export const Route = createFileRoute("/mototaxi-passageiro")({
-  head: () => ({ meta: [{ title: "Área do Passageiro — Bazar do Bié Mototáxi" }, NOINDEX] }),
+  head: () => ({ meta: [{ title: "Área do Passageiro — Bazar do Bié Transportes" }, NOINDEX] }),
 
   component: PassengerArea,
 });
@@ -80,17 +80,17 @@ function PassengerArea() {
   }
 
   if (loading) return <Shell><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></Shell>;
-  if (!user) return <Shell><div className="rounded-2xl border border-border bg-card p-6 text-center"><UserRound className="mx-auto h-10 w-10 text-primary"/><h1 className="mt-3 font-display text-2xl font-black">Área do Passageiro</h1><p className="mt-2 text-sm text-muted-foreground">Entra na tua conta para consultar o teu cadastro e procurar motoqueiros.</p><Link to="/auth" className="mt-4 inline-flex rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Entrar</Link></div></Shell>;
+  if (!user) return <Shell><div className="rounded-2xl border border-border bg-card p-6 text-center"><UserRound className="mx-auto h-10 w-10 text-primary"/><h1 className="mt-3 font-display text-2xl font-black">Área do Passageiro</h1><p className="mt-2 text-sm text-muted-foreground">Entra na tua conta para consultar o teu cadastro e procurar motoristas de mota ou carro.</p><Link to="/auth" className="mt-4 inline-flex rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Entrar</Link></div></Shell>;
 
   if (profile.isLoading) return <Shell><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></Shell>;
 
   return <Shell>
-    <div className="flex items-center gap-2"><Bike className="h-6 w-6 text-primary"/><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Mototáxi</p><h1 className="font-display text-2xl font-black">Área do Passageiro</h1></div></div>
+    <div className="flex items-center gap-2"><CarFront className="h-6 w-6 text-primary"/><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Transportes</p><h1 className="font-display text-2xl font-black">Área do Passageiro</h1></div></div>
 
     {!profile.data ? (
       <div className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
         <h2 className="font-display text-xl font-black">Completa o teu cadastro</h2>
-        <p className="text-sm">Para utilizar o Mototáxi, o perfil precisa de nome, telefone, BI e fotografia.</p>
+        <p className="text-sm">Para utilizar o serviço de Transportes, o perfil precisa de nome, telefone, BI e fotografia.</p>
         <Link to="/mototaxi-cadastro" className="inline-flex rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Fazer cadastro</Link>
       </div>
     ) : (
@@ -103,7 +103,7 @@ function PassengerArea() {
           </div>
           <div className="mt-4 flex items-start gap-2 rounded-xl bg-primary/5 p-3 text-xs text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary"/><span>O teu BI e os teus dados de identificação são utilizados para segurança e não são mostrados aos outros passageiros.</span></div>
           {profile.data.bi_status !== "verificado" && <div className={"mt-3 rounded-xl p-3 text-sm " + (profile.data.bi_status === "rejeitado" ? "border border-rose-500/30 bg-rose-500/10 text-rose-700" : "border border-amber-500/30 bg-amber-500/10 text-amber-800")}>
-            {profile.data.bi_status === "rejeitado" ? "O BI foi rejeitado pelo administrador. Atualiza o cadastro para corrigir os dados." : "O cadastro foi recebido. O administrador precisa verificar o BI antes de poderes procurar e pedir um motoqueiro."}
+            {profile.data.bi_status === "rejeitado" ? "O BI foi rejeitado pelo administrador. Atualiza o cadastro para corrigir os dados." : "O cadastro foi recebido. O administrador precisa verificar o BI antes de poderes procurar e solicitar um motorista."}
           </div>}
         </section>
 
@@ -116,7 +116,7 @@ function PassengerArea() {
                     apiKey={(import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"] as string | undefined) ?? ""}
                     center={position}
                     passenger={position}
-                    drivers={(nearby.data?.drivers ?? []).map((d: any) => ({ id: d.id, lat: d.lat, lng: d.lng, fullName: d.fullName }))}
+                    drivers={(nearby.data?.drivers ?? []).map((d: any) => ({ id: d.id, lat: d.lat, lng: d.lng, fullName: d.fullName, vehicleType: d.vehicleType }))}
                     selectedDriverId={selectedDriverId}
                     onSelectDriver={id => setSelectedDriverId(id)}
                   />
@@ -125,13 +125,13 @@ function PassengerArea() {
                 <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
                   <div className="grid h-16 w-16 place-items-center rounded-full bg-primary/10"><Navigation className="h-8 w-8 text-primary"/></div>
                   <p className="font-display text-xl font-black">Descobre a tua localização</p>
-                  <p className="max-w-sm text-sm text-muted-foreground">Ativa a localização para vermos o mapa e os motoqueiros próximos.</p>
+                  <p className="max-w-sm text-sm text-muted-foreground">Ativa a localização para vermos o mapa e os motoristas próximos.</p>
                   <button onClick={locate} disabled={geoBusy} className="rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{geoBusy ? "A localizar…" : "Usar a minha localização"}</button>
                 </div>
               )}
               <div className="pointer-events-none absolute inset-x-0 top-0 p-4">
                 <div className="max-w-xs rounded-2xl bg-background/95 p-4 shadow-lg backdrop-blur">
-                  <p className="text-xs font-black uppercase tracking-[0.16em] text-primary">Mototáxi Bazar do Bié</p>
+                  <p className="text-xs font-black uppercase tracking-[0.16em] text-primary">Bazar do Bié Transportes</p>
                   <h2 className="mt-1 font-display text-2xl font-black leading-tight">Saiba quanto custa a sua viagem</h2>
                 </div>
               </div>
@@ -156,14 +156,14 @@ function PassengerArea() {
               {position && nearby.data?.serviceArea && !nearby.data.serviceArea.inside && (
                 <div className="flex items-start gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
                   <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600"/>
-                  <div><p className="font-bold">Estás fora do raio de atendimento</p><p className="mt-1 text-sm text-muted-foreground">A localização foi obtida, mas o Mototáxi Bazar do Bié funciona apenas nas zonas de atendimento do Cuito e de Cunhinga.</p></div>
+                  <div><p className="font-bold">Estás fora do raio de atendimento</p><p className="mt-1 text-sm text-muted-foreground">A localização foi obtida, mas o Bazar do Bié Transportes funciona apenas nas zonas de atendimento do Cuito e de Cunhinga.</p></div>
                 </div>
               )}
 
               {position && nearby.data?.serviceArea?.inside && (
                 <>
                   <div className="flex items-center justify-between">
-                    <div><p className="font-display text-xl font-black">Motoqueiros disponíveis</p><p className="text-xs text-muted-foreground">Escolhe o motoqueiro que preferires.</p></div>
+                    <div><p className="font-display text-xl font-black">Motoristas disponíveis</p><p className="text-xs text-muted-foreground">Escolhe o motorista que preferires.</p></div>
                     {nearby.isFetching && <Loader2 className="h-4 w-4 animate-spin text-primary"/>}
                   </div>
                   <div className="flex gap-3 overflow-x-auto pb-1">
@@ -186,24 +186,24 @@ function PassengerArea() {
                         <div className="flex-1"><p className="font-display text-lg font-black">{selectedDriver.fullName}</p><p className="text-xs text-muted-foreground">{[selectedDriver.vehicle.make,selectedDriver.vehicle.model,selectedDriver.vehicle.color].filter(Boolean).join(" · ")}</p></div>
                         <div className="text-right"><p className="text-xs text-muted-foreground">Preço</p><p className="max-w-28 text-sm font-bold">Após indicar o destino</p></div>
                       </div>
-                      <p className="mt-2 text-xs text-muted-foreground">Estimativa baseada na distância até ao motoqueiro (500 Kz/km). O valor final pode variar conforme o percurso.</p>
+                      <p className="mt-2 text-xs text-muted-foreground">A distância ao motorista é apenas uma referência. O preço da viagem é calculado ao indicar o destino, ou proposto pelo motorista se o local não aparecer no mapa.</p>
                     </div>
                   )}
                 </>
               )}
 
               {!nearby.isLoading && position && nearby.data?.serviceArea?.inside && (nearby.data?.drivers ?? []).length === 0 && (
-                <div className="rounded-2xl border border-dashed border-border p-5 text-center"><Bike className="mx-auto h-7 w-7 text-muted-foreground"/><p className="mt-2 text-sm font-semibold">Ainda não há motoqueiros disponíveis.</p><p className="text-xs text-muted-foreground">Tenta atualizar a localização dentro de alguns minutos.</p></div>
+                <div className="rounded-2xl border border-dashed border-border p-5 text-center"><Bike className="mx-auto h-7 w-7 text-muted-foreground"/><p className="mt-2 text-sm font-semibold">Ainda não há motoristas disponíveis.</p><p className="text-xs text-muted-foreground">Tenta atualizar a localização dentro de alguns minutos.</p></div>
               )}
 
               <Link to="/mototaxi" className={"flex min-h-14 w-full items-center justify-center rounded-2xl px-5 py-3 text-base font-black shadow-sm " + (selectedDriver && nearby.data?.serviceArea?.inside && profile.data.bi_status === "verificado" ? "bg-primary text-primary-foreground" : "pointer-events-none bg-secondary text-muted-foreground")}>
-                {selectedDriver ? "Pedir mototáxi" : "Escolhe um motoqueiro"}
+                {selectedDriver ? "Pedir transporte" : "Escolhe um motorista"}
               </Link>
             </div>
           </div>
         </section>
 
-        <Link to="/mototaxi" onClick={() => { if (position && selectedDriver && profile.data?.bi_status === "verificado") sessionStorage.setItem("mototaxi-pending-selection-v1", JSON.stringify({ position, driverId: selectedDriver.id })); }} className={"inline-flex min-h-12 w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold " + (profile.data.bi_status === "verificado" ? "bg-primary text-primary-foreground" : "pointer-events-none bg-secondary text-muted-foreground")}>Abrir mapa e pedir mototáxi</Link>
+        <Link to="/mototaxi" onClick={() => { if (position && selectedDriver && profile.data?.bi_status === "verificado") sessionStorage.setItem("mototaxi-pending-selection-v1", JSON.stringify({ position, driverId: selectedDriver.id })); }} className={"inline-flex min-h-12 w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold " + (profile.data.bi_status === "verificado" ? "bg-primary text-primary-foreground" : "pointer-events-none bg-secondary text-muted-foreground")}>Abrir mapa e pedir transporte</Link>
       </>
     )}
   </Shell>;
