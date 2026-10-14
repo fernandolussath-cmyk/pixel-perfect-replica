@@ -54,6 +54,7 @@ function AdminPage() {
   const { isAdmin, loading } = useIsAdmin();
   const [tab, setTab] = useState<Tab>("resumo");
   const [mototaxiSection, setMototaxiSection] = useState<MototaxiAdminSection>("viagens");
+  const [transportType, setTransportType] = useState<"moto" | "carro">("moto");
   const [mototaxiPassengerFilter, setMototaxiPassengerFilter] = useState<MototaxiVerificationFilter>("todos");
   const [mototaxiDriverFilter, setMototaxiDriverFilter] = useState<MototaxiVerificationFilter>("todos");
   const [busyId, setBusyId] = useState("");
@@ -115,7 +116,7 @@ function AdminPage() {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("mototaxi_drivers")
-        .select("id,user_id,full_name,phone,municipality,bi_number,photo_path,vehicle_photo_path,bi_status,documents_status,test_drive_status,test_drive_notes,approval_status,is_available,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,rating,trips_count,accepted_payment_methods,lat,lng,location_updated_at,created_at")
+        .select("id,user_id,full_name,phone,municipality,bi_number,photo_path,vehicle_photo_path,vehicle_type,license_photo_path,bi_front_photo_path,bi_back_photo_path,bi_status,documents_status,test_drive_status,test_drive_notes,approval_status,is_available,vehicle_make,vehicle_model,vehicle_color,vehicle_plate,rating,trips_count,accepted_payment_methods,lat,lng,location_updated_at,created_at")
         .order("created_at", { ascending: false })
         .limit(300);
       if (error) throw error;
@@ -260,7 +261,9 @@ function AdminPage() {
   const runRejectMototaxiCommissionPayment = useServerFn(adminRejectMototaxiCommissionPayment);
   const runGetAdminMototaxiCommissionProofUrl = useServerFn(getAdminMototaxiCommissionProofUrl);
 
-  const pendingMototaxiDrivers = (mototaxiDrivers.data ?? []).filter((d: any) => d.approval_status === "pendente" || d.approval_status === "em_analise");
+  const transportDrivers = (mototaxiDrivers.data ?? []).filter((d: any) => (d.vehicle_type === "carro" ? "carro" : "moto") === transportType);
+  const transportRides = (mototaxiRides.data ?? []).filter((r: any) => (r.vehicle_type === "carro" ? "carro" : "moto") === transportType);
+  const pendingMototaxiDrivers = transportDrivers.filter((d: any) => d.approval_status === "pendente" || d.approval_status === "em_analise");
   const pendingMototaxiPassengers = (mototaxiPassengers.data ?? []).filter((p: any) => p.bi_status === "pendente");
 
   const verifiedMototaxiPassengers = (mototaxiPassengers.data ?? []).filter((p: any) => p.bi_status === "verificado");
@@ -268,11 +271,11 @@ function AdminPage() {
     mototaxiPassengerFilter === "todos" ||
     (mototaxiPassengerFilter === "verificados" ? p.bi_status === "verificado" : p.bi_status !== "verificado"),
   );
-  const verifiedMototaxiDrivers = (mototaxiDrivers.data ?? []).filter((d: any) =>
+  const verifiedMototaxiDrivers = transportDrivers.filter((d: any) =>
     d.approval_status === "aprovado" && d.bi_status === "verificado" &&
     d.documents_status === "verificado" && d.test_drive_status === "apto",
   );
-  const visibleMototaxiDrivers = (mototaxiDrivers.data ?? []).filter((d: any) =>
+  const visibleMototaxiDrivers = transportDrivers.filter((d: any) =>
     mototaxiDriverFilter === "todos" ||
     (mototaxiDriverFilter === "verificados"
       ? d.approval_status === "aprovado" && d.bi_status === "verificado" &&
@@ -689,7 +692,7 @@ function AdminPage() {
     <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-8 lg:py-8">
       <aside className="space-y-2 lg:sticky lg:top-24 lg:self-start">
         <div className="mb-4 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-sm"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary"><ShieldCheck className="h-5 w-5"/></div><p className="mt-3 font-display font-bold">Painel administrativo</p><p className="mt-1 break-all text-xs text-muted-foreground">{user.email}</p><span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400"/> Acesso autorizado</span></div>
-        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["compras","Compras",ShoppingCart],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["parceiros","Parceiros",Users],["mototaxi","Mototáxi",Bike],["express","Bazar do Bié Express",Truck],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["publicidade","Publicidade",ImagePlus],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="compras"&&pendingPurchases>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPurchases}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="mototaxi"&&(pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length)>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
+        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["compras","Compras",ShoppingCart],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["parceiros","Parceiros",Users],["mototaxi","Bazar do Bié Transportes",Bike],["express","Bazar do Bié Express",Truck],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["publicidade","Publicidade",ImagePlus],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="compras"&&pendingPurchases>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPurchases}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="mototaxi"&&(pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length)>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
       </aside>
       <section className="min-w-0 space-y-5">
         {tab==="resumo" && <>
@@ -907,26 +910,27 @@ function AdminPage() {
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Gestão de mobilidade</p>
-              <h1 className="mt-1 font-display text-2xl font-black">Mototáxi</h1>
-              <p className="mt-1 text-sm text-muted-foreground">Passageiros, motoqueiros, aprovação, teste de condução e viagens.</p>
+              <h1 className="mt-1 font-display text-2xl font-black">Bazar do Bié Transportes</h1>
+              <p className="mt-1 text-sm text-muted-foreground">Gestão separada de mototáxis e táxis, documentos, aprovações e viagens.</p>
             </div>
             <div className="flex gap-2 text-xs font-bold">
               <span className="rounded-full bg-primary/10 px-3 py-2">{mototaxiPassengers.data?.length ?? 0} passageiros · {pendingMototaxiPassengers.length} pendentes</span>
-              <span className="rounded-full bg-primary/10 px-3 py-2">{mototaxiDrivers.data?.length ?? 0} motoqueiros · {pendingMototaxiDrivers.length} pendentes</span>
-              <span className="rounded-full bg-primary/10 px-3 py-2">{mototaxiRides.data?.length ?? 0} viagens</span>
+              <span className="rounded-full bg-primary/10 px-3 py-2">{transportDrivers.length} {transportType === "carro" ? "taxistas" : "motoqueiros"} · {pendingMototaxiDrivers.length} pendentes</span>
+              <span className="rounded-full bg-primary/10 px-3 py-2">{transportRides.length} viagens</span>
             </div>
           </div>
 
 
-          <nav className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="tablist" aria-label="Secções de gestão do Mototáxi">
+          <div className="grid grid-cols-2 gap-3" role="group" aria-label="Tipo de transporte">{([["moto","🏍️ Mototáxi"],["carro","🚕 Táxi"]] as const).map(([type,label]) => <button type="button" key={type} onClick={() => { setTransportType(type); setMototaxiSection("viagens"); }} className={transportType === type ? primary + " min-h-14" : outline + " min-h-14"} aria-pressed={transportType === type}>{label}</button>)}</div>
+          <nav className="grid grid-cols-1 gap-2 sm:grid-cols-3" role="tablist" aria-label="Secções de gestão do Bazar do Bié Transportes">
             <button type="button" role="tab" aria-selected={mototaxiSection === "viagens"} onClick={() => setMototaxiSection("viagens")} className={mototaxiSection === "viagens" ? primary + " min-h-12 justify-between" : outline + " min-h-12 justify-between"}>
-              <span>Viagens</span><span className="rounded-full bg-background/25 px-2 py-0.5 text-xs">{(mototaxiRides.data ?? []).length}</span>
+              <span>Viagens</span><span className="rounded-full bg-background/25 px-2 py-0.5 text-xs">{transportRides.length}</span>
             </button>
             <button type="button" role="tab" aria-selected={mototaxiSection === "passageiros"} onClick={() => setMototaxiSection("passageiros")} className={mototaxiSection === "passageiros" ? primary + " min-h-12 justify-between" : outline + " min-h-12 justify-between"}>
               <span>Passageiros</span><span className="rounded-full bg-background/25 px-2 py-0.5 text-xs">{(mototaxiPassengers.data ?? []).length}</span>
             </button>
             <button type="button" role="tab" aria-selected={mototaxiSection === "motoqueiros"} onClick={() => setMototaxiSection("motoqueiros")} className={mototaxiSection === "motoqueiros" ? primary + " min-h-12 justify-between" : outline + " min-h-12 justify-between"}>
-              <span>Motoqueiros</span><span className="rounded-full bg-background/25 px-2 py-0.5 text-xs">{(mototaxiDrivers.data ?? []).length}</span>
+              <span>{transportType === "carro" ? "Taxistas" : "Motoqueiros"}</span><span className="rounded-full bg-background/25 px-2 py-0.5 text-xs">{transportDrivers.length}</span>
             </button>
           </nav>
 
@@ -996,12 +1000,12 @@ function AdminPage() {
           )}
 
           <section className="space-y-3">
-            <h2 className="font-display text-xl font-black">Motoqueiros</h2>
-            <p className="text-sm text-muted-foreground">Consulta os motoqueiros com BI, documentos e teste verificados, ou os que ainda aguardam aprovação.</p>
+            <h2 className="font-display text-xl font-black">{transportType === "carro" ? "Taxistas" : "Motoqueiros"}</h2>
+            <p className="text-sm text-muted-foreground">Consulta os motoristas deste tipo de transporte e os respetivos estados de verificação.</p>
             <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar motoqueiros por verificação">
-              <button type="button" onClick={() => setMototaxiDriverFilter("todos")} aria-pressed={mototaxiDriverFilter === "todos"} className={mototaxiDriverFilter === "todos" ? primary : outline}>Todos ({(mototaxiDrivers.data ?? []).length})</button>
+              <button type="button" onClick={() => setMototaxiDriverFilter("todos")} aria-pressed={mototaxiDriverFilter === "todos"} className={mototaxiDriverFilter === "todos" ? primary : outline}>Todos ({transportDrivers.length})</button>
               <button type="button" onClick={() => setMototaxiDriverFilter("verificados")} aria-pressed={mototaxiDriverFilter === "verificados"} className={mototaxiDriverFilter === "verificados" ? primary : outline}>Verificados/aprovados ({verifiedMototaxiDrivers.length})</button>
-              <button type="button" onClick={() => setMototaxiDriverFilter("nao_verificados")} aria-pressed={mototaxiDriverFilter === "nao_verificados"} className={mototaxiDriverFilter === "nao_verificados" ? primary : outline}>Não verificados ({(mototaxiDrivers.data ?? []).length - verifiedMototaxiDrivers.length})</button>
+              <button type="button" onClick={() => setMototaxiDriverFilter("nao_verificados")} aria-pressed={mototaxiDriverFilter === "nao_verificados"} className={mototaxiDriverFilter === "nao_verificados" ? primary : outline}>Não verificados ({transportDrivers.length - verifiedMototaxiDrivers.length})</button>
             </div>
             {mototaxiDrivers.isLoading ? <p>A carregar motoqueiros…</p> : mototaxiDrivers.isError ? <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm"><p className="font-semibold">Não foi possível carregar os motoqueiros.</p><p className="text-muted-foreground">{mototaxiDrivers.error instanceof Error ? mototaxiDrivers.error.message : "Erro de consulta."}</p><button type="button" onClick={() => void mototaxiDrivers.refetch()} disabled={mototaxiDrivers.isFetching} className={outline}>Tentar carregar novamente</button></div> : visibleMototaxiDrivers.length === 0 ? <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Não há motoqueiros nesta categoria.</p> : <div className="space-y-3">
               {visibleMototaxiDrivers.map((d: any) => <article key={d.id} className="rounded-2xl border border-border bg-card p-4">
@@ -1013,7 +1017,7 @@ function AdminPage() {
                     <div className="flex flex-wrap items-center gap-2"><h3 className="font-bold">{d.full_name}</h3><span className="rounded-full bg-secondary px-2 py-1 text-[10px] font-bold uppercase">{d.approval_status}</span><span className="rounded-full bg-secondary px-2 py-1 text-[10px] font-bold uppercase">{d.test_drive_status}</span></div>
                     <p className="mt-1 text-sm text-muted-foreground">{d.phone} · {d.municipality}</p>
                     <p className="mt-2 text-sm"><b>BI:</b> {d.bi_number || "—"} · <b>Documentos:</b> {d.documents_status}</p>
-                    <p className="mt-1 text-sm"><b>Moto:</b> {[d.vehicle_make,d.vehicle_model,d.vehicle_color,d.vehicle_plate].filter(Boolean).join(" · ") || "Não preenchida"}</p>{d.vehicle_photo_path && <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + d.vehicle_photo_path} alt="Motorizada" className="mt-2 h-24 w-36 rounded-xl object-cover" />}
+                    <p className="mt-1 text-sm"><b>{transportType === "carro" ? "Carro" : "Moto"}:</b> {[d.vehicle_make,d.vehicle_model,d.vehicle_color,d.vehicle_plate].filter(Boolean).join(" · ") || "Não preenchida"}</p>{d.vehicle_photo_path && <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + d.vehicle_photo_path} alt="Motorizada" className="mt-2 h-24 w-36 rounded-xl object-cover" />}
                     <p className="mt-1 text-xs text-muted-foreground">Disponível: {d.is_available ? "sim" : "não"} · ⭐ {Number(d.rating||0).toFixed(1)} · {d.trips_count||0} viagens · Localização: {d.lat != null && d.lng != null ? "disponível" : "não disponível"}</p>
                     <p className="mt-1 text-sm"><b>Pagamentos aceites:</b> {(d.accepted_payment_methods?.length ? d.accepted_payment_methods : ["Dinheiro"]).join(" · ")}</p>
                     {d.test_drive_notes && <p className="mt-2 rounded-xl bg-secondary/60 p-2 text-xs">Teste: {d.test_drive_notes}</p>}
@@ -1033,7 +1037,7 @@ function AdminPage() {
             </div>
             {(() => {
 
-              const all = mototaxiRides.data ?? [];
+              const all = transportRides;
               const completed = all.filter((r: any) => r.status === "concluida");
               const commissionFor = (r: any) => Number(r.commission_amount_kz ?? Math.round(Number(r.fare_estimate_kz ?? 0) * Number(r.commission_rate_pct ?? 5) / 100));
               const totalFare = completed.reduce((sum: number, r: any) => sum + Number(r.fare_estimate_kz ?? 0), 0);
@@ -1092,7 +1096,7 @@ function AdminPage() {
                           const commissionStatusLabel = r.commission_status === "pago" ? "Comissão paga" : r.commission_status === "isento" ? "Isenta" : r.commission_status === "em_analise" ? "Comprovativo em análise" : "Por regularizar";
                           return <article key={r.id} className="space-y-3 rounded-2xl border border-border bg-card p-4">
                             <div className="flex flex-wrap items-start justify-between gap-2">
-                              <div><p className="font-bold">{r.passenger_name} · {r.passenger_phone}</p><p className="text-sm text-muted-foreground">Motoqueiro: {driver?.full_name ?? "Não identificado"} · {driver?.phone ?? "—"} · {driver?.municipality ?? "—"}</p><p className="mt-1 text-sm">{r.pickup_description || "Origem GPS"} → {r.destination_description || "Destino não indicado"}</p></div>
+                              <div><p className="font-bold">{r.passenger_name} · {r.passenger_phone}</p><p className="text-sm text-muted-foreground">{transportType === "carro" ? "Taxista" : "Motoqueiro"}: {driver?.full_name ?? "Não identificado"} · {driver?.phone ?? "—"} · {driver?.municipality ?? "—"}</p><p className="mt-1 text-sm">{r.pickup_description || "Origem GPS"} → {r.destination_description || "Destino não indicado"}</p></div>
                               <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold uppercase">{r.status}</span>
                             </div>
                             <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
