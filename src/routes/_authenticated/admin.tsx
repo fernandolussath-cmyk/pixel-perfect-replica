@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, deleteComment, ensureConfiguredAdmin } from "@/lib/admin.functions";
-import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid, adminRejectMototaxiCommissionPayment, getAdminMototaxiCommissionProofUrl, getAdminMototaxiReports } from "@/lib/mototaxi.functions";
+import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid, adminRejectMototaxiCommissionPayment, getAdminMototaxiCommissionProofUrl, getAdminMototaxiReports, getAdminTaxiDocumentUrl } from "@/lib/mototaxi.functions";
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
 import { formatKz, formatDate, formatDateTime } from "@/lib/format";
@@ -256,6 +256,7 @@ function AdminPage() {
   }, [settings.data]);
 
   const runReviewMototaxi = useServerFn(reviewMototaxiDriver);
+  const runGetAdminTaxiDocumentUrl = useServerFn(getAdminTaxiDocumentUrl);
   const runReviewMototaxiPassenger = useServerFn(reviewMototaxiPassenger);
   const runMarkMototaxiCommissionPaid = useServerFn(adminMarkMototaxiCommissionPaid);
   const runRejectMototaxiCommissionPayment = useServerFn(adminRejectMototaxiCommissionPayment);
@@ -1020,6 +1021,7 @@ function AdminPage() {
                     <p className="mt-1 text-sm"><b>{transportType === "carro" ? "Carro" : "Moto"}:</b> {[d.vehicle_make,d.vehicle_model,d.vehicle_color,d.vehicle_plate].filter(Boolean).join(" · ") || "Não preenchida"}</p>{d.vehicle_photo_path && <img src={import.meta.env["VITE_SUPABASE_URL"] + "/storage/v1/object/public/mototaxi-public-photos/" + d.vehicle_photo_path} alt="Motorizada" className="mt-2 h-24 w-36 rounded-xl object-cover" />}
                     <p className="mt-1 text-xs text-muted-foreground">Disponível: {d.is_available ? "sim" : "não"} · ⭐ {Number(d.rating||0).toFixed(1)} · {d.trips_count||0} viagens · Localização: {d.lat != null && d.lng != null ? "disponível" : "não disponível"}</p>
                     <p className="mt-1 text-sm"><b>Pagamentos aceites:</b> {(d.accepted_payment_methods?.length ? d.accepted_payment_methods : ["Dinheiro"]).join(" · ")}</p>
+                    {transportType === "carro" && <div className="mt-3 flex flex-wrap gap-2">{([["license","Carta de condução","license_photo_path"],["bi_front","BI frente","bi_front_photo_path"],["bi_back","BI verso","bi_back_photo_path"]] as const).map(([kind,label,path]) => <button key={kind} type="button" disabled={!d[path]} className={outline} onClick={async () => { try { const result = await runGetAdminTaxiDocumentUrl({data:{driverId:d.id,kind}}); window.open(result.url, "_blank", "noopener,noreferrer"); } catch(e) { toast.error(e instanceof Error ? e.message : "Erro ao abrir documento."); } }}>{label}: {d[path] ? "Ver fotografia" : "Pendente"}</button>)}</div>}
                     {d.test_drive_notes && <p className="mt-2 rounded-xl bg-secondary/60 p-2 text-xs">Teste: {d.test_drive_notes}</p>}
                   </div>
                 </div>
