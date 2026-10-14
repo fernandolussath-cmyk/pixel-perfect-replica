@@ -935,34 +935,17 @@ export const respondToMototaxiFareProposal = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => z.object({ requestId: z.string().uuid(), token: z.string().uuid(), accept: z.boolean() }).parse(data))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: ride, error: readError } = await supabaseAdmin.from("mototaxi_ride_requests")
-      .select("id, status, expires_at, passenger_token, passenger_user_id, driver_proposed_fare_kz, trip_events")
-      .eq("id", data.requestId).maybeSingle();
-    if (readError) throw new Error(readError.message);
-    if (!ride || ride.passenger_token !== data.token || ride.passenger_user_id !== context.userId) throw new Error("Não foi possível validar este pedido de viagem.");
-    if (ride.status !== "proposta_enviada" || ride.driver_proposed_fare_kz === null) throw new Error("Já não existe uma proposta de preço pendente.");
-    const now = new Date().toISOString();
-    if (new Date(ride.expires_at).getTime() <= Date.now()) {
-      await supabaseAdmin.from("mototaxi_ride_requests").update({ status: "expirado", responded_at: now })
-        .eq("id", ride.id).eq("passenger_token", data.token).eq("passenger_user_id", context.userId).eq("status", "proposta_enviada");
-      throw new Error("A proposta expirou. Escolhe outro motorista.");
-    }
-    const events = Array.isArray(ride.trip_events) ? ride.trip_events as Array<{ status: string; at: string; label?: string }> : [];
-    const fare = Number(ride.driver_proposed_fare_kz);
-    const nextStatus = data.accept ? "pendente" : "recusado";
-    const label = data.accept
-      ? `Passageiro aceitou a proposta de ${fare.toLocaleString("pt-AO")} Kz; a aguardar confirmação do motorista`
-      : `Passageiro recusou a proposta de ${fare.toLocaleString("pt-AO")} Kz`;
-    const { data: updated, error } = await supabaseAdmin.from("mototaxi_ride_requests").update({
-      status: nextStatus, fare_estimate_kz: data.accept ? fare : null, estimated_distance_m: null,
-      commission_rate_pct: 5, commission_amount_kz: data.accept ? Math.round(fare * 0.05) : 0,
-      responded_at: now, expires_at: data.accept ? new Date(Date.now() + 10 * 60 * 1000).toISOString() : ride.expires_at,
-      trip_events: [...events, { status: nextStatus, at: now, label }],
-    }).eq("id", ride.id).eq("passenger_token", data.token).eq("passenger_user_id", context.userId)
-      .eq("status", "proposta_enviada").gt("expires_at", now).select("id").maybeSingle();
+    // A confirmação e a reserva do motorista são transacionais no PostgreSQL.
+    const { data: outcome, error } = await (supabaseAdmin as any).rpc("respond_mototaxi_fare_proposal", {
+      p_request_id: data.requestId,
+      p_passenger_user_id: context.userId,
+      p_passenger_token: data.token,
+      p_accept: data.accept,
+    });
     if (error) throw new Error(error.message);
-    if (!updated) throw new Error("A proposta expirou ou foi respondida noutro dispositivo.");
-    return { ok: true, accepted: data.accept, fareKz: data.accept ? fare : null };
+    const result = outcome as { ok?: boolean; error?: string; accepted?: boolean; fareKz?: number | null } | null;
+    if (!result?.ok) throw new Error(result?.error ?? "Não foi possível responder à proposta.");
+    return { ok: true, accepted: result.accepted === true, fareKz: result.fareKz ?? null };
   });
 
 export const respondToRideRequest = createServerFn({ method: "POST" })

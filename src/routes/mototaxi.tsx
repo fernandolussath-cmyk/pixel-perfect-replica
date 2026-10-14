@@ -394,7 +394,7 @@ function MototaxiPassengerPage() {
     setProposalDecisionBusy(true);
     try {
       const result = await runRespondProposal({ data: { requestId: ride.requestId, token: ride.token, accept } });
-      toast.success(result.accepted ? "Proposta aceite. A aguardar a confirmação do motorista." : "Proposta recusada. Podes escolher outro motorista.");
+      toast.success(result.accepted ? "Proposta aceite. A viagem está confirmada e o motorista foi notificado." : "Proposta recusada. Podes escolher outro motorista.");
       await rideStatus.refetch();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível responder à proposta.");
@@ -690,7 +690,7 @@ function MototaxiPassengerPage() {
                     <p className="font-bold">Proposta de preço recebida</p>
                     <p className="text-sm text-muted-foreground">O motorista {acceptedDriver?.fullName ? acceptedDriver.fullName + " " : ""}propõe:</p>
                     <p className="text-2xl font-black">{rideStatus.data.proposedFareKz.toLocaleString("pt-AO")} Kz</p>
-                    <p className="text-sm">Ao aceitar, confirmas este preço e o motorista receberá a solicitação de viagem. Se recusares, podes escolher outro motorista.</p>
+                    <p className="text-sm">Ao aceitar, confirmas este preço e a viagem fica confirmada. Se recusares, podes escolher outro motorista.</p>
                     <div className="grid grid-cols-2 gap-2">
                       <button type="button" disabled={proposalDecisionBusy} onClick={() => void respondToProposal(true)} className="min-h-11 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{proposalDecisionBusy ? "A enviar…" : "Aceitar preço"}</button>
                       <button type="button" disabled={proposalDecisionBusy} onClick={() => void respondToProposal(false)} className="min-h-11 rounded-xl border border-border px-3 py-2 text-sm font-bold disabled:opacity-50">Recusar proposta</button>
