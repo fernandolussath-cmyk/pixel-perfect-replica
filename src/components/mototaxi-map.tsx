@@ -2,7 +2,7 @@
 // Carregado apenas no cliente através de React.lazy a partir da página do passageiro.
 import { APIProvider, Map, Marker } from "@vis.gl/react-google-maps";
 
-export type MototaxiMapDriver = { id: string; lat: number; lng: number; fullName: string };
+export type MototaxiMapDriver = { id: string; lat: number; lng: number; fullName: string; vehicleType?: "moto" | "carro" };
 
 export default function MototaxiMap({
   apiKey,
@@ -42,7 +42,7 @@ export default function MototaxiMap({
             <Marker
               key={d.id}
               position={{ lat: d.lat, lng: d.lng }}
-              title={d.fullName}
+              title={`${d.vehicleType === "carro" ? "Carro" : "Moto"} · ${d.fullName}`}
               onClick={() => onSelectDriver(d.id)}
             />
           ))}
