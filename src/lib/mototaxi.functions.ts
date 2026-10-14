@@ -760,11 +760,13 @@ export const reviewMototaxiDriver = createServerFn({ method: "POST" })
 
     const { data: current, error: currentError } = await context.supabase
       .from("mototaxi_drivers")
-      .select("approval_status, bi_status, documents_status, test_drive_status")
+      .select("approval_status, bi_status, documents_status, test_drive_status, vehicle_type, license_photo_path, bi_front_photo_path, bi_back_photo_path")
       .eq("id", data.driverId)
       .maybeSingle();
     if (currentError) throw new Error(currentError.message);
     if (!current) throw new Error("Pedido de motoqueiro não encontrado.");
+
+    if (data.action === "aprovar" && current.vehicle_type === "carro" && (!current.license_photo_path || !current.bi_front_photo_path || !current.bi_back_photo_path)) throw new Error("O taxista deve apresentar carta de condução e BI frente e verso antes da aprovação.");
 
     if (data.action === "aprovar" && (current.bi_status !== "verificado" || current.documents_status !== "verificado" || current.test_drive_status !== "apto")) {
       throw new Error("Antes de aprovar, verifica o BI, os documentos e regista o teste de condução como apto.");
