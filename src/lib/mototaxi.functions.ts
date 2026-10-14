@@ -695,7 +695,7 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
     };
     if (data.vehicleType === "carro") {
       for (const [label, path] of Object.entries(documentPaths)) {
-        if (!path || !path.startsWith(`${context.userId}/`) || !/\\.(jpg|jpeg|png|webp)$/i.test(path)) throw new Error(`Documento obrigatório em falta: ${label}.`);
+        if (!path || !path.startsWith(`${context.userId}/`) || !/\.(jpg|jpeg|png|webp|pdf)$/i.test(path)) throw new Error(`Documento obrigatório em falta: ${label}.`);
         const { data: signed, error: documentError } = await context.supabase.storage.from("taxi-private-documents").createSignedUrl(path, 60);
         if (documentError || !signed?.signedUrl) throw new Error(`Documento não encontrado no armazenamento privado: ${label}.`);
       }
