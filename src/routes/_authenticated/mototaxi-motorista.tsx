@@ -25,9 +25,9 @@ import {
 export const Route = createFileRoute("/_authenticated/mototaxi-motorista")({
   head: () => ({
     meta: [
-      { title: "Painel de Motorista — Bazar do Bié Transportes — Bazar do Bié" },
-      { name: "description", content: "Painel do motoqueiro do Bazar do Bié: disponibilidade, localização e pedidos de viagem." },
-      { property: "og:title", content: "Painel de Motorista — Bazar do Bié Transportes — Bazar do Bié" },
+      { title: "Painel de Motorista — Bazar do Bié Transportes" },
+      { name: "description", content: "Painel do motorista do Bazar do Bié Transportes: disponibilidade, localização, pedidos de viagem e propostas de preço." },
+      { property: "og:title", content: "Painel de Motorista — Bazar do Bié Transportes" },
       { property: "og:description", content: "Fica disponível e recebe pedidos de viagem no Cuito." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },

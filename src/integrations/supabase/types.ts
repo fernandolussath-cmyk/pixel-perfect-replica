@@ -505,9 +505,6 @@ export type Database = {
           passenger_phone: string
           passenger_token: string
           passenger_user_id: string | null
-          price_mode?: string
-          driver_proposed_fare_kz?: number | null
-          vehicle_type?: string
           payment_method: string | null
           pickup_description: string
           pickup_lat: number
@@ -580,6 +577,9 @@ export type Database = {
           passenger_phone?: string
           passenger_token?: string
           passenger_user_id?: string | null
+          price_mode?: string
+          driver_proposed_fare_kz?: number | null
+          vehicle_type?: string
           payment_method?: string | null
           pickup_description?: string
           pickup_lat?: number
