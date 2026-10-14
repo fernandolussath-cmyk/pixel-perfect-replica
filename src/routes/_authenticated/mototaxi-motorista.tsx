@@ -47,6 +47,9 @@ type DriverProfile = {
   vehicle_plate: string;
   photo_path: string | null;
   vehicle_photo_path: string | null;
+  license_photo_path?: string | null;
+  bi_front_photo_path?: string | null;
+  bi_back_photo_path?: string | null;
   vehicle_type: "moto" | "carro";
   accepted_payment_methods: string[] | null;
   municipality: string;
@@ -118,6 +121,7 @@ function MototaxiDriverPage() {
   const [photo, setPhoto] = useState<File | null>(null);
   const [photoPreview, setPhotoPreview] = useState("");
   const [vehiclePhoto, setVehiclePhoto] = useState<File | null>(null);
+  const [taxiDocuments, setTaxiDocuments] = useState<Record<"license" | "bi_front" | "bi_back", File | null>>({ license: null, bi_front: null, bi_back: null });
   const [vehiclePhotoPreview, setVehiclePhotoPreview] = useState("");
   const [editingProfile, setEditingProfile] = useState(false);
   const [commissionPaymentRideId, setCommissionPaymentRideId] = useState<string | null>(null);
@@ -180,6 +184,20 @@ function MototaxiDriverPage() {
       if (photo && photo.size > 5 * 1024 * 1024) throw new Error("A fotografia de perfil deve ter no máximo 5 MB.");
       if (vehiclePhoto && vehiclePhoto.size > 5 * 1024 * 1024) throw new Error("A fotografia do veículo deve ter no máximo 5 MB.");
 
+      const taxiDocumentPaths = { licensePhotoPath: profile?.license_photo_path ?? null, biFrontPhotoPath: profile?.bi_front_photo_path ?? null, biBackPhotoPath: profile?.bi_back_photo_path ?? null };
+      if (form.vehicleType === "carro") {
+        for (const [kind, key] of [["license", "licensePhotoPath"], ["bi_front", "biFrontPhotoPath"], ["bi_back", "biBackPhotoPath"]] as const) {
+          const file = taxiDocuments[kind];
+          if (!file && !taxiDocumentPaths[key]) throw new Error("Para cadastrar um táxi, envia carta de condução e BI frente e verso.");
+          if (!file) continue;
+          if (!["image/jpeg", "image/png", "image/webp"].includes(file.type) || file.size > 5 * 1024 * 1024 || file.size === 0) throw new Error("Cada documento deve ser JPG, PNG ou WebP, até 5 MB.");
+          const extension = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
+          const path = `${user!.id}/${kind}-${crypto.randomUUID()}.${extension}`;
+          const { error } = await supabase.storage.from("taxi-private-documents").upload(path, file, { contentType: file.type, upsert: false });
+          if (error) throw new Error("Falha ao enviar documento: " + error.message);
+          taxiDocumentPaths[key] = path;
+        }
+      }
       let photoPath = profile?.photo_path ?? null;
       let vehiclePhotoPath = profile?.vehicle_photo_path ?? null;
       if (photo) {
@@ -195,11 +213,12 @@ function MototaxiDriverPage() {
         if (vehicleUploadError) throw new Error("Não foi possível guardar a fotografia do veículo: " + vehicleUploadError.message);
       }
 
-      await runSaveProfile({ data: { ...form, biNumber: normalizedBi, photoPath, vehiclePhotoPath, acceptedPaymentMethods } });
+      await runSaveProfile({ data: { ...form, biNumber: normalizedBi, photoPath, vehiclePhotoPath, ...taxiDocumentPaths, acceptedPaymentMethods } });
       await qc.invalidateQueries({ queryKey: ["mototaxi-profile", user?.id] });
       setEditingProfile(false);
       setPhoto(null);
       setVehiclePhoto(null);
+      setTaxiDocuments({ license: null, bi_front: null, bi_back: null });
       toast.success("Perfil guardado. Aguarda a aprovação do administrador.");
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível guardar o perfil.");
@@ -394,6 +413,7 @@ function MototaxiDriverPage() {
               </div>
             </div>
           </label>
+          {form.vehicleType === "carro" && <fieldset className="space-y-3 rounded-xl border border-primary/30 p-4"><legend className="px-2 font-bold">Documentos obrigatórios do taxista</legend><p className="text-xs text-muted-foreground">As fotografias são privadas e acessíveis apenas ao titular e à administração autorizada.</p>{([["license","Carta de condução","license_photo_path"],["bi_front","Bilhete de Identidade — frente","bi_front_photo_path"],["bi_back","Bilhete de Identidade — verso","bi_back_photo_path"]] as const).map(([kind,label,path]) => <label key={kind} className="block space-y-1 text-sm font-semibold">{label}{profile?.[path] && <span className="ml-2 text-xs text-emerald-700">Documento já enviado</span>}<input type="file" accept="image/jpeg,image/png,image/webp" required={!profile?.[path]} onChange={(e) => setTaxiDocuments(old => ({ ...old, [kind]: e.target.files?.[0] ?? null }))} className="block w-full rounded-xl border border-border p-3 text-sm" /><span className="block text-xs font-normal text-muted-foreground">Fotografia legível, até 5 MB.</span></label>)}</fieldset>}
           {editingProfile && <button type="button" onClick={() => { setEditingProfile(false); setPhoto(null); setVehiclePhoto(null); }} className="inline-flex min-h-11 w-full items-center justify-center rounded-xl border border-border px-4 py-3 text-sm font-semibold">Cancelar</button>}
           <button disabled={saving} className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
             {saving ? "A guardar…" : "Guardar perfil"}
