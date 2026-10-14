@@ -305,6 +305,9 @@ export type Database = {
       }
       mototaxi_drivers: {
         Row: {
+          license_photo_path: string | null
+          bi_front_photo_path: string | null
+          bi_back_photo_path: string | null
           accepted_payment_methods: string[]
           approval_status: string
           bi_number: string | null
@@ -335,6 +338,9 @@ export type Database = {
           vehicle_plate: string
         }
         Insert: {
+          license_photo_path?: string | null
+          bi_front_photo_path?: string | null
+          bi_back_photo_path?: string | null
           accepted_payment_methods?: string[]
           accepted_payment_methods?: string[]
           approval_status?: string
@@ -366,6 +372,9 @@ export type Database = {
           vehicle_plate?: string
         }
         Update: {
+          license_photo_path?: string | null
+          bi_front_photo_path?: string | null
+          bi_back_photo_path?: string | null
           approval_status?: string
           bi_number?: string | null
           bi_status?: string
