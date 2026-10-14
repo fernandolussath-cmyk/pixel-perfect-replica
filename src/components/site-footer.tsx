@@ -95,7 +95,6 @@ export function SiteFooter() {
             <a href={instagramUrl || instagramSearchUrl} target="_blank" rel="noreferrer" aria-label="Instagram de Amândio Lussati" className="inline-flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs font-semibold text-foreground transition hover:border-primary/40 hover:text-primary">
               <Instagram className="h-4 w-4" /> Instagram
             </a>
-            
           </div>
         </div>
       </div>
