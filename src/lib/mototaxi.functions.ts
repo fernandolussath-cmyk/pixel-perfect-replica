@@ -659,6 +659,9 @@ const driverProfileInput = z.object({
   biNumber: z.string().trim().transform(normalizeBi).refine((value) => /^[A-Z0-9]{14}$/.test(value), "O número do BI deve conter exatamente 14 caracteres."),
   photoPath: z.string().trim().max(500).nullable().optional(),
   vehiclePhotoPath: z.string().trim().max(500).nullable().optional(),
+  licensePhotoPath: z.string().trim().max(500).nullable().optional(),
+  biFrontPhotoPath: z.string().trim().max(500).nullable().optional(),
+  biBackPhotoPath: z.string().trim().max(500).nullable().optional(),
   acceptedPaymentMethods: z.array(z.enum(["Dinheiro", "Multicaixa Express", "Transferência bancária", "TPA"])).min(1).max(4).default(["Dinheiro"]),
 });
 
@@ -680,12 +683,25 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const { data: existing, error: readError } = await context.supabase
       .from("mototaxi_drivers")
-      .select("id, approval_status, photo_path, vehicle_photo_path, vehicle_type")
+      .select("id, approval_status, photo_path, vehicle_photo_path, vehicle_type, license_photo_path, bi_front_photo_path, bi_back_photo_path")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (readError) throw new Error(readError.message);
 
+    const documentPaths = {
+      license_photo_path: data.licensePhotoPath ?? existing?.license_photo_path ?? null,
+      bi_front_photo_path: data.biFrontPhotoPath ?? existing?.bi_front_photo_path ?? null,
+      bi_back_photo_path: data.biBackPhotoPath ?? existing?.bi_back_photo_path ?? null,
+    };
+    if (data.vehicleType === "carro") {
+      for (const [label, path] of Object.entries(documentPaths)) {
+        if (!path || !path.startsWith(`${context.userId}/`) || !/\\.(jpg|jpeg|png|webp)$/i.test(path)) throw new Error(`Documento obrigatório em falta: ${label}.`);
+        const { data: signed, error: documentError } = await context.supabase.storage.from("taxi-private-documents").createSignedUrl(path, 60);
+        if (documentError || !signed?.signedUrl) throw new Error(`Documento não encontrado no armazenamento privado: ${label}.`);
+      }
+    }
     const values = {
+      ...documentPaths,
       full_name: data.fullName,
       phone: data.phone,
       municipality: data.municipality,
@@ -1335,4 +1351,21 @@ export const adminSetMototaxiDriverStatus = createServerFn({ method: "POST" })
       .eq("id", data.driverId);
     if (error) throw new Error(error.message);
     return { ok: true };
+  });
+
+export const getAdminTaxiDocumentUrl = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ driverId: z.string().uuid(), kind: z.enum(["license", "bi_front", "bi_back"]) }).parse(data))
+  .handler(async ({ data, context }) => {
+    await requireAdminRole(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: driver, error } = await supabaseAdmin.from("mototaxi_drivers")
+      .select("vehicle_type, license_photo_path, bi_front_photo_path, bi_back_photo_path")
+      .eq("id", data.driverId).maybeSingle();
+    if (error || !driver || driver.vehicle_type !== "carro") throw new Error("Taxista não encontrado.");
+    const path = data.kind === "license" ? driver.license_photo_path : data.kind === "bi_front" ? driver.bi_front_photo_path : driver.bi_back_photo_path;
+    if (!path) throw new Error("Documento ainda não enviado.");
+    const result = await supabaseAdmin.storage.from("taxi-private-documents").createSignedUrl(path, 120);
+    if (result.error || !result.data?.signedUrl) throw new Error("Não foi possível abrir o documento.");
+    return { url: result.data.signedUrl };
   });
