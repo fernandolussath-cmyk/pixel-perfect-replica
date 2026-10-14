@@ -232,7 +232,7 @@ function MototaxiPassengerPage() {
       localStorage.removeItem(RIDE_KEY);
       setPhase("choose");
       if (status === "recusado") toast.info("O pedido foi recusado ou a proposta não foi aceite. Podes escolher outro motorista.");
-      if (status === "expirado") toast.info("O pedido expirou. Escolhe um motoqueiro de novo.");
+      if (status === "expirado") toast.info("O pedido expirou. Escolhe outro motorista.");
     }
   }, [rideStatus.data?.status]);
 
@@ -482,7 +482,7 @@ function MototaxiPassengerPage() {
           <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
             <p className="flex items-center gap-2 font-bold"><MapPin className="h-4 w-4 text-primary" /> Onde estás?</p>
             <p className="text-sm text-muted-foreground">
-              Precisamos da tua localização para mostrar os motoqueiros disponíveis perto de ti.
+              Precisamos da tua localização para mostrar os motoristas disponíveis perto de ti.
             </p>
             <button
               onClick={requestLocation}
@@ -493,14 +493,14 @@ function MototaxiPassengerPage() {
               {locating ? "A procurar a tua localização…" : "Permitir localização"}
             </button>
             {geoError && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{geoError}</p>}
-            <p className="text-xs text-muted-foreground">A localização só é usada para encontrar motoqueiros próximos. Não precisas de estar no Cuito para permitir o acesso à localização.</p>
+            <p className="text-xs text-muted-foreground">A localização só é usada para encontrar motoristas próximos. Não precisas de estar no Cuito para permitir o acesso à localização.</p>
             <button type="button" onClick={() => setManualLocationOpen((open) => !open)} className="w-full rounded-xl border border-border px-4 py-3 text-sm font-bold">{manualLocationOpen ? "Fechar localização manual" : "Não consigo localizar-me no mapa"}</button>
             {manualLocationOpen && <div className="space-y-3 rounded-xl border border-border p-3">
               <p className="text-sm font-semibold">Indica a zona aproximada onde estás</p>
               <label className="block space-y-1 text-sm font-semibold">Município<select value={manualLocation} onChange={(e) => setManualLocation(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"><option value="Cuito">Cuito</option><option value="Cunhinga">Cunhinga</option></select></label>
               <label className="block space-y-1 text-sm font-semibold">Bairro ou ponto de referência<input value={manualPickupArea} onChange={(e) => setManualPickupArea(e.target.value)} required maxLength={240} placeholder="Ex.: perto da escola, mercado ou paragem" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"/></label>
               <button type="button" disabled={manualPickupArea.trim().length < 2} onClick={() => { const p = manualLocation === "Cunhinga" ? {lat:-12.23386,lng:16.78177} : {lat:-12.3833,lng:16.9333}; setPosition(p); setLocationAccuracy(null); setManualMode(true); setPickup(manualPickupArea.trim()); setGeoError(null); setPhase("choose"); }} className="min-h-11 w-full rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">Continuar com localização aproximada</button>
-              <p className="text-xs text-muted-foreground">O mapa usará o centro do município apenas como referência. No pedido, poderás indicar uma distância aproximada para estimar o preço.</p>
+              <p className="text-xs text-muted-foreground">O mapa usará o centro do município apenas como referência. Indica o bairro de destino; se não aparecer no mapa, o motorista poderá propor o preço.</p>
             </div>}
 
           </div>
@@ -549,7 +549,7 @@ function MototaxiPassengerPage() {
                     <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
                     <div>
                       <p className="font-bold">Estás fora da área de atendimento</p>
-                      <p className="mt-1 text-sm text-muted-foreground">A tua localização foi obtida corretamente, mas o Mototáxi Bazar do Bié atende o Cuito e Cunhinga, num raio de {serviceArea.radiusKm} km de cada centro.</p>
+                      <p className="mt-1 text-sm text-muted-foreground">A tua localização foi obtida corretamente, mas o Bazar do Bié Transportes atende o Cuito e Cunhinga, num raio de {serviceArea.radiusKm} km de cada centro.</p>
                       <p className="mt-1 text-xs text-muted-foreground">Distância aproximada ao centro de {serviceArea.municipality}: {serviceArea.distanceFromCenterKm} km.</p>
                     </div>
                   </div>
@@ -566,10 +566,10 @@ function MototaxiPassengerPage() {
                     Atualizar localização
                   </button>
                 </div>
-                {nearby.isLoading && <p className="text-sm text-muted-foreground">A procurar motoqueiros…</p>}
+                {nearby.isLoading && <p className="text-sm text-muted-foreground">A procurar motoristas…</p>}
                 {nearby.isError && (
                   <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
-                    <p className="font-semibold">Não foi possível consultar os motoqueiros disponíveis.</p>
+                    <p className="font-semibold">Não foi possível consultar os motoristas disponíveis.</p>
                     <p className="text-muted-foreground">{nearby.error instanceof Error ? nearby.error.message : "Verifica a ligação e tenta novamente."}</p>
                     <button type="button" onClick={() => void nearby.refetch()} disabled={nearby.isFetching} className="font-bold underline disabled:opacity-50">{nearby.isFetching ? "A atualizar…" : "Tentar novamente"}</button>
                   </div>
@@ -650,7 +650,7 @@ function MototaxiPassengerPage() {
                   <select required value={selected.acceptedPaymentMethods.includes(paymentMethod) ? paymentMethod : (selected.acceptedPaymentMethods[0] ?? "Dinheiro")} onChange={(e) => setPaymentMethod(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">
                     {selected.acceptedPaymentMethods.map((method) => <option key={method} value={method}>{method}</option>)}
                   </select>
-                  <span className="text-xs font-normal text-muted-foreground">Este motoqueiro aceita: {selected.acceptedPaymentMethods.join(" · ")}</span>
+                  <span className="text-xs font-normal text-muted-foreground">Este motorista aceita: {selected.acceptedPaymentMethods.join(" · ")}</span>
                 </label>
                 <label className="block space-y-1 text-sm font-semibold">
                   Para onde vais? (obrigatório)
@@ -667,12 +667,12 @@ function MototaxiPassengerPage() {
                   {quote && quoteFor === destination.trim() && quote.foundOnMap && quote.fareKz !== null && quote.distanceKm !== null && <div className="space-y-1 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm"><p className="font-bold">Preço automático: {quote.fareKz.toLocaleString("pt-AO")} Kz</p><p>Distância estimada: {quote.distanceKm.toLocaleString("pt-AO")} km ({quote.distanceSource}).</p><p className="text-xs text-muted-foreground">Destino localizado: {quote.resolvedDestination}</p><p className="text-xs text-muted-foreground">{quote.rateText}. O valor usa o percurso rodoviário estimado.</p></div>}
                   {quote && quoteFor === destination.trim() && !quote.foundOnMap && <div className="space-y-1 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm"><p className="font-bold">Este bairro ou localidade não apareceu no mapa.</p><p>Não precisas de indicar quilómetros. O motorista vai analisar o local e enviar uma proposta de preço. A viagem só continua se aceitares o valor.</p></div>}
                 </label>
-                {requestError && <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm" role="alert"><p className="font-semibold">O pedido não foi enviado.</p><p>{requestError}</p>{/sessão|entra novamente|validar a sessão/i.test(requestError) && <Link to="/auth" className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-3 py-2 font-bold text-primary">Entrar novamente</Link>}<p className="text-xs text-muted-foreground">Os requisitos de cadastro, BI verificado e disponibilidade do motoqueiro continuam obrigatórios.</p></div>}
+                {requestError && <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm" role="alert"><p className="font-semibold">O pedido não foi enviado.</p><p>{requestError}</p>{/sessão|entra novamente|validar a sessão/i.test(requestError) && <Link to="/auth" className="inline-flex min-h-10 items-center justify-center rounded-lg border border-border px-3 py-2 font-bold text-primary">Entrar novamente</Link>}<p className="text-xs text-muted-foreground">Os requisitos de cadastro, BI verificado e disponibilidade do motorista continuam obrigatórios.</p></div>}
                 <button disabled={sending} className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">
                   {sending ? "A enviar pedido…" : requestError ? "Tentar enviar pedido novamente" : "Enviar pedido de viagem"}
                 </button>
                 <button type="button" onClick={() => setPhase("choose")} className="w-full text-xs font-semibold text-muted-foreground">
-                  Escolher outro motoqueiro
+                  Escolher outro motorista
                 </button>
               </form>
             )}
@@ -712,7 +712,7 @@ function MototaxiPassengerPage() {
             {phase === "accepted" && acceptedDriver && (
               <div className="space-y-3 rounded-2xl border border-primary/40 bg-primary/10 p-4">
                 <p className="flex items-center gap-2 font-display text-lg font-black"><CheckCircle2 className="h-5 w-5 text-primary" />
-                  {({ aceite: "Viagem aceite", a_caminho: "Motoqueiro a caminho", chegou_passageiro: "Motoqueiro chegou ao passageiro", em_viagem: "Viagem em andamento", concluida: "Viagem concluída" } as Record<string,string>)[rideStatus.data?.status ?? ""] ?? "Estado da viagem"}
+                  {({ aceite: "Viagem aceite", a_caminho: "Motorista a caminho", chegou_passageiro: "Motorista chegou ao passageiro", em_viagem: "Viagem em andamento", concluida: "Viagem concluída" } as Record<string,string>)[rideStatus.data?.status ?? ""] ?? "Estado da viagem"}
                 </p>
                 <div className="rounded-xl bg-background p-3">
                   <p className="font-bold">{acceptedDriver.fullName}</p>
@@ -731,18 +731,18 @@ function MototaxiPassengerPage() {
                     </div>
                   ))}
                 </div>
-                {acceptedDriver.phone && <a href={`tel:${acceptedDriver.phone}`} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground"><Phone className="h-4 w-4" /> Ligar ao motoqueiro</a>}
+                {acceptedDriver.phone && <a href={`tel:${acceptedDriver.phone}`} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground"><Phone className="h-4 w-4" /> Ligar ao motorista</a>}
                 {rideStatus.data?.status === "concluida" && (
                   <div className="space-y-3 rounded-xl border border-border bg-background p-4">
                     {rideStatus.data.reviewSubmitted ? (
                       <div className="space-y-1 text-center">
                         <p className="font-bold text-emerald-600">Obrigado pela tua avaliação!</p>
                         <p className="text-sm">A tua classificação: {"★".repeat(rideStatus.data.reviewRating ?? 0)}{"☆".repeat(5 - (rideStatus.data.reviewRating ?? 0))}</p>
-                        <p className="text-xs text-muted-foreground">A avaliação contribui para a classificação deste motoqueiro nas próximas viagens.</p>
+                        <p className="text-xs text-muted-foreground">A avaliação contribui para a classificação deste motorista nas próximas viagens.</p>
                       </div>
                     ) : (
                       <>
-                        <div><p className="font-bold">Como foi a tua viagem?</p><p className="text-sm text-muted-foreground">Avalia o serviço do motoqueiro para ajudar os próximos passageiros.</p></div>
+                        <div><p className="font-bold">Como foi a tua viagem?</p><p className="text-sm text-muted-foreground">Avalia o serviço do motorista para ajudar os próximos passageiros.</p></div>
                         <div className="grid grid-cols-5 gap-1">
                           {[{n:1,label:"Muito má"},{n:2,label:"Má"},{n:3,label:"Regular"},{n:4,label:"Boa"},{n:5,label:"Excelente"}].map((item) => (
                             <button key={item.n} type="button" onClick={() => setReviewRating(item.n)} aria-pressed={reviewRating === item.n} className={`flex min-h-16 flex-col items-center justify-center gap-1 rounded-lg border p-1 text-xs ${reviewRating === item.n ? "border-primary bg-primary/10 text-primary" : "border-border"}`}>
@@ -764,7 +764,7 @@ function MototaxiPassengerPage() {
               <div className="space-y-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
                 <p className="flex items-center gap-2 font-bold"><XCircle className="h-4 w-4" /> O pedido não foi aceite.</p>
                 <button onClick={() => setPhase("choose")} className="w-full rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">
-                  Escolher outro motoqueiro
+                  Escolher outro motorista
                 </button>
               </div>
             )}

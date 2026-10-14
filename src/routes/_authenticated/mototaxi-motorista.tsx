@@ -192,7 +192,7 @@ function MototaxiDriverPage() {
         const vehicleExt = vehiclePhoto.name.split(".").pop()?.toLowerCase() || "jpg";
         vehiclePhotoPath = `${user!.id}/veiculo-${crypto.randomUUID()}.${vehicleExt}`;
         const { error: vehicleUploadError } = await supabase.storage.from("mototaxi-public-photos").upload(vehiclePhotoPath, vehiclePhoto, { upsert: false, contentType: vehiclePhoto.type, cacheControl: "3600" });
-        if (vehicleUploadError) throw new Error("Não foi possível guardar a fotografia da motorizada: " + vehicleUploadError.message);
+        if (vehicleUploadError) throw new Error("Não foi possível guardar a fotografia do veículo: " + vehicleUploadError.message);
       }
 
       await runSaveProfile({ data: { ...form, biNumber: normalizedBi, photoPath, vehiclePhotoPath, acceptedPaymentMethods } });
@@ -299,13 +299,13 @@ function MototaxiDriverPage() {
   }
 
   if (loading) return <Shell><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></Shell>;
-  if (!user) return <Shell><div className="space-y-3 rounded-2xl border border-border bg-card p-5 text-center"><p className="text-sm">A tua sessão não está ativa. Entra na tua conta para abrir o painel do motoqueiro.</p><Link to="/auth" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Entrar na conta</Link></div></Shell>;
+  if (!user) return <Shell><div className="space-y-3 rounded-2xl border border-border bg-card p-5 text-center"><p className="text-sm">A tua sessão não está ativa. Entra na tua conta para abrir o painel de Transportes.</p><Link to="/auth" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Entrar na conta</Link></div></Shell>;
 
   return (
     <Shell>
       <ChatInbox />
       <div className="flex items-center gap-2">
-        <Bike className="h-6 w-6 text-primary" />
+        <CarFront className="h-6 w-6 text-primary" />
         <h1 className="font-display text-2xl font-black">Painel de Motorista — Bazar do Bié Transportes</h1>
         <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">Cuito e Cunhinga</span>
       </div>
@@ -322,7 +322,7 @@ function MototaxiDriverPage() {
 
       {profileQuery.isError && (
         <div className="space-y-2 rounded-2xl border border-destructive/30 bg-destructive/5 p-4 text-sm">
-          <p className="font-bold">Não foi possível carregar o teu perfil de motoqueiro.</p>
+          <p className="font-bold">Não foi possível carregar o teu perfil de motorista.</p>
           <p className="text-muted-foreground">{profileQuery.error instanceof Error ? profileQuery.error.message : "Verifica a ligação e tenta novamente."}</p>
           <button type="button" onClick={() => void profileQuery.refetch()} disabled={profileQuery.isFetching} className="inline-flex min-h-10 items-center justify-center rounded-xl border border-border px-4 py-2 font-semibold disabled:opacity-50">{profileQuery.isFetching ? "A tentar…" : "Tentar novamente"}</button>
         </div>
@@ -383,7 +383,7 @@ function MototaxiDriverPage() {
             Fotografia do veículo
             <div className="flex items-center gap-3">
               <div className="grid h-20 w-28 shrink-0 place-items-center overflow-hidden rounded-2xl border border-border bg-secondary">
-                {vehiclePhotoPreview ? <img src={vehiclePhotoPreview} alt="Pré-visualização do veículo" className="h-full w-full object-cover" /> : <Bike className="h-7 w-7 text-muted-foreground" />}
+                {vehiclePhotoPreview ? <img src={vehiclePhotoPreview} alt="Pré-visualização do veículo" className="h-full w-full object-cover" /> : form.vehicleType === "carro" ? <CarFront className="h-7 w-7 text-muted-foreground" /> : <Bike className="h-7 w-7 text-muted-foreground" />}
               </div>
               <div className="flex flex-wrap gap-2">
                 <input type="file" accept="image/*" capture="environment" className="hidden" id="vehicle-photo-camera" onChange={(e) => { const file=e.target.files?.[0]; if(!file) return; setVehiclePhoto(file); setVehiclePhotoPreview(URL.createObjectURL(file)); }} />

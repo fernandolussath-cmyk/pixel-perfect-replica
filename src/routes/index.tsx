@@ -11,7 +11,7 @@ import { PRODUCT_SELECT, useCategories, useSiteSettings, type ProductListItem } 
 
 export const Route = createFileRoute("/")({
   head: () => ({
-    ...seoHead({ path: "/", title: "Bazar do Bié — Compra e venda no Cuito e no Bié, Angola", description: "Marketplace local da Província do Bié: compra e vende produtos, encontra serviços e solicita transporte de mota ou carro no Cuito. Contacto direto com vendedores locais." }),
+    ...seoHead({ path: "/", title: "Bazar do Bié — Compra e venda no Cuito e no Bié, Angola", description: "Marketplace local da Província do Bié: compra e vende produtos, encontra serviços e pede mototáxi no Cuito. Contacto direto com vendedores locais." }),
     scripts: [{ type: "application/ld+json", children: JSON.stringify({ "@context": "https://schema.org", "@graph": [
         { "@type": "Organization", "@id": SITE_URL + "/#org", name: SITE_NAME, url: SITE_URL, logo: SITE_URL + "/bazar-do-bie-logo.svg", areaServed: { "@type": "AdministrativeArea", name: "Província do Bié, Angola" } },
         { "@type": "WebSite", "@id": SITE_URL + "/#website", name: SITE_NAME, url: SITE_URL, inLanguage: "pt-AO", publisher: { "@id": SITE_URL + "/#org" },
