@@ -157,8 +157,6 @@ export interface FileRoutesByFullPath {
   '/express': typeof ExpressRoute
   '/alimentacao': typeof AlimentacaoRoute
   '/alimentacao-restaurante': typeof AuthenticatedAlimentacaoRestauranteRoute
-  '/alimentacao': typeof AlimentacaoRoute
-  '/alimentacao-restaurante': typeof AuthenticatedAlimentacaoRestauranteRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
@@ -180,6 +178,8 @@ export interface FileRoutesByTo {
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
   '/express': typeof ExpressRoute
+  '/alimentacao': typeof AlimentacaoRoute
+  '/alimentacao-restaurante': typeof AuthenticatedAlimentacaoRestauranteRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
@@ -226,12 +226,6 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/pesquisa'
     | '/servicos'
-    | '/alimentacao'
-    | '/_authenticated/alimentacao-restaurante'
-    | '/alimentacao'
-    | '/alimentacao-restaurante'
-    | '/alimentacao'
-    | '/alimentacao-restaurante'
     | '/sitemap.xml'
     | '/admin'
     | '/mototaxi-motorista'
@@ -273,6 +267,8 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/pesquisa'
     | '/servicos'
+    | '/alimentacao'
+    | '/_authenticated/alimentacao-restaurante'
     | '/sitemap.xml'
     | '/_authenticated/admin'
     | '/_authenticated/mototaxi-motorista'
