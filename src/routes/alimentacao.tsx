@@ -28,6 +28,7 @@ function FoodMarketplace(){
  useEffect(()=>{if(!orders.data)return;const current=new Map(orders.data.map(o=>[o.id,o.status]));if(previousOrderStates.current){for(const o of orders.data){const old=previousOrderStates.current.get(o.id);if(old&&old!==o.status){const message="Encomenda: "+(statuses[o.status]||o.status);toast.info(message);if(typeof Notification!=="undefined"&&Notification.permission==="granted")new Notification("Bazar do Bié Alimentação",{body:message});}}}previousOrderStates.current=current;},[orders.data]);
  const byRestaurant=new Map((restaurants.data||[]).map(r=>[r.id,r]));
  const displayed=useMemo(()=> (menu.data||[]).filter(i=>byRestaurant.has(i.restaurant_id)&&(!restaurant||i.restaurant_id===restaurant)&&(category==="Todos"||i.category===category)&&(!search||[i.title,i.description,i.category,byRestaurant.get(i.restaurant_id)?.name].join(" ").toLocaleLowerCase("pt-AO").includes(search.toLocaleLowerCase("pt-AO")))),[menu.data,restaurants.data,restaurant,category,search]);
+ useEffect(()=>{if(!restaurantInCart)return;const methods=byRestaurant.get(restaurantInCart)?.payment_methods||["Dinheiro"];if(methods.length&&!methods.includes(buyer.payment_method))setBuyer(b=>({...b,payment_method:methods[0]}));},[restaurantInCart,restaurants.data,buyer.payment_method]);
  const chosen=(menu.data||[]).filter(i=>cart[i.id]>0);
  const subtotal=chosen.reduce((n,i)=>n+Number(i.price_kz)*cart[i.id],0);
  const restaurantInCart=chosen[0]?.restaurant_id;
