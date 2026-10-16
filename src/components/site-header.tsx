@@ -81,6 +81,7 @@ export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
                 >
                   <Home className="h-5 w-5 text-primary" /> Página inicial
                 </Link>
+                <a href="/alimentacao" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl border border-emerald-600/20 bg-emerald-600/10 px-3 py-3 text-sm font-extrabold text-emerald-700 hover:bg-emerald-600/20 dark:text-emerald-300" aria-label="Abrir Bazar do Bié Alimentação"><UtensilsCrossed className="h-5 w-5 shrink-0" /> Bazar do Bié Alimentação <span className="ml-auto" aria-hidden="true">→</span></a>
                 <Link
                   to="/servicos"
                   onClick={() => setMenuOpen(false)}
@@ -102,7 +103,7 @@ export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
                 >
                   <Truck className="h-5 w-5" /> Bazar do Bié Express
                 </Link>
-                <Link to="/alimentacao" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><UtensilsCrossed className="h-5 w-5 text-primary" /> Bazar do Bié Alimentação</Link>
+                
                 <Link to={user ? "/alimentacao-restaurante" : "/auth"} onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><Store className="h-5 w-5 text-primary" /> Painel do Restaurante</Link>
                 <Link
                   to="/pesquisa"
