@@ -131,6 +131,9 @@ function Index() {
                 <Link to="/pesquisa" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground shadow-lg shadow-primary/15 transition hover:-translate-y-0.5">
                   Explorar produtos <span aria-hidden="true">→</span>
                 </Link>
+                <Link to="/alimentacao" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-emerald-600/40 bg-emerald-600/10 px-5 py-3 text-sm font-extrabold text-emerald-700 transition hover:bg-emerald-600/20 dark:text-emerald-300">
+                  🍽️ Bazar do Bié Alimentação <span aria-hidden="true">→</span>
+                </Link>
                 <Link to="/servicos" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-border bg-background/70 px-5 py-3 text-sm font-bold transition hover:border-primary/50">
                   Encontrar serviços
                 </Link>
