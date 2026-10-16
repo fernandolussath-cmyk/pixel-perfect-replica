@@ -226,6 +226,8 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/pesquisa'
     | '/servicos'
+    | '/alimentacao'
+    | '/alimentacao-restaurante'
     | '/sitemap.xml'
     | '/admin'
     | '/mototaxi-motorista'
@@ -246,6 +248,8 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/pesquisa'
     | '/servicos'
+    | '/alimentacao'
+    | '/alimentacao-restaurante'
     | '/sitemap.xml'
     | '/admin'
     | '/mototaxi-motorista'
@@ -462,7 +466,6 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAlimentacaoRestauranteRoute: typeof AuthenticatedAlimentacaoRestauranteRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
-  AuthenticatedAlimentacaoRestauranteRoute: typeof AuthenticatedAlimentacaoRestauranteRoute
   AuthenticatedMototaxiMotoristaRoute: typeof AuthenticatedMototaxiMotoristaRoute
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
 }
