@@ -21,6 +21,8 @@ import { Route as NotificacoesRouteImport } from './routes/notificacoes'
 import { Route as PesquisaRouteImport } from './routes/pesquisa'
 import { Route as ServicosRouteImport } from './routes/servicos'
 import { Route as ExpressRouteImport } from './routes/express'
+import { Route as AlimentacaoRouteImport } from './routes/alimentacao'
+import { Route as AuthenticatedAlimentacaoRestauranteRouteImport } from './routes/_authenticated/alimentacao-restaurante'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedMototaxiMotoristaRouteImport } from './routes/_authenticated/mototaxi-motorista'
@@ -89,6 +91,16 @@ const ExpressRoute = ExpressRouteImport.update({
   path: '/express',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AlimentacaoRoute = AlimentacaoRouteImport.update({
+  id: '/alimentacao',
+  path: '/alimentacao',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAlimentacaoRestauranteRoute = AuthenticatedAlimentacaoRestauranteRouteImport.update({
+  id: '/alimentacao-restaurante',
+  path: '/alimentacao-restaurante',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
   id: '/sitemap.xml',
   path: '/sitemap.xml',
@@ -143,6 +155,10 @@ export interface FileRoutesByFullPath {
   '/pesquisa': typeof PesquisaRoute
   '/servicos': typeof ServicosRoute
   '/express': typeof ExpressRoute
+  '/alimentacao': typeof AlimentacaoRoute
+  '/alimentacao-restaurante': typeof AuthenticatedAlimentacaoRestauranteRoute
+  '/alimentacao': typeof AlimentacaoRoute
+  '/alimentacao-restaurante': typeof AuthenticatedAlimentacaoRestauranteRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
@@ -177,6 +193,8 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/alimentacao': typeof AlimentacaoRoute
+  '/_authenticated/alimentacao-restaurante': typeof AuthenticatedAlimentacaoRestauranteRoute
   '/admin-login': typeof AdminLoginRoute
   '/auth': typeof AuthRoute
   '/mensagens': typeof MensagensRoute
@@ -208,6 +226,12 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/pesquisa'
     | '/servicos'
+    | '/alimentacao'
+    | '/_authenticated/alimentacao-restaurante'
+    | '/alimentacao'
+    | '/alimentacao-restaurante'
+    | '/alimentacao'
+    | '/alimentacao-restaurante'
     | '/sitemap.xml'
     | '/admin'
     | '/mototaxi-motorista'
@@ -272,6 +296,7 @@ export interface RootRouteChildren {
   PesquisaRoute: typeof PesquisaRoute
   ServicosRoute: typeof ServicosRoute
   ExpressRoute: typeof ExpressRoute
+  AlimentacaoRoute: typeof AlimentacaoRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   PagamentoSucessoRoute: typeof PagamentoSucessoRoute
   ProdutoIdRoute: typeof ProdutoIdRoute
@@ -365,6 +390,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExpressRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/alimentacao': {
+      id: '/alimentacao'
+      path: '/alimentacao'
+      fullPath: '/alimentacao'
+      preLoaderRoute: typeof AlimentacaoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/alimentacao-restaurante': {
+      id: '/_authenticated/alimentacao-restaurante'
+      path: '/alimentacao-restaurante'
+      fullPath: '/alimentacao-restaurante'
+      preLoaderRoute: typeof AuthenticatedAlimentacaoRestauranteRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/sitemap.xml': {
       id: '/sitemap.xml'
       path: '/sitemap.xml'
@@ -425,12 +464,15 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthenticatedRouteRouteChildren {
+  AuthenticatedAlimentacaoRestauranteRoute: typeof AuthenticatedAlimentacaoRestauranteRoute
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedAlimentacaoRestauranteRoute: typeof AuthenticatedAlimentacaoRestauranteRoute
   AuthenticatedMototaxiMotoristaRoute: typeof AuthenticatedMototaxiMotoristaRoute
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
+  AuthenticatedAlimentacaoRestauranteRoute: AuthenticatedAlimentacaoRestauranteRoute,
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedMototaxiMotoristaRoute: AuthenticatedMototaxiMotoristaRoute,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
@@ -452,6 +494,7 @@ const rootRouteChildren: RootRouteChildren = {
   PesquisaRoute: PesquisaRoute,
   ServicosRoute: ServicosRoute,
   ExpressRoute: ExpressRoute,
+  AlimentacaoRoute: AlimentacaoRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   PagamentoSucessoRoute: PagamentoSucessoRoute,
   ProdutoIdRoute: ProdutoIdRoute,
