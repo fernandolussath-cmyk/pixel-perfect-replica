@@ -32,7 +32,7 @@ function Index() {
         .select(PRODUCT_SELECT)
         .eq("status", "aprovado")
         .order("created_at", { ascending: false })
-        .limit(12);
+        .limit(8);
       if (error) throw error;
       return data as unknown as ProductListItem[];
     },
