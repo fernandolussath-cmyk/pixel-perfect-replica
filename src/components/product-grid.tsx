@@ -1,14 +1,14 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, ImageOff, MapPin } from "lucide-react";
 import { useSignedImageUrls } from "@/lib/images";
-import { firstImage, sellerName, type ProductListItem } from "@/lib/queries";
+import { firstImage, type ProductListItem } from "@/lib/queries";
 import { formatKz, PRODUCT_STATUS_LABEL } from "@/lib/format";
 
 export function ProductGrid({ products }: { products: ProductListItem[] }) {
   const paths = products.map(firstImage).filter(Boolean) as string[];
   const { data: urls } = useSignedImageUrls(paths);
   return (
-    <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 lg:grid-cols-4">
       {products.map((p) => {
         const path = firstImage(p);
         const url = path ? urls?.[path] : null;
@@ -19,7 +19,7 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
             params={{ id: p.id }}
             className="group min-w-0 overflow-hidden rounded-xl border border-border/80 bg-card transition duration-200 hover:-translate-y-1 hover:border-primary/50 hover:shadow-lg hover:shadow-black/10"
           >
-            <div className="relative aspect-[4/3] overflow-hidden bg-gradient-to-br from-secondary to-background">
+            <div className="relative aspect-[1.45/1] overflow-hidden bg-gradient-to-br from-secondary to-background">
               {url ? (
                 <img
                   src={url}
@@ -29,10 +29,10 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
                 />
               ) : (
                 <div className="grid h-full place-items-center text-muted-foreground">
-                  <ImageOff className="h-6 w-6" />
+                  <ImageOff className="h-5 w-5" />
                 </div>
               )}
-              <div className="absolute inset-x-0 bottom-0 h-12 bg-gradient-to-t from-black/45 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-black/45 to-transparent" />
               {p.categories?.name && (
                 <span className="absolute bottom-1.5 left-1.5 max-w-[70%] truncate rounded-md border border-white/15 bg-black/55 px-1.5 py-0.5 text-[9px] font-semibold text-white backdrop-blur">
                   {p.categories.name}
@@ -54,10 +54,10 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
                 </span>
               )}
             </div>
-            <div className="flex min-h-[112px] flex-col p-2.5 sm:min-h-[124px] sm:p-3">
-              <p className="line-clamp-2 min-h-9 text-[12px] font-medium leading-4 text-card-foreground sm:text-[13px]">{p.name}</p>
-              <p className="mt-1.5 font-display text-base font-black leading-tight tracking-tight text-primary sm:text-lg">{formatKz(p.price)}</p>
-              <div className="mt-auto flex items-center justify-between gap-1.5 pt-2">
+            <div className="p-2.5 sm:p-3">
+              <p className="line-clamp-2 text-[12px] font-medium leading-4 text-card-foreground sm:text-[13px]">{p.name}</p>
+              <p className="mt-1 font-display text-base font-black leading-tight tracking-tight text-primary sm:text-lg">{formatKz(p.price)}</p>
+              <div className="mt-2 flex items-center justify-between gap-1.5">
                 <p className="flex min-w-0 items-center gap-1 truncate text-[10px] text-muted-foreground sm:text-[11px]">
                   <MapPin className="h-3 w-3 shrink-0" /> <span className="truncate">{p.location || p.sellers?.municipality || "Bié"}</span>
                 </p>
@@ -65,7 +65,6 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
                   <ArrowUpRight className="h-3 w-3" />
                 </span>
               </div>
-              <p className="mt-0.5 truncate text-[10px] text-muted-foreground">{sellerName(p.sellers)}</p>
             </div>
           </Link>
         );
