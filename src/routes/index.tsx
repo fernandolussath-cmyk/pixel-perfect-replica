@@ -73,6 +73,12 @@ function Index() {
         >
           {recent.isLoading ? (
             <EmptyState>A carregar produtos…</EmptyState>
+          ) : recent.isError ? (
+            <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 text-center">
+              <p className="text-sm font-semibold text-destructive">Não foi possível carregar os produtos.</p>
+              <p className="mt-1 text-xs text-muted-foreground">A ligação ao serviço de dados falhou. Os produtos não foram apagados por esta mensagem.</p>
+              <button onClick={() => recent.refetch()} className="mt-3 rounded-lg border border-border bg-card px-4 py-2 text-sm font-semibold">Tentar novamente</button>
+            </div>
           ) : recent.data && recent.data.length > 0 ? (
             <ProductGrid products={recent.data} />
           ) : (
