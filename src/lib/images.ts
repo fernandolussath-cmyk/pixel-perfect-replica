@@ -2,21 +2,33 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 const BUCKET = "product-images";
-const EXPIRY = 60 * 60 * 24 * 7;
 
-/** Resolve storage paths into temporary readable URLs. */
+/**
+ * Product images are stored in a public bucket. Resolve both legacy absolute
+ * URLs and Storage object paths; do not request signed URLs for public assets.
+ */
+function resolveProductImage(value: string): string {
+  const raw = value.trim();
+  if (/^https?:\/\//i.test(raw) || raw.startsWith("data:")) return raw;
+
+  const path = raw
+    .replace(/^\/+/, "")
+    .replace(new RegExp("^" + BUCKET + "/"), "");
+  return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
+}
+
 export function useSignedImageUrls(paths: string[]) {
-  const key = paths.join("|");
+  const uniquePaths = [...new Set(paths.filter(Boolean))];
+  const key = uniquePaths.join("|");
+
   return useQuery({
-    queryKey: ["signed-images", key],
-    enabled: paths.length > 0,
-    staleTime: 1000 * 60 * 30,
+    queryKey: ["product-image-urls", key],
+    enabled: uniquePaths.length > 0,
+    staleTime: 1000 * 60 * 60,
     queryFn: async () => {
-      const { data, error } = await supabase.storage.from(BUCKET).createSignedUrls(paths, EXPIRY);
-      if (error) throw error;
       const map: Record<string, string> = {};
-      for (const item of data ?? []) {
-        if (item.path && item.signedUrl) map[item.path] = item.signedUrl;
+      for (const path of uniquePaths) {
+        map[path] = resolveProductImage(path);
       }
       return map;
     },
