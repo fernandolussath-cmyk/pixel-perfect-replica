@@ -26,6 +26,7 @@ export const Route = createFileRoute("/")({
 function Index() {
   const recent = useQuery({
     queryKey: ["home-recent"],
+    staleTime: 2 * 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("products")
@@ -40,6 +41,7 @@ function Index() {
 
   const best = useQuery({
     queryKey: ["home-best"],
+    staleTime: 2 * 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("products")
