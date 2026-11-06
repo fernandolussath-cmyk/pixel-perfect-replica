@@ -29,7 +29,7 @@ export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
         imageUrl: supabase.storage.from("homepage-ads").getPublicUrl(ad.storage_path).data.publicUrl,
       }));
     },
-    staleTime: 30_000,
+    staleTime: 5 * 60_000,
   });
 
   const adCount = homepageAds.data?.length ?? 0;
@@ -82,14 +82,14 @@ export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
 
             {activeAd && (
               <div className="relative ml-1 h-10 min-w-0 flex-1 overflow-hidden rounded-lg border border-border bg-card sm:ml-2 sm:h-11 sm:max-w-[180px]">
-                {homepageAds.data!.map((ad: any, index: number) => (
-                  <img
-                    key={ad.id}
-                    src={ad.imageUrl}
-                    alt="Publicidade"
-                    className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${index === adIndex % adCount ? "opacity-100" : "opacity-0"}`}
-                  />
-                ))}
+                <img
+                  key={activeAd.id}
+                  src={activeAd.imageUrl}
+                  alt="Publicidade"
+                  loading="lazy"
+                  decoding="async"
+                  className="absolute inset-0 h-full w-full object-cover"
+                />
                 <span className="absolute bottom-0.5 left-1.5 rounded bg-black/55 px-1 text-[7px] font-bold uppercase tracking-wide text-white">Publicidade</span>
               </div>
             )}
