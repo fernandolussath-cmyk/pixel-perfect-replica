@@ -2,34 +2,59 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 const BUCKET = "product-images";
+const SIGNED_URL_TTL_SECONDS = 60 * 60;
 
 /**
- * Product images are stored in a public bucket. Resolve both legacy absolute
- * URLs and Storage object paths; do not request signed URLs for public assets.
+ * Product images live in a private Storage bucket. Generate temporary signed
+ * URLs in one request instead of public URLs, which cannot serve private files.
+ * Legacy absolute and data URLs remain supported.
  */
-function resolveProductImage(value: string): string {
-  const raw = value.trim();
-  if (/^https?:\/\//i.test(raw) || raw.startsWith("data:")) return raw;
-
-  const path = raw
+function normalizeObjectPath(value: string): string {
+  return value
+    .trim()
     .replace(/^\/+/, "")
     .replace(new RegExp("^" + BUCKET + "/"), "");
-  return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
 }
 
 export function useSignedImageUrls(paths: string[]) {
-  const uniquePaths = [...new Set(paths.filter(Boolean))];
+  const uniquePaths = [...new Set(paths.map((path) => path.trim()).filter(Boolean))];
   const key = uniquePaths.join("|");
 
   return useQuery({
     queryKey: ["product-image-urls", key],
     enabled: uniquePaths.length > 0,
-    staleTime: 1000 * 60 * 60,
+    staleTime: 1000 * 60 * 50,
     queryFn: async () => {
       const map: Record<string, string> = {};
-      for (const path of uniquePaths) {
-        map[path] = resolveProductImage(path);
+      const objectPaths: string[] = [];
+      const originalByObjectPath = new Map<string, string>();
+
+      for (const original of uniquePaths) {
+        if (/^https?:\/\//i.test(original) || original.startsWith("data:")) {
+          map[original] = original;
+          continue;
+        }
+
+        const objectPath = normalizeObjectPath(original);
+        objectPaths.push(objectPath);
+        originalByObjectPath.set(objectPath, original);
       }
+
+      if (objectPaths.length === 0) return map;
+
+      const { data, error } = await supabase.storage
+        .from(BUCKET)
+        .createSignedUrls(objectPaths, SIGNED_URL_TTL_SECONDS);
+
+      if (error) throw error;
+
+      for (const item of data ?? []) {
+        if (item.signedUrl && item.path) {
+          const original = originalByObjectPath.get(item.path);
+          if (original) map[original] = item.signedUrl;
+        }
+      }
+
       return map;
     },
   });
