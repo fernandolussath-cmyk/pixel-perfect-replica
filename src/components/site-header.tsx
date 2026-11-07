@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";
 
-export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
+export function SiteHeader({ initialQuery = "", showSearch = true }: { initialQuery?: string; showSearch?: boolean }) {
   const navigate = useNavigate();
   const [q, setQ] = useState(initialQuery);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -138,16 +138,18 @@ export function SiteHeader({ initialQuery = "" }: { initialQuery?: string }) {
             </div>
           </div>
 
-          <form onSubmit={onSubmit} className="relative">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Procurar produtos, serviços, vendedores, municípios…"
-              className="h-11 w-full rounded-xl border border-border bg-card pl-9 pr-3 text-sm outline-none focus:border-primary"
-              aria-label="Pesquisar"
-            />
-          </form>
+          {showSearch && (
+            <form onSubmit={onSubmit} className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Procurar produtos, serviços, vendedores, municípios…"
+                className="h-11 w-full rounded-xl border border-border bg-card pl-9 pr-3 text-sm outline-none focus:border-primary"
+                aria-label="Pesquisar"
+              />
+            </form>
+          )}
         </div>
       </header>
 
