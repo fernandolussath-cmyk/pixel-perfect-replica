@@ -70,7 +70,7 @@ export const listNearbyDrivers = createServerFn({ method: "GET" })
         ...center,
         distanceKm: haversineKm(data.lat, data.lng, center.lat, center.lng),
       }))
-      .sort((a, b) => a.distanceKm - b.distanceKm)[0];
+      .sort((a, b) => a.distanceKm - b.distanceKm)[0]!;
     const distanceFromCenterKm = Math.round(nearestServiceCenter.distanceKm * 10) / 10;
     const insideServiceArea = distanceFromCenterKm <= MAX_DISTANCE_KM;
 
@@ -227,7 +227,7 @@ async function searchNominatim(query: string, municipality: string, limit: numbe
   return await response.json() as NominatimPlace[];
 }
 
-async function geocodeDestination(destination: string, municipality = "Cuito", coordinates?: { lat: number; lng: number; label?: string }) {
+async function geocodeDestination(destination: string, municipality = "Cuito", coordinates?: { lat: number; lng: number; label?: string | undefined }) {
   if (coordinates && Number.isFinite(coordinates.lat) && Number.isFinite(coordinates.lng) && (coordinates.lat !== 0 || coordinates.lng !== 0)) {
     return { lat: coordinates.lat, lng: coordinates.lng, label: coordinates.label ?? destination };
   }
@@ -235,7 +235,7 @@ async function geocodeDestination(destination: string, municipality = "Cuito", c
   for (const query of queries) {
     try {
       const places = await searchNominatim(query, municipality, 1);
-      if (places.length) return { lat: Number(places[0].lat), lng: Number(places[0].lon), label: places[0].display_name ?? destination };
+      if (places.length) return { lat: Number(places[0]!.lat), lng: Number(places[0]!.lon), label: places[0]!.display_name ?? destination };
     } catch { /* tenta a consulta seguinte antes de devolver erro */ }
   }
   throw new Error(`Não encontrei “${destination}” no mapa de ${municipality}. Escolhe uma sugestão ou indica um ponto de referência próximo.`);
@@ -500,6 +500,7 @@ export const getRideStatus = createServerFn({ method: "GET" })
       fullName: string;
       phone: string;
       photoUrl: string | null;
+      vehicleType: "moto" | "carro";
       vehicle: { make: string; model: string; color: string; plate: string };
       rating: number;
       tripsCount: number;

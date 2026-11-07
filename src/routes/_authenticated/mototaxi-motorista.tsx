@@ -83,7 +83,7 @@ function mototaxiReportDayKey(value: string | null | undefined) {
 
 function mototaxiReportDayLabel(key: string) {
   if (key === "sem-data") return "Data não registada";
-  const [year, month, day] = key.split("-").map(Number);
+  const [year = 1970, month = 1, day = 1] = key.split("-").map(Number);
   const label = new Intl.DateTimeFormat("pt-AO", {
     timeZone: "Africa/Luanda", weekday: "long", day: "numeric", month: "long", year: "numeric",
   }).format(new Date(Date.UTC(year, month - 1, day, 12)));

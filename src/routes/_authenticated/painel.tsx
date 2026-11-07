@@ -516,7 +516,7 @@ function SellerDashboard() {
                     <p className="sm:col-span-2"><span className="text-muted-foreground">Morada/localização:</span> {sale.buyer_address||"Não indicada"}</p>
                     {sale.public_landmarks&&<p className="sm:col-span-2"><span className="text-muted-foreground">Pontos de referência:</span> {sale.public_landmarks}</p>}
                     <p><span className="text-muted-foreground">Valor total:</span> <strong>{formatKz(sale.amount)}</strong></p>
-                    <p><span className="text-muted-foreground">Comissão:</span> {((commissions.data??[]).find((item:any)=>item.sale_id===sale.id)) ? formatKz((commissions.data??[]).find((item:any)=>item.sale_id===sale.id).amount)+" ("+(commissions.data??[]).find((item:any)=>item.sale_id===sale.id).percent+"%) · "+(commissions.data??[]).find((item:any)=>item.sale_id===sale.id).status : "Ainda não registada"}</p>
+                    <p><span className="text-muted-foreground">Comissão:</span> {((commissions.data??[]).find((item:any)=>item.sale_id===sale.id)) ? formatKz((commissions.data??[]).find((item:any)=>item.sale_id===sale.id)!.amount)+" ("+(commissions.data??[]).find((item:any)=>item.sale_id===sale.id)!.percent+"%) · "+(commissions.data??[]).find((item:any)=>item.sale_id===sale.id)!.status : "Ainda não registada"}</p>
                   </div>
                 </details>
               ))}

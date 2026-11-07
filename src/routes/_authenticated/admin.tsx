@@ -41,7 +41,7 @@ function mototaxiReportDayKey(value: string | null | undefined) {
 
 function mototaxiReportDayLabel(key: string) {
   if (key === "sem-data") return "Data não registada";
-  const [year, month, day] = key.split("-").map(Number);
+  const [year = 1970, month = 1, day = 1] = key.split("-").map(Number);
   const label = new Intl.DateTimeFormat("pt-AO", {
     timeZone: "Africa/Luanda", weekday: "long", day: "numeric", month: "long", year: "numeric",
   }).format(new Date(Date.UTC(year, month - 1, day, 12)));
@@ -457,7 +457,7 @@ function AdminPage() {
       let nextPosition = Math.max(-1, ...(homepageAds.data ?? []).map((ad: any) => Number(ad.position))) + 1;
       for (const file of homepageAdFiles) {
         const safeName = file.name.normalize("NFKD").replace(/[\\u0300-\\u036f]/g, "").replace(/[^A-Za-z0-9._-]/g, "-").slice(-120) || "publicidade";
-        const storagePath = `${user.id}/${crypto.randomUUID()}-${safeName}`;
+        const storagePath = `${user!.id}/${crypto.randomUUID()}-${safeName}`;
         const { error: uploadError } = await supabase.storage.from("homepage-ads").upload(storagePath, file, {
           contentType: file.type,
           cacheControl: "3600",

@@ -3,34 +3,21 @@ import { seoHead, SITE_URL, SITE_NAME } from "@/lib/seo";
 import { useQuery } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import {
-  Apple,
   ArrowRight,
-  ArrowUpRight,
   BadgeCheck,
   BriefcaseBusiness,
   CarFront,
-  Footprints,
-  Laptop,
   MapPin,
-  Package,
-  Refrigerator,
   Search,
-  Shirt,
   ShoppingBag,
-  Smartphone,
-  Sofa,
-  Sparkles,
-  Sprout,
   Store,
   Truck,
-  Wheat,
-  Wrench,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { EmptyState, ProductGrid } from "@/components/product-grid";
-import { PRODUCT_SELECT, useCategories, type ProductListItem } from "@/lib/queries";
+import { PRODUCT_SELECT, type ProductListItem } from "@/lib/queries";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -47,40 +34,6 @@ export const Route = createFileRoute("/")({
   }),
   component: Index,
 });
-
-function CategoryIcon({ slug }: { slug: string }) {
-  const iconClass = "h-5 w-5";
-  switch (slug) {
-    case "comesticos":
-    case "beleza":
-      return <Sparkles className={iconClass} />;
-    case "produtos-do-campo":
-      return <Sprout className={iconClass} />;
-    case "eletronicos":
-    case "computadores":
-      return <Laptop className={iconClass} />;
-    case "telefones":
-      return <Smartphone className={iconClass} />;
-    case "roupas":
-      return <Shirt className={iconClass} />;
-    case "calcados":
-      return <Footprints className={iconClass} />;
-    case "moveis":
-      return <Sofa className={iconClass} />;
-    case "eletrodomesticos":
-      return <Refrigerator className={iconClass} />;
-    case "alimentos":
-      return <Apple className={iconClass} />;
-    case "automoveis":
-      return <CarFront className={iconClass} />;
-    case "agricultura":
-      return <Wheat className={iconClass} />;
-    case "servicos":
-      return <Wrench className={iconClass} />;
-    default:
-      return <Package className={iconClass} />;
-  }
-}
 
 function ProductSkeleton() {
   return (
@@ -102,7 +55,6 @@ function ProductSkeleton() {
 function Index() {
   const navigate = useNavigate();
   const [searchTerm, setSearchTerm] = useState("");
-  const categories = useCategories();
   const recent = useQuery({
     queryKey: ["home-recent"],
     staleTime: 2 * 60_000,
@@ -138,8 +90,6 @@ function Index() {
     event.preventDefault();
     navigate({ to: "/pesquisa", search: { q: searchTerm.trim() || undefined } });
   }
-
-  const visibleCategories = categories.data?.slice(0, 8) ?? [];
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-background">
@@ -215,43 +165,6 @@ function Index() {
             <div className="flex items-center justify-center gap-2 border-x border-white/10 text-center text-[10px] font-semibold text-slate-300 sm:text-xs"><Search className="hidden h-4 w-4 text-orange-300 sm:block" />Pesquisa simples</div>
             <div className="flex items-center justify-center gap-2 text-center text-[10px] font-semibold text-slate-300 sm:text-xs"><MapPin className="hidden h-4 w-4 text-orange-300 sm:block" />Na Província do Bié</div>
           </div>
-        </section>
-
-        <section className="space-y-5">
-          <div className="flex items-end justify-between gap-4">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary sm:text-xs">Encontra mais depressa</p>
-              <h2 className="mt-1 font-display text-2xl font-black tracking-tight sm:text-3xl">Explora por categoria</h2>
-              <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Tudo organizado para facilitar a tua escolha.</p>
-            </div>
-            <Link to="/pesquisa" className="mb-1 inline-flex shrink-0 items-center gap-1 text-xs font-bold text-primary transition hover:gap-2 sm:text-sm">
-              Ver tudo <ArrowUpRight className="h-4 w-4" />
-            </Link>
-          </div>
-
-          {categories.isLoading ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-              {Array.from({ length: 8 }).map((_, index) => <div key={index} className="h-28 animate-pulse rounded-2xl border border-border bg-card" />)}
-            </div>
-          ) : visibleCategories.length > 0 ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
-              {visibleCategories.map((category) => (
-                <Link
-                  key={category.id}
-                  to="/pesquisa"
-                  search={{ cat: category.slug }}
-                  className="group flex min-h-28 flex-col items-start justify-between rounded-2xl border border-border/80 bg-card p-3.5 shadow-sm transition duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg hover:shadow-black/5 sm:p-4"
-                >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary transition group-hover:bg-primary group-hover:text-primary-foreground">
-                    <CategoryIcon slug={category.slug} />
-                  </span>
-                  <span className="mt-3 line-clamp-2 text-xs font-bold leading-4 text-card-foreground sm:text-sm">{category.name}</span>
-                </Link>
-              ))}
-            </div>
-          ) : (
-            <EmptyState>As categorias estarão disponíveis em breve.</EmptyState>
-          )}
         </section>
 
         <section className="space-y-5">
