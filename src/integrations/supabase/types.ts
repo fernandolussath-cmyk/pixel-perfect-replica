@@ -10,7 +10,7 @@ export type Database = {
   // Allows to automatically instantiate createClient with right options
   // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
   __InternalSupabase: {
-    PostgrestVersion: "14.5"
+    PostgrestVersion: "14.17"
   }
   public: {
     Tables: {
@@ -303,13 +303,636 @@ export type Database = {
           },
         ]
       }
+      express_deliveries: {
+        Row: {
+          additional_fee: number
+          assigned_driver_id: string | null
+          base_price: number
+          completed_at: string | null
+          created_at: string
+          delivery_address: string
+          delivery_reference: string
+          delivery_status: string
+          delivery_type: string
+          destination_zone_id: string | null
+          discount_amount: number
+          discount_percent: number
+          id: string
+          notes: string
+          operational_note: string
+          origin_zone_id: string | null
+          package_description: string
+          package_quantity: number
+          package_size: string
+          package_type: string
+          package_weight: string
+          payment_method: string
+          payment_status: string
+          picked_up_at: string | null
+          pickup_address: string
+          pickup_reference: string
+          recipient_name: string
+          recipient_phone: string
+          recipient_received_by: string
+          requester_user_id: string | null
+          reservation_id: string | null
+          sale_id: string | null
+          seller_id: string | null
+          sender_name: string
+          sender_phone: string
+          total_price: number
+          tracking_code: string
+          updated_at: string
+          zone_fee: number
+        }
+        Insert: {
+          additional_fee?: number
+          assigned_driver_id?: string | null
+          base_price?: number
+          completed_at?: string | null
+          created_at?: string
+          delivery_address: string
+          delivery_reference?: string
+          delivery_status?: string
+          delivery_type: string
+          destination_zone_id?: string | null
+          discount_amount?: number
+          discount_percent?: number
+          id?: string
+          notes?: string
+          operational_note?: string
+          origin_zone_id?: string | null
+          package_description?: string
+          package_quantity?: number
+          package_size?: string
+          package_type?: string
+          package_weight?: string
+          payment_method?: string
+          payment_status?: string
+          picked_up_at?: string | null
+          pickup_address: string
+          pickup_reference?: string
+          recipient_name: string
+          recipient_phone: string
+          recipient_received_by?: string
+          requester_user_id?: string | null
+          reservation_id?: string | null
+          sale_id?: string | null
+          seller_id?: string | null
+          sender_name: string
+          sender_phone: string
+          total_price?: number
+          tracking_code: string
+          updated_at?: string
+          zone_fee?: number
+        }
+        Update: {
+          additional_fee?: number
+          assigned_driver_id?: string | null
+          base_price?: number
+          completed_at?: string | null
+          created_at?: string
+          delivery_address?: string
+          delivery_reference?: string
+          delivery_status?: string
+          delivery_type?: string
+          destination_zone_id?: string | null
+          discount_amount?: number
+          discount_percent?: number
+          id?: string
+          notes?: string
+          operational_note?: string
+          origin_zone_id?: string | null
+          package_description?: string
+          package_quantity?: number
+          package_size?: string
+          package_type?: string
+          package_weight?: string
+          payment_method?: string
+          payment_status?: string
+          picked_up_at?: string | null
+          pickup_address?: string
+          pickup_reference?: string
+          recipient_name?: string
+          recipient_phone?: string
+          recipient_received_by?: string
+          requester_user_id?: string | null
+          reservation_id?: string | null
+          sale_id?: string | null
+          seller_id?: string | null
+          sender_name?: string
+          sender_phone?: string
+          total_price?: number
+          tracking_code?: string
+          updated_at?: string
+          zone_fee?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "express_deliveries_assigned_driver_id_fkey"
+            columns: ["assigned_driver_id"]
+            isOneToOne: false
+            referencedRelation: "express_drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "express_deliveries_destination_zone_id_fkey"
+            columns: ["destination_zone_id"]
+            isOneToOne: false
+            referencedRelation: "express_zones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "express_deliveries_origin_zone_id_fkey"
+            columns: ["origin_zone_id"]
+            isOneToOne: false
+            referencedRelation: "express_zones"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "express_deliveries_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "product_reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "express_deliveries_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "express_deliveries_seller_id_fkey"
+            columns: ["seller_id"]
+            isOneToOne: false
+            referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      express_delivery_status_history: {
+        Row: {
+          changed_by: string | null
+          created_at: string
+          delivery_id: string
+          id: string
+          new_status: string
+          note: string
+          old_status: string | null
+        }
+        Insert: {
+          changed_by?: string | null
+          created_at?: string
+          delivery_id: string
+          id?: string
+          new_status: string
+          note?: string
+          old_status?: string | null
+        }
+        Update: {
+          changed_by?: string | null
+          created_at?: string
+          delivery_id?: string
+          id?: string
+          new_status?: string
+          note?: string
+          old_status?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "express_delivery_status_history_delivery_id_fkey"
+            columns: ["delivery_id"]
+            isOneToOne: false
+            referencedRelation: "express_deliveries"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      express_drivers: {
+        Row: {
+          created_at: string
+          full_name: string
+          id: string
+          municipality: string
+          phone: string
+          status: string
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          created_at?: string
+          full_name?: string
+          id?: string
+          municipality?: string
+          phone?: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          full_name?: string
+          id?: string
+          municipality?: string
+          phone?: string
+          status?: string
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
+      express_settings: {
+        Row: {
+          additional_fee: number
+          base_price: number | null
+          currency: string
+          id: boolean
+          marketplace_discount_percent: number
+          updated_at: string
+        }
+        Insert: {
+          additional_fee?: number
+          base_price?: number | null
+          currency?: string
+          id?: boolean
+          marketplace_discount_percent?: number
+          updated_at?: string
+        }
+        Update: {
+          additional_fee?: number
+          base_price?: number | null
+          currency?: string
+          id?: boolean
+          marketplace_discount_percent?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      express_zones: {
+        Row: {
+          active: boolean
+          created_at: string
+          delivery_fee: number
+          description: string
+          id: string
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          delivery_fee?: number
+          description?: string
+          id?: string
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          delivery_fee?: number
+          description?: string
+          id?: string
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      food_delivery_requests: {
+        Row: {
+          created_at: string
+          delivery_address: string
+          food_order_id: string
+          id: string
+          notes: string
+          pickup_address: string
+          recipient_name: string
+          recipient_phone: string
+          requested_by: string | null
+          restaurant_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          delivery_address: string
+          food_order_id: string
+          id?: string
+          notes?: string
+          pickup_address: string
+          recipient_name: string
+          recipient_phone: string
+          requested_by?: string | null
+          restaurant_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          delivery_address?: string
+          food_order_id?: string
+          id?: string
+          notes?: string
+          pickup_address?: string
+          recipient_name?: string
+          recipient_phone?: string
+          requested_by?: string | null
+          restaurant_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "food_delivery_requests_food_order_id_fkey"
+            columns: ["food_order_id"]
+            isOneToOne: true
+            referencedRelation: "food_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "food_delivery_requests_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "food_restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      food_menu_items: {
+        Row: {
+          available: boolean
+          category: string
+          created_at: string
+          description: string
+          id: string
+          image_path: string | null
+          price_kz: number
+          restaurant_id: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          available?: boolean
+          category: string
+          created_at?: string
+          description?: string
+          id?: string
+          image_path?: string | null
+          price_kz: number
+          restaurant_id: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          available?: boolean
+          category?: string
+          created_at?: string
+          description?: string
+          id?: string
+          image_path?: string | null
+          price_kz?: number
+          restaurant_id?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "food_menu_items_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "food_restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      food_order_events: {
+        Row: {
+          created_at: string
+          id: string
+          message: string
+          order_id: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          message: string
+          order_id: string
+          status: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          message?: string
+          order_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "food_order_events_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "food_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      food_order_items: {
+        Row: {
+          id: string
+          menu_item_id: string | null
+          order_id: string
+          quantity: number
+          title: string
+          unit_price_kz: number
+        }
+        Insert: {
+          id?: string
+          menu_item_id?: string | null
+          order_id: string
+          quantity: number
+          title: string
+          unit_price_kz: number
+        }
+        Update: {
+          id?: string
+          menu_item_id?: string | null
+          order_id?: string
+          quantity?: number
+          title?: string
+          unit_price_kz?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "food_order_items_menu_item_id_fkey"
+            columns: ["menu_item_id"]
+            isOneToOne: false
+            referencedRelation: "food_menu_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "food_order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "food_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      food_orders: {
+        Row: {
+          commission_kz: number
+          commission_rate: number
+          commission_status: string
+          created_at: string
+          customer_id: string
+          customer_name: string
+          customer_phone: string
+          delivery_address: string | null
+          fulfillment: string
+          id: string
+          notes: string
+          payment_method: string
+          payment_status: string
+          restaurant_id: string
+          status: string
+          total_kz: number
+          updated_at: string
+        }
+        Insert: {
+          commission_kz?: number
+          commission_rate?: number
+          commission_status?: string
+          created_at?: string
+          customer_id: string
+          customer_name: string
+          customer_phone: string
+          delivery_address?: string | null
+          fulfillment: string
+          id?: string
+          notes?: string
+          payment_method?: string
+          payment_status?: string
+          restaurant_id: string
+          status?: string
+          total_kz: number
+          updated_at?: string
+        }
+        Update: {
+          commission_kz?: number
+          commission_rate?: number
+          commission_status?: string
+          created_at?: string
+          customer_id?: string
+          customer_name?: string
+          customer_phone?: string
+          delivery_address?: string | null
+          fulfillment?: string
+          id?: string
+          notes?: string
+          payment_method?: string
+          payment_status?: string
+          restaurant_id?: string
+          status?: string
+          total_kz?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "food_orders_restaurant_id_fkey"
+            columns: ["restaurant_id"]
+            isOneToOne: false
+            referencedRelation: "food_restaurants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      food_restaurants: {
+        Row: {
+          address: string
+          created_at: string
+          description: string
+          id: string
+          is_open: boolean
+          logo_path: string | null
+          municipality: string
+          name: string
+          owner_id: string
+          payment_instructions: string
+          payment_methods: string[]
+          phone: string
+          status: string
+          updated_at: string
+          website: string | null
+        }
+        Insert: {
+          address: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_open?: boolean
+          logo_path?: string | null
+          municipality?: string
+          name: string
+          owner_id: string
+          payment_instructions?: string
+          payment_methods?: string[]
+          phone: string
+          status?: string
+          updated_at?: string
+          website?: string | null
+        }
+        Update: {
+          address?: string
+          created_at?: string
+          description?: string
+          id?: string
+          is_open?: boolean
+          logo_path?: string | null
+          municipality?: string
+          name?: string
+          owner_id?: string
+          payment_instructions?: string
+          payment_methods?: string[]
+          phone?: string
+          status?: string
+          updated_at?: string
+          website?: string | null
+        }
+        Relationships: []
+      }
+      homepage_ads: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          position: number
+          storage_path: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          position?: number
+          storage_path: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          position?: number
+          storage_path?: string
+        }
+        Relationships: []
+      }
       mototaxi_drivers: {
         Row: {
-          license_photo_path: string | null
-          bi_front_photo_path: string | null
-          bi_back_photo_path: string | null
           accepted_payment_methods: string[]
           approval_status: string
+          bi_back_photo_path: string | null
+          bi_front_photo_path: string | null
           bi_number: string | null
           bi_status: string
           created_at: string
@@ -318,6 +941,7 @@ export type Database = {
           id: string
           is_available: boolean
           lat: number | null
+          license_photo_path: string | null
           lng: number | null
           location_updated_at: string | null
           municipality: string
@@ -334,16 +958,14 @@ export type Database = {
           vehicle_make: string
           vehicle_model: string
           vehicle_photo_path: string | null
-          vehicle_type: string
           vehicle_plate: string
+          vehicle_type: string
         }
         Insert: {
-          license_photo_path?: string | null
-          bi_front_photo_path?: string | null
-          bi_back_photo_path?: string | null
-          accepted_payment_methods?: string[]
           accepted_payment_methods?: string[]
           approval_status?: string
+          bi_back_photo_path?: string | null
+          bi_front_photo_path?: string | null
           bi_number?: string | null
           bi_status?: string
           created_at?: string
@@ -352,6 +974,7 @@ export type Database = {
           id?: string
           is_available?: boolean
           lat?: number | null
+          license_photo_path?: string | null
           lng?: number | null
           location_updated_at?: string | null
           municipality?: string
@@ -368,14 +991,14 @@ export type Database = {
           vehicle_make?: string
           vehicle_model?: string
           vehicle_photo_path?: string | null
-          vehicle_type?: string
           vehicle_plate?: string
+          vehicle_type?: string
         }
         Update: {
-          license_photo_path?: string | null
-          bi_front_photo_path?: string | null
-          bi_back_photo_path?: string | null
+          accepted_payment_methods?: string[]
           approval_status?: string
+          bi_back_photo_path?: string | null
+          bi_front_photo_path?: string | null
           bi_number?: string | null
           bi_status?: string
           created_at?: string
@@ -384,6 +1007,7 @@ export type Database = {
           id?: string
           is_available?: boolean
           lat?: number | null
+          license_photo_path?: string | null
           lng?: number | null
           location_updated_at?: string | null
           municipality?: string
@@ -400,8 +1024,8 @@ export type Database = {
           vehicle_make?: string
           vehicle_model?: string
           vehicle_photo_path?: string | null
-          vehicle_type?: string
           vehicle_plate?: string
+          vehicle_type?: string
         }
         Relationships: []
       }
@@ -444,6 +1068,135 @@ export type Database = {
         }
         Relationships: []
       }
+      mototaxi_ride_requests: {
+        Row: {
+          accepted_at: string | null
+          arrived_at: string | null
+          commission_amount_kz: number
+          commission_paid_at: string | null
+          commission_payment_date: string | null
+          commission_payment_proof_path: string | null
+          commission_payment_reference: string | null
+          commission_payment_submitted_at: string | null
+          commission_rate_pct: number
+          commission_status: string
+          completed_at: string | null
+          created_at: string
+          destination_description: string
+          destination_lat: number | null
+          destination_lng: number | null
+          driver_id: string
+          driver_proposed_fare_kz: number | null
+          estimated_distance_m: number | null
+          expires_at: string
+          fare_estimate_kz: number | null
+          id: string
+          passenger_name: string
+          passenger_phone: string
+          passenger_token: string
+          passenger_user_id: string | null
+          payment_method: string | null
+          pickup_description: string
+          pickup_lat: number
+          pickup_lng: number
+          price_mode: string
+          responded_at: string | null
+          started_at: string | null
+          status: string
+          trip_events: Json
+          vehicle_type: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          arrived_at?: string | null
+          commission_amount_kz?: number
+          commission_paid_at?: string | null
+          commission_payment_date?: string | null
+          commission_payment_proof_path?: string | null
+          commission_payment_reference?: string | null
+          commission_payment_submitted_at?: string | null
+          commission_rate_pct?: number
+          commission_status?: string
+          completed_at?: string | null
+          created_at?: string
+          destination_description?: string
+          destination_lat?: number | null
+          destination_lng?: number | null
+          driver_id: string
+          driver_proposed_fare_kz?: number | null
+          estimated_distance_m?: number | null
+          expires_at?: string
+          fare_estimate_kz?: number | null
+          id?: string
+          passenger_name: string
+          passenger_phone: string
+          passenger_token: string
+          passenger_user_id?: string | null
+          payment_method?: string | null
+          pickup_description?: string
+          pickup_lat: number
+          pickup_lng: number
+          price_mode?: string
+          responded_at?: string | null
+          started_at?: string | null
+          status?: string
+          trip_events?: Json
+          vehicle_type?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          arrived_at?: string | null
+          commission_amount_kz?: number
+          commission_paid_at?: string | null
+          commission_payment_date?: string | null
+          commission_payment_proof_path?: string | null
+          commission_payment_reference?: string | null
+          commission_payment_submitted_at?: string | null
+          commission_rate_pct?: number
+          commission_status?: string
+          completed_at?: string | null
+          created_at?: string
+          destination_description?: string
+          destination_lat?: number | null
+          destination_lng?: number | null
+          driver_id?: string
+          driver_proposed_fare_kz?: number | null
+          estimated_distance_m?: number | null
+          expires_at?: string
+          fare_estimate_kz?: number | null
+          id?: string
+          passenger_name?: string
+          passenger_phone?: string
+          passenger_token?: string
+          passenger_user_id?: string | null
+          payment_method?: string | null
+          pickup_description?: string
+          pickup_lat?: number
+          pickup_lng?: number
+          price_mode?: string
+          responded_at?: string | null
+          started_at?: string | null
+          status?: string
+          trip_events?: Json
+          vehicle_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mototaxi_ride_requests_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "mototaxi_available_drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mototaxi_ride_requests_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "mototaxi_drivers"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mototaxi_ride_reviews: {
         Row: {
           comment: string | null
@@ -474,6 +1227,13 @@ export type Database = {
             foreignKeyName: "mototaxi_ride_reviews_driver_id_fkey"
             columns: ["driver_id"]
             isOneToOne: false
+            referencedRelation: "mototaxi_available_drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mototaxi_ride_reviews_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
             referencedRelation: "mototaxi_drivers"
             referencedColumns: ["id"]
           },
@@ -482,135 +1242,6 @@ export type Database = {
             columns: ["ride_request_id"]
             isOneToOne: true
             referencedRelation: "mototaxi_ride_requests"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      mototaxi_ride_requests: {
-        Row: {
-          accepted_at: string | null
-          arrived_at: string | null
-          commission_amount_kz: number
-          commission_paid_at: string | null
-          commission_payment_date: string | null
-          commission_payment_proof_path: string | null
-          commission_payment_reference: string | null
-          commission_payment_submitted_at: string | null
-          commission_rate_pct: number
-          commission_status: string
-          completed_at: string | null
-          created_at: string
-          destination_description: string
-          destination_lat: number | null
-          destination_lng: number | null
-          driver_id: string
-          driver_proposed_fare_kz: number | null
-          estimated_distance_m: number | null
-          expires_at: string
-          fare_estimate_kz: number | null
-          price_mode: string
-          id: string
-          passenger_name: string
-          passenger_phone: string
-          passenger_token: string
-          passenger_user_id: string | null
-          payment_method: string | null
-          pickup_description: string
-          pickup_lat: number
-          pickup_lng: number
-          responded_at: string | null
-          started_at: string | null
-          status: string
-          trip_events: Json
-          vehicle_type: string
-        }
-        Insert: {
-          accepted_at?: string | null
-          arrived_at?: string | null
-          commission_amount_kz?: number
-          commission_paid_at?: string | null
-          commission_payment_date?: string | null
-          commission_payment_proof_path?: string | null
-          commission_payment_reference?: string | null
-          commission_payment_submitted_at?: string | null
-          commission_rate_pct?: number
-          commission_status?: string
-          completed_at?: string | null
-          created_at?: string
-          destination_description?: string
-          destination_lat?: number | null
-          destination_lng?: number | null
-          driver_id: string
-          estimated_distance_m?: number | null
-          expires_at?: string
-          fare_estimate_kz?: number | null
-          id?: string
-          passenger_name: string
-          passenger_phone: string
-          passenger_token: string
-          passenger_user_id?: string | null
-          price_mode?: string
-          driver_proposed_fare_kz?: number | null
-          vehicle_type?: string
-          payment_method?: string | null
-          pickup_description?: string
-          pickup_lat: number
-          pickup_lng: number
-          responded_at?: string | null
-          started_at?: string | null
-          status?: string
-          trip_events?: Json
-        }
-        Update: {
-          accepted_at?: string | null
-          arrived_at?: string | null
-          commission_amount_kz?: number
-          commission_paid_at?: string | null
-          commission_payment_date?: string | null
-          commission_payment_proof_path?: string | null
-          commission_payment_reference?: string | null
-          commission_payment_submitted_at?: string | null
-          commission_rate_pct?: number
-          commission_status?: string
-          completed_at?: string | null
-          created_at?: string
-          destination_description?: string
-          destination_lat?: number | null
-          destination_lng?: number | null
-          driver_id?: string
-          estimated_distance_m?: number | null
-          expires_at?: string
-          fare_estimate_kz?: number | null
-          id?: string
-          passenger_name?: string
-          passenger_phone?: string
-          passenger_token?: string
-          passenger_user_id?: string | null
-          price_mode?: string
-          driver_proposed_fare_kz?: number | null
-          vehicle_type?: string
-          payment_method?: string | null
-          pickup_description?: string
-          pickup_lat?: number
-          pickup_lng?: number
-          responded_at?: string | null
-          started_at?: string | null
-          status?: string
-          trip_events?: Json
-        }
-        Relationships: [
-          {
-            foreignKeyName: "mototaxi_ride_requests_driver_id_fkey"
-            columns: ["driver_id"]
-            isOneToOne: false
-            referencedRelation: "mototaxi_available_drivers"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "mototaxi_ride_requests_driver_id_fkey"
-            columns: ["driver_id"]
-            isOneToOne: false
-            referencedRelation: "mototaxi_drivers"
             referencedColumns: ["id"]
           },
         ]
@@ -671,6 +1302,168 @@ export type Database = {
           type?: string
         }
         Relationships: []
+      }
+      partner_codes: {
+        Row: {
+          active: boolean
+          avatar_url: string | null
+          code: string
+          created_at: string
+          expires_at: string
+          id: string
+          owner_name: string
+          starts_at: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          avatar_url?: string | null
+          code: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          owner_name?: string
+          starts_at?: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          avatar_url?: string | null
+          code?: string
+          created_at?: string
+          expires_at?: string
+          id?: string
+          owner_name?: string
+          starts_at?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      partner_payment_records: {
+        Row: {
+          amount_kz: number
+          created_at: string
+          id: string
+          note: string
+          paid_at: string
+          paid_by: string | null
+          partner_id: string
+        }
+        Insert: {
+          amount_kz: number
+          created_at?: string
+          id?: string
+          note?: string
+          paid_at?: string
+          paid_by?: string | null
+          partner_id: string
+        }
+        Update: {
+          amount_kz?: number
+          created_at?: string
+          id?: string
+          note?: string
+          paid_at?: string
+          paid_by?: string | null
+          partner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "partner_payment_records_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner_codes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      partner_referrals: {
+        Row: {
+          category: string
+          created_at: string
+          id: string
+          partner_id: string
+          referred_name: string
+          referred_user_id: string
+        }
+        Insert: {
+          category?: string
+          created_at?: string
+          id?: string
+          partner_id: string
+          referred_name?: string
+          referred_user_id: string
+        }
+        Update: {
+          category?: string
+          created_at?: string
+          id?: string
+          partner_id?: string
+          referred_name?: string
+          referred_user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "partner_referrals_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner_codes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      partner_rewards: {
+        Row: {
+          created_at: string
+          id: string
+          paid_at: string | null
+          partner_id: string
+          partner_reward_kz: number
+          platform_commission_kz: number
+          platform_share_kz: number
+          referred_user_id: string
+          source_id: string
+          source_type: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          paid_at?: string | null
+          partner_id: string
+          partner_reward_kz?: number
+          platform_commission_kz?: number
+          platform_share_kz?: number
+          referred_user_id: string
+          source_id: string
+          source_type: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          paid_at?: string | null
+          partner_id?: string
+          partner_reward_kz?: number
+          platform_commission_kz?: number
+          platform_share_kz?: number
+          referred_user_id?: string
+          source_id?: string
+          source_type?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "partner_rewards_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner_codes"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       payment_methods: {
         Row: {
@@ -1382,6 +2175,24 @@ export type Database = {
       }
     }
     Functions: {
+      accept_mototaxi_ride_request: {
+        Args: { p_request_id: string; p_user_id: string }
+        Returns: Json
+      }
+      admin_update_express_delivery: {
+        Args: {
+          _delivery_id: string
+          _driver_id: string
+          _note: string
+          _recipient_received_by: string
+          _status: string
+        }
+        Returns: boolean
+      }
+      advance_food_order: {
+        Args: { _id: string; _status: string }
+        Returns: undefined
+      }
       claim_whatsapp_order_notification: {
         Args: { _reservation_id: string }
         Returns: boolean
@@ -1395,6 +2206,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      confirm_food_payment: { Args: { _id: string }; Returns: undefined }
       confirm_product_reservation: {
         Args: { _reservation_id: string; _seller_id: string }
         Returns: {
@@ -1403,7 +2215,73 @@ export type Database = {
           sale_id: string
         }[]
       }
+      create_external_express_delivery: {
+        Args: {
+          _delivery_address: string
+          _delivery_reference: string
+          _destination_zone_id: string
+          _notes: string
+          _origin_zone_id: string
+          _package_description: string
+          _package_quantity: number
+          _package_size: string
+          _package_type: string
+          _package_weight: string
+          _payment_method: string
+          _pickup_address: string
+          _pickup_reference: string
+          _recipient_name: string
+          _recipient_phone: string
+          _sender_name: string
+          _sender_phone: string
+        }
+        Returns: {
+          delivery_id: string
+          total_price: number
+          tracking_code: string
+        }[]
+      }
+      create_marketplace_express_delivery: {
+        Args: {
+          _destination_zone_id: string
+          _notes: string
+          _origin_zone_id: string
+          _payment_method: string
+          _pickup_address: string
+          _pickup_reference: string
+          _sale_id: string
+        }
+        Returns: {
+          delivery_id: string
+          discount_amount: number
+          total_price: number
+          tracking_code: string
+        }[]
+      }
       expire_product_reservations: { Args: never; Returns: number }
+      express_get_price: {
+        Args: { _destination_zone_id: string }
+        Returns: {
+          additional_fee: number
+          base_price: number
+          total_before_discount: number
+          zone_fee: number
+        }[]
+      }
+      express_tracking: {
+        Args: { _tracking_code: string }
+        Returns: {
+          created_at: string
+          delivery_address: string
+          delivery_status: string
+          delivery_type: string
+          history: Json
+          pickup_address: string
+          total_price: number
+          tracking_code: string
+          updated_at: string
+        }[]
+      }
       finalize_stripe_checkout: {
         Args: { _stripe_session_id: string }
         Returns: {
@@ -1417,6 +2295,19 @@ export type Database = {
           _user_id: string
         }
         Returns: boolean
+      }
+      place_food_order: {
+        Args: {
+          _address: string
+          _fulfillment: string
+          _items: Json
+          _name: string
+          _notes: string
+          _payment_method?: string
+          _phone: string
+          _restaurant_id: string
+        }
+        Returns: string
       }
       register_product_sale: {
         Args: {
@@ -1464,9 +2355,59 @@ export type Database = {
               reservation_id: string
             }[]
           }
+      respond_mototaxi_fare_proposal: {
+        Args: {
+          p_accept: boolean
+          p_passenger_token: string
+          p_passenger_user_id: string
+          p_request_id: string
+        }
+        Returns: Json
+      }
+      review_food_delivery_request: {
+        Args: { _id: string; _status: string }
+        Returns: undefined
+      }
+      review_food_restaurant: {
+        Args: { _id: string; _status: string }
+        Returns: undefined
+      }
+      save_food_restaurant:
+        | {
+            Args: {
+              _address: string
+              _description: string
+              _is_open: boolean
+              _logo_path: string
+              _municipality: string
+              _name: string
+              _phone: string
+              _website: string
+            }
+            Returns: string
+          }
+        | {
+            Args: {
+              _address: string
+              _description: string
+              _is_open: boolean
+              _logo_path: string
+              _municipality: string
+              _name: string
+              _payment_instructions: string
+              _payment_methods: string[]
+              _phone: string
+              _website: string
+            }
+            Returns: string
+          }
       save_seller_payment_methods: {
         Args: { _methods: string[]; _seller_id: string }
         Returns: string[]
+      }
+      set_mototaxi_driver_availability: {
+        Args: { p_available: boolean; p_user_id: string }
+        Returns: Json
       }
     }
     Enums: {
