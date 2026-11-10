@@ -9,6 +9,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { ChatInbox } from "@/components/chat";
 import { useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";
+import { useMunicipalities } from "@/lib/queries";
 import {
   getMyDriverProfile,
   listDriverRequests,
@@ -93,6 +94,7 @@ function mototaxiReportDayLabel(key: string) {
 function MototaxiDriverPage() {
   const { user, loading } = useSession();
   const qc = useQueryClient();
+  const { data: municipalities } = useMunicipalities();
   const runGetProfile = useServerFn(getMyDriverProfile);
   const runSaveProfile = useServerFn(saveMyDriverProfile);
   const runAvailability = useServerFn(setDriverAvailability);
@@ -110,7 +112,7 @@ function MototaxiDriverPage() {
   const [form, setForm] = useState({
     fullName: "",
     phone: "",
-    municipality: "Cuito",
+    municipality: "Kuito",
     vehicleType: "moto" as "moto" | "carro",
     vehicleMake: "",
     vehicleModel: "",
@@ -358,8 +360,8 @@ function MototaxiDriverPage() {
             <label className="block space-y-1 text-sm font-semibold">Número do BI<input required minLength={14} maxLength={14} value={form.biNumber} onChange={(e) => setForm({ ...form, biNumber: e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 14) })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm uppercase" placeholder="14 caracteres" /></label>
             <label className="block space-y-1 text-sm font-semibold">Município de operação
               <select required value={form.municipality} onChange={(e) => setForm({ ...form, municipality: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">
-                <option value="Cuito">Cuito</option>
-                <option value="Cunhinga">Cunhinga</option>
+                {form.municipality && !(municipalities ?? []).some((m) => m.name === form.municipality) && <option value={form.municipality}>{form.municipality} (localização existente)</option>}
+                {[...new Set((municipalities ?? []).map((m) => m.province))].map((province) => <optgroup key={province} label={province}>{(municipalities ?? []).filter((m) => m.province === province).map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}</optgroup>)}
               </select>
             </label>
             <label className="block space-y-1 text-sm font-semibold">Tipo de veículo
