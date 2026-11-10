@@ -130,7 +130,7 @@ function AuthPage() {
                 <input className={inputCls} placeholder="Nome da loja (opcional)" value={f.store_name} onChange={up("store_name")} />
                 <input required type="tel" className={inputCls} placeholder="Telefone (ex: 923 000 000)" value={f.phone} onChange={up("phone")} />
                 <select className={inputCls} value={f.municipality} onChange={up("municipality")}>
-                  {municipalities?.map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+                  {[...new Set((municipalities ?? []).map((m) => m.province))].map((province) => <optgroup key={province} label={province}>{(municipalities ?? []).filter((m) => m.province === province).map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}</optgroup>)}
                 </select>
                 <input required className={inputCls} placeholder="Endereço / bairro" value={f.address} onChange={up("address")} />
                 <label className="block space-y-1 text-sm font-semibold">Código de parceiro (opcional)
