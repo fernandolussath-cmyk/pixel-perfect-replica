@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/mototaxi-motorista")({
       { title: "Painel de Motorista — Bazar do Bié Transportes" },
       { name: "description", content: "Painel do motorista do Bazar do Bié Transportes: disponibilidade, localização, pedidos de viagem e propostas de preço." },
       { property: "og:title", content: "Painel de Motorista — Bazar do Bié Transportes" },
-      { property: "og:description", content: "Fica disponível e recebe pedidos de viagem no Cuito." },
+      { property: "og:description", content: "Fica disponível e recebe pedidos de viagem em Angola." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
     ],
@@ -54,6 +54,7 @@ type DriverProfile = {
   bi_back_photo_path?: string | null;
   vehicle_type: "moto" | "carro";
   accepted_payment_methods: string[] | null;
+  province: string;
   municipality: string;
   rating: number;
   trips_count: number;
@@ -330,7 +331,7 @@ function MototaxiDriverPage() {
       <div className="flex items-center gap-2">
         <CarFront className="h-6 w-6 text-primary" />
         <h1 className="font-display text-2xl font-black">Painel de Motorista — Bazar do Bié Transportes</h1>
-        <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">Cuito e Cunhinga</span>
+        <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">Angola</span>
       </div>
 
       <section className="flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -359,7 +360,7 @@ function MototaxiDriverPage() {
             <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
             <label className="block space-y-1 text-sm font-semibold">Telefone<input required minLength={6} maxLength={40} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="+244 923 000 000" /></label>
             <label className="block space-y-1 text-sm font-semibold">Número do BI<input required minLength={14} maxLength={14} value={form.biNumber} onChange={(e) => setForm({ ...form, biNumber: e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 14) })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm uppercase" placeholder="14 caracteres" /></label>
-            <ProvinceMunicipalitySelect municipalities={municipalities ?? []} value={form.municipality} onChange={(municipality) => setForm((current) => ({ ...current, municipality }))} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" provinceLabel="Província de operação" municipalityLabel="Município de operação"/>
+            <ProvinceMunicipalitySelect municipalities={municipalities ?? []} value={form.municipality} onChange={(municipality) => setForm((current) => ({ ...current, municipality }))} onProvinceChange={(province) => setForm((current) => ({ ...current, province }))} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" provinceLabel="Província onde operas" municipalityLabel="Município onde operas"/>
             <label className="block space-y-1 text-sm font-semibold">Tipo de veículo
               <select required value={form.vehicleType} onChange={(e) => setForm({ ...form, vehicleType: e.target.value as "moto" | "carro" })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">
                 <option value="moto">Moto / motorizada</option>
@@ -448,7 +449,8 @@ function MototaxiDriverPage() {
                 setForm({
                   fullName: profile.full_name,
                   phone: profile.phone,
-                  municipality: profile.municipality,
+                  province: profile.province || "Bié",
+          municipality: profile.municipality,
                   vehicleType: profile.vehicle_type ?? "moto",
                   vehicleMake: profile.vehicle_make,
                   vehicleModel: profile.vehicle_model,
