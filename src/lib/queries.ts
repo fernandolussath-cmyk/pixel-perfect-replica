@@ -46,7 +46,7 @@ export function useMunicipalities() {
   return useQuery({
     queryKey: ["municipalities"],
     queryFn: async () => {
-      const { data, error } = await supabase.from("municipalities").select("id, name").eq("active", true).order("name");
+      const { data, error } = await supabase.from("municipalities").select("id, name, province, country").eq("active", true).eq("country", "Angola").order("province").order("name");
       if (error) throw error;
       return data;
     },
