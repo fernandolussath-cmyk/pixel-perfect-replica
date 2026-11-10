@@ -9,6 +9,8 @@ import { AlertTriangle, Bike, CarFront, CheckCircle2, Loader2, MapPin, Phone, St
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { useMunicipalities } from "@/lib/queries";
+import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 import {
   cancelRideRequest,
   createRideRequest,
@@ -24,7 +26,7 @@ import {
 const MototaxiMap = lazy(() => import("@/components/mototaxi-map"));
 
 export const Route = createFileRoute("/mototaxi")({
-  head: () => seoHead({ path: "/mototaxi", title: "Bazar do Bié Transportes — Cuito e Cunhinga", description: "Encontra motoristas de mota ou carro no Cuito e em Cunhinga, Bié, e solicita uma viagem." }),
+  head: () => seoHead({ path: "/mototaxi", title: "Bazar do Bié Transportes — Angola", description: "Encontra motoristas de mota ou carro em Angola e solicita uma viagem perto de ti." }),
 
   component: MototaxiPassengerPage,
 });
@@ -98,6 +100,7 @@ function MototaxiPassengerPage() {
   const runSearchPlaces = useServerFn(searchMototaxiPlaces);
   const runReview = useServerFn(submitMototaxiReview);
   const { user } = useSession();
+  const { data: municipalities } = useMunicipalities();
 
   const [phase, setPhase] = useState<Phase>("locate");
   const [flowRestored, setFlowRestored] = useState(false);
@@ -106,7 +109,8 @@ function MototaxiPassengerPage() {
   const [locating, setLocating] = useState(false);
   const [geoError, setGeoError] = useState<string | null>(null);
   const [manualLocationOpen, setManualLocationOpen] = useState(false);
-  const [manualLocation, setManualLocation] = useState("Cuito");
+  const [manualLocation, setManualLocation] = useState("Kuito");
+  const [manualProvince, setManualProvince] = useState("Bié");
   const [manualPickupArea, setManualPickupArea] = useState("");
   const [manualMode, setManualMode] = useState(false);
   const [vehicleType, setVehicleType] = useState<"moto" | "carro">("moto");
@@ -248,7 +252,7 @@ function MototaxiPassengerPage() {
     const timer = window.setTimeout(async () => {
       setSearchingDestinations(true);
       try {
-        const result = await withFreshMototaxiSession(() => runSearchPlaces({ data: { query, municipality: serviceArea?.municipality === "Cunhinga" ? "Cunhinga" : "Cuito" } }));
+        const result = await withFreshMototaxiSession(() => runSearchPlaces({ data: { query, municipality: serviceArea?.municipality || "Angola" } }));
         if (!cancelled) setDestinationSuggestions(result.places ?? []);
       } catch {
         if (!cancelled) setDestinationSuggestions([]);
@@ -440,12 +444,12 @@ function MototaxiPassengerPage() {
           <CarFront className="h-6 w-6 text-primary" />
           <h1 className="font-display text-2xl font-black">Bazar do Bié Transportes</h1>
           <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
-            Cuito e Cunhinga
+            Angola
           </span>
           {user && <Link to="/mototaxi-passageiro" className="text-xs font-bold text-primary">Minha área</Link>}
         </div>
         <p className="text-sm text-muted-foreground">
-          Permite a localização onde quer que estejas. O sistema verifica automaticamente se estás dentro da área de atendimento do Cuito ou de Cunhinga.
+          Permite a localização onde quer que estejas. Procuramos motoristas disponíveis num raio de 15 km da tua posição, em qualquer província de Angola.
         </p>
 
         {!user && (
@@ -497,9 +501,9 @@ function MototaxiPassengerPage() {
             <button type="button" onClick={() => setManualLocationOpen((open) => !open)} className="w-full rounded-xl border border-border px-4 py-3 text-sm font-bold">{manualLocationOpen ? "Fechar localização manual" : "Não consigo localizar-me no mapa"}</button>
             {manualLocationOpen && <div className="space-y-3 rounded-xl border border-border p-3">
               <p className="text-sm font-semibold">Indica a zona aproximada onde estás</p>
-              <label className="block space-y-1 text-sm font-semibold">Município<select value={manualLocation} onChange={(e) => setManualLocation(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"><option value="Cuito">Cuito</option><option value="Cunhinga">Cunhinga</option></select></label>
+              <ProvinceMunicipalitySelect municipalities={municipalities ?? []} value={manualLocation} onChange={setManualLocation} onProvinceChange={setManualProvince} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" provinceLabel="Província" municipalityLabel="Município"/>
               <label className="block space-y-1 text-sm font-semibold">Bairro ou ponto de referência<input value={manualPickupArea} onChange={(e) => setManualPickupArea(e.target.value)} required maxLength={240} placeholder="Ex.: perto da escola, mercado ou paragem" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"/></label>
-              <button type="button" disabled={manualPickupArea.trim().length < 2} onClick={() => { const p = manualLocation === "Cunhinga" ? {lat:-12.23386,lng:16.78177} : {lat:-12.3833,lng:16.9333}; setPosition(p); setLocationAccuracy(null); setManualMode(true); setPickup(manualPickupArea.trim()); setGeoError(null); setPhase("choose"); }} className="min-h-11 w-full rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">Continuar com localização aproximada</button>
+              <button type="button" disabled={manualPickupArea.trim().length < 2} onClick={async () => { try { const result = await runSearchPlaces({ data: { query: `${manualPickupArea.trim()}, ${manualLocation}, ${manualProvince}`, municipality: manualLocation } }); const place = result.places[0]; if (!place) throw new Error("Não foi possível localizar esse endereço no mapa. Indica uma rua ou referência mais conhecida."); setPosition({ lat: place.lat, lng: place.lng }); setLocationAccuracy(null); setManualMode(true); setPickup(`${manualPickupArea.trim()}, ${manualLocation}, ${manualProvince}`); setGeoError(null); setPhase("choose"); } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível localizar o endereço."); } }} className="min-h-11 w-full rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">Continuar com localização aproximada</button>
               <p className="text-xs text-muted-foreground">O mapa usará o centro do município apenas como referência. Indica o bairro de destino; se não aparecer no mapa, o motorista poderá propor o preço.</p>
             </div>}
 
@@ -549,15 +553,15 @@ function MototaxiPassengerPage() {
                     <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
                     <div>
                       <p className="font-bold">Estás fora da área de atendimento</p>
-                      <p className="mt-1 text-sm text-muted-foreground">A tua localização foi obtida corretamente, mas o Bazar do Bié Transportes atende o Cuito e Cunhinga, num raio de {serviceArea.radiusKm} km de cada centro.</p>
-                      <p className="mt-1 text-xs text-muted-foreground">Distância aproximada ao centro de {serviceArea.municipality}: {serviceArea.distanceFromCenterKm} km.</p>
+                      <p className="mt-1 text-sm text-muted-foreground">A tua localização foi obtida corretamente, mas o Bazar do Bié Transportes procura motoristas num raio de {serviceArea.radiusKm} km da tua localização, em todo o território nacional.</p>
+                      <p className="mt-1 text-xs text-muted-foreground">A localização é usada para encontrar motoristas próximos.</p>
                     </div>
                   </div>
                 )}
                 {serviceArea?.inside && (
                   <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm">
                     <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                    <span>Estás dentro da área de atendimento de {serviceArea.municipality}.</span>
+                    <span>Estamos a procurar motoristas disponíveis perto de ti em Angola.</span>
                   </div>
                 )}
                 <div className="flex items-center justify-between">
@@ -574,7 +578,7 @@ function MototaxiPassengerPage() {
                     <button type="button" onClick={() => void nearby.refetch()} disabled={nearby.isFetching} className="font-bold underline disabled:opacity-50">{nearby.isFetching ? "A atualizar…" : "Tentar novamente"}</button>
                   </div>
                 )}
-                {!nearby.isLoading && !nearby.isError && serviceArea?.inside && drivers.length === 0 && (
+                {!nearby.isLoading && !nearby.isError && drivers.length === 0 && (
                   <p className="rounded-2xl border border-border bg-card p-4 text-sm text-muted-foreground">
                     Ainda não há motoristas deste tipo disponíveis perto de ti. Volta a tentar dentro de alguns minutos.
                   </p>
@@ -654,9 +658,9 @@ function MototaxiPassengerPage() {
                 </label>
                 <label className="block space-y-1 text-sm font-semibold">
                   Para onde vais? (obrigatório)
-                  <input required maxLength={240} value={destination} onChange={(e) => { setDestination(e.target.value); setSelectedDestination(null); }} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder={serviceArea?.municipality === "Cunhinga" ? "Ex.: Bairro 4 de Abril, Cunhinga" : "Ex.: Bairro Catraio, Cuito"} autoComplete="off" />
-                  {searchingDestinations && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> A procurar bairros, hospitais, escolas, administrações, jardins e paragens do Cuito e de Cunhinga…</p>}
-                  {destinationSuggestions.length > 0 && <div className="max-h-56 overflow-y-auto rounded-xl border border-border bg-background shadow-sm" role="listbox" aria-label="Sugestões de bairros e referências do Cuito e Cunhinga">
+                  <input required maxLength={240} value={destination} onChange={(e) => { setDestination(e.target.value); setSelectedDestination(null); }} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Ex.: bairro, rua ou ponto de referência em Angola" autoComplete="off" />
+                  {searchingDestinations && <p className="flex items-center gap-2 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" /> A procurar bairros, hospitais, escolas e outros locais em Angola…</p>}
+                  {destinationSuggestions.length > 0 && <div className="max-h-56 overflow-y-auto rounded-xl border border-border bg-background shadow-sm" role="listbox" aria-label="Sugestões de locais em Angola">
                     {destinationSuggestions.map((place, index) => <button key={`${place.label}-${index}`} type="button" role="option" onClick={() => { setDestination(place.label); setSelectedDestination(place); setDestinationSuggestions([]); }} className="flex min-h-11 w-full items-start gap-2 border-b border-border/60 px-3 py-2 text-left text-sm last:border-0 hover:bg-secondary">
                       <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-primary" /><span><span className="block font-semibold">{place.label}</span>{place.category && <span className="block text-xs text-muted-foreground">{place.category}</span>}</span>
                     </button>)}
