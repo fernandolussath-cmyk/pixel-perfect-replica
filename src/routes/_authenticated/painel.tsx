@@ -84,6 +84,7 @@ function SellerDashboard() {
   const [confirmingReservationId,setConfirmingReservationId]=useState<string|null>(null);
   const [sellerSection,setSellerSection]=useState<"overview"|"orders"|"products"|"sales"|"publish"|"paymentMethods"|"commissions"|"messages"|"express">("overview");
   const [notificationSoundEnabled,setNotificationSoundEnabled]=useState(false);
+  useEffect(()=>{if(seller){setProvince(seller.province??"Bié");setLocation(seller.municipality??"Kuito");}},[seller?.id]);
   const pendingReservationIdsRef=useRef<Set<string>|null>(null);
   const alertedReservationIdsRef=useRef<Set<string>>(new Set());
   const notificationSoundEnabledRef=useRef(false);
