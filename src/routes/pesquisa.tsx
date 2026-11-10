@@ -75,8 +75,10 @@ function SearchPage() {
           </select>
           <select className={selectCls} value={search.mun ?? ""} onChange={(e) => set({ mun: e.target.value || undefined })}>
             <option value="">Todos os municípios</option>
-            {municipalities?.map((m) => (
-              <option key={m.id} value={m.name}>{m.name}</option>
+            {[...new Set((municipalities ?? []).map((m) => m.province))].map((province) => (
+              <optgroup key={province} label={province}>
+                {(municipalities ?? []).filter((m) => m.province === province).map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
+              </optgroup>
             ))}
           </select>
           <select
