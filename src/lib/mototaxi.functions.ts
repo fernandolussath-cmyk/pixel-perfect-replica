@@ -78,7 +78,7 @@ export const listNearbyDrivers = createServerFn({ method: "GET" })
         lng: d.lng as number,
         distanceKm: Math.round(haversineKm(data.lat, data.lng, d.lat as number, d.lng as number) * 10) / 10,
       }))
-      .filter((d) => d.distanceKm <= MAX_DISTANCE_KM)
+      .filter((d) => d.distanceKm <= MAX_DISTANCE_KM && !!d.location_updated_at && new Date(d.location_updated_at).getTime() >= Date.now() - LOCATION_FRESH_MINUTES * 60_000)
       .sort((a, b) => a.distanceKm - b.distanceKm)
       .slice(0, 20);
 
