@@ -156,7 +156,7 @@ function PassengerArea() {
               {false && (
                 <div className="flex items-start gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
                   <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600"/>
-                  <div><p className="font-bold">Não há motoristas nesta área neste momento</p><p className="mt-1 text-sm text-muted-foreground">A localização foi obtida, mas o Bazar do Bié Transportes funciona apenas nas zonas de atendimento do Cuito e de Cunhinga.</p></div>
+                  <div><p className="font-bold">Ainda não há motoristas disponíveis perto de ti</p><p className="mt-1 text-sm text-muted-foreground">A localização foi obtida, mas não há motoristas disponíveis num raio de 15 km neste momento.</p></div>
                 </div>
               )}
 
