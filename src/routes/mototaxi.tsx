@@ -282,7 +282,7 @@ function MototaxiPassengerPage() {
           pickupLat: position.lat,
           pickupLng: position.lng,
           destinationDescription: query,
-          municipality: serviceArea?.municipality === "Cunhinga" ? "Cunhinga" : "Cuito",
+          municipality: serviceArea?.municipality || "Angola",
           vehicleType,
           ...(selectedDestination ? {
             destinationLat: selectedDestination.lat,
