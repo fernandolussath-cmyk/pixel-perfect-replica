@@ -123,6 +123,9 @@ export const saveMyPassengerProfile = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => passengerProfileInput.parse(data))
   .handler(async ({ data, context }) => {
     if (!data.termsAccepted) throw new Error("Aceita as regras do serviço para continuar.");
+    const { data: passengerMunicipality, error: municipalityError } = await context.supabase.from("municipalities").select("id").eq("country", "Angola").eq("active", true).eq("province", data.province).eq("name", data.municipality).maybeSingle();
+    if (municipalityError) throw new Error(municipalityError.message);
+    if (!passengerMunicipality) throw new Error("Seleciona uma província e um município válidos.");
     const existing = await context.supabase
       .from("mototaxi_passengers")
       .select("photo_path")
@@ -667,6 +670,9 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => driverProfileInput.parse(data))
   .handler(async ({ data, context }) => {
+    const { data: driverMunicipality, error: municipalityError } = await context.supabase.from("municipalities").select("id").eq("country", "Angola").eq("active", true).eq("province", data.province).eq("name", data.municipality).maybeSingle();
+    if (municipalityError) throw new Error(municipalityError.message);
+    if (!driverMunicipality) throw new Error("Seleciona uma província e um município válidos.");
     const { data: existing, error: readError } = await context.supabase
       .from("mototaxi_drivers")
       .select("id, approval_status, photo_path, vehicle_photo_path, vehicle_type, license_photo_path, bi_front_photo_path, bi_back_photo_path")
