@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useSession } from "@/hooks/use-session";
 import { getMyPassengerProfile, listNearbyDrivers } from "@/lib/mototaxi.functions";
-import { AlertTriangle, Bike, CarFront, CheckCircle2, Loader2, MapPin, Navigation, ShieldCheck, Star, UserRound } from "lucide-react";
+import { Bike, CarFront, CheckCircle2, Loader2, MapPin, Navigation, ShieldCheck, Star, UserRound } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ChatLauncher } from "@/components/chat";
@@ -152,13 +152,6 @@ function PassengerArea() {
               </div>
 
               {geoError && <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-900">{geoError}</div>}
-
-              {false && (
-                <div className="flex items-start gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
-                  <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600"/>
-                  <div><p className="font-bold">Ainda não há motoristas disponíveis perto de ti</p><p className="mt-1 text-sm text-muted-foreground">A localização foi obtida, mas não há motoristas disponíveis num raio de 15 km neste momento.</p></div>
-                </div>
-              )}
 
               {position && (
                 <>
