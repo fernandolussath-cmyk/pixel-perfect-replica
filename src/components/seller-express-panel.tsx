@@ -1,9 +1,11 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { CheckCircle2, Package, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { formatDate, formatKz } from "@/lib/format";
+import { useMunicipalities } from "@/lib/queries";
+import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 
 const input = "h-10 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary";
 const statusLabel:Record<string,string> = {
@@ -18,6 +20,11 @@ export function SellerExpressPanel({ seller }: { seller: { id:string; full_name:
   const [pickupReference,setPickupReference]=useState("");
   const [destinationZone,setDestinationZone]=useState("");
   const [originZone,setOriginZone]=useState("");
+  const [originProvince,setOriginProvince]=useState("");
+  const [destinationProvince,setDestinationProvince]=useState("");
+  const [originMunicipality,setOriginMunicipality]=useState("");
+  const [destinationMunicipality,setDestinationMunicipality]=useState("");
+  const { data: municipalities } = useMunicipalities();
   const [paymentMethod,setPaymentMethod]=useState("Pagamento no ato da entrega");
   const [notes,setNotes]=useState("");
   const [busy,setBusy]=useState(false);
@@ -31,10 +38,9 @@ export function SellerExpressPanel({ seller }: { seller: { id:string; full_name:
     if(error)throw error; return data??[];
   }});
   const zones=useQuery({queryKey:["seller-express-zones"],queryFn:async()=>{
-    const {data,error}=await (supabase.from("express_zones") as any).select("id,name,delivery_fee").eq("active",true).order("name");
+    const {data,error}=await (supabase.from("express_zones") as any).select("id,name,delivery_fee,province,municipality").eq("active",true).order("name");
     if(error)throw error; return data??[];
   }});
-  useEffect(()=>{if(!destinationZone&&zones.data?.length)setDestinationZone(zones.data[0].id);if(!originZone&&zones.data?.length)setOriginZone(zones.data[0].id);},[zones.data,destinationZone,originZone]);
 
   const deliveryBySale=new Map<string,any>();
   for(const d of (deliveries.data??[])){
@@ -50,7 +56,7 @@ export function SellerExpressPanel({ seller }: { seller: { id:string; full_name:
     setOpenSale(sale.id);setPickupAddress(seller.address||"");setPickupReference("");setNotes("");
   }
   async function request(saleId:string){
-    if(!destinationZone||!pickupAddress.trim()){toast.error("Indica o local de recolha e a zona de destino.");return;}
+    if(!originZone||!destinationZone||!pickupAddress.trim()){toast.error("Indica a morada e selecciona a província e o município de recolha e destino.");return;}
     setBusy(true);
     try{
       const { data, error } = await (supabase as any).rpc("create_marketplace_express_delivery", {
@@ -85,8 +91,8 @@ export function SellerExpressPanel({ seller }: { seller: { id:string; full_name:
           {openSale===sale.id&&<div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
             <label className="space-y-1 text-sm font-semibold sm:col-span-2">Local onde a encomenda será recolhida<input value={pickupAddress} onChange={e=>setPickupAddress(e.target.value)} className={input}/></label>
             <label className="space-y-1 text-sm font-semibold">Ponto de referência<input value={pickupReference} onChange={e=>setPickupReference(e.target.value)} className={input}/></label>
-            <label className="space-y-1 text-sm font-semibold">Zona de recolha<select value={originZone} onChange={e=>setOriginZone(e.target.value)} className={input}><option value="">Não indicar</option>{(zones.data??[]).map((z:any)=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label>
-            <label className="space-y-1 text-sm font-semibold">Zona de destino<select value={destinationZone} onChange={e=>setDestinationZone(e.target.value)} className={input}>{(zones.data??[]).map((z:any)=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label>
+            <div><ProvinceMunicipalitySelect municipalities={municipalities??[]} value={originMunicipality} onChange={value=>{setOriginMunicipality(value);const zone=(zones.data??[]).find((z:any)=>z.province===originProvince&&z.municipality===value);setOriginZone(zone?.id||"");}} onProvinceChange={value=>{setOriginProvince(value);setOriginMunicipality("");setOriginZone("");}} className={input} provinceLabel="Província de recolha" municipalityLabel="Município de recolha"/></div>
+            <div><ProvinceMunicipalitySelect municipalities={municipalities??[]} value={destinationMunicipality} onChange={value=>{setDestinationMunicipality(value);const zone=(zones.data??[]).find((z:any)=>z.province===destinationProvince&&z.municipality===value);setDestinationZone(zone?.id||"");}} onProvinceChange={value=>{setDestinationProvince(value);setDestinationMunicipality("");setDestinationZone("");}} className={input} provinceLabel="Província de destino" municipalityLabel="Município de destino"/></div>
             <label className="space-y-1 text-sm font-semibold">Pagamento<select value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value)} className={input}><option>Pagamento no ato da entrega</option><option>Outro</option></select></label>
             <label className="space-y-1 text-sm font-semibold sm:col-span-2">Observações<textarea value={notes} onChange={e=>setNotes(e.target.value)} className="min-h-20 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" placeholder="Instruções para recolha ou entrega"/></label>
             <div className="sm:col-span-2 rounded-xl bg-primary/5 p-3 text-xs leading-5 text-muted-foreground"><CheckCircle2 className="mr-1 inline h-4 w-4 text-primary"/> Destino automático: <b>{sale.buyer_name}</b>, {sale.buyer_phone||"telefone não informado"}, {sale.buyer_address||"morada não informada"}. O comprador não precisa abrir uma segunda solicitação.</div>
