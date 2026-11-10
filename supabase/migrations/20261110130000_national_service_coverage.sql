@@ -11,7 +11,7 @@ ALTER TABLE public.express_drivers ADD COLUMN IF NOT EXISTS province text;
 UPDATE public.mototaxi_drivers d
 SET province = m.province
 FROM public.municipalities m
-WHERE d.province IS NULL AND d.municipality = m.name AND m.country = 'Angola' AND m.active = true;
+WHERE d.province IS NULL AND d.municipality = m.name AND m.country = 'Angola' AND m.active = true AND m.province = 'Bié';
 
 
 UPDATE public.express_drivers d
@@ -43,7 +43,7 @@ WHERE p.seller_id = s.id
 
 UPDATE public.mototaxi_passengers p
 SET province = COALESCE(pr.province, m.province, 'Bié'),
-    municipality = COALESCE(NULLIF(pr.municipality, ''), municipality)
+    municipality = COALESCE(NULLIF(pr.municipality, ''), p.municipality)
 FROM public.profiles pr
 LEFT JOIN public.municipalities m
   ON m.name = pr.municipality AND m.country = 'Angola' AND m.active = true
