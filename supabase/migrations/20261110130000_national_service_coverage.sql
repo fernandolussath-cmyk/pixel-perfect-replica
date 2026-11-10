@@ -23,7 +23,7 @@ WHERE d.province IS NULL AND d.municipality = m.name
 UPDATE public.food_restaurants r
 SET province = m.province
 FROM public.municipalities m
-WHERE r.province IS NULL AND r.municipality = m.name AND m.country = 'Angola' AND m.active = true;
+WHERE r.province IS NULL AND r.municipality = m.name AND m.country = 'Angola' AND m.active = true AND m.province = 'Bié';
 
 UPDATE public.services s
 SET province = COALESCE(sel.province, m.province, 'Bié')
@@ -46,7 +46,7 @@ SET province = COALESCE(pr.province, m.province, 'Bié'),
     municipality = COALESCE(NULLIF(pr.municipality, ''), p.municipality)
 FROM public.profiles pr
 LEFT JOIN public.municipalities m
-  ON m.name = pr.municipality AND m.country = 'Angola' AND m.active = true
+  ON m.name = pr.municipality AND m.province = 'Bié' AND m.country = 'Angola' AND m.active = true
 WHERE pr.id = p.user_id
   AND (p.province IS NULL OR p.municipality IS NULL OR p.municipality = '');
 
