@@ -210,6 +210,9 @@ export const createService = createServerFn({ method: "POST" })
     if (!seller.can_publish) {
       throw new Error("A tua conta está temporariamente impedida de publicar. Contacta o administrador.");
     }
+    const { data: serviceMunicipality, error: municipalityError } = await context.supabase.from("municipalities").select("id").eq("country", "Angola").eq("active", true).eq("province", data.province).eq("name", data.municipality).maybeSingle();
+    if (municipalityError) throw new Error(municipalityError.message);
+    if (!serviceMunicipality) throw new Error("Seleciona uma província e um município válidos.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const fullPayload = {
       seller_id: seller.id,
