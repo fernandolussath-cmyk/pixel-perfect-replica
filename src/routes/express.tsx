@@ -9,6 +9,8 @@ import { createExternalExpressDelivery } from "@/lib/express.functions";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { formatKz } from "@/lib/format";
+import { useMunicipalities } from "@/lib/queries";
+import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 import { seoHead } from "@/lib/seo";
 
 const input="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm outline-none focus:border-primary";
@@ -22,7 +24,7 @@ const statusLabels:Record<string,string>={
 export const Route=createFileRoute("/express")({
   head:()=>seoHead({
     path:"/express",
-    title:"Bazar do Bié Express — Entregas no Cuito e no Bié",
+    title:"Bazar do Bié Express — Entregas em Angola",
     description:"Serviço oficial de logística e entregas do Bazar do Bié. Entregas de compras do marketplace e envios externos.",
   }),
   component:ExpressPage,
@@ -30,6 +32,7 @@ export const Route=createFileRoute("/express")({
 
 function ExpressPage(){
   const runCreate=useServerFn(createExternalExpressDelivery);
+  const { data: municipalities } = useMunicipalities();
   const [senderName,setSenderName]=useState("");
   const [senderPhone,setSenderPhone]=useState("");
   const [pickupAddress,setPickupAddress]=useState("");
@@ -46,13 +49,17 @@ function ExpressPage(){
   const [notes,setNotes]=useState("");
   const [originZone,setOriginZone]=useState("");
   const [destinationZone,setDestinationZone]=useState("");
+  const [originProvince,setOriginProvince]=useState("");
+  const [destinationProvince,setDestinationProvince]=useState("");
+  const [originMunicipality,setOriginMunicipality]=useState("");
+  const [destinationMunicipality,setDestinationMunicipality]=useState("");
   const [tracking,setTracking]=useState("");
   const [trackingResult,setTrackingResult]=useState<any>(null);
   const [busy,setBusy]=useState(false);
   const [trackingBusy,setTrackingBusy]=useState(false);
 
   const zones=useQuery({queryKey:["express-zones"],queryFn:async()=>{
-    const {data,error}=await (supabase.from("express_zones") as any).select("id,name,delivery_fee").eq("active",true).order("name");
+    const {data,error}=await (supabase.from("express_zones") as any).select("id,name,delivery_fee,province,municipality").eq("active",true).order("name");
     if(error)throw error;return data??[];
   }});
   const settings=useQuery({queryKey:["express-public-settings"],queryFn:async()=>{
@@ -62,7 +69,7 @@ function ExpressPage(){
 
   async function submit(e:FormEvent){
     e.preventDefault();
-    if(!destinationZone){toast.error("Seleciona a zona de destino.");return;}
+    if(!destinationZone){toast.error("Seleciona a província e o município de destino.");return;}
     setBusy(true);
     try{
       const result=await runCreate({data:{
@@ -98,7 +105,7 @@ function ExpressPage(){
     <SiteHeader/>
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:py-8">
       <section className="overflow-hidden rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-6 sm:p-10">
-        <div className="max-w-3xl"><p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Serviço oficial de logística</p><h1 className="mt-2 flex items-center gap-3 font-display text-3xl font-black sm:text-5xl"><Truck className="h-9 w-9 sm:h-11 sm:w-11"/> Bazar do Bié Express</h1><p className="mt-3 text-lg text-muted-foreground">Entregamos por si.</p><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">O Express pertence ao Bazar do Bié. Para uma compra do marketplace, o vendedor solicita a entrega; para um envio externo, o remetente pode solicitar diretamente.</p></div>
+        <div className="max-w-3xl"><p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">Serviço oficial de logística</p><h1 className="mt-2 flex items-center gap-3 font-display text-3xl font-black sm:text-5xl"><Truck className="h-9 w-9 sm:h-11 sm:w-11"/> Bazar do Bié Express</h1><p className="mt-3 text-lg text-muted-foreground">Entregas e recolhas em todas as províncias de Angola, mediante confirmação operacional.</p><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">O Express pertence ao Bazar do Bié. Para uma compra do marketplace, o vendedor solicita a entrega; para um envio externo, o remetente pode solicitar diretamente.</p></div>
         <div className="mt-6 grid gap-3 sm:grid-cols-2"><a href="#envio-externo" className="rounded-2xl border border-border bg-background p-4"><Package className="h-6 w-6 text-primary"/><p className="mt-2 font-bold">Envio externo</p><p className="mt-1 text-sm text-muted-foreground">Enviar uma encomenda que não foi comprada no Bazar.</p></a><a href="#acompanhar" className="rounded-2xl border border-border bg-background p-4"><Search className="h-6 w-6 text-primary"/><p className="mt-2 font-bold">Acompanhar encomenda</p><p className="mt-1 text-sm text-muted-foreground">Consulta o estado com o código BBE.</p></a></div>
       </section>
 
@@ -106,10 +113,10 @@ function ExpressPage(){
 
       <section id="envio-externo" className="rounded-2xl border border-border bg-card p-5 sm:p-6">
         <div className="flex items-center gap-2"><Package className="h-5 w-5 text-primary"/><h2 className="font-display text-xl font-black">Solicitar envio externo</h2></div>
-        <p className="mt-1 text-sm text-muted-foreground">Preenche apenas os dados necessários. O preço é calculado pela configuração real do Express.</p>
+        <p className="mt-1 text-sm text-muted-foreground">Preenche apenas os dados necessários. O preço é calculado pela configuração do Express. A disponibilidade e o valor final são confirmados pela equipa operacional.</p>
         <form onSubmit={submit} className="mt-5 grid gap-4 md:grid-cols-2">
-          <div className="space-y-3 rounded-2xl bg-secondary/40 p-4"><h3 className="font-bold">Remetente</h3><label className="space-y-1 text-sm font-semibold">Nome<input required value={senderName} onChange={e=>setSenderName(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Telefone<input required value={senderPhone} onChange={e=>setSenderPhone(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Local de recolha<input required value={pickupAddress} onChange={e=>setPickupAddress(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Ponto de referência<input value={pickupReference} onChange={e=>setPickupReference(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Zona de recolha<select value={originZone} onChange={e=>setOriginZone(e.target.value)} className={input}><option value="">Não indicar</option>{(zones.data??[]).map((z:any)=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label></div>
-          <div className="space-y-3 rounded-2xl bg-secondary/40 p-4"><h3 className="font-bold">Destinatário</h3><label className="space-y-1 text-sm font-semibold">Nome<input required value={recipientName} onChange={e=>setRecipientName(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Telefone<input required value={recipientPhone} onChange={e=>setRecipientPhone(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Local de entrega<input required value={deliveryAddress} onChange={e=>setDeliveryAddress(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Ponto de referência<input value={deliveryReference} onChange={e=>setDeliveryReference(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Zona de destino<select required value={destinationZone} onChange={e=>setDestinationZone(e.target.value)} className={input}><option value="">Selecionar zona</option>{(zones.data??[]).map((z:any)=><option key={z.id} value={z.id}>{z.name}</option>)}</select></label></div>
+          <div className="space-y-3 rounded-2xl bg-secondary/40 p-4"><h3 className="font-bold">Remetente</h3><label className="space-y-1 text-sm font-semibold">Nome<input required value={senderName} onChange={e=>setSenderName(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Telefone<input required value={senderPhone} onChange={e=>setSenderPhone(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Local de recolha<input required value={pickupAddress} onChange={e=>setPickupAddress(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Ponto de referência<input value={pickupReference} onChange={e=>setPickupReference(e.target.value)} className={input}/></label><div className="space-y-2"><ProvinceMunicipalitySelect municipalities={municipalities??[]} value={originMunicipality} onChange={value=>{setOriginMunicipality(value);const zone=(zones.data??[]).find((z:any)=>z.province===originProvince&&z.municipality===value);setOriginZone(zone?.id||"");}} onProvinceChange={value=>{setOriginProvince(value);setOriginMunicipality("");setOriginZone("");}} required={false} className={input} provinceLabel="Província de recolha (opcional)" municipalityLabel="Município de recolha (opcional)"/></div></div>
+          <div className="space-y-3 rounded-2xl bg-secondary/40 p-4"><h3 className="font-bold">Destinatário</h3><label className="space-y-1 text-sm font-semibold">Nome<input required value={recipientName} onChange={e=>setRecipientName(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Telefone<input required value={recipientPhone} onChange={e=>setRecipientPhone(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Local de entrega<input required value={deliveryAddress} onChange={e=>setDeliveryAddress(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Ponto de referência<input value={deliveryReference} onChange={e=>setDeliveryReference(e.target.value)} className={input}/></label><div className="space-y-2"><ProvinceMunicipalitySelect municipalities={municipalities??[]} value={destinationMunicipality} onChange={value=>{setDestinationMunicipality(value);const zone=(zones.data??[]).find((z:any)=>z.province===destinationProvince&&z.municipality===value);if(!zone){setDestinationZone("");toast.error("Esta localidade ainda não tem uma zona Express configurada.");}else setDestinationZone(zone.id);}} onProvinceChange={value=>{setDestinationProvince(value);setDestinationMunicipality("");setDestinationZone("");}} className={input} provinceLabel="Província de destino" municipalityLabel="Município de destino"/></div></div>
           <div className="rounded-2xl border border-border p-4 md:col-span-2"><h3 className="font-bold">Encomenda</h3><div className="mt-3 grid gap-3 sm:grid-cols-2"><label className="space-y-1 text-sm font-semibold">Tipo<input value={packageType} onChange={e=>setPackageType(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Quantidade<input required type="number" min="1" value={packageQuantity} onChange={e=>setPackageQuantity(e.target.value)} className={input}/></label><label className="space-y-1 text-sm font-semibold">Peso aproximado<input value={packageWeight} onChange={e=>setPackageWeight(e.target.value)} className={input} placeholder="Ex.: 2 kg"/></label><label className="space-y-1 text-sm font-semibold">Tamanho aproximado<input value={packageSize} onChange={e=>setPackageSize(e.target.value)} className={input} placeholder="Ex.: pequeno"/></label><label className="space-y-1 text-sm font-semibold sm:col-span-2">Descrição<textarea required value={packageDescription} onChange={e=>setPackageDescription(e.target.value)} className="min-h-20 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"/></label><label className="space-y-1 text-sm font-semibold sm:col-span-2">Observações<textarea value={notes} onChange={e=>setNotes(e.target.value)} className="min-h-20 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm"/></label></div></div>
           <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4 md:col-span-2"><p className="font-bold">Resumo da entrega</p><div className="mt-2 grid gap-2 text-sm sm:grid-cols-3"><span>Preço base: <b>{settings.data?.base_price==null?"Ainda não configurado":formatKz(base)}</b></span><span>Zona: <b>{formatKz(Number(zone?.delivery_fee||0))}</b></span><span>Total estimado: <b>{settings.data?.base_price==null?"Aguardando configuração":formatKz(estimated)}</b></span></div><p className="mt-2 text-xs text-muted-foreground">Pagamento registado como pendente até existir uma integração de pagamento real. O sistema não simula pagamento.</p></div>
           <button disabled={busy} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground md:col-span-2">{busy?"A criar solicitação…":"Confirmar solicitação"}</button>
