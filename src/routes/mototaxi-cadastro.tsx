@@ -147,6 +147,8 @@ function MototaxiPassengerSignup() {
           data: {
             full_name: f.fullName.trim(),
             phone: f.phone.trim(),
+            province: f.province,
+            municipality: f.municipality,
             partner_code: f.partnerCode.trim().toUpperCase(),
             user_category: "passageiro",
           },
@@ -156,7 +158,7 @@ function MototaxiPassengerSignup() {
 
       if (!data.session || !data.user) {
         localStorage.setItem("mototaxi-passenger-pending", JSON.stringify({
-          fullName: f.fullName, phone: f.phone, biNumber: f.biNumber,
+          fullName: f.fullName, phone: f.phone, province: f.province, municipality: f.municipality, biNumber: f.biNumber,
           email: f.email,
         }));
         toast.success("Conta criada. Confirma o email e depois entra para concluir o cadastro.");
