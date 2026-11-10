@@ -17,7 +17,7 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute("/pesquisa")({
   validateSearch: (s) => searchSchema.parse(s),
-  head: () => seoHead({ path: "/pesquisa", title: "Produtos à venda no Bié — Bazar do Bié", description: "Pesquisa produtos à venda no Cuito e na Província do Bié por nome, categoria, município e vendedor." }),
+  head: () => seoHead({ path: "/pesquisa", title: "Produtos à venda em Angola — Bazar do Bié", description: "Pesquisa produtos no Bazar do Bié por nome, categoria, município e vendedor. Anúncios em Angola, com disponibilidade e entrega conforme a localidade." }),
 
   component: SearchPage,
 });

@@ -25,7 +25,7 @@ export function SiteFooter() {
             <span className="font-display text-xl font-black tracking-tight">Bazar do <span className="text-primary">Bié</span></span>
           </Link>
           <p className="max-w-xl text-sm leading-6 text-muted-foreground">
-            Um espaço simples e acessível para descobrir produtos, apoiar vendedores locais e fazer bons negócios na província do Bié.
+            Bazar do Bié — Comércio e serviços digitais em Angola. Nascemos no Bié, a nossa base atual; Huambo é o primeiro mercado de expansão. A disponibilidade depende da localidade e a expansão operacional é gradual.
           </p>
           <p className="max-w-xl text-xs leading-5 text-muted-foreground">
             {data?.delivery_note ?? "Combine a entrega diretamente com o vendedor e escolha um local seguro e conveniente."}

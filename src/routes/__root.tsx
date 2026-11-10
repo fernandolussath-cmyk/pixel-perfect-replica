@@ -78,13 +78,13 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Bazar do Bié" },
-      { name: "description", content: "Compra e venda de diversos produtos na Província do Bié." },
+      { title: "Bazar do Bié — Comércio e serviços digitais em Angola" },
+      { name: "description", content: "Comércio e serviços digitais em Angola, com base no Bié e expansão gradual para Huambo. Disponibilidade conforme a localidade." },
       { name: "author", content: "Amândio Lusati" },
-      { property: "og:title", content: "Bazar do Bié" },
+      { property: "og:title", content: "Bazar do Bié — Comércio e serviços digitais em Angola" },
       {
         property: "og:description",
-        content: "Compra e venda de diversos produtos na Província do Bié.",
+        content: "Comércio e serviços digitais em Angola, com base no Bié e expansão gradual para Huambo. Disponibilidade conforme a localidade.",
       },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },

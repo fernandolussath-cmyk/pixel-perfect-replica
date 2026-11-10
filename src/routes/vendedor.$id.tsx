@@ -13,7 +13,7 @@ export const Route = createFileRoute("/vendedor/$id")({
   head: ({ params, loaderData }) => {
     const s = loaderData;
     if (!s) return { meta: [{ title: "Vendedor — Bazar do Bié" }, NOINDEX] };
-    return seoHead({ path: `/vendedor/${params.id}`, title: `${s.name} — Vendedor no Bazar do Bié`, description: `Produtos à venda por ${s.name}${s.municipality ? " em " + s.municipality : ""}, Província do Bié, no Bazar do Bié.`, type: "profile" });
+    return seoHead({ path: `/vendedor/${params.id}`, title: `${s.name} — Vendedor no Bazar do Bié`, description: `Produtos à venda por ${s.name}${s.municipality ? " em " + s.municipality : ""}, no Bazar do Bié — comércio e serviços digitais em Angola.`, type: "profile" });
   },
 
   component: SellerPage,

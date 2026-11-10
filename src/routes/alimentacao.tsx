@@ -8,7 +8,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { seoHead } from "@/lib/seo";
 
-export const Route = createFileRoute("/alimentacao")({ head: () => seoHead({path:"/alimentacao",title:"Bazar do Bié Alimentação — Restaurantes e encomendas",description:"Encontra pratos, bebidas, sobremesas e restaurantes no Bié. Faz a tua encomenda e acompanha o estado."}), component: FoodMarketplace });
+export const Route = createFileRoute("/alimentacao")({ head: () => seoHead({path:"/alimentacao",title:"Bazar do Bié Alimentação — Restaurantes em Angola",description:"Descobre restaurantes, pratos e bebidas anunciados em Angola no Bazar do Bié. Encomendas e entregas dependem da localidade e da disponibilidade do restaurante."}), component: FoodMarketplace });
 type Restaurant={id:string;name:string;description:string;phone:string;address:string;municipality:string;website:string|null;logo_path:string|null;is_open:boolean;payment_methods:string[];payment_instructions:string};
 type MenuItem={id:string;restaurant_id:string;title:string;description:string;category:string;price_kz:number;image_path:string|null;available:boolean};
 type FoodOrder={id:string;restaurant_id:string;status:string;total_kz:number;created_at:string;fulfillment:string;payment_method:string;payment_status:string;food_order_items:{title:string;quantity:number;unit_price_kz:number}[];food_order_events:{id:string;status:string;message:string;created_at:string}[]};

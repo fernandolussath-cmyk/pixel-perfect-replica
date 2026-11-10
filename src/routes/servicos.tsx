@@ -16,7 +16,7 @@ import { createService, getPublicServicePaymentMethods, requestService } from "@
 import { ChatLauncher } from "@/components/chat";
 
 export const Route = createFileRoute("/servicos")({
-  head: () => seoHead({ path: "/servicos", title: "Serviços no Cuito e no Bié — Bazar do Bié", description: "Encontra barbeiros, canalizadores, eletricistas, técnicos e outros prestadores de serviços na Província do Bié, Angola." }),
+  head: () => seoHead({ path: "/servicos", title: "Prestadores de serviços em Angola — Bazar do Bié", description: "Encontra profissionais e serviços anunciados no Bazar do Bié, em Angola. Consulta a localidade e zona de atendimento: a disponibilidade depende de cada prestador." }),
 
   component: ServicesPage,
 });
@@ -340,7 +340,7 @@ function ServicesPage() {
         </section>}
 
         <section className="space-y-4">
-          <div><h2 className="font-display text-2xl font-black">Profissionais e serviços</h2><p className="mt-1 text-sm text-muted-foreground">Serviços anunciados pela comunidade.</p></div>
+          <div><h2 className="font-display text-2xl font-black">Profissionais e serviços</h2><p className="mt-1 text-sm text-muted-foreground">Serviços anunciados pela comunidade em Angola. Disponibilidade conforme a localidade e a zona de atendimento de cada prestador.</p></div>
           {services.isLoading ? <EmptyState>A carregar serviços…</EmptyState> : services.isError ? <EmptyState>Não foi possível carregar os serviços. A estrutura de serviços precisa de estar criada no Supabase para ativar esta secção.</EmptyState> : services.data?.length ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               {services.data.map((service) => (

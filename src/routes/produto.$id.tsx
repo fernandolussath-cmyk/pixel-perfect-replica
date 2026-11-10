@@ -20,7 +20,7 @@ export const Route = createFileRoute("/produto/$id")({
   head: ({ params, loaderData }) => {
     const p = loaderData;
     if (!p) return { meta: [{ title: "Produto — Bazar do Bié" }, NOINDEX] };
-    const desc = p.description || `${p.name} à venda${p.location ? " em " + p.location : " no Bié"}${p.seller ? ", por " + p.seller : ""}. Contacta o vendedor no Bazar do Bié.`;
+    const desc = p.description || `${p.name} à venda${p.location ? " em " + p.location : ""}${p.seller ? ", por " + p.seller : ""}. Contacta o vendedor no Bazar do Bié.`;
     const base = seoHead({ path: `/produto/${params.id}`, title: `${p.name} — Bazar do Bié`, description: desc, type: "product" });
     const ld = {
       "@context": "https://schema.org", "@type": "Product", name: p.name, description: desc, url: `${SITE_URL}/produto/${params.id}`,

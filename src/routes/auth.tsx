@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useMunicipalities } from "@/lib/queries";
 
 export const Route = createFileRoute("/auth")({
-  head: () => seoHead({ path: "/auth", title: "Vender no Bazar do Bié — Criar conta de vendedor", description: "Cria a tua conta de vendedor e começa a vender produtos no Cuito e na Província do Bié." }),
+  head: () => seoHead({ path: "/auth", title: "Vender em Angola — Criar conta no Bazar do Bié", description: "Bazar do Bié: comércio e serviços digitais em Angola. Cria a tua conta de vendedor. Expansão gradual; localidades disponíveis conforme o cadastro atual." }),
 
   component: AuthPage,
 });

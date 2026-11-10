@@ -23,11 +23,11 @@ export const Route = createFileRoute("/")({
   head: () => ({
     ...seoHead({
       path: "/",
-      title: "Bazar do Bié — Compra e venda no Cuito e no Bié, Angola",
-      description: "Descobre produtos, serviços e vendedores locais na Província do Bié. Compra e vende no Bazar do Bié.",
+      title: "Bazar do Bié — Comércio e serviços digitais em Angola",
+      description: "Produtos, serviços e restaurantes em Angola. Bazar do Bié: base no Bié, expansão gradual com Huambo como primeiro mercado. Disponibilidade por localidade.",
     }),
     scripts: [{ type: "application/ld+json", children: JSON.stringify({ "@context": "https://schema.org", "@graph": [
-      { "@type": "Organization", "@id": SITE_URL + "/#org", name: SITE_NAME, url: SITE_URL, logo: SITE_URL + "/bazar-do-bie-logo.svg", areaServed: { "@type": "AdministrativeArea", name: "Província do Bié, Angola" } },
+      { "@type": "Organization", "@id": SITE_URL + "/#org", name: SITE_NAME, url: SITE_URL, logo: SITE_URL + "/bazar-do-bie-logo.svg", description: "Plataforma de comércio e serviços digitais em Angola, com base no Bié e expansão operacional gradual. Huambo é o primeiro mercado de expansão; a disponibilidade depende da localidade." },
       { "@type": "WebSite", "@id": SITE_URL + "/#website", name: SITE_NAME, url: SITE_URL, inLanguage: "pt-AO", publisher: { "@id": SITE_URL + "/#org" },
         potentialAction: { "@type": "SearchAction", target: SITE_URL + "/pesquisa?q={search_term_string}", "query-input": "required name=search_term_string" } },
     ] }) }],
@@ -103,13 +103,13 @@ function Index() {
             <div className="max-w-2xl">
               <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-orange-200 sm:text-xs">
                 <MapPin className="h-3.5 w-3.5" />
-                O mercado digital do Bié
+                Comércio e serviços digitais em Angola
               </div>
               <h1 className="mt-5 max-w-[14ch] font-display text-[2.45rem] font-black leading-[1.04] tracking-[-0.045em] sm:text-5xl lg:text-[3.65rem]">
                 O que procuras, <span className="text-orange-400">está mais perto.</span>
               </h1>
               <p className="mt-4 max-w-xl text-sm leading-6 text-slate-300 sm:text-base sm:leading-7">
-                Descobre produtos, encontra serviços e faz bons negócios com pessoas e empresas da Província do Bié.
+                Descobre produtos, encontra serviços e faz bons negócios com pessoas e empresas de Angola. Disponibilidade conforme a localidade.
               </p>
 
               <form onSubmit={submitSearch} className="mt-7 flex flex-col gap-2 rounded-2xl bg-white p-2 shadow-2xl shadow-black/20 sm:flex-row">
@@ -156,14 +156,14 @@ function Index() {
                 <span><strong className="block text-sm font-bold">Mais oportunidades</strong><span className="text-[11px] text-slate-400">Num só lugar</span></span>
               </div>
               <div className="absolute bottom-3 right-[17%] rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-orange-200">
-                Feito para o Bié
+                Nascido no Bié
               </div>
             </div>
           </div>
           <div className="relative grid grid-cols-3 border-t border-white/10 bg-white/[0.035] px-3 py-4 sm:px-8">
             <div className="flex items-center justify-center gap-2 text-center text-[10px] font-semibold text-slate-300 sm:text-xs"><BadgeCheck className="hidden h-4 w-4 text-orange-300 sm:block" />Compra e venda local</div>
             <div className="flex items-center justify-center gap-2 border-x border-white/10 text-center text-[10px] font-semibold text-slate-300 sm:text-xs"><Search className="hidden h-4 w-4 text-orange-300 sm:block" />Pesquisa simples</div>
-            <div className="flex items-center justify-center gap-2 text-center text-[10px] font-semibold text-slate-300 sm:text-xs"><MapPin className="hidden h-4 w-4 text-orange-300 sm:block" />Na Província do Bié</div>
+            <div className="flex items-center justify-center gap-2 text-center text-[10px] font-semibold text-slate-300 sm:text-xs"><MapPin className="hidden h-4 w-4 text-orange-300 sm:block" />De Angola, para Angola</div>
           </div>
         </section>
 
@@ -213,7 +213,7 @@ function Index() {
             <div className="relative max-w-xl">
               <span className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-primary sm:text-xs"><Store className="h-4 w-4" /> Para vendedores</span>
               <h2 className="mt-3 font-display text-2xl font-black leading-tight tracking-tight sm:text-3xl">O teu próximo cliente pode estar aqui.</h2>
-              <p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">Apresenta os teus produtos a pessoas que procuram comprar na Província do Bié.</p>
+              <p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">Apresenta os teus produtos a compradores em Angola e combina a entrega conforme a tua localidade.</p>
               <Link to="/auth" className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground shadow-lg shadow-primary/15 transition hover:brightness-110">
                 Começar a vender <ArrowRight className="h-4 w-4" />
               </Link>
@@ -239,9 +239,9 @@ function Index() {
 
         <section className="rounded-[1.75rem] border border-border bg-card px-5 py-7 sm:px-8 sm:py-9">
           <div className="mx-auto max-w-3xl text-center">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary sm:text-xs">O Bié mais conectado</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary sm:text-xs">Do Bié para Angola</p>
             <h2 className="mt-2 font-display text-2xl font-black tracking-tight sm:text-3xl">Compra local. Vende local. Cresce local.</h2>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">O Bazar do Bié aproxima pessoas, vendedores e prestadores de serviços num único espaço digital.</p>
+            <p className="mt-3 text-sm leading-6 text-muted-foreground">O Bazar do Bié acolhe compradores, vendedores, prestadores de serviços, restaurantes e operadores de transporte de todas as províncias angolanas. O Bié é a base atual e Huambo o primeiro mercado de expansão. A expansão operacional é gradual e a disponibilidade depende da localidade.</p>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
               <Link to="/pesquisa" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground transition hover:brightness-110">
                 Explorar o marketplace <ArrowRight className="h-4 w-4" />

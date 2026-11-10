@@ -1,5 +1,10 @@
 # Roadmap
 
+## Posicionamento nacional (pedido atual)
+- [x] Rever exclusivamente apresentação e SEO, mantendo marca e visual.
+- [x] Inspecionar compatibilidade geográfica sem alterar tabelas ou dados: catálogo contém apenas 9 municípios do Bié; seleção nacional não ampliada.
+- [x] Verificar páginas, compilação e documentar alterações e limitações.
+
 ## Em curso
 - [x] Stripe removido do checkout do comprador
 - [ ] Kursinha: integração de checkout bloqueada — falta API de criação de pagamento (documentação pública só tem webhooks)
