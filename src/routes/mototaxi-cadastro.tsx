@@ -4,6 +4,8 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
+import { useMunicipalities } from "@/lib/queries";
+import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 import { getMyPassengerProfile, getMyMototaxiPhotoUrl, saveMyPassengerProfile } from "@/lib/mototaxi.functions";
 import { useServerFn } from "@tanstack/react-start";
 import { Camera, Loader2, ShieldCheck } from "lucide-react";
@@ -19,6 +21,7 @@ const inputCls = "h-11 w-full rounded-xl border border-border bg-card px-3 text-
 function MototaxiPassengerSignup() {
   const navigate = useNavigate();
   const { user, loading } = useSession();
+  const { data: municipalities } = useMunicipalities();
   const runSave = useServerFn(saveMyPassengerProfile);
   const runGetProfile = useServerFn(getMyPassengerProfile);
   const runGetPhoto = useServerFn(getMyMototaxiPhotoUrl);
@@ -29,6 +32,8 @@ function MototaxiPassengerSignup() {
   const [f, setF] = useState({
     fullName: "",
     phone: "",
+    province: "Bié",
+    municipality: "Kuito",
     biNumber: "",
     email: "",
     password: "",
@@ -41,7 +46,7 @@ function MototaxiPassengerSignup() {
     if (!user) return;
     runGetProfile().then(async (profile) => {
       if (!profile) return;
-      setF(v => ({ ...v, fullName: profile.full_name, phone: profile.phone, biNumber: profile.bi_number, terms: !!profile.terms_accepted_at }));
+      setF(v => ({ ...v, fullName: profile.full_name, phone: profile.phone, province: profile.province || "Bié", municipality: profile.municipality || "Kuito", biNumber: profile.bi_number, terms: !!profile.terms_accepted_at }));
       setExistingPhotoPath(profile.photo_path);
       if (profile.photo_path) {
         try {
@@ -108,6 +113,8 @@ function MototaxiPassengerSignup() {
       data: {
         fullName: f.fullName.trim(),
         phone: f.phone.trim(),
+        province: f.province,
+        municipality: f.municipality,
         biNumber: normalizedBi,
         photoPath,
         termsAccepted: f.terms,
@@ -190,6 +197,7 @@ function MototaxiPassengerSignup() {
             <label className="space-y-1 text-sm font-semibold">Telefone
               <input required type="tel" className={inputCls} value={f.phone} onChange={(e) => update("phone", e.target.value)} placeholder="+244 9xx xxx xxx" />
             </label>
+            <div className="sm:col-span-2"><ProvinceMunicipalitySelect municipalities={municipalities ?? []} value={f.municipality} onChange={(municipality) => setF(current => ({...current, municipality}))} onProvinceChange={(province) => setF(current => ({...current, province}))} className={inputCls} provinceLabel="Província de residência" municipalityLabel="Município de residência"/></div>
             <label className="space-y-1 text-sm font-semibold">Número do BI
               <input required className={inputCls} value={f.biNumber} onChange={(e) => update("biNumber", e.target.value)} placeholder="Número do BI" />
             </label>
