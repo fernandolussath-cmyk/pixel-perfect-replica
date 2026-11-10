@@ -10,6 +10,7 @@ import { ChatInbox } from "@/components/chat";
 import { useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";
 import { useMunicipalities } from "@/lib/queries";
+import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 import {
   getMyDriverProfile,
   listDriverRequests,
@@ -358,12 +359,7 @@ function MototaxiDriverPage() {
             <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={form.fullName} onChange={(e) => setForm({ ...form, fullName: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /></label>
             <label className="block space-y-1 text-sm font-semibold">Telefone<input required minLength={6} maxLength={40} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="+244 923 000 000" /></label>
             <label className="block space-y-1 text-sm font-semibold">Número do BI<input required minLength={14} maxLength={14} value={form.biNumber} onChange={(e) => setForm({ ...form, biNumber: e.target.value.replace(/[^A-Za-z0-9]/g, "").toUpperCase().slice(0, 14) })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm uppercase" placeholder="14 caracteres" /></label>
-            <label className="block space-y-1 text-sm font-semibold">Município de operação
-              <select required value={form.municipality} onChange={(e) => setForm({ ...form, municipality: e.target.value })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">
-                {form.municipality && !(municipalities ?? []).some((m) => m.name === form.municipality) && <option value={form.municipality}>{form.municipality} (localização existente)</option>}
-                {[...new Set((municipalities ?? []).map((m) => m.province))].map((province) => <optgroup key={province} label={province}>{(municipalities ?? []).filter((m) => m.province === province).map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}</optgroup>)}
-              </select>
-            </label>
+            <ProvinceMunicipalitySelect municipalities={municipalities ?? []} value={form.municipality} onChange={(municipality) => setForm((current) => ({ ...current, municipality }))} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" provinceLabel="Província de operação" municipalityLabel="Município de operação"/>
             <label className="block space-y-1 text-sm font-semibold">Tipo de veículo
               <select required value={form.vehicleType} onChange={(e) => setForm({ ...form, vehicleType: e.target.value as "moto" | "carro" })} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">
                 <option value="moto">Moto / motorizada</option>
