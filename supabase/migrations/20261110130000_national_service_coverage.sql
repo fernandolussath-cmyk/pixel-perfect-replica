@@ -3,13 +3,22 @@ BEGIN;
 -- Geographic coverage for all marketplace service verticals.
 ALTER TABLE public.mototaxi_drivers ADD COLUMN IF NOT EXISTS province text;
 ALTER TABLE public.mototaxi_passengers ADD COLUMN IF NOT EXISTS province text;
+ALTER TABLE public.mototaxi_passengers ADD COLUMN IF NOT EXISTS municipality text;
 ALTER TABLE public.food_restaurants ADD COLUMN IF NOT EXISTS province text;
 ALTER TABLE public.services ADD COLUMN IF NOT EXISTS province text;
+ALTER TABLE public.express_drivers ADD COLUMN IF NOT EXISTS province text;
 
 UPDATE public.mototaxi_drivers d
 SET province = m.province
 FROM public.municipalities m
 WHERE d.province IS NULL AND d.municipality = m.name AND m.country = 'Angola' AND m.active = true;
+
+
+UPDATE public.express_drivers d
+SET province = COALESCE(m.province, 'Bié')
+FROM public.municipalities m
+WHERE d.province IS NULL AND d.municipality = m.name
+  AND m.country = 'Angola' AND m.active = true AND m.province = 'Bié';
 
 UPDATE public.food_restaurants r
 SET province = m.province
@@ -17,9 +26,11 @@ FROM public.municipalities m
 WHERE r.province IS NULL AND r.municipality = m.name AND m.country = 'Angola' AND m.active = true;
 
 UPDATE public.services s
-SET province = m.province
-FROM public.municipalities m
-WHERE s.province IS NULL AND s.municipality = m.name AND m.country = 'Angola' AND m.active = true;
+SET province = COALESCE(sel.province, m.province, 'Bié')
+FROM public.sellers sel
+LEFT JOIN public.municipalities m
+  ON m.name = s.municipality AND m.province = 'Bié' AND m.country = 'Angola' AND m.active = true
+WHERE s.province IS NULL AND sel.id = s.seller_id;
 
 -- Keep existing product listings geographically explicit at national level.
 UPDATE public.products p
@@ -31,10 +42,13 @@ WHERE p.seller_id = s.id
   AND coalesce(p.location, '') NOT ILIKE '%' || s.province || '%';
 
 UPDATE public.mototaxi_passengers p
-SET province = m.province
+SET province = COALESCE(pr.province, m.province, 'Bié'),
+    municipality = COALESCE(NULLIF(pr.municipality, ''), municipality)
 FROM public.profiles pr
-JOIN public.municipalities m ON m.name = pr.municipality AND m.country = 'Angola' AND m.active = true
-WHERE p.province IS NULL AND pr.id = p.user_id;
+LEFT JOIN public.municipalities m
+  ON m.name = pr.municipality AND m.country = 'Angola' AND m.active = true
+WHERE pr.id = p.user_id
+  AND (p.province IS NULL OR p.municipality IS NULL OR p.municipality = '');
 
 -- The Express service can receive requests from/to every municipality.
 -- New zones are created with zero municipality surcharge; the configured
