@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession, useMySeller } from "@/hooks/use-session";
 import { useCategories, useMunicipalities } from "@/lib/queries";
+import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 import { uploadProductImage, uploadPaymentProof, useSignedImageUrls } from "@/lib/images";
 import { confirmProductReservation, createProduct, getSellerPendingProductReservations, markProductSold, saveSellerPaymentSettings as saveSellerPaymentSettingsFn, submitCommissionPayment, updateProductDeliveryDetails } from "@/lib/seller.functions";
 import { formatDate, formatKz } from "@/lib/format";
@@ -413,7 +414,7 @@ function SellerDashboard() {
           <label className="space-y-1 text-sm font-semibold">Categoria<select className={input} value={categoryId} onChange={e=>setCategoryId(e.target.value)}><option value="">Selecionar categoria</option>{(categories??[]).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
           <label className="space-y-1 text-sm font-semibold">Preço (Kz)<input required type="number" min="0" step="1" className={input} value={price} onChange={e=>setPrice(e.target.value)} /></label>
           <label className="space-y-1 text-sm font-semibold">Quantidade<input required type="number" min="0" step="1" className={input} value={quantity} onChange={e=>setQuantity(e.target.value)} /></label>
-          <label className="space-y-1 text-sm font-semibold">Município<select required className={input} value={location} onChange={e=>setLocation(e.target.value)}><option value="">Selecionar município</option>{[...new Set((municipalities??[]).map(m=>m.province))].map(province=><optgroup key={province} label={province}>{(municipalities??[]).filter(m=>m.province===province).map(m=><option key={m.id} value={m.name}>{m.name}</option>)}</optgroup>)}</select></label>
+          <div className="sm:col-span-1"><ProvinceMunicipalitySelect municipalities={municipalities??[]} className={input} value={location} onChange={setLocation}/></div>
           <label className="space-y-1 text-sm font-semibold">Telefone / WhatsApp<input required minLength={6} className={input} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="923 000 000" /></label>
           <label className="space-y-1 text-sm font-semibold sm:col-span-2">Local público de entrega (obrigatório)<input required minLength={5} maxLength={240} className={input} value={deliveryLocation} onChange={e=>setDeliveryLocation(e.target.value)} placeholder="Ex.: Luanda, jardim municipal, junto à entrada principal do banco..." /><span className="block text-xs font-normal text-muted-foreground">Indica um ponto público concreto. Não coloques moradas privadas.</span></label>
           <label className="space-y-1 text-sm font-semibold">Condição<select className={input} value={condition} onChange={e=>setCondition(e.target.value as "novo"|"usado")}><option value="novo">Novo</option><option value="usado">Usado</option></select></label>
