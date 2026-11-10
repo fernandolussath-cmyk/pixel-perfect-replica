@@ -153,14 +153,14 @@ function PassengerArea() {
 
               {geoError && <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-900">{geoError}</div>}
 
-              {position && nearby.data?.serviceArea && !nearby.data.serviceArea.inside && (
+              {false && (
                 <div className="flex items-start gap-3 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
                   <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600"/>
-                  <div><p className="font-bold">Estás fora do raio de atendimento</p><p className="mt-1 text-sm text-muted-foreground">A localização foi obtida, mas o Bazar do Bié Transportes funciona apenas nas zonas de atendimento do Cuito e de Cunhinga.</p></div>
+                  <div><p className="font-bold">Não há motoristas nesta área neste momento</p><p className="mt-1 text-sm text-muted-foreground">A localização foi obtida, mas o Bazar do Bié Transportes funciona apenas nas zonas de atendimento do Cuito e de Cunhinga.</p></div>
                 </div>
               )}
 
-              {position && nearby.data?.serviceArea?.inside && (
+              {position && (
                 <>
                   <div className="flex items-center justify-between">
                     <div><p className="font-display text-xl font-black">Motoristas disponíveis</p><p className="text-xs text-muted-foreground">Escolhe o motorista que preferires.</p></div>
@@ -192,7 +192,7 @@ function PassengerArea() {
                 </>
               )}
 
-              {!nearby.isLoading && position && nearby.data?.serviceArea?.inside && (nearby.data?.drivers ?? []).length === 0 && (
+              {!nearby.isLoading && position && (nearby.data?.drivers ?? []).length === 0 && (
                 <div className="rounded-2xl border border-dashed border-border p-5 text-center"><Bike className="mx-auto h-7 w-7 text-muted-foreground"/><p className="mt-2 text-sm font-semibold">Ainda não há motoristas disponíveis.</p><p className="text-xs text-muted-foreground">Tenta atualizar a localização dentro de alguns minutos.</p></div>
               )}
 
