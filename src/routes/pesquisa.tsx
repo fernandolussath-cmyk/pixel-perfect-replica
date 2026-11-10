@@ -7,6 +7,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { EmptyState, ProductGrid } from "@/components/product-grid";
 import { PRODUCT_SELECT, useCategories, useMunicipalities, type ProductListItem } from "@/lib/queries";
+import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 
 const searchSchema = z.object({
   q: z.string().optional(),
@@ -73,14 +74,15 @@ function SearchPage() {
               <option key={c.id} value={c.slug}>{c.name}</option>
             ))}
           </select>
-          <select className={selectCls} value={search.mun ?? ""} onChange={(e) => set({ mun: e.target.value || undefined })}>
-            <option value="">Todos os municípios</option>
-            {[...new Set((municipalities ?? []).map((m) => m.province))].map((province) => (
-              <optgroup key={province} label={province}>
-                {(municipalities ?? []).filter((m) => m.province === province).map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}
-              </optgroup>
-            ))}
-          </select>
+          <ProvinceMunicipalitySelect
+            municipalities={municipalities ?? []}
+            value={search.mun ?? ""}
+            onChange={(municipality) => set({ mun: municipality || undefined })}
+            className={selectCls}
+            required={false}
+            provinceLabel="Província"
+            municipalityLabel="Município"
+          />
           <select
             className={selectCls}
             value={search.cond ?? ""}
