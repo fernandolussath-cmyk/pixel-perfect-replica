@@ -21,6 +21,15 @@ SET province = m.province
 FROM public.municipalities m
 WHERE s.province IS NULL AND s.municipality = m.name AND m.country = 'Angola' AND m.active = true;
 
+-- Keep existing product listings geographically explicit at national level.
+UPDATE public.products p
+SET location = concat_ws(', ', nullif(trim(p.location), ''), s.province)
+FROM public.sellers s
+WHERE p.seller_id = s.id
+  AND s.province IS NOT NULL
+  AND trim(s.province) <> ''
+  AND coalesce(p.location, '') NOT ILIKE '%' || s.province || '%';
+
 UPDATE public.mototaxi_passengers p
 SET province = m.province
 FROM public.profiles pr
