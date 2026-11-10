@@ -31,6 +31,7 @@ type Service = {
   description: string;
   price_from: number | null;
   pricing_details: string;
+  province: string;
   municipality: string;
   contact_phone: string;
   travel_mode: "desloca" | "recebe_clientes" | "ambos";
@@ -143,6 +144,7 @@ function ServicesPage() {
   const [description, setDescription] = useState("");
   const [priceFrom, setPriceFrom] = useState("");
   const [pricingDetails, setPricingDetails] = useState("");
+  const [province, setProvince] = useState(seller?.province ?? "Bié");
   const [municipality, setMunicipality] = useState(seller?.municipality ?? "Kuito");
   const [contactPhone, setContactPhone] = useState(seller?.phone ?? "");
   const [travelMode, setTravelMode] = useState<Service["travel_mode"]>("ambos");
@@ -161,7 +163,7 @@ function ServicesPage() {
     queryFn: async () => {
       const { data, error } = await (supabase as any)
         .from("services")
-        .select("id,seller_id,title,category,description,price_from,pricing_details,municipality,contact_phone,travel_mode,portfolio_urls,is_available,availability_note,working_days,working_hours,service_area,contact_email,status,sellers(full_name,store_name)")
+        .select("id,seller_id,title,category,description,price_from,pricing_details,province,municipality,contact_phone,travel_mode,portfolio_urls,is_available,availability_note,working_days,working_hours,service_area,contact_email,status,sellers(full_name,store_name)")
         .eq("status", "aprovado")
         .order("created_at", { ascending: false })
         .limit(100);
@@ -234,6 +236,7 @@ function ServicesPage() {
         description: description.trim(),
         priceFrom: priceFrom.trim() ? Number(priceFrom) : null,
         pricingDetails: pricingDetails.trim(),
+        province: province.trim(),
         municipality: municipality.trim(),
         contactPhone: contactPhone.trim(),
         travelMode,
@@ -316,10 +319,10 @@ function ServicesPage() {
                 <label className="space-y-1.5 text-sm font-semibold sm:col-span-2">Descrição e experiência<textarea required minLength={10} rows={4} className={inputClass} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Descreve os serviços que prestas, a tua experiência e o que te distingue." /></label>
                 <label className="space-y-1.5 text-sm font-semibold">Preço inicial (Kz, opcional)<input type="number" min="0" className={inputClass} value={priceFrom} onChange={(e) => setPriceFrom(e.target.value)} placeholder="Ex.: 2500" /></label>
                 <label className="space-y-1.5 text-sm font-semibold">Detalhes dos preços<input className={inputClass} value={pricingDetails} onChange={(e) => setPricingDetails(e.target.value)} placeholder="Ex.: corte normal 2.500 Kz; barba 1.000 Kz" /></label>
-                <ProvinceMunicipalitySelect municipalities={municipalities??[]} value={municipality} onChange={setMunicipality} className={inputClass}/>
+                <ProvinceMunicipalitySelect municipalities={municipalities??[]} value={municipality} onChange={setMunicipality} onProvinceChange={setProvince} className={inputClass}/>
                 <label className="space-y-1.5 text-sm font-semibold">Contacto telefónico / WhatsApp<input required type="tel" className={inputClass} value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="+244 ..." /></label>
                 <label className="space-y-1.5 text-sm font-semibold">Deslocação<select className={inputClass} value={travelMode} onChange={(e) => setTravelMode(e.target.value as Service["travel_mode"])}><option value="desloca">Vou até ao cliente</option><option value="recebe_clientes">Recebo clientes no meu local</option><option value="ambos">Faço os dois</option></select></label>
-                <label className="space-y-1.5 text-sm font-semibold">Zona de atendimento<input className={inputClass} value={serviceArea} onChange={(e) => setServiceArea(e.target.value)} placeholder="Ex.: Kuito e arredores" /></label>
+                <label className="space-y-1.5 text-sm font-semibold">Zona de atendimento<input className={inputClass} value={serviceArea} onChange={(e) => setServiceArea(e.target.value)} placeholder="Ex.: Kuito, Bié ou todo o país" /></label>
                 <div className="space-y-2 sm:col-span-2">
                   <p className="text-sm font-semibold">Disponibilidade para novos clientes</p>
                   <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm"><input type="checkbox" checked={isAvailable} onChange={(e) => setIsAvailable(e.target.checked)} className="h-4 w-4" /> Estou a aceitar novos pedidos de serviço</label>
@@ -350,7 +353,7 @@ function ServicesPage() {
                 <article key={service.id} className="flex flex-col rounded-2xl border border-border bg-card p-4 transition hover:border-primary/40">
                   <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><Wrench className="h-5 w-5" /></span><div className="min-w-0"><span className="text-xs font-bold uppercase tracking-wider text-primary">{service.category}</span><h3 className="mt-1 break-words font-display text-lg font-black">{service.title}</h3><p className="text-xs text-muted-foreground">{service.sellers?.store_name || service.sellers?.full_name || "Prestador local"}</p></div></div>
                   <p className="mt-3 line-clamp-4 flex-1 whitespace-pre-line text-sm leading-6 text-muted-foreground">{service.description}</p>
-                  <div className="mt-4 space-y-2 text-sm"><p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" />{service.municipality || "Bié"}</p><p className="flex items-center gap-2"><UserRound className="h-4 w-4 text-primary" />{travelLabels[service.travel_mode]}</p><p className={"text-xs font-bold " + (service.is_available ? "text-emerald-600" : "text-amber-600")}>{service.is_available ? "Aceita novos clientes" : "Temporariamente indisponível"}</p>{service.working_days?.length > 0 && <p className="text-xs text-muted-foreground">Dias: {service.working_days.join(", ")}</p>}{service.working_hours && <p className="text-xs text-muted-foreground">Horário: {service.working_hours}</p>}{service.service_area && <p className="text-xs text-muted-foreground">Atende: {service.service_area}</p>}{service.availability_note && <p className="text-xs text-muted-foreground">{service.availability_note}</p>}{service.price_from !== null && <p className="font-display text-lg font-black text-primary">Desde {formatKz(service.price_from)}</p>}{service.pricing_details && <p className="text-xs text-muted-foreground">{service.pricing_details}</p>}</div>
+                  <div className="mt-4 space-y-2 text-sm"><p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" />{[service.municipality, service.province].filter(Boolean).join(" · ") || "Angola"}</p><p className="flex items-center gap-2"><UserRound className="h-4 w-4 text-primary" />{travelLabels[service.travel_mode]}</p><p className={"text-xs font-bold " + (service.is_available ? "text-emerald-600" : "text-amber-600")}>{service.is_available ? "Aceita novos clientes" : "Temporariamente indisponível"}</p>{service.working_days?.length > 0 && <p className="text-xs text-muted-foreground">Dias: {service.working_days.join(", ")}</p>}{service.working_hours && <p className="text-xs text-muted-foreground">Horário: {service.working_hours}</p>}{service.service_area && <p className="text-xs text-muted-foreground">Atende: {service.service_area}</p>}{service.availability_note && <p className="text-xs text-muted-foreground">{service.availability_note}</p>}{service.price_from !== null && <p className="font-display text-lg font-black text-primary">Desde {formatKz(service.price_from)}</p>}{service.pricing_details && <p className="text-xs text-muted-foreground">{service.pricing_details}</p>}</div>
                   <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 p-3"><p className="text-xs font-bold uppercase tracking-wide text-primary">Métodos de pagamento aceites</p>{service.payment_methods.length ? <div className="mt-2 flex flex-wrap gap-2">{service.payment_methods.map((method) => <span key={method} className="rounded-full border border-primary/20 bg-background px-2.5 py-1 text-xs font-semibold">{paymentLabel(method)}</span>)}</div> : <p className="mt-1 text-xs text-muted-foreground">O vendedor ainda não indicou métodos de pagamento.</p>}</div>
 
                   {service.portfolio_urls?.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{service.portfolio_urls.slice(0,6).map((url,i) => /^https?:\/\//i.test(url) ? <a key={url} href={url} target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-center rounded-lg border border-border px-2 py-1 text-center text-xs font-semibold text-primary hover:bg-primary/10">Trabalho {i+1} ↗</a> : portfolioImageUrls?.[url] ? <a key={url} href={portfolioImageUrls[url]} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-lg border border-border"><img src={portfolioImageUrls[url]} alt={`Trabalho ${i+1} de ${service.title}`} className="h-full w-full object-cover" loading="lazy" /></a> : null)}</div>}
