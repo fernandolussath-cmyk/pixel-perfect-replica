@@ -9,11 +9,6 @@ const geoLat = z.number().min(-90).max(90);
 const geoLng = z.number().min(-180).max(180);
 
 const MAX_DISTANCE_KM = 15;
-// Centros aproximados das duas zonas de operação: Cuito e Cunhinga.
-const MOTOTAXI_SERVICE_CENTERS = [
-  { municipality: "Cuito", lat: -12.3833, lng: 16.9333 },
-  { municipality: "Cunhinga", lat: -12.23386, lng: 16.78177 },
-] as const;
 const LOCATION_FRESH_MINUTES = 15;
 
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number) {
@@ -54,7 +49,7 @@ export const listNearbyDrivers = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await supabaseAdmin
       .from("mototaxi_drivers")
-      .select("id, full_name, phone, photo_path, vehicle_photo_path, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, vehicle_type, municipality, rating, trips_count, lat, lng, location_updated_at, approval_status, is_available, accepted_payment_methods")
+      .select("id, full_name, phone, photo_path, vehicle_photo_path, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, vehicle_type, province, municipality, rating, trips_count, lat, lng, location_updated_at, approval_status, is_available, accepted_payment_methods")
       .eq("approval_status", "aprovado")
       .eq("is_available", true)
       .not("lat", "is", null)
@@ -65,51 +60,36 @@ export const listNearbyDrivers = createServerFn({ method: "GET" })
     const publicPhoto = (path: string | null | undefined) =>
       path ? `${baseUrl}/storage/v1/object/public/mototaxi-public-photos/${path.split("/").map(encodeURIComponent).join("/")}` : null;
 
-    const nearestServiceCenter = MOTOTAXI_SERVICE_CENTERS
-      .map((center) => ({
-        ...center,
-        distanceKm: haversineKm(data.lat, data.lng, center.lat, center.lng),
+    const drivers = (rows ?? [])
+      .map((d) => ({
+        id: d.id,
+        fullName: d.full_name || "Motorista",
+        phone: d.phone || "",
+        vehicleType: d.vehicle_type === "carro" ? "carro" as const : "moto" as const,
+        photoUrl: publicPhoto(d.photo_path),
+        vehiclePhotoUrl: publicPhoto(d.vehicle_photo_path),
+        rating: Number(d.rating ?? 0),
+        tripsCount: d.trips_count ?? 0,
+        acceptedPaymentMethods: Array.isArray(d.accepted_payment_methods) && d.accepted_payment_methods.length ? d.accepted_payment_methods : ["Dinheiro"],
+        vehicle: { make: d.vehicle_make ?? "", model: d.vehicle_model ?? "", color: d.vehicle_color ?? "", plate: d.vehicle_plate ?? "" },
+        province: d.province ?? "",
+        municipality: d.municipality,
+        lat: d.lat as number,
+        lng: d.lng as number,
+        distanceKm: Math.round(haversineKm(data.lat, data.lng, d.lat as number, d.lng as number) * 10) / 10,
       }))
-      .sort((a, b) => a.distanceKm - b.distanceKm)[0]!;
-    const distanceFromCenterKm = Math.round(nearestServiceCenter.distanceKm * 10) / 10;
-    const insideServiceArea = distanceFromCenterKm <= MAX_DISTANCE_KM;
-
-    const drivers = insideServiceArea
-      ? (rows ?? [])
-          .map((d) => ({
-            id: d.id,
-            fullName: d.full_name || "Motorista",
-            phone: d.phone || "",
-            vehicleType: d.vehicle_type === "carro" ? "carro" as const : "moto" as const,
-            photoUrl: publicPhoto(d.photo_path),
-            vehiclePhotoUrl: publicPhoto(d.vehicle_photo_path),
-            rating: Number(d.rating ?? 0),
-            tripsCount: d.trips_count ?? 0,
-            acceptedPaymentMethods: Array.isArray(d.accepted_payment_methods) && d.accepted_payment_methods.length ? d.accepted_payment_methods : ["Dinheiro"],
-            vehicle: {
-              make: d.vehicle_make ?? "",
-              model: d.vehicle_model ?? "",
-              color: d.vehicle_color ?? "",
-              plate: d.vehicle_plate ?? "",
-            },
-            municipality: d.municipality,
-            lat: d.lat as number,
-            lng: d.lng as number,
-            distanceKm: Math.round(haversineKm(data.lat, data.lng, d.lat as number, d.lng as number) * 10) / 10,
-          }))
-          .filter((d) => d.distanceKm <= MAX_DISTANCE_KM)
-          .sort((a, b) => a.distanceKm - b.distanceKm)
-          .slice(0, 20)
-      : [];
+      .filter((d) => d.distanceKm <= MAX_DISTANCE_KM)
+      .sort((a, b) => a.distanceKm - b.distanceKm)
+      .slice(0, 20);
 
     return {
       drivers,
       serviceArea: {
-        municipality: nearestServiceCenter.municipality,
-        municipalities: ["Cuito", "Cunhinga"],
+        municipality: "Angola",
+        municipalities: ["Todos os municípios"],
         radiusKm: MAX_DISTANCE_KM,
-        inside: insideServiceArea,
-        distanceFromCenterKm,
+        inside: true,
+        distanceFromCenterKm: 0,
       },
     };
   });
@@ -117,6 +97,8 @@ export const listNearbyDrivers = createServerFn({ method: "GET" })
 const normalizeBi = (value: string) => value.trim().replace(/[^A-Za-z0-9]/g, "").toUpperCase();
 
 const passengerProfileInput = z.object({
+  province: z.string().trim().min(2).max(80),
+  municipality: z.string().trim().min(2).max(80),
   fullName: z.string().trim().min(3, "Indica o nome completo.").max(120),
   phone: z.string().trim().min(6, "Indica um telefone válido.").max(40),
   biNumber: z.string().trim().transform(normalizeBi).refine((value) => /^[A-Z0-9]{14}$/.test(value), "O número do BI deve conter exatamente 14 caracteres."),
@@ -129,7 +111,7 @@ export const getMyPassengerProfile = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     const { data, error } = await context.supabase
       .from("mototaxi_passengers")
-      .select("id,user_id,full_name,phone,bi_number,photo_path,bi_status,terms_accepted_at,created_at,updated_at")
+      .select("id,user_id,full_name,phone,bi_number,photo_path,province,municipality,bi_status,terms_accepted_at,created_at,updated_at")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -152,6 +134,8 @@ export const saveMyPassengerProfile = createServerFn({ method: "POST" })
       user_id: context.userId,
       full_name: data.fullName,
       phone: data.phone,
+      province: data.province,
+      municipality: data.municipality,
       bi_number: data.biNumber,
       photo_path: data.photoPath ?? existing.data?.photo_path ?? null,
       terms_accepted_at: new Date().toISOString(),
@@ -159,7 +143,7 @@ export const saveMyPassengerProfile = createServerFn({ method: "POST" })
     const { data: profile, error } = await context.supabase
       .from("mototaxi_passengers")
       .upsert(values, { onConflict: "user_id" })
-      .select("id,user_id,full_name,phone,bi_number,photo_path,bi_status,terms_accepted_at")
+      .select("id,user_id,full_name,phone,bi_number,photo_path,province,municipality,bi_status,terms_accepted_at")
       .single();
     if (error || !profile) throw new Error(error?.message ?? "Não foi possível guardar o cadastro.");
     return profile;
@@ -217,7 +201,7 @@ async function routeDistanceMeters(fromLat: number, fromLng: number, toLat: numb
 type NominatimPlace = { lat: string; lon: string; display_name?: string; type?: string; class?: string };
 
 async function searchNominatim(query: string, municipality: string, limit: number): Promise<NominatimPlace[]> {
-  const scopedQuery = `${query}, ${municipality}, Bié, Angola`;
+  const scopedQuery = `${query}, ${municipality}, Angola`;
   const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=${limit}&countrycodes=ao&q=${encodeURIComponent(scopedQuery)}`;
   const response = await fetch(url, {
     headers: { "Accept": "application/json", "User-Agent": "BazarDoBieMototaxi/1.1 (Angola)" },
@@ -238,19 +222,19 @@ async function geocodeDestination(destination: string, municipality = "Cuito", c
       if (places.length) return { lat: Number(places[0]!.lat), lng: Number(places[0]!.lon), label: places[0]!.display_name ?? destination };
     } catch { /* tenta a consulta seguinte antes de devolver erro */ }
   }
-  throw new Error(`Não encontrei “${destination}” no mapa de ${municipality}. Escolhe uma sugestão ou indica um ponto de referência próximo.`);
+  throw new Error(`Não encontrei “${destination}” no mapa de Angola. Escolhe uma sugestão ou indica um ponto de referência próximo.`);
 }
 
 export const searchMototaxiPlaces = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({
     query: z.string().trim().min(2).max(120),
-    municipality: z.enum(["Cuito", "Cunhinga"]).default("Cuito"),
+    municipality: z.string().trim().min(2).max(100).default("Angola"),
   }).parse(data))
   .handler(async ({ data }) => {
     // Pesquisa provincial, sem prender o passageiro ao município onde está.
     // Assim, alguém em Cunhinga também pode procurar destino no Cuito e vice-versa.
-    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&countrycodes=ao&q=${encodeURIComponent(data.query + ", Bié, Angola")}`;
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&countrycodes=ao&q=${encodeURIComponent(data.query + ", Angola")}`;
     const response = await fetch(url, {
       headers: { "Accept": "application/json", "User-Agent": "BazarDoBieMototaxi/1.2 (Angola)" },
       signal: AbortSignal.timeout(7000),
@@ -345,7 +329,7 @@ export const createRideRequest = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: driver, error } = await supabaseAdmin
       .from("mototaxi_drivers")
-      .select("id, user_id, approval_status, is_available, vehicle_type, municipality")
+      .select("id, user_id, approval_status, is_available, vehicle_type, province, municipality")
       .eq("id", data.driverId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -370,7 +354,7 @@ export const createRideRequest = createServerFn({ method: "POST" })
         throw new Error("A proposta do motorista só pode ser usada quando o destino não foi localizado no mapa.");
       }
       try {
-        await geocodeDestination(data.destinationDescription, driver.municipality === "Cunhinga" ? "Cunhinga" : "Cuito");
+        await geocodeDestination(data.destinationDescription, driver.municipality || "Angola");
         throw new Error("O destino foi encontrado no mapa. Volta a calcular o preço automático.");
       } catch (error) {
         if (!(error instanceof Error) || !/Não encontrei/i.test(error.message)) throw error;
@@ -651,7 +635,8 @@ export const cancelRideRequest = createServerFn({ method: "POST" })
 const driverProfileInput = z.object({
   fullName: z.string().trim().min(2, "Indica o teu nome completo").max(120),
   phone: z.string().trim().min(6, "Indica um telefone válido").max(40),
-  municipality: z.string().trim().min(2).max(80).default("Cuito"),
+  province: z.string().trim().min(2).max(80),
+  municipality: z.string().trim().min(2).max(80),
   vehicleType: z.enum(["moto", "carro"]).default("moto"),
   vehicleMake: z.string().trim().max(60).default(""),
   vehicleModel: z.string().trim().max(60).default(""),
@@ -705,6 +690,7 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
       ...documentPaths,
       full_name: data.fullName,
       phone: data.phone,
+      province: data.province,
       municipality: data.municipality,
       vehicle_type: data.vehicleType,
       vehicle_make: data.vehicleMake,
