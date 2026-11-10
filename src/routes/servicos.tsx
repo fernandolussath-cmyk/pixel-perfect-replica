@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { seoHead } from "@/lib/seo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { BriefcaseBusiness, CalendarDays, Clock3, MapPin, Phone, PlusCircle, UserRound, Wrench } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -146,6 +146,7 @@ function ServicesPage() {
   const [pricingDetails, setPricingDetails] = useState("");
   const [province, setProvince] = useState(seller?.province ?? "Bié");
   const [municipality, setMunicipality] = useState(seller?.municipality ?? "Kuito");
+  useEffect(() => { if (seller) { setProvince(seller.province ?? "Bié"); setMunicipality(seller.municipality ?? "Kuito"); } }, [seller?.id]);
   const [contactPhone, setContactPhone] = useState(seller?.phone ?? "");
   const [travelMode, setTravelMode] = useState<Service["travel_mode"]>("ambos");
   const [portfolio, setPortfolio] = useState("");
