@@ -497,14 +497,14 @@ function MototaxiPassengerPage() {
               {locating ? "A procurar a tua localização…" : "Permitir localização"}
             </button>
             {geoError && <p className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-sm">{geoError}</p>}
-            <p className="text-xs text-muted-foreground">A localização só é usada para encontrar motoristas próximos. Não precisas de estar no Cuito para permitir o acesso à localização.</p>
+            <p className="text-xs text-muted-foreground">A localização só é usada para encontrar motoristas próximos. Podes solicitar viagens em qualquer província de Angola.</p>
             <button type="button" onClick={() => setManualLocationOpen((open) => !open)} className="w-full rounded-xl border border-border px-4 py-3 text-sm font-bold">{manualLocationOpen ? "Fechar localização manual" : "Não consigo localizar-me no mapa"}</button>
             {manualLocationOpen && <div className="space-y-3 rounded-xl border border-border p-3">
               <p className="text-sm font-semibold">Indica a zona aproximada onde estás</p>
               <ProvinceMunicipalitySelect municipalities={municipalities ?? []} value={manualLocation} onChange={setManualLocation} onProvinceChange={setManualProvince} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" provinceLabel="Província" municipalityLabel="Município"/>
               <label className="block space-y-1 text-sm font-semibold">Bairro ou ponto de referência<input value={manualPickupArea} onChange={(e) => setManualPickupArea(e.target.value)} required maxLength={240} placeholder="Ex.: perto da escola, mercado ou paragem" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm"/></label>
               <button type="button" disabled={manualPickupArea.trim().length < 2} onClick={async () => { try { const result = await runSearchPlaces({ data: { query: `${manualPickupArea.trim()}, ${manualLocation}, ${manualProvince}`, municipality: manualLocation } }); const place = result.places[0]; if (!place) throw new Error("Não foi possível localizar esse endereço no mapa. Indica uma rua ou referência mais conhecida."); setPosition({ lat: place.lat, lng: place.lng }); setLocationAccuracy(null); setManualMode(true); setPickup(`${manualPickupArea.trim()}, ${manualLocation}, ${manualProvince}`); setGeoError(null); setPhase("choose"); } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível localizar o endereço."); } }} className="min-h-11 w-full rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">Continuar com localização aproximada</button>
-              <p className="text-xs text-muted-foreground">O mapa usará o centro do município apenas como referência. Indica o bairro de destino; se não aparecer no mapa, o motorista poderá propor o preço.</p>
+              <p className="text-xs text-muted-foreground">O endereço indicado será localizado no mapa para procurar motoristas próximos. Se o destino não aparecer, o motorista poderá propor o preço.</p>
             </div>}
 
           </div>
