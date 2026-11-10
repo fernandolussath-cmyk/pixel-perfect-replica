@@ -11,6 +11,7 @@ import { EmptyState } from "@/components/product-grid";
 import { useSession, useMySeller } from "@/hooks/use-session";
 import { formatKz } from "@/lib/format";
 import { useMunicipalities } from "@/lib/queries";
+import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 import { uploadProductImage, useSignedImageUrls } from "@/lib/images";
 import { useServerFn } from "@tanstack/react-start";
 import { createService, getPublicServicePaymentMethods, requestService } from "@/lib/seller.functions";
@@ -315,7 +316,7 @@ function ServicesPage() {
                 <label className="space-y-1.5 text-sm font-semibold sm:col-span-2">Descrição e experiência<textarea required minLength={10} rows={4} className={inputClass} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Descreve os serviços que prestas, a tua experiência e o que te distingue." /></label>
                 <label className="space-y-1.5 text-sm font-semibold">Preço inicial (Kz, opcional)<input type="number" min="0" className={inputClass} value={priceFrom} onChange={(e) => setPriceFrom(e.target.value)} placeholder="Ex.: 2500" /></label>
                 <label className="space-y-1.5 text-sm font-semibold">Detalhes dos preços<input className={inputClass} value={pricingDetails} onChange={(e) => setPricingDetails(e.target.value)} placeholder="Ex.: corte normal 2.500 Kz; barba 1.000 Kz" /></label>
-                <label className="space-y-1.5 text-sm font-semibold">Município<select required className={inputClass} value={municipality} onChange={(e) => setMunicipality(e.target.value)}><option value="">Selecionar município</option>{municipality && !(municipalities ?? []).some((m) => m.name === municipality) && <option value={municipality}>{municipality} (localização existente)</option>}{[...new Set((municipalities ?? []).map((m) => m.province))].map((province) => <optgroup key={province} label={province}>{(municipalities ?? []).filter((m) => m.province === province).map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}</optgroup>)}</select></label>
+                <ProvinceMunicipalitySelect municipalities={municipalities??[]} value={municipality} onChange={setMunicipality} className={inputClass}/>
                 <label className="space-y-1.5 text-sm font-semibold">Contacto telefónico / WhatsApp<input required type="tel" className={inputClass} value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="+244 ..." /></label>
                 <label className="space-y-1.5 text-sm font-semibold">Deslocação<select className={inputClass} value={travelMode} onChange={(e) => setTravelMode(e.target.value as Service["travel_mode"])}><option value="desloca">Vou até ao cliente</option><option value="recebe_clientes">Recebo clientes no meu local</option><option value="ambos">Faço os dois</option></select></label>
                 <label className="space-y-1.5 text-sm font-semibold">Zona de atendimento<input className={inputClass} value={serviceArea} onChange={(e) => setServiceArea(e.target.value)} placeholder="Ex.: Kuito e arredores" /></label>
