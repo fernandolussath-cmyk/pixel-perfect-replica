@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useMunicipalities } from "@/lib/queries";
+import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 
 export const Route = createFileRoute("/auth")({
   head: () => seoHead({ path: "/auth", title: "Vender em Angola — Criar conta no Bazar do Bié", description: "Bazar do Bié: comércio e serviços digitais em Angola. Cria a tua conta de vendedor. Expansão gradual; localidades disponíveis conforme o cadastro atual." }),
@@ -20,7 +21,7 @@ function AuthPage() {
   const [sent, setSent] = useState(false);
   const { data: municipalities } = useMunicipalities();
   const [f, setF] = useState({
-    email: "", password: "", confirm_password: "", full_name: "", store_name: "", phone: "", municipality: "Kuito", address: "", partner_code: "",
+    email: "", password: "", confirm_password: "", full_name: "", store_name: "", phone: "", province: "Bié", municipality: "Kuito", address: "", partner_code: "",
   });
   const up = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
@@ -76,6 +77,7 @@ function AuthPage() {
               full_name: f.full_name.trim(),
               store_name: f.store_name.trim(),
               phone: f.phone.trim(),
+              province: f.province,
               municipality: f.municipality,
               address: f.address.trim(),
               partner_code: f.partner_code.trim().toUpperCase(),
@@ -129,9 +131,15 @@ function AuthPage() {
                 <input required className={inputCls} placeholder="Nome completo" value={f.full_name} onChange={up("full_name")} />
                 <input className={inputCls} placeholder="Nome da loja (opcional)" value={f.store_name} onChange={up("store_name")} />
                 <input required type="tel" className={inputCls} placeholder="Telefone (ex: 923 000 000)" value={f.phone} onChange={up("phone")} />
-                <select className={inputCls} value={f.municipality} onChange={up("municipality")}>
-                  {[...new Set((municipalities ?? []).map((m) => m.province))].map((province) => <optgroup key={province} label={province}>{(municipalities ?? []).filter((m) => m.province === province).map((m) => <option key={m.id} value={m.name}>{m.name}</option>)}</optgroup>)}
-                </select>
+                <ProvinceMunicipalitySelect
+                  municipalities={municipalities ?? []}
+                  provinceLabel="Província"
+                  municipalityLabel="Município"
+                  className={inputCls}
+                  value={f.municipality}
+                  onChange={(municipality) => setF((current) => ({ ...current, municipality }))}
+                  onProvinceChange={(province) => setF((current) => ({ ...current, province }))}
+                />
                 <input required className={inputCls} placeholder="Endereço / bairro" value={f.address} onChange={up("address")} />
                 <label className="block space-y-1 text-sm font-semibold">Código de parceiro (opcional)
                   <input className={inputCls} placeholder="Ex.: BIE2026-P01" value={f.partner_code} onChange={up("partner_code")} autoComplete="off" />
