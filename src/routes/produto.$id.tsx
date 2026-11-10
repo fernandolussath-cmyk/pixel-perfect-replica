@@ -7,6 +7,8 @@ import { CheckCircle2, MapPin, MessageCircle, Phone, Store } from "lucide-react"
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
+import { useMunicipalities } from "@/lib/queries";
+import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 import { SiteFooter } from "@/components/site-footer";
 import { EmptyState, ProductGrid, Section } from "@/components/product-grid";
 import { useSignedImageUrls } from "@/lib/images";
@@ -92,6 +94,9 @@ function ProductPage() {
   const [buyerName, setBuyerName] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
   const [buyerAddress, setBuyerAddress] = useState("");
+  const [buyerProvince, setBuyerProvince] = useState("Bié");
+  const [buyerMunicipality, setBuyerMunicipality] = useState("Kuito");
+  const { data: municipalities } = useMunicipalities();
   const [publicLandmarks, setPublicLandmarks] = useState("");
   const [purchaseQuantity, setPurchaseQuantity] = useState(1);
   const [paymentMethod, setPaymentMethod] = useState<"keche"|"iban"|"express">("keche");
@@ -173,8 +178,9 @@ function ProductPage() {
   const paymentMethodLabel = paymentMethod === "keche" ? "CASH" : paymentMethod === "iban" ? "Transferência bancária" : "Multicaixa Express";
   const sellerLocation = product.delivery_location || product.location || product.sellers?.municipality || "";
   const sellerMapsUrl = sellerLocation ? googleMapsSearchUrl(sellerLocation) : "";
-  const buyerMapsUrl = buyerAddress.trim() ? googleMapsSearchUrl(buyerAddress.trim()) : "";
-  const directionsUrl = sellerLocation && buyerAddress.trim() ? googleMapsDirectionsUrl(buyerAddress.trim(), sellerLocation) : "";
+  const buyerFullAddress = [buyerAddress.trim(), buyerMunicipality, buyerProvince].filter(Boolean).join(", ");
+  const buyerMapsUrl = buyerAddress.trim() ? googleMapsSearchUrl(buyerFullAddress) : "";
+  const directionsUrl = sellerLocation && buyerAddress.trim() ? googleMapsDirectionsUrl(buyerFullAddress, sellerLocation) : "";
   const reservedMessage = [
     "Olá! Recebeste um novo pedido de compra através do Bazar do Bié.",
     "",
@@ -186,7 +192,7 @@ function ProductPage() {
     "DADOS DO COMPRADOR",
     `Nome: ${buyerName}`,
     `Telefone: ${buyerPhone}`,
-    `Morada/localização: ${buyerAddress}`,
+    `Morada/localização: ${buyerFullAddress}`,
     `Pontos de referência: ${publicLandmarks}`,
     `Forma de pagamento escolhida: ${paymentMethodLabel}`,
     "",
@@ -202,7 +208,7 @@ function ProductPage() {
     }
     setReserving(true);
     try {
-      const result = await runReserve({ data: { productId: id, buyerName, buyerPhone, buyerAddress, publicLandmarks, paymentMethod, quantity: purchaseQuantity } });
+      const result = await runReserve({ data: { productId: id, buyerName, buyerPhone, buyerAddress: buyerFullAddress, publicLandmarks, paymentMethod, quantity: purchaseQuantity } });
       setReservationExpiresAt(result.expiresAt);
       setPurchaseSuccess(true);
       await qc.invalidateQueries({ queryKey: ["product", id] });
@@ -278,7 +284,7 @@ function ProductPage() {
               <label className="block space-y-1 text-sm font-semibold">Quantidade pretendida<input required type="number" min="1" max={product.quantity} step="1" value={purchaseQuantity} onChange={e=>setPurchaseQuantity(Math.max(1, Math.min(product.quantity, Number(e.target.value))))} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /><span className="block text-xs font-normal text-muted-foreground">Disponíveis: {product.quantity} unidade(s).</span></label>
               <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={buyerName} onChange={e=>setBuyerName(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="O teu nome" /></label>
               <label className="block space-y-1 text-sm font-semibold">Telefone / WhatsApp para contacto<input required minLength={6} maxLength={40} value={buyerPhone} onChange={e=>setBuyerPhone(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="+244 923 000 000" /></label>
-              <label className="block space-y-1 text-sm font-semibold">Morada de entrega<input required minLength={3} maxLength={240} value={buyerAddress} onChange={e=>setBuyerAddress(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Bairro, rua e número da casa" /></label>
+              <label className="block space-y-1 text-sm font-semibold">Morada de entrega<input required minLength={3} maxLength={150} value={buyerAddress} onChange={e=>setBuyerAddress(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Bairro, rua e número da casa" /></label><div className="sm:col-span-2"><ProvinceMunicipalitySelect municipalities={municipalities??[]} value={buyerMunicipality} onChange={setBuyerMunicipality} onProvinceChange={setBuyerProvince} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" provinceLabel="Província de entrega" municipalityLabel="Município de entrega"/></div>
               <div className="rounded-2xl border border-primary/20 bg-primary/5 p-3">
                 <p className="flex items-center gap-2 text-sm font-bold"><MapPin className="h-4 w-4 text-primary" /> Localização no Google Maps</p>
                 <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -289,11 +295,11 @@ function ProductPage() {
                   </a>
                   <a href={buyerMapsUrl || "#"} target="_blank" rel="noreferrer" aria-disabled={!buyerMapsUrl} onClick={e=>{if(!buyerMapsUrl)e.preventDefault();}} className="rounded-xl border border-border bg-background p-3 text-left text-sm hover:border-primary/40">
                     <span className="block text-xs font-semibold uppercase tracking-wide text-muted-foreground">Comprador</span>
-                    <span className="mt-1 block font-semibold">{buyerAddress.trim() || "Preenche a tua morada acima"}</span>
+                    <span className="mt-1 block font-semibold">{buyerAddress.trim() ? buyerFullAddress : "Preenche a tua morada acima"}</span>
                     <span className="mt-2 block text-xs text-primary">{buyerMapsUrl ? "Abrir no Google Maps →" : "Aguardando morada"}</span>
                   </a>
                 </div>
-                <GoogleMapsLocationPreview sellerLocation={sellerLocation} buyerLocation={buyerAddress} />
+                <GoogleMapsLocationPreview sellerLocation={sellerLocation} buyerLocation={buyerFullAddress} />
                 {directionsUrl && <a href={directionsUrl} target="_blank" rel="noreferrer" className="mt-2 inline-flex w-full items-center justify-center rounded-xl bg-primary px-3 py-2.5 text-sm font-bold text-primary-foreground">Ver rota do comprador até ao vendedor no Google Maps</a>}
                 <p className="mt-2 text-xs text-muted-foreground">O mapa mostra a localização pública do vendedor. Depois de preencheres a tua morada, passa a mostrar a rota entre o comprador e o vendedor. A localização do comprador não é usada antes de ser preenchida.</p>
               </div>
