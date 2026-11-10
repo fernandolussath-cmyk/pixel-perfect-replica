@@ -211,7 +211,7 @@ async function searchNominatim(query: string, municipality: string, limit: numbe
   return await response.json() as NominatimPlace[];
 }
 
-async function geocodeDestination(destination: string, municipality = "Cuito", coordinates?: { lat: number; lng: number; label?: string | undefined }) {
+async function geocodeDestination(destination: string, municipality = "Angola", coordinates?: { lat: number; lng: number; label?: string | undefined }) {
   if (coordinates && Number.isFinite(coordinates.lat) && Number.isFinite(coordinates.lng) && (coordinates.lat !== 0 || coordinates.lng !== 0)) {
     return { lat: coordinates.lat, lng: coordinates.lng, label: coordinates.label ?? destination };
   }
@@ -233,7 +233,7 @@ export const searchMototaxiPlaces = createServerFn({ method: "POST" })
   }).parse(data))
   .handler(async ({ data }) => {
     // Pesquisa provincial, sem prender o passageiro ao município onde está.
-    // Assim, alguém em Cunhinga também pode procurar destino no Cuito e vice-versa.
+    // A pesquisa de destinos é nacional e não fica presa à província de origem.
     const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=8&countrycodes=ao&q=${encodeURIComponent(data.query + ", Angola")}`;
     const response = await fetch(url, {
       headers: { "Accept": "application/json", "User-Agent": "BazarDoBieMototaxi/1.2 (Angola)" },
@@ -262,7 +262,7 @@ export const quoteMototaxiRide = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => z.object({
     pickupLat: geoLat, pickupLng: geoLng,
     destinationDescription: z.string().trim().min(2, "Indica o bairro ou destino.").max(240),
-    municipality: z.enum(["Cuito", "Cunhinga"]).default("Cuito"),
+    municipality: z.string().trim().min(2).max(100).default("Angola"),
     vehicleType: z.enum(["moto", "carro"]).default("moto"),
     destinationLat: geoLat.optional(),
     destinationLng: geoLng.optional(),
@@ -364,7 +364,7 @@ export const createRideRequest = createServerFn({ method: "POST" })
         ? { lat: resolvedDestinationLat, lng: resolvedDestinationLng, label: data.destinationDescription }
         : null;
       if (!destination && !data.approximateDistanceKm) {
-        destination = await geocodeDestination(data.destinationDescription, driver.municipality === "Cunhinga" ? "Cunhinga" : "Cuito");
+        destination = await geocodeDestination(data.destinationDescription, driver.municipality || "Angola");
         resolvedDestinationLat = destination.lat;
         resolvedDestinationLng = destination.lng;
       }
