@@ -55,7 +55,6 @@ type DriverProfile = {
   vehicle_type: "moto" | "carro";
   accepted_payment_methods: string[] | null;
   province: string;
-  province: string;
   municipality: string;
   rating: number;
   trips_count: number;
@@ -115,6 +114,7 @@ function MototaxiDriverPage() {
   const [form, setForm] = useState({
     fullName: "",
     phone: "",
+    province: "Bié",
     municipality: "Kuito",
     vehicleType: "moto" as "moto" | "carro",
     vehicleMake: "",
@@ -451,7 +451,6 @@ function MototaxiDriverPage() {
                   fullName: profile.full_name,
                   phone: profile.phone,
                   province: profile.province || "Bié",
-          province: profile.province || "Bié",
           municipality: profile.municipality,
                   vehicleType: profile.vehicle_type ?? "moto",
                   vehicleMake: profile.vehicle_make,
