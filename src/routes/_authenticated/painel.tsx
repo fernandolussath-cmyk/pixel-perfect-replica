@@ -67,7 +67,7 @@ function SellerDashboard() {
   const { data: categories } = useCategories();
   const { data: municipalities } = useMunicipalities();
   const [name,setName]=useState(""); const [description,setDescription]=useState(""); const [categoryId,setCategoryId]=useState("");
-  const [price,setPrice]=useState(""); const [quantity,setQuantity]=useState("1"); const [location,setLocation]=useState(seller?.municipality ?? "Kuito");
+  const [price,setPrice]=useState(""); const [quantity,setQuantity]=useState("1"); const [location,setLocation]=useState(seller?.municipality ?? "Kuito"); const [province,setProvince]=useState(seller?.province ?? "Bié");
   const [deliveryLocation,setDeliveryLocation]=useState("");
   const [phone,setPhone]=useState(seller?.phone ?? ""); const [condition,setCondition]=useState<"novo"|"usado">("novo");
   const [images,setImages]=useState<File[]>([]); const [busy,setBusy]=useState(false);
@@ -251,7 +251,7 @@ function SellerDashboard() {
     try {
       const paths:string[]=[];
       for(const file of images) paths.push(await uploadProductImage(user.id,file));
-      await runCreate({data:{name,categoryId:categoryId||null,description,price:Number(price),quantity:Number(quantity),location,deliveryLocation,contactPhone:phone,condition,imagePaths:paths}});
+      await runCreate({data:{name,categoryId:categoryId||null,description,price:Number(price),quantity:Number(quantity),location:`${location}, ${province}`,deliveryLocation,contactPhone:phone,condition,imagePaths:paths}});
       toast.success("Produto enviado para aprovação.");
       setName("");setDescription("");setCategoryId("");setPrice("");setQuantity("1");setDeliveryLocation("");setImages([]);
       await products.refetch();
@@ -414,7 +414,7 @@ function SellerDashboard() {
           <label className="space-y-1 text-sm font-semibold">Categoria<select className={input} value={categoryId} onChange={e=>setCategoryId(e.target.value)}><option value="">Selecionar categoria</option>{(categories??[]).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
           <label className="space-y-1 text-sm font-semibold">Preço (Kz)<input required type="number" min="0" step="1" className={input} value={price} onChange={e=>setPrice(e.target.value)} /></label>
           <label className="space-y-1 text-sm font-semibold">Quantidade<input required type="number" min="0" step="1" className={input} value={quantity} onChange={e=>setQuantity(e.target.value)} /></label>
-          <div className="sm:col-span-1"><ProvinceMunicipalitySelect municipalities={municipalities??[]} className={input} value={location} onChange={setLocation}/></div>
+          <div className="sm:col-span-1"><ProvinceMunicipalitySelect municipalities={municipalities??[]} className={input} value={location} onChange={setLocation} onProvinceChange={setProvince}/></div>
           <label className="space-y-1 text-sm font-semibold">Telefone / WhatsApp<input required minLength={6} className={input} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="923 000 000" /></label>
           <label className="space-y-1 text-sm font-semibold sm:col-span-2">Local público de entrega (obrigatório)<input required minLength={5} maxLength={240} className={input} value={deliveryLocation} onChange={e=>setDeliveryLocation(e.target.value)} placeholder="Ex.: Luanda, jardim municipal, junto à entrada principal do banco..." /><span className="block text-xs font-normal text-muted-foreground">Indica um ponto público concreto. Não coloques moradas privadas.</span></label>
           <label className="space-y-1 text-sm font-semibold">Condição<select className={input} value={condition} onChange={e=>setCondition(e.target.value as "novo"|"usado")}><option value="novo">Novo</option><option value="usado">Usado</option></select></label>
