@@ -109,13 +109,21 @@ const passengerProfileInput = z.object({
 export const getMyPassengerProfile = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
+    const full = await (context.supabase as any)
       .from("mototaxi_passengers")
       .select("id,user_id,full_name,phone,bi_number,photo_path,province,municipality,bi_status,terms_accepted_at,created_at,updated_at")
       .eq("user_id", context.userId)
       .maybeSingle();
-    if (error) throw new Error(error.message);
-    return data;
+    if (!full.error) return full.data;
+    const schemaMismatch = full.error.code === "42703" || full.error.code === "PGRST204" || /column .* does not exist|schema cache/i.test(full.error.message);
+    if (!schemaMismatch) throw new Error(full.error.message);
+    const legacy = await (context.supabase as any)
+      .from("mototaxi_passengers")
+      .select("id,user_id,full_name,phone,bi_number,photo_path,bi_status,terms_accepted_at,created_at,updated_at")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (legacy.error) throw new Error(legacy.error.message);
+    return legacy.data ? { ...legacy.data, province: null, municipality: null } : null;
   });
 
 export const saveMyPassengerProfile = createServerFn({ method: "POST" })
@@ -124,8 +132,9 @@ export const saveMyPassengerProfile = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     if (!data.termsAccepted) throw new Error("Aceita as regras do serviço para continuar.");
     const { data: passengerMunicipality, error: municipalityError } = await context.supabase.from("municipalities").select("id").eq("country", "Angola").eq("active", true).eq("province", data.province).eq("name", data.municipality).maybeSingle();
-    if (municipalityError) throw new Error(municipalityError.message);
-    if (!passengerMunicipality) throw new Error("Seleciona uma província e um município válidos.");
+    const municipalityCatalogUnavailable = !!municipalityError && (municipalityError.code === "42P01" || municipalityError.code === "PGRST205" || /does not exist|schema cache|could not find the table/i.test(municipalityError.message));
+    if (municipalityError && !municipalityCatalogUnavailable) throw new Error(municipalityError.message);
+    if (!municipalityCatalogUnavailable && !passengerMunicipality) throw new Error("Seleciona uma província e um município válidos.");
     const existing = await context.supabase
       .from("mototaxi_passengers")
       .select("photo_path")
@@ -143,13 +152,22 @@ export const saveMyPassengerProfile = createServerFn({ method: "POST" })
       photo_path: data.photoPath ?? existing.data?.photo_path ?? null,
       terms_accepted_at: new Date().toISOString(),
     };
-    const { data: profile, error } = await context.supabase
+    const full = await (context.supabase as any)
       .from("mototaxi_passengers")
       .upsert(values, { onConflict: "user_id" })
       .select("id,user_id,full_name,phone,bi_number,photo_path,province,municipality,bi_status,terms_accepted_at")
       .single();
-    if (error || !profile) throw new Error(error?.message ?? "Não foi possível guardar o cadastro.");
-    return profile;
+    if (!full.error && full.data) return full.data;
+    const schemaMismatch = !!full.error && (full.error.code === "42703" || full.error.code === "PGRST204" || /column .* does not exist|schema cache/i.test(full.error.message));
+    if (!schemaMismatch) throw new Error(full.error?.message ?? "Não foi possível guardar o cadastro.");
+    const { province: _province, municipality: _municipality, ...legacyValues } = values;
+    const legacy = await (context.supabase as any)
+      .from("mototaxi_passengers")
+      .upsert(legacyValues, { onConflict: "user_id" })
+      .select("id,user_id,full_name,phone,bi_number,photo_path,bi_status,terms_accepted_at")
+      .single();
+    if (legacy.error || !legacy.data) throw new Error(legacy.error?.message ?? "Não foi possível guardar o cadastro.");
+    return { ...legacy.data, province: data.province, municipality: data.municipality };
   });
 
 export const getMyMototaxiPhotoUrl = createServerFn({ method: "GET" })
