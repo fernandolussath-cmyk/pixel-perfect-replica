@@ -44,6 +44,8 @@ function MototaxiPassengerSignup() {
 
   useEffect(() => {
     if (!user) return;
+    const metadata = user.user_metadata ?? {};
+    setF(current => ({ ...current, fullName: current.fullName || String(metadata.full_name ?? ""), phone: current.phone || String(metadata.phone ?? ""), province: String(metadata.province ?? current.province), municipality: String(metadata.municipality ?? current.municipality) }));
     runGetProfile().then(async (profile) => {
       if (!profile) return;
       setF(v => ({ ...v, fullName: profile.full_name, phone: profile.phone, province: profile.province || "Bié", municipality: profile.municipality || "Kuito", biNumber: profile.bi_number, terms: !!profile.terms_accepted_at }));
@@ -143,7 +145,7 @@ function MototaxiPassengerSignup() {
         email: f.email.trim(),
         password: f.password,
         options: {
-          emailRedirectTo: `${window.location.origin}/mototaxi`,
+          emailRedirectTo: `${window.location.origin}/mototaxi-cadastro?complete=1`,
           data: {
             full_name: f.fullName.trim(),
             phone: f.phone.trim(),
@@ -151,18 +153,15 @@ function MototaxiPassengerSignup() {
             municipality: f.municipality,
             partner_code: f.partnerCode.trim().toUpperCase(),
             user_category: "passageiro",
+            passenger_registration_pending: true,
           },
         },
       });
       if (error) throw error;
 
       if (!data.session || !data.user) {
-        localStorage.setItem("mototaxi-passenger-pending", JSON.stringify({
-          fullName: f.fullName, phone: f.phone, province: f.province, municipality: f.municipality, biNumber: f.biNumber,
-          email: f.email,
-        }));
-        toast.success("Conta criada. Confirma o email e depois entra para concluir o cadastro.");
-        navigate({ to: "/auth" });
+        toast.success("Conta criada. Confirma o email; depois serás encaminhado para concluir o cadastro de passageiro. Terás de anexar a fotografia e confirmar os dados.");
+        return;
         return;
       }
 
