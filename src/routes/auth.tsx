@@ -38,6 +38,11 @@ function AuthPage() {
   }, []);
 
   async function goHome(userId: string) {
+    const { data: authData } = await supabase.auth.getUser();
+    if (authData.user?.id === userId && authData.user.user_metadata?.user_category === "passageiro") {
+      navigate({ to: "/mototaxi-cadastro", replace: true });
+      return;
+    }
     // Retoma o painel do motoqueiro apenas quando o utilizador veio desse destino.
     // O fluxo normal de login e de cadastro de vendedores permanece inalterado.
     if (typeof window !== "undefined") {
