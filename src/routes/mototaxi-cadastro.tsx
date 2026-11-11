@@ -48,7 +48,7 @@ function MototaxiPassengerSignup() {
     setF(current => ({ ...current, fullName: current.fullName || String(metadata.full_name ?? ""), phone: current.phone || String(metadata.phone ?? ""), province: String(metadata.province ?? current.province), municipality: String(metadata.municipality ?? current.municipality) }));
     runGetProfile().then(async (profile) => {
       if (!profile) return;
-      setF(v => ({ ...v, fullName: profile.full_name, phone: profile.phone, province: profile.province || "Bié", municipality: profile.municipality || "Kuito", biNumber: profile.bi_number, terms: !!profile.terms_accepted_at }));
+      setF(v => ({ ...v, fullName: profile.full_name, phone: profile.phone, province: profile.province || String(metadata.province ?? "Bié"), municipality: profile.municipality || String(metadata.municipality ?? "Kuito"), biNumber: profile.bi_number, terms: !!profile.terms_accepted_at }));
       setExistingPhotoPath(profile.photo_path);
       if (profile.photo_path) {
         try {
