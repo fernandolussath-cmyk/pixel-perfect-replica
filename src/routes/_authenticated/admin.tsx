@@ -107,7 +107,22 @@ function AdminPage() {
         .order("created_at", { ascending: false })
         .limit(300);
       if (error) throw error;
-      return data ?? [];
+      const rows = data ?? [];
+      const userIds = [...new Set(rows.map((row: any) => row.user_id).filter(Boolean))];
+      if (!userIds.length) return rows;
+      const { data: profiles } = await supabase.from("profiles")
+        .select("id,full_name,phone,municipality")
+        .in("id", userIds);
+      const profilesById = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
+      return rows.map((row: any) => {
+        const profile = profilesById.get(row.user_id) as any;
+        return {
+          ...row,
+          full_name: row.full_name?.trim() || profile?.full_name?.trim() || "Nome não disponível",
+          phone: row.phone?.trim() || profile?.phone?.trim() || "Telefone não disponível",
+          municipality: row.municipality || profile?.municipality || null,
+        };
+      });
     },
     refetchInterval: 10000,
   });
@@ -121,7 +136,22 @@ function AdminPage() {
         .order("created_at", { ascending: false })
         .limit(300);
       if (error) throw error;
-      return data ?? [];
+      const rows = data ?? [];
+      const userIds = [...new Set(rows.map((row: any) => row.user_id).filter(Boolean))];
+      if (!userIds.length) return rows;
+      const { data: profiles } = await supabase.from("profiles")
+        .select("id,full_name,phone,municipality")
+        .in("id", userIds);
+      const profilesById = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
+      return rows.map((row: any) => {
+        const profile = profilesById.get(row.user_id) as any;
+        return {
+          ...row,
+          full_name: row.full_name?.trim() || profile?.full_name?.trim() || "Nome não disponível",
+          phone: row.phone?.trim() || profile?.phone?.trim() || "Telefone não disponível",
+          municipality: row.municipality || profile?.municipality || null,
+        };
+      });
     },
     refetchInterval: 10000,
   });
