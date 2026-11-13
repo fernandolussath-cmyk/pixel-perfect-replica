@@ -113,7 +113,8 @@ function PassengerArea() {
             <span className="block font-bold">O meu cartão Bazar Seguro</span>
             <span className="mt-1 block text-xs text-muted-foreground">Consulta, verifica ou imprime o teu cartão. A emissão fica disponível depois da validação do BI.</span>
           </span>
-          <span className="mr-2 text-xs font-bold text-primary">Ler QR</span>\n          <span aria-hidden="true" className="text-primary">›</span>
+          <span className="mr-2 text-xs font-bold text-primary">Ler QR</span>
+          <span aria-hidden="true" className="text-primary">›</span>
         </Link>
 
         <section className="space-y-4">
