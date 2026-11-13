@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
-import { Bike, CarFront, Camera, FileUp, Loader2, MapPin, Phone, Star, Wallet } from "lucide-react";
+import { Bike, CarFront, Camera, FileUp, Loader2, MapPin, Phone, ShieldCheck, Star, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -334,6 +334,15 @@ function MototaxiDriverPage() {
         <h1 className="font-display text-2xl font-black">Painel de Motorista — Bazar do Bié Transportes</h1>
         <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">Angola</span>
       </div>
+
+      <Link to="/bazar-seguro" className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 transition hover:bg-primary/10">
+        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><ShieldCheck className="h-5 w-5" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold">O meu cartão Bazar Seguro</span>
+          <span className="mt-1 block text-xs text-muted-foreground">Consulta, verifica ou imprime o teu cartão. A emissão exige BI verificado e aprovação administrativa.</span>
+        </span>
+        <span aria-hidden="true" className="text-primary">›</span>
+      </Link>
 
       <section className="flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
