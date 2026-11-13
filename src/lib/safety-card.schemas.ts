@@ -25,7 +25,7 @@ export const ownerCardSchema = publicCardSchema.extend({
   token: z.string().regex(/^[a-f0-9]{64}$/),
 });
 export const adminDataSchema = z.object({
-  cards: z.array(publicCardSchema.extend({ id: z.string().uuid(), token: z.string().regex(/^[a-f0-9]{64}$/) })),
+  cards: z.array(publicCardSchema.extend({ id: z.string().uuid(), token: z.string().regex(/^[a-f0-9]{64}$/).optional() })),
   holders: z.array(
     z.object({
       holder_id: z.string().uuid(),
