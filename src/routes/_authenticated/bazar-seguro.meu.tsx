@@ -32,7 +32,7 @@ function MySafetyCardPage() {
       const subjectId = isPassenger ? data.passenger_id : data.driver_id;
       const columns = isPassenger
         ? "full_name,bi_status"
-        : "full_name,municipality,approval_status,vehicle_make,vehicle_model,vehicle_plate";
+        : "full_name,municipality,approval_status,bi_status,vehicle_make,vehicle_model,vehicle_plate";
       const { data: personRow, error: personError } = await (supabase as any).from(table)
         .select(columns).eq("id", subjectId).maybeSingle();
       if (personError) throw personError;
@@ -54,7 +54,7 @@ function MySafetyCardPage() {
 
   const item = card.data;
   const person = item.person;
-  const eligible = item.subject_type === "passageiro" ? person?.bi_status === "verificado" : person?.approval_status === "aprovado";
+  const eligible = item.subject_type === "passageiro" ? person?.bi_status === "verificado" : person?.approval_status === "aprovado" && person?.bi_status === "verificado";
   const active = item.status === "activo" && new Date(item.expires_at).getTime() > Date.now() && eligible;
   const verifyUrl = typeof window !== "undefined" ? window.location.origin + "/bazar-seguro/verificar/" + item.token : "";
   const qrUrl = "https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=" + encodeURIComponent(verifyUrl);
