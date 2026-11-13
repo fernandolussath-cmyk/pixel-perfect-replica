@@ -27,12 +27,22 @@ function MySafetyCardPage() {
         .maybeSingle();
       if (error) throw error;
       if (!data) return null;
-      const table = data.subject_type === "passageiro" ? "mototaxi_passengers" : "mototaxi_drivers";
-      const subjectId = data.subject_type === "passageiro" ? data.passenger_id : data.driver_id;
-      const { data: person, error: personError } = await (supabase as any).from(table)
-        .select("full_name,municipality,photo_path,approval_status,bi_status,vehicle_make,vehicle_model,vehicle_plate")
-        .eq("id", subjectId).maybeSingle();
+      const isPassenger = data.subject_type === "passageiro";
+      const table = isPassenger ? "mototaxi_passengers" : "mototaxi_drivers";
+      const subjectId = isPassenger ? data.passenger_id : data.driver_id;
+      const columns = isPassenger
+        ? "full_name,bi_status"
+        : "full_name,municipality,approval_status,vehicle_make,vehicle_model,vehicle_plate";
+      const { data: personRow, error: personError } = await (supabase as any).from(table)
+        .select(columns).eq("id", subjectId).maybeSingle();
       if (personError) throw personError;
+      let person = personRow;
+      if (isPassenger && personRow) {
+        const { data: profile, error: profileError } = await supabase.from("profiles")
+          .select("municipality").eq("id", user!.id).maybeSingle();
+        if (profileError) throw profileError;
+        person = { ...personRow, municipality: profile?.municipality ?? null };
+      }
       return { ...data, person };
     },
   });
