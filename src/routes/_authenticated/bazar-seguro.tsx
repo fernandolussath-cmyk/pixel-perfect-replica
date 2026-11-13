@@ -196,10 +196,16 @@ function SafetyCardScanner() {
           lng: resolved.lng,
           scannedAt: new Date().toISOString(),
         }));
-        toast.success("Motorista identificado. A abrir o pedido de viagem.");
+        toast.success("Motorista identificado. A abrir a área de transporte.");
         await navigate({ to: "/mototaxi" });
       } else {
-        toast.success("Passageiro identificado e cartão validado.");
+        sessionStorage.setItem("bazar-seguro-trip-context-v1", JSON.stringify({
+          passengerCardToken: match[1],
+          passengerName: resolved.name,
+          scannedAt: new Date().toISOString(),
+        }));
+        toast.success("Passageiro identificado. A abrir o formulário de destino.");
+        await navigate({ to: "/mototaxi-motorista/nova-viagem" });
       }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Não foi possível associar este cartão a um perfil de transporte válido.");
