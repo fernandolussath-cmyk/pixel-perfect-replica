@@ -918,7 +918,7 @@ export const listDriverRequests = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("mototaxi_ride_requests")
       .select(
-        "id, passenger_name, passenger_phone, pickup_lat, pickup_lng, pickup_description, destination_description, destination_lat, destination_lng, estimated_distance_m, fare_estimate_kz, driver_proposed_fare_kz, vehicle_type, price_mode, payment_method, trip_events, status, created_at, expires_at, request_origin",
+        "id, passenger_name, passenger_phone, pickup_lat, pickup_lng, pickup_description, destination_description, destination_lat, destination_lng, estimated_distance_m, fare_estimate_kz, driver_proposed_fare_kz, vehicle_type, price_mode, payment_method, trip_events, status, created_at, expires_at",
       )
       .eq("driver_id", driver.id)
       .in("status", ["pendente", "aguarda_proposta", "proposta_enviada", "aceite", "a_caminho", "chegou_passageiro", "em_viagem"])
