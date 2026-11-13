@@ -235,9 +235,7 @@ function MototaxiPassengerPage() {
       if (raw) target = JSON.parse(raw);
     } catch { target = null; }
     if (!target || target.category !== "motorista" || !target.holderId) return;
-    if (typeof target.lat === "number" && typeof target.lng === "number") {
-      setPosition({ lat: target.lat, lng: target.lng });
-    } else if (navigator.geolocation) {
+    if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
         (pos) => setPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
         () => toast.error("Activa a localização para continuar o pedido iniciado pelo QR."),
