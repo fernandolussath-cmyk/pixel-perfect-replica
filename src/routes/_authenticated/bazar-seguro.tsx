@@ -39,7 +39,7 @@ function BazarSeguroAdmin() {
     enabled: isAdmin,
     queryFn: async () => {
       const { data, error } = await (supabase as any).from("mototaxi_passengers")
-        .select("id,full_name,phone,bi_status").order("full_name");
+        .select("id,user_id,full_name,phone,bi_status").eq("bi_status", "verificado").order("full_name");
       if (error) throw error;
       return data ?? [];
     },
@@ -49,8 +49,8 @@ function BazarSeguroAdmin() {
     enabled: isAdmin,
     queryFn: async () => {
       const { data, error } = await (supabase as any).from("mototaxi_drivers")
-        .select("id,full_name,phone,approval_status,municipality,vehicle_make,vehicle_model,vehicle_plate")
-        .order("full_name");
+        .select("id,full_name,phone,approval_status,bi_status,municipality,vehicle_make,vehicle_model,vehicle_plate")
+        .eq("approval_status", "aprovado").eq("bi_status", "verificado").order("full_name");
       if (error) throw error;
       return data ?? [];
     },
@@ -67,7 +67,7 @@ function BazarSeguroAdmin() {
     },
   });
 
-  const subjects = subjectType === "passageiro" ? passengers.data ?? [] : (drivers.data ?? []).filter((d: any) => d.approval_status === "aprovado");
+  const subjects = subjectType === "passageiro" ? passengers.data ?? [] : (drivers.data ?? []).filter((d: any) => d.approval_status === "aprovado" && d.bi_status === "verificado");
   const selectedSubject = subjects.find((s: any) => s.id === subjectId);
   const currentCards = useMemo(() => cards.data ?? [], [cards.data]);
   const activeCount = currentCards.filter((c) => cardState(c) === "Activo").length;
