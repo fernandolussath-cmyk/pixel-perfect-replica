@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
@@ -100,14 +100,17 @@ type BarcodeDetectorLike = {
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike;
 
 function SafetyCardScanner() {
-  const verify = useServerFn(verifySafetyCard);\n  const resolveForRide = useServerFn(resolveSafetyCardForRide);
+  const verify = useServerFn(verifySafetyCard);
+  const resolveForRide = useServerFn(resolveSafetyCardForRide);
+  const navigate = useNavigate();
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const frameRef = useRef<number | null>(null);
   const [cameraOn, setCameraOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [result, setResult] = useState<Awaited<ReturnType<typeof verify>> | null>(null);\n  const [rideTarget, setRideTarget] = useState<Awaited<ReturnType<typeof resolveForRide>> | null>(null);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof verify>> | null>(null);
+  const [rideTarget, setRideTarget] = useState<Awaited<ReturnType<typeof resolveForRide>> | null>(null);
 
   function stopCamera() {
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
@@ -126,6 +129,7 @@ function SafetyCardScanner() {
   async function startCamera() {
     setMessage("");
     setResult(null);
+    setRideTarget(null);
     const Detector = (window as unknown as { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector;
     if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) {
       setMessage("A câmara exige HTTPS e um navegador com acesso a dispositivos de vídeo.");
@@ -169,7 +173,7 @@ function SafetyCardScanner() {
   async function verifyScannedValue(raw: string) {
     let parsed: URL;
     try { parsed = new URL(raw); } catch { setMessage("Este QR Code não contém um endereço de cartão Bazar Seguro válido."); return; }
-    const match = parsed.pathname.match(/^\/bazar-seguro\/verificar\/([a-f0-9]{64})$/);
+    const match = parsed.pathname.match(/^\\/bazar-seguro\\/verificar\\/([a-f0-9]{64})$/);
     if (parsed.origin !== SITE_URL || parsed.protocol !== "https:" || parsed.search || parsed.hash || !match) {
       setMessage("QR Code rejeitado: só são aceites cartões oficiais do Bazar do Bié.");
       return;
@@ -179,8 +183,25 @@ function SafetyCardScanner() {
     try {
       const checked = await verify({ data: { token: match[1] } });
       setResult(checked);
+      if (checked.status !== "ACTIVO") return;
+      const resolved = await resolveForRide({ data: { token: match[1] } });
+      setRideTarget(resolved);
+      if (resolved.category === "motorista") {
+        sessionStorage.setItem("bazar-seguro-trip-context-v1", JSON.stringify({
+          category: resolved.category,
+          holderId: resolved.holderId,
+          name: resolved.name,
+          lat: resolved.lat,
+          lng: resolved.lng,
+          scannedAt: new Date().toISOString(),
+        }));
+        toast.success("Motorista identificado. A abrir o pedido de viagem.");
+        await navigate({ to: "/mototaxi" });
+      } else {
+        toast.success("Passageiro identificado e cartão validado.");
+      }
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : "Não foi possível validar este cartão.");
+      setMessage(error instanceof Error ? error.message : "Não foi possível associar este cartão a um perfil de transporte válido.");
     } finally {
       setBusy(false);
     }
@@ -189,7 +210,7 @@ function SafetyCardScanner() {
   const active = result?.status === "ACTIVO";
   return (
     <section id="scanner" className="scroll-mt-24 space-y-3 rounded-2xl border border-primary/30 bg-card p-4">
-      <div className="flex items-center gap-2"><ScanLine className="h-5 w-5 text-primary" /><div><h2 className="font-display text-lg font-black">Ler cartão Bazar Seguro</h2><p className="text-xs text-muted-foreground">Confirma o estado do cartão de outro passageiro ou motorista.</p></div></div>
+      <div className="flex items-center gap-2"><ScanLine className="h-5 w-5 text-primary" /><div><h2 className="font-display text-lg font-black">Ler cartão Bazar Seguro</h2><p className="text-xs text-muted-foreground">Valida o cartão e identifica o perfil de transporte associado.</p></div></div>
       {!result && (
         <>
           <div className="overflow-hidden rounded-xl border border-border bg-black">
@@ -201,7 +222,7 @@ function SafetyCardScanner() {
           </div>
         </>
       )}
-      {busy && <p role="status" className="text-sm">A verificar o cartão no sistema…</p>}
+      {busy && <p role="status" className="text-sm">A validar o cartão e a identificar o perfil…</p>}
       {message && <p role="alert" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm"><AlertTriangle className="mr-2 inline h-4 w-4" />{message}</p>}
       {result && (
         <div className={"space-y-3 rounded-xl border p-4 " + (active ? "border-emerald-500/40 bg-emerald-500/10" : "border-rose-500/40 bg-rose-500/10")}>
@@ -209,8 +230,9 @@ function SafetyCardScanner() {
           <dl className="grid grid-cols-2 gap-3 text-sm">
             {([["Nome",result.name],["Categoria",result.category],["Município",result.municipality],["Código",result.public_code],["Veículo",[result.vehicle_make,result.vehicle_model,result.vehicle_color].filter(Boolean).join(" · ")],["Matrícula",result.vehicle_plate]] as const).filter(([,v])=>Boolean(v)).map(([label,value])=><div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="break-words font-semibold">{value}</dd></div>)}
           </dl>
-          <p className="text-xs text-muted-foreground">A validação confirma o estado do cartão, não a identidade física do portador. Compara a fotografia e os dados com a pessoa presente.</p>
-          <Button variant="outline" onClick={() => { setResult(null); setMessage(""); }}> <ScanLine /> Ler outro cartão</Button>
+          {rideTarget?.category === "passageiro" && <p className="text-sm font-semibold">Passageiro confirmado: {rideTarget.name}. O pedido de viagem iniciado pelo motorista ainda precisa de confirmação do passageiro no respectivo dispositivo.</p>}
+          <p className="text-xs text-muted-foreground">A validação confirma o estado do cartão, não a identidade física do portador. Compara os dados com a pessoa presente.</p>
+          <Button variant="outline" onClick={() => { setResult(null); setRideTarget(null); setMessage(""); }}> <ScanLine /> Ler outro cartão</Button>
         </div>
       )}
     </section>
