@@ -1,9 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { NOINDEX } from "@/lib/seo";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
+import { toast } from "sonner";
 import { useSession } from "@/hooks/use-session";
-import { getMyPassengerProfile, listNearbyDrivers } from "@/lib/mototaxi.functions";
+import { getMyPassengerProfile, listNearbyDrivers, listMyIncomingDriverRideRequests, respondToDriverInitiatedRideRequest } from "@/lib/mototaxi.functions";
 import { Bike, CarFront, CheckCircle2, Loader2, MapPin, Navigation, ShieldCheck, Star, UserRound } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -20,6 +21,9 @@ export const Route = createFileRoute("/mototaxi-passageiro")({
 
 function PassengerArea() {
   const { user, loading } = useSession();
+  const queryClient = useQueryClient();
+  const runIncomingRequests = useServerFn(listMyIncomingDriverRideRequests);
+  const runRespondIncoming = useServerFn(respondToDriverInitiatedRideRequest);
   const runProfile = useServerFn(getMyPassengerProfile);
   const runNearby = useServerFn(listNearbyDrivers);
   const [position, setPosition] = useState<{lat:number;lng:number} | null>(null);
@@ -31,6 +35,23 @@ function PassengerArea() {
     enabled: !!user,
     queryFn: () => runProfile(),
   });
+  const incomingRequests = useQuery({
+    queryKey: ["mototaxi-incoming-driver-requests", user?.id],
+    enabled: !!user,
+    queryFn: () => runIncomingRequests(),
+    refetchInterval: 5000,
+  });
+
+  async function answerIncomingRequest(requestId: string, accept: boolean) {
+    try {
+      await runRespondIncoming({ data: { requestId, accept } });
+      await queryClient.invalidateQueries({ queryKey: ["mototaxi-incoming-driver-requests", user?.id] });
+      toast.success(accept ? "Pedido aceite. A viagem foi confirmada." : "Pedido recusado.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível responder ao pedido.");
+      await queryClient.invalidateQueries({ queryKey: ["mototaxi-incoming-driver-requests", user?.id] });
+    }
+  }
   const nearby = useQuery({
     queryKey: ["mototaxi-passenger-area-nearby", position?.lat, position?.lng],
     enabled: !!position,
@@ -106,6 +127,31 @@ function PassengerArea() {
             {profile.data.bi_status === "rejeitado" ? "O BI foi rejeitado pelo administrador. Atualiza o cadastro para corrigir os dados." : "O cadastro foi recebido. O administrador precisa verificar o BI antes de poderes procurar e solicitar um motorista."}
           </div>}
         </section>
+
+        {incomingRequests.data?.requests && incomingRequests.data.requests.length > 0 && (
+          <section className="space-y-3 rounded-2xl border-2 border-primary/40 bg-primary/5 p-4">
+            <div>
+              <h2 className="font-display text-lg font-black">Pedidos de viagem recebidos</h2>
+              <p className="text-xs text-muted-foreground">Um motorista leu o teu cartão Bazar Seguro e iniciou um pedido. Aceita apenas se estiveres de acordo.</p>
+            </div>
+            {incomingRequests.data.requests.map((request: any) => (
+              <article key={request.id} className="space-y-3 rounded-xl border border-border bg-card p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-bold">{request.driver?.full_name || "Motorista identificado"}</p>
+                  <span className="rounded-full bg-amber-500/15 px-2 py-1 text-xs font-bold">A aguardar a tua decisão</span>
+                </div>
+                <p className="text-sm">Destino: <b>{request.destination_description}</b></p>
+                <p className="text-sm">Origem: {request.pickup_description || "Localização GPS do motorista"}</p>
+                <p className="text-lg font-black">{Number(request.fare_estimate_kz || 0).toLocaleString("pt-AO")} Kz</p>
+                <p className="text-xs text-muted-foreground">Distância estimada: {((request.estimated_distance_m || 0) / 1000).toLocaleString("pt-AO", { maximumFractionDigits: 1 })} km. O preço é uma estimativa do percurso.</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <button type="button" onClick={() => void answerIncomingRequest(request.id, true)} className="min-h-11 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">Aceitar viagem</button>
+                  <button type="button" onClick={() => void answerIncomingRequest(request.id, false)} className="min-h-11 rounded-xl border border-border px-3 py-2 text-sm font-semibold">Recusar</button>
+                </div>
+              </article>
+            ))}
+          </section>
+        )}
 
         <Link to="/bazar-seguro" className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 transition hover:bg-primary/10">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><ShieldCheck className="h-5 w-5" /></span>
