@@ -30,7 +30,7 @@ function SafetyAdmin() {
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
   const [municipality, setMunicipality] = useState("");
-  const [detail, setDetail] = useState<(OwnerSafetyCard & { id: string }) | null>(null);
+  const [detail, setDetail] = useState<(Omit<OwnerSafetyCard, "token"> & { id: string; token?: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   async function act(input: Parameters<typeof manage>[0]["data"]) {
     if (!window.confirm(`Confirmar ${input.action} cartão?`)) return;
@@ -237,7 +237,7 @@ function SafetyAdmin() {
                 Fechar
               </Button>
             </div>
-            <SafetyCard card={detail} url={`${SITE_URL}/bazar-seguro/verificar/${detail.token}`} />\n            <Button className="w-full" variant="outline" onClick={(event) => printSafetyCard(event.currentTarget.closest("section")?.querySelector(".safety-card") as HTMLElement | null)}>\n              <Printer /> Imprimir / Guardar PDF\n            </Button>\n            <SafetyPublicDetails card={detail} />
+            {detail.token ? (\n              <>\n                <SafetyCard card={detail as OwnerSafetyCard} url={`${SITE_URL}/bazar-seguro/verificar/${detail.token}`} />\n                <Button className="w-full" variant="outline" onClick={(event) => printSafetyCard(event.currentTarget.closest("section")?.querySelector(".safety-card") as HTMLElement | null)}>\n                  <Printer /> Imprimir / Guardar PDF\n                </Button>\n              </>\n            ) : (\n              <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-sm">O QR Code administrativo ficará disponível depois de aplicar a migração de segurança 0009.</p>\n            )}\n            <SafetyPublicDetails card={detail} />
             <h3 className="font-semibold">Histórico</h3>
             <ul className="space-y-2 text-sm">
               {data?.events
