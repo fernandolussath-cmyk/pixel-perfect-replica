@@ -237,21 +237,6 @@ function Index() {
           </article>
         </section>
 
-        <section className="rounded-[1.75rem] border border-border bg-card px-5 py-7 sm:px-8 sm:py-9">
-          <div className="mx-auto max-w-3xl text-center">
-            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary sm:text-xs">Do Bié para Angola</p>
-            <h2 className="mt-2 font-display text-2xl font-black tracking-tight sm:text-3xl">Compra local. Vende local. Cresce local.</h2>
-            <p className="mt-3 text-sm leading-6 text-muted-foreground">O Bazar do Bié acolhe compradores, vendedores, prestadores de serviços, restaurantes e operadores de transporte de todas as províncias angolanas. O Bié é a base atual e Huambo o primeiro mercado de expansão. A expansão operacional é gradual e a disponibilidade depende da localidade.</p>
-            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-              <Link to="/pesquisa" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground transition hover:brightness-110">
-                Explorar o marketplace <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link to="/auth" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-border bg-background px-5 py-3 text-sm font-bold transition hover:border-primary/40">
-                Criar conta <Store className="h-4 w-4" />
-              </Link>
-            </div>
-          </div>
-        </section>
       </main>
 
       <SiteFooter />
