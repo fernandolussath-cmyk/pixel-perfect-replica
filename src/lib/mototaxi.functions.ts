@@ -918,7 +918,7 @@ export const listDriverRequests = createServerFn({ method: "GET" })
     const { data, error } = await context.supabase
       .from("mototaxi_ride_requests")
       .select(
-        "id, passenger_name, passenger_phone, pickup_lat, pickup_lng, pickup_description, destination_description, destination_lat, destination_lng, estimated_distance_m, fare_estimate_kz, driver_proposed_fare_kz, vehicle_type, price_mode, payment_method, trip_events, status, created_at, expires_at",
+        "id, passenger_name, passenger_phone, pickup_lat, pickup_lng, pickup_description, destination_description, destination_lat, destination_lng, estimated_distance_m, fare_estimate_kz, driver_proposed_fare_kz, vehicle_type, price_mode, payment_method, trip_events, status, created_at, expires_at, request_origin",
       )
       .eq("driver_id", driver.id)
       .in("status", ["pendente", "aguarda_proposta", "proposta_enviada", "aceite", "a_caminho", "chegou_passageiro", "em_viagem"])
@@ -1426,7 +1426,7 @@ export const createDriverInitiatedRideRequest = createServerFn({ method: "POST" 
     const fareKz = fareForDistance(route.meters, vehicleType);
     const now = new Date().toISOString();
     const passengerToken = crypto.randomUUID();
-    const { data: request, error } = await supabaseAdmin.from("mototaxi_ride_requests").insert({
+    const { data: request, error } = await (supabaseAdmin as any).from("mototaxi_ride_requests").insert({
       passenger_token: passengerToken,
       driver_id: driver.id,
       passenger_name: passenger.full_name,
@@ -1458,7 +1458,7 @@ export const listMyIncomingDriverRideRequests = createServerFn({ method: "GET" }
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await supabaseAdmin.from("mototaxi_ride_requests")
+    const { data, error } = await (supabaseAdmin as any).from("mototaxi_ride_requests")
       .select("id,driver_id,passenger_name,pickup_lat,pickup_lng,pickup_description,destination_description,estimated_distance_m,fare_estimate_kz,vehicle_type,created_at,expires_at")
       .eq("passenger_user_id", context.userId)
       .eq("request_origin", "motorista")
