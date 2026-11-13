@@ -3,12 +3,12 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
 import { toast } from "sonner";
-import { ShieldCheck, RefreshCw } from "lucide-react";
+import { ShieldCheck, RefreshCw, ScanLine, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { SafetyPublicDetails, safetyDate } from "@/components/safety-card";
+import { SafetyCard, SafetyPublicDetails, safetyDate, printSafetyCard } from "@/components/safety-card";
 import { getAdminSafetyCards, manageSafetyCard } from "@/lib/safety-card.functions";
-import { safetyStates, type PublicSafetyCard } from "@/lib/safety-card.schemas";
-import { NOINDEX, seoHead } from "@/lib/seo";
+import { safetyStates, type OwnerSafetyCard } from "@/lib/safety-card.schemas";
+import { NOINDEX, seoHead, SITE_URL } from "@/lib/seo";
 
 export const Route = createFileRoute("/_authenticated/bazar-seguro-admin")({
   head: () => {
@@ -30,7 +30,7 @@ function SafetyAdmin() {
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
   const [municipality, setMunicipality] = useState("");
-  const [detail, setDetail] = useState<(PublicSafetyCard & { id: string }) | null>(null);
+  const [detail, setDetail] = useState<(OwnerSafetyCard & { id: string }) | null>(null);
   const [busy, setBusy] = useState(false);
   async function act(input: Parameters<typeof manage>[0]["data"]) {
     if (!window.confirm(`Confirmar ${input.action} cartão?`)) return;
@@ -237,7 +237,7 @@ function SafetyAdmin() {
                 Fechar
               </Button>
             </div>
-            <SafetyPublicDetails card={detail} />
+            <SafetyCard card={detail} url={`${SITE_URL}/bazar-seguro/verificar/${detail.token}`} />\n            <Button className="w-full" variant="outline" onClick={(event) => printSafetyCard(event.currentTarget.closest("section")?.querySelector(".safety-card") as HTMLElement | null)}>\n              <Printer /> Imprimir / Guardar PDF\n            </Button>\n            <SafetyPublicDetails card={detail} />
             <h3 className="font-semibold">Histórico</h3>
             <ul className="space-y-2 text-sm">
               {data?.events
