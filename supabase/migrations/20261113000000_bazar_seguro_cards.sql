@@ -253,7 +253,7 @@ begin
   else
     select md.full_name, md.municipality,
       concat_ws(' ', md.vehicle_make, md.vehicle_model, md.vehicle_plate),
-      md.approval_status = 'aprovado'
+      (md.approval_status = 'aprovado' and md.bi_status = 'verificado')
       into v_name, v_municipality, v_vehicle, v_eligible
     from public.mototaxi_drivers md
     where md.id = v_card.driver_id;
