@@ -356,3 +356,35 @@ create trigger trg_auto_issue_driver_safety_card
 
 revoke all on function public.auto_issue_passenger_safety_card() from public, anon, authenticated;
 revoke all on function public.auto_issue_driver_safety_card() from public, anon, authenticated;
+
+
+-- Emissão inicial para titulares que já cumpriam os critérios antes da instalação.
+with new_passenger_cards as (
+  insert into public.safety_cards(subject_type, passenger_id, user_id)
+  select 'passageiro', mp.id, mp.user_id
+  from public.mototaxi_passengers mp
+  where mp.bi_status = 'verificado'
+    and not exists (
+      select 1 from public.safety_cards sc
+      where sc.subject_type = 'passageiro' and sc.passenger_id = mp.id
+        and sc.status = 'activo' and sc.expires_at > now()
+    )
+  returning id
+)
+insert into public.safety_card_events(card_id, event_type)
+select id, 'emitido' from new_passenger_cards;
+
+with new_driver_cards as (
+  insert into public.safety_cards(subject_type, driver_id, user_id)
+  select 'motorista', md.id, md.user_id
+  from public.mototaxi_drivers md
+  where md.approval_status = 'aprovado'
+    and not exists (
+      select 1 from public.safety_cards sc
+      where sc.subject_type = 'motorista' and sc.driver_id = md.id
+        and sc.status = 'activo' and sc.expires_at > now()
+    )
+  returning id
+)
+insert into public.safety_card_events(card_id, event_type)
+select id, 'emitido' from new_driver_cards;
