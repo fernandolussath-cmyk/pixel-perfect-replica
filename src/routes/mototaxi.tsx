@@ -226,6 +226,44 @@ function MototaxiPassengerPage() {
   const drivers = availableDrivers.filter((driver) => driver.vehicleType === vehicleType);
   const serviceArea = nearby.data?.serviceArea;
   const acceptedDriver = rideStatus.data?.driver ?? null;
+  // QR Bazar Seguro: quando o passageiro lê o cartão de um motorista,
+  // retoma o pedido já com esse motorista seleccionado.
+  useEffect(() => {
+    let target: { category?: string; holderId?: string; lat?: number | null; lng?: number | null } | null = null;
+    try {
+      const raw = sessionStorage.getItem("bazar-seguro-trip-context-v1");
+      if (raw) target = JSON.parse(raw);
+    } catch { target = null; }
+    if (!target || target.category !== "motorista" || !target.holderId) return;
+    if (typeof target.lat === "number" && typeof target.lng === "number") {
+      setPosition({ lat: target.lat, lng: target.lng });
+    } else if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => setPosition({ lat: pos.coords.latitude, lng: pos.coords.longitude }),
+        () => toast.error("Activa a localização para continuar o pedido iniciado pelo QR."),
+        { enableHighAccuracy: true, timeout: 15000 },
+      );
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!availableDrivers.length) return;
+    try {
+      const raw = sessionStorage.getItem("bazar-seguro-trip-context-v1");
+      if (!raw) return;
+      const target = JSON.parse(raw) as { category?: string; holderId?: string };
+      if (target.category !== "motorista" || !target.holderId) return;
+      const driver = availableDrivers.find((item) => item.id === target.holderId);
+      if (driver) {
+        setSelected(driver);
+        setVehicleType(driver.vehicleType);
+        setPhase("form");
+        sessionStorage.removeItem("bazar-seguro-trip-context-v1");
+        toast.success("Motorista identificado pelo cartão Bazar Seguro. Indica o destino.");
+      }
+    } catch { /* ignora contexto QR inválido */ }
+  }, [availableDrivers]);
+
 
   useEffect(() => {
     const status = rideStatus.data?.status;
