@@ -96,12 +96,12 @@ function mototaxiReportDayLabel(key: string) {
 }
 
 
+
 type DriverQrScanResult = {
   status: string;
   category: string;
   name: string;
   public_code: string;
-  municipality?: string | null;
 };
 type DriverQrDetector = { detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>> };
 type DriverQrDetectorConstructor = new (options?: { formats?: string[] }) => DriverQrDetector;
@@ -119,11 +119,9 @@ function DriverQrRideRegistration() {
   const [passenger, setPassenger] = useState<DriverQrScanResult | null>(null);
   const [token, setToken] = useState("");
   const [destination, setDestination] = useState("");
-  const [gps, setGps] = useState<{ lat: number; lng: number } | null>(null);
-  const [gpsLoading, setGpsLoading] = useState(false);
-  const [gpsError, setGpsError] = useState("");
+  const [fare, setFare] = useState("");
   const [saving, setSaving] = useState(false);
-  const [created, setCreated] = useState<{ requestId: string; passengerName: string; distanceMeters: number; fareKz: number } | null>(null);
+  const [created, setCreated] = useState<{ requestId: string; passengerName: string; fareKz: number } | null>(null);
 
   function stopCamera() {
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
@@ -133,26 +131,10 @@ function DriverQrRideRegistration() {
     if (videoRef.current) videoRef.current.srcObject = null;
     setCameraOn(false);
   }
-
   useEffect(() => () => {
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
     streamRef.current?.getTracks().forEach(track => track.stop());
   }, []);
-
-  function captureGps() {
-    if (!navigator.geolocation) { setGpsError("Este telemóvel não disponibiliza localização."); return; }
-    setGpsLoading(true);
-    setGpsError("");
-    navigator.geolocation.getCurrentPosition(
-      position => { setGps({ lat: position.coords.latitude, lng: position.coords.longitude }); setGpsError(""); setGpsLoading(false); },
-      error => {
-        setGps(null);
-        setGpsError(error.code === error.PERMISSION_DENIED ? "Autoriza a localização do telemóvel para continuar." : "Não foi possível obter o GPS. Activa a localização e tenta novamente.");
-        setGpsLoading(false);
-      },
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
-    );
-  }
 
   async function acceptQr(raw: string) {
     let parsed: URL;
@@ -170,8 +152,8 @@ function DriverQrRideRegistration() {
       setPassenger(checked);
       setToken(match[1]);
       setDestination("");
+      setFare("");
       setCreated(null);
-      captureGps();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Não foi possível validar o cartão.");
     } finally { setBusy(false); }
@@ -210,14 +192,15 @@ function DriverQrRideRegistration() {
   async function submitRide(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!passenger || !token) return;
-    if (!gps) { setMessage("É necessária a localização GPS actual do motorista."); captureGps(); return; }
+    const parsedFare = Number(fare);
     if (destination.trim().length < 2) { setMessage("Indica o destino da viagem."); return; }
+    if (!Number.isInteger(parsedFare) || parsedFare < 100 || parsedFare > 10000000) { setMessage("Indica um preço válido, entre 100 e 10.000.000 Kz."); return; }
     setSaving(true);
     setMessage("");
     try {
-      const result = await createRide({ data: { passengerCardToken: token, destinationDescription: destination.trim(), pickupLat: gps.lat, pickupLng: gps.lng } });
+      const result = await createRide({ data: { passengerCardToken: token, destinationDescription: destination.trim(), fareKz: parsedFare } });
       setCreated(result);
-      toast.success("Viagem registada no painel do motorista.");
+      toast.success("Viagem registada e iniciada.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Não foi possível registar a viagem.");
     } finally { setSaving(false); }
@@ -228,7 +211,7 @@ function DriverQrRideRegistration() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><ScanLine className="h-6 w-6" /></span>
-          <div><h2 className="font-display text-lg font-black">Registar viagem por QR</h2><p className="text-xs text-muted-foreground">O motorista regista a viagem pelo passageiro.</p></div>
+          <div><h2 className="font-display text-lg font-black">Registar viagem por QR</h2><p className="text-xs text-muted-foreground">Identifica o passageiro e regista manualmente destino e preço.</p></div>
         </div>
         <button type="button" onClick={() => { setExpanded(value => !value); setMessage(""); }} className="min-h-11 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">{expanded ? "Fechar" : "Iniciar registo"}</button>
       </div>
@@ -248,13 +231,12 @@ function DriverQrRideRegistration() {
             </>
           ) : created ? (
             <div className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
-              <p className="flex items-center gap-2 font-bold text-emerald-700"><CheckCircle2 className="h-5 w-5" /> Viagem registada</p>
+              <p className="flex items-center gap-2 font-bold text-emerald-700"><CheckCircle2 className="h-5 w-5" /> Viagem registada — em andamento</p>
               <p className="text-sm">Passageiro: <b>{created.passengerName}</b></p>
               <p className="text-sm">Destino: <b>{destination}</b></p>
-              <p className="text-sm">Distância estimada: <b>{(created.distanceMeters / 1000).toLocaleString("pt-AO", { maximumFractionDigits: 1 })} km</b></p>
               <p className="text-lg font-black">{created.fareKz.toLocaleString("pt-AO")} Kz</p>
-              <p className="text-xs text-muted-foreground">A viagem ficou associada ao motorista e ao passageiro identificado pelo QR. Não é necessária confirmação num telemóvel do passageiro.</p>
-              <button type="button" onClick={() => { setPassenger(null); setToken(""); setDestination(""); setGps(null); setCreated(null); setExpanded(false); }} className="min-h-10 rounded-lg border border-border px-3 py-2 text-sm font-bold">Concluir</button>
+              <p className="text-sm">A viagem já está activa. Quando chegares ao destino, abre o cartão desta viagem no painel e toca em <b>«Cheguei ao destino — concluir»</b>.</p>
+              <button type="button" onClick={() => { setPassenger(null); setToken(""); setDestination(""); setFare(""); setCreated(null); setExpanded(false); }} className="min-h-10 rounded-lg border border-border px-3 py-2 text-sm font-bold">Fechar registo</button>
             </div>
           ) : (
             <form onSubmit={submitRide} className="space-y-3">
@@ -263,13 +245,10 @@ function DriverQrRideRegistration() {
                 <div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">Passageiro identificado automaticamente</p><p className="truncate font-bold">{passenger.name}</p><p className="text-xs text-muted-foreground">Identificação: {passenger.public_code}</p></div>
                 <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600" />
               </div>
-              <div className="rounded-xl border border-border bg-background p-3">
-                <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-bold">Localização actual do motorista</p><p className="text-xs text-muted-foreground">{gpsLoading ? "A obter GPS automaticamente…" : gps ? "GPS obtido automaticamente" : gpsError || "A localização é necessária."}</p></div><button type="button" onClick={captureGps} disabled={gpsLoading} className="rounded-lg border border-border px-3 py-2 text-xs font-bold disabled:opacity-50">{gpsLoading ? "A localizar…" : "Actualizar GPS"}</button></div>
-                {gps && <p className="mt-2 text-xs text-muted-foreground">{gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}</p>}
-              </div>
-              <label className="block space-y-1 text-sm font-bold">Destino da viagem<input required minLength={2} maxLength={240} value={destination} onChange={event => setDestination(event.target.value)} placeholder="Ex.: Hospital, mercado, bairro…" className="h-12 w-full rounded-xl border border-border bg-background px-3 font-normal" /></label>
-              <p className="text-xs text-muted-foreground">O nome e a identificação vêm do QR. A origem vem do GPS. Só precisas de indicar o destino.</p>
-              <button type="submit" disabled={saving || gpsLoading || !gps || destination.trim().length < 2} className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-black text-primary-foreground disabled:opacity-50">{saving ? "A registar viagem…" : "Confirmar e registar viagem"}</button>
+              <label className="block space-y-1 text-sm font-bold">Destino da viagem<input required minLength={2} maxLength={240} value={destination} onChange={event => setDestination(event.target.value)} placeholder="Ex.: Bairro, hospital, mercado…" className="h-12 w-full rounded-xl border border-border bg-background px-3 font-normal" /></label>
+              <label className="block space-y-1 text-sm font-bold">Preço combinado (Kz)<input required type="number" inputMode="numeric" min={100} max={10000000} step={1} value={fare} onChange={event => setFare(event.target.value)} placeholder="Ex.: 1500" className="h-12 w-full rounded-xl border border-border bg-background px-3 font-normal" /></label>
+              <p className="text-xs text-muted-foreground">Não é necessário GPS nem procurar o bairro no mapa. O motorista informa o destino e o preço acordado com o passageiro.</p>
+              <button type="submit" disabled={saving || destination.trim().length < 2 || !fare} className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-black text-primary-foreground disabled:opacity-50">{saving ? "A registar viagem…" : "Registar e iniciar viagem"}</button>
             </form>
           )}
           {message && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{message}</p>}
@@ -278,7 +257,6 @@ function DriverQrRideRegistration() {
     </section>
   );
 }
-
 
 function MototaxiDriverPage() {
   const { user, loading } = useSession();
