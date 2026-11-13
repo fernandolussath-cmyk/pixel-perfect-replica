@@ -1459,16 +1459,24 @@ export const createDriverInitiatedRideRequest = createServerFn({ method: "POST" 
         payment_method: "Dinheiro",
         commission_rate_pct: 5,
         commission_amount_kz: Math.round(fareKz * 0.05),
-        trip_events: [{ status: "pendente", at: now, label: QR_DRIVER_TRIP_MARKER + " Pedido iniciado pelo motorista após leitura do cartão Bazar Seguro." }],
-        status: "pendente",
+        accepted_at: now,
+        responded_at: now,
+        trip_events: [{ status: "aceite", at: now, label: QR_DRIVER_TRIP_MARKER + " Viagem registada presencialmente pelo motorista após leitura do cartão Bazar Seguro; não exige smartphone nem confirmação digital do passageiro." }],
+        status: "aceite",
       })
       .select("id,expires_at,estimated_distance_m,fare_estimate_kz")
       .single();
     if (insertError || !request) throw new Error("A base de dados recusou a criação da viagem: " + (insertError?.message ?? "sem registo de confirmação"));
 
+    const { error: availabilityError } = await supabaseAdmin
+      .from("mototaxi_drivers")
+      .update({ is_available: false })
+      .eq("id", driver.id)
+      .eq("is_available", true);
+    if (availabilityError) console.error("Viagem criada, mas não foi possível actualizar a disponibilidade:", availabilityError.message);
+
     return {
       requestId: request.id,
-      expiresAt: request.expires_at,
       fareKz: Number(request.fare_estimate_kz ?? fareKz),
       distanceMeters: Number(request.estimated_distance_m ?? route.meters),
       passengerName: passenger.full_name,
