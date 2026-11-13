@@ -1,12 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
 import { Printer, RefreshCw, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { SafetyCard } from "@/components/safety-card";
+import { SafetyCard, printSafetyCard } from "@/components/safety-card";
 import { getMySafetyCards } from "@/lib/safety-card.functions";
 import { NOINDEX, seoHead, SITE_URL } from "@/lib/seo";
 
@@ -29,11 +28,6 @@ function MySafetyCards() {
     queryFn: () => load(),
     refetchInterval: 30_000,
   });
-  const [printCode, setPrintCode] = useState("");
-  function print(code: string) {
-    setPrintCode(code);
-    window.setTimeout(() => window.print(), 100);
-  }
   return (
     <>
       <SiteHeader showSearch={false} />
@@ -75,10 +69,9 @@ function MySafetyCards() {
                 <SafetyCard
                   card={card}
                   url={`${SITE_URL}/bazar-seguro/verificar/${card.token}`}
-                  printTarget={printCode === card.public_code}
                 />
                 <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" onClick={() => print(card.public_code)}>
+                  <Button variant="outline" onClick={(event) => printSafetyCard(event.currentTarget.closest("section")?.querySelector(".safety-card") as HTMLElement | null)}>
                     <Printer /> Imprimir / Guardar PDF
                   </Button>
                   <Button variant="link" asChild>
