@@ -1,0 +1,103 @@
+.safety-card {
+  width: min(100%, 428px);
+  aspect-ratio: 85.6 / 54;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--card-foreground);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  font-size: 11px;
+}
+.safety-card-title {
+  font-size: 16px;
+  font-weight: 800;
+}
+.safety-card-name {
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.safety-card-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 90px;
+  gap: 10px;
+  margin-top: 12px;
+}
+.safety-qr {
+  background: var(--card);
+  padding: 4px;
+}
+.safety-qr svg {
+  width: 100%;
+  height: auto;
+}
+.safety-card-footer {
+  margin-top: auto;
+  padding-top: 5px;
+  font-size: 9px;
+}
+@media (max-width: 380px) {
+  .safety-card {
+    padding: 10px;
+    font-size: 10px;
+  }
+  .safety-card-title {
+    font-size: 14px;
+  }
+  .safety-card-name {
+    font-size: 12px;
+  }
+  .safety-card-details {
+    grid-template-columns: minmax(0, 1fr) 72px;
+    gap: 6px;
+    margin-top: 7px;
+  }
+}
+@media print {
+  @page {
+    size: 85.6mm 54mm;
+    margin: 0;
+  }
+  body:has(.safety-print-target) {
+    margin: 0;
+    background: var(--card);
+  }
+  body:has(.safety-print-target) * {
+    visibility: hidden;
+  }
+  .safety-print-target,
+  .safety-print-target * {
+    visibility: visible !important;
+  }
+  .safety-print-target {
+    position: fixed;
+    inset: 0;
+    width: 85.6mm;
+    height: 54mm;
+    border: none;
+    border-radius: 0;
+    padding: 3mm;
+    print-color-adjust: exact;
+  }
+  .safety-print-target .safety-card-title {
+    font-size: 10pt;
+  }
+  .safety-print-target .safety-card-name {
+    font-size: 9pt;
+  }
+  .safety-print-target .safety-card-details {
+    grid-template-columns: minmax(0, 1fr) 18mm;
+    gap: 2mm;
+    margin-top: 2mm;
+  }
+  .safety-print-target {
+    font-size: 7pt;
+  }
+  .safety-print-target .safety-card-footer {
+    font-size: 6pt;
+  }
+}

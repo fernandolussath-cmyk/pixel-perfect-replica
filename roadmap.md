@@ -1,5 +1,11 @@
 # Roadmap
 
+## Bazar Seguro
+- [x] Inspeccionar estados, autenticação e autorização existentes.
+- [x] Criar migração isolada, RPC limitada, emissão automática sem backfill.
+- [ ] Implementar cartão CR80, verificação pública e gestão administrativa.
+- [ ] Validar regras, RLS, interface e compilação; guardar commit sem publicar.
+
 ## Posicionamento nacional (pedido atual)
 - [x] Rever exclusivamente apresentação e SEO, mantendo marca e visual.
 - [x] Inspecionar compatibilidade geográfica sem alterar tabelas ou dados: catálogo contém apenas 9 municípios do Bié; seleção nacional não ampliada.

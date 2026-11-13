@@ -25,12 +25,15 @@ import { Route as ServicosRouteImport } from './routes/servicos'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
 import { Route as AuthenticatedAlimentacaoRestauranteRouteImport } from './routes/_authenticated/alimentacao-restaurante'
+import { Route as AuthenticatedBazarSeguroRouteImport } from './routes/_authenticated/bazar-seguro'
+import { Route as AuthenticatedBazarSeguroAdminRouteImport } from './routes/_authenticated/bazar-seguro-admin'
 import { Route as AuthenticatedMototaxiMotoristaRouteImport } from './routes/_authenticated/mototaxi-motorista'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as PagamentoSucessoRouteImport } from './routes/pagamento.sucesso'
 import { Route as ProdutoIdRouteImport } from './routes/produto.$id'
 import { Route as VendedorIdRouteImport } from './routes/vendedor.$id'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
+import { Route as BazarSeguroVerificarTokenRouteImport } from './routes/bazar-seguro_.verificar.$token'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -112,6 +115,18 @@ const AuthenticatedAlimentacaoRestauranteRoute =
     path: '/alimentacao-restaurante',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedBazarSeguroRoute =
+  AuthenticatedBazarSeguroRouteImport.update({
+    id: '/bazar-seguro',
+    path: '/bazar-seguro',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
+const AuthenticatedBazarSeguroAdminRoute =
+  AuthenticatedBazarSeguroAdminRouteImport.update({
+    id: '/bazar-seguro-admin',
+    path: '/bazar-seguro-admin',
+    getParentRoute: () => AuthenticatedRouteRoute,
+  } as any)
 const AuthenticatedMototaxiMotoristaRoute =
   AuthenticatedMototaxiMotoristaRouteImport.update({
     id: '/mototaxi-motorista',
@@ -143,6 +158,12 @@ const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
   path: '/api/public/stripe-webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BazarSeguroVerificarTokenRoute =
+  BazarSeguroVerificarTokenRouteImport.update({
+    id: '/bazar-seguro_/verificar/$token',
+    path: '/bazar-seguro/verificar/$token',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -160,12 +181,15 @@ export interface FileRoutesByFullPath {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/alimentacao-restaurante': typeof AuthenticatedAlimentacaoRestauranteRoute
+  '/bazar-seguro': typeof AuthenticatedBazarSeguroRoute
+  '/bazar-seguro-admin': typeof AuthenticatedBazarSeguroAdminRoute
   '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
   '/vendedor/$id': typeof VendedorIdRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/bazar-seguro/verificar/$token': typeof BazarSeguroVerificarTokenRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -183,12 +207,15 @@ export interface FileRoutesByTo {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
   '/alimentacao-restaurante': typeof AuthenticatedAlimentacaoRestauranteRoute
+  '/bazar-seguro': typeof AuthenticatedBazarSeguroRoute
+  '/bazar-seguro-admin': typeof AuthenticatedBazarSeguroAdminRoute
   '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
   '/painel': typeof AuthenticatedPainelRoute
   '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
   '/vendedor/$id': typeof VendedorIdRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/bazar-seguro/verificar/$token': typeof BazarSeguroVerificarTokenRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -208,12 +235,15 @@ export interface FileRoutesById {
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
   '/_authenticated/alimentacao-restaurante': typeof AuthenticatedAlimentacaoRestauranteRoute
+  '/_authenticated/bazar-seguro': typeof AuthenticatedBazarSeguroRoute
+  '/_authenticated/bazar-seguro-admin': typeof AuthenticatedBazarSeguroAdminRoute
   '/_authenticated/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
   '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
   '/vendedor/$id': typeof VendedorIdRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
+  '/bazar-seguro_/verificar/$token': typeof BazarSeguroVerificarTokenRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -233,12 +263,15 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/admin'
     | '/alimentacao-restaurante'
+    | '/bazar-seguro'
+    | '/bazar-seguro-admin'
     | '/mototaxi-motorista'
     | '/painel'
     | '/pagamento/sucesso'
     | '/produto/$id'
     | '/vendedor/$id'
     | '/api/public/stripe-webhook'
+    | '/bazar-seguro/verificar/$token'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -256,12 +289,15 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/admin'
     | '/alimentacao-restaurante'
+    | '/bazar-seguro'
+    | '/bazar-seguro-admin'
     | '/mototaxi-motorista'
     | '/painel'
     | '/pagamento/sucesso'
     | '/produto/$id'
     | '/vendedor/$id'
     | '/api/public/stripe-webhook'
+    | '/bazar-seguro/verificar/$token'
   id:
     | '__root__'
     | '/'
@@ -280,12 +316,15 @@ export interface FileRouteTypes {
     | '/sitemap.xml'
     | '/_authenticated/admin'
     | '/_authenticated/alimentacao-restaurante'
+    | '/_authenticated/bazar-seguro'
+    | '/_authenticated/bazar-seguro-admin'
     | '/_authenticated/mototaxi-motorista'
     | '/_authenticated/painel'
     | '/pagamento/sucesso'
     | '/produto/$id'
     | '/vendedor/$id'
     | '/api/public/stripe-webhook'
+    | '/bazar-seguro_/verificar/$token'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -307,6 +346,7 @@ export interface RootRouteChildren {
   ProdutoIdRoute: typeof ProdutoIdRoute
   VendedorIdRoute: typeof VendedorIdRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
+  BazarSeguroVerificarTokenRoute: typeof BazarSeguroVerificarTokenRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -423,6 +463,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAlimentacaoRestauranteRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/bazar-seguro': {
+      id: '/_authenticated/bazar-seguro'
+      path: '/bazar-seguro'
+      fullPath: '/bazar-seguro'
+      preLoaderRoute: typeof AuthenticatedBazarSeguroRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/bazar-seguro-admin': {
+      id: '/_authenticated/bazar-seguro-admin'
+      path: '/bazar-seguro-admin'
+      fullPath: '/bazar-seguro-admin'
+      preLoaderRoute: typeof AuthenticatedBazarSeguroAdminRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/mototaxi-motorista': {
       id: '/_authenticated/mototaxi-motorista'
       path: '/mototaxi-motorista'
@@ -465,12 +519,21 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicStripeWebhookRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/bazar-seguro_/verificar/$token': {
+      id: '/bazar-seguro_/verificar/$token'
+      path: '/bazar-seguro/verificar/$token'
+      fullPath: '/bazar-seguro/verificar/$token'
+      preLoaderRoute: typeof BazarSeguroVerificarTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAlimentacaoRestauranteRoute: typeof AuthenticatedAlimentacaoRestauranteRoute
+  AuthenticatedBazarSeguroRoute: typeof AuthenticatedBazarSeguroRoute
+  AuthenticatedBazarSeguroAdminRoute: typeof AuthenticatedBazarSeguroAdminRoute
   AuthenticatedMototaxiMotoristaRoute: typeof AuthenticatedMototaxiMotoristaRoute
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
 }
@@ -479,6 +542,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
   AuthenticatedAlimentacaoRestauranteRoute:
     AuthenticatedAlimentacaoRestauranteRoute,
+  AuthenticatedBazarSeguroRoute: AuthenticatedBazarSeguroRoute,
+  AuthenticatedBazarSeguroAdminRoute: AuthenticatedBazarSeguroAdminRoute,
   AuthenticatedMototaxiMotoristaRoute: AuthenticatedMototaxiMotoristaRoute,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
 }
@@ -505,6 +570,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProdutoIdRoute: ProdutoIdRoute,
   VendedorIdRoute: VendedorIdRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
+  BazarSeguroVerificarTokenRoute: BazarSeguroVerificarTokenRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

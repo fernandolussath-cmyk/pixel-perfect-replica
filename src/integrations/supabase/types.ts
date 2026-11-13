@@ -1728,6 +1728,103 @@ export type Database = {
         }
         Relationships: []
       }
+      safety_card_events: {
+        Row: {
+          actor_id: string | null
+          card_id: string
+          created_at: string
+          event: string
+          id: string
+        }
+        Insert: {
+          actor_id?: string | null
+          card_id: string
+          created_at?: string
+          event: string
+          id?: string
+        }
+        Update: {
+          actor_id?: string | null
+          card_id?: string
+          created_at?: string
+          event?: string
+          id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "safety_card_events_card_id_fkey"
+            columns: ["card_id"]
+            isOneToOne: false
+            referencedRelation: "safety_cards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      safety_card_keys: {
+        Row: {
+          id: boolean
+          secret: string
+        }
+        Insert: {
+          id?: boolean
+          secret?: string
+        }
+        Update: {
+          id?: boolean
+          secret?: string
+        }
+        Relationships: []
+      }
+      safety_cards: {
+        Row: {
+          category: string
+          created_by: string | null
+          expires_at: string
+          holder_id: string
+          id: string
+          issued_at: string
+          public_code: string
+          replaced_by: string | null
+          status: string
+          token_hash: string
+          user_id: string
+        }
+        Insert: {
+          category: string
+          created_by?: string | null
+          expires_at?: string
+          holder_id: string
+          id?: string
+          issued_at?: string
+          public_code: string
+          replaced_by?: string | null
+          status?: string
+          token_hash: string
+          user_id: string
+        }
+        Update: {
+          category?: string
+          created_by?: string | null
+          expires_at?: string
+          holder_id?: string
+          id?: string
+          issued_at?: string
+          public_code?: string
+          replaced_by?: string | null
+          status?: string
+          token_hash?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "safety_cards_replaced_by_fkey"
+            columns: ["replaced_by"]
+            isOneToOne: false
+            referencedRelation: "safety_cards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       sales: {
         Row: {
           amount: number
@@ -2185,6 +2282,7 @@ export type Database = {
         Args: { p_request_id: string; p_user_id: string }
         Returns: Json
       }
+      admin_safety_cards: { Args: never; Returns: Json }
       admin_update_express_delivery: {
         Args: {
           _delivery_id: string
@@ -2302,6 +2400,16 @@ export type Database = {
         }
         Returns: boolean
       }
+      manage_safety_card: {
+        Args: {
+          _action: string
+          _card?: string
+          _category?: string
+          _holder?: string
+        }
+        Returns: Json
+      }
+      my_safety_cards: { Args: never; Returns: Json }
       place_food_order: {
         Args: {
           _address: string
@@ -2378,6 +2486,16 @@ export type Database = {
         Args: { _id: string; _status: string }
         Returns: undefined
       }
+      safety_card_public: { Args: { _id: string }; Returns: Json }
+      safety_card_token: { Args: { _id: string }; Returns: string }
+      safety_holder: {
+        Args: { _category: string; _holder: string }
+        Returns: Json
+      }
+      safety_issue_internal: {
+        Args: { _category: string; _holder: string; _renew?: boolean }
+        Returns: string
+      }
       save_food_restaurant:
         | {
             Args: {
@@ -2415,6 +2533,7 @@ export type Database = {
         Args: { p_available: boolean; p_user_id: string }
         Returns: Json
       }
+      verify_safety_card: { Args: { _token: string }; Returns: Json }
     }
     Enums: {
       app_role: "admin" | "seller"
