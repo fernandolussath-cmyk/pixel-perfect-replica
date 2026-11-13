@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { BadgeCheck, Bike, CreditCard, Printer, ShieldAlert, UserRound } from "lucide-react";
+import { BadgeCheck, Bike, CreditCard, Printer, RefreshCw, ShieldAlert, UserRound } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/hooks/use-session";
 
@@ -62,7 +62,7 @@ function MySafetyCardPage() {
 
   return <main className="mx-auto max-w-3xl space-y-5 p-4 sm:p-6">
     <style>{`@page { size: 85.6mm 54mm; margin: 0; } @media print { body * { visibility: hidden !important; } #bazar-safe-print, #bazar-safe-print * { visibility: visible !important; } #bazar-safe-print { position: fixed; inset: 0; width: 85.6mm; height: 54mm; margin: 0; padding: 4mm; box-shadow: none !important; } .no-print { display: none !important; } }`}</style>
-    <div className="no-print flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-orange-600">Bazar do Bié</p><h1 className="text-2xl font-black">O meu cartão Bazar Seguro</h1></div><button onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-black"><Printer className="h-4 w-4"/> Imprimir / Guardar PDF</button></div>
+    <div className="no-print flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-widest text-orange-600">Bazar do Bié</p><h1 className="text-2xl font-black">O meu cartão Bazar Seguro</h1></div><div className="flex flex-wrap gap-2"><button onClick={() => void card.refetch()} disabled={card.isFetching} className="inline-flex items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-bold disabled:opacity-50"><RefreshCw className={"h-4 w-4 " + (card.isFetching ? "animate-spin" : "")}/> Actualizar</button><button onClick={() => window.print()} className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-bold text-black"><Printer className="h-4 w-4"/> Imprimir / Guardar PDF</button></div></div>
     <article id="bazar-safe-print" className="relative grid min-h-[54mm] grid-cols-[1fr_31mm] gap-3 overflow-hidden rounded-xl border-2 border-slate-800 bg-[#0c192b] p-4 text-white shadow-xl">
       <div className="flex min-w-0 flex-col justify-between">
         <div><p className="text-[8px] font-black uppercase tracking-[0.2em] text-orange-300">Bazar do Bié · Mobilidade</p><h2 className="mt-1 text-lg font-black leading-tight">BAZAR SEGURO</h2><p className="mt-1 text-[9px] uppercase tracking-wider text-slate-300">{item.subject_type === "passageiro" ? "Cartão de passageiro" : "Cartão de motorista"}</p></div>
