@@ -271,7 +271,7 @@ function ProductPage() {
             </Link>
           )}
           <p className="text-xs text-muted-foreground">
-            A entrega deve ocorrer num local público indicado acima. Publicado em {formatDate(product.created_at)}.
+            A entrega será combinada diretamente entre o comprador e o vendedor. Publicado em {formatDate(product.created_at)}.
           </p>
         </div>
       </div>
