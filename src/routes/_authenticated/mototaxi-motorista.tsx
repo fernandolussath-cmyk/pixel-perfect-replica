@@ -1,8 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState, type FormEvent } from "react";
-import { Bike, CarFront, Camera, FileUp, Loader2, MapPin, Phone, ShieldCheck, Star, Wallet } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Bike, CarFront, Camera, CameraOff, ScanLine, UserRound, CheckCircle2, FileUp, Loader2, MapPin, Phone, ShieldCheck, Star, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -22,7 +22,9 @@ import {
   updateDriverLocation,
   listMyMototaxiReports,
   submitMototaxiCommissionPayment,
+  createDriverInitiatedRideRequest,
 } from "@/lib/mototaxi.functions";
+import { verifySafetyCard } from "@/lib/safety-card.functions";
 
 export const Route = createFileRoute("/_authenticated/mototaxi-motorista")({
   head: () => ({
@@ -92,6 +94,191 @@ function mototaxiReportDayLabel(key: string) {
   }).format(new Date(Date.UTC(year, month - 1, day, 12)));
   return label.charAt(0).toLocaleUpperCase("pt-AO") + label.slice(1);
 }
+
+
+type DriverQrScanResult = {
+  status: string;
+  category: string;
+  name: string;
+  public_code: string;
+  municipality?: string | null;
+};
+type DriverQrDetector = { detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue: string }>> };
+type DriverQrDetectorConstructor = new (options?: { formats?: string[] }) => DriverQrDetector;
+
+function DriverQrRideRegistration() {
+  const verify = useServerFn(verifySafetyCard);
+  const createRide = useServerFn(createDriverInitiatedRideRequest);
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const frameRef = useRef<number | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const [cameraOn, setCameraOn] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [passenger, setPassenger] = useState<DriverQrScanResult | null>(null);
+  const [token, setToken] = useState("");
+  const [destination, setDestination] = useState("");
+  const [gps, setGps] = useState<{ lat: number; lng: number } | null>(null);
+  const [gpsLoading, setGpsLoading] = useState(false);
+  const [gpsError, setGpsError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [created, setCreated] = useState<{ requestId: string; passengerName: string; distanceMeters: number; fareKz: number } | null>(null);
+
+  function stopCamera() {
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    frameRef.current = null;
+    streamRef.current?.getTracks().forEach(track => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+    setCameraOn(false);
+  }
+
+  useEffect(() => () => {
+    if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
+    streamRef.current?.getTracks().forEach(track => track.stop());
+  }, []);
+
+  function captureGps() {
+    if (!navigator.geolocation) { setGpsError("Este telemóvel não disponibiliza localização."); return; }
+    setGpsLoading(true);
+    setGpsError("");
+    navigator.geolocation.getCurrentPosition(
+      position => { setGps({ lat: position.coords.latitude, lng: position.coords.longitude }); setGpsError(""); setGpsLoading(false); },
+      error => {
+        setGps(null);
+        setGpsError(error.code === error.PERMISSION_DENIED ? "Autoriza a localização do telemóvel para continuar." : "Não foi possível obter o GPS. Activa a localização e tenta novamente.");
+        setGpsLoading(false);
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
+    );
+  }
+
+  async function acceptQr(raw: string) {
+    let parsed: URL;
+    try { parsed = new URL(raw); } catch { setMessage("O QR não contém um cartão Bazar Seguro válido."); return; }
+    const match = parsed.pathname.match(/^\/bazar-seguro\/verificar\/([a-f0-9]{64})$/);
+    if (parsed.origin !== window.location.origin || parsed.protocol !== "https:" || parsed.search || parsed.hash || !match) {
+      setMessage("Este QR não pertence a um cartão oficial Bazar Seguro.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const checked = await verify({ data: { token: match[1] } }) as DriverQrScanResult;
+      if (checked.status !== "ACTIVO" || checked.category !== "passageiro") throw new Error("O cartão não está activo ou não pertence a um passageiro.");
+      setPassenger(checked);
+      setToken(match[1]);
+      setDestination("");
+      setCreated(null);
+      captureGps();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Não foi possível validar o cartão.");
+    } finally { setBusy(false); }
+  }
+
+  async function startCamera() {
+    setMessage("");
+    const Detector = (window as unknown as { BarcodeDetector?: DriverQrDetectorConstructor }).BarcodeDetector;
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) { setMessage("A leitura QR exige ligação HTTPS e acesso à câmara."); return; }
+    if (!Detector) { setMessage("Este navegador não suporta leitura QR nativa. Actualiza o Chrome."); return; }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: "environment" } } });
+      streamRef.current = stream;
+      if (!videoRef.current) throw new Error("Não foi possível abrir a câmara.");
+      videoRef.current.srcObject = stream;
+      await videoRef.current.play();
+      setCameraOn(true);
+      const detector = new Detector({ formats: ["qr_code"] });
+      const scan = async () => {
+        if (!videoRef.current || !streamRef.current) return;
+        try {
+          const codes = await detector.detect(videoRef.current);
+          const raw = codes[0]?.rawValue;
+          if (raw) { stopCamera(); await acceptQr(raw); return; }
+        } catch { setMessage("Não foi possível ler o QR. Mantém o cartão dentro da moldura."); }
+        frameRef.current = requestAnimationFrame(() => void scan());
+      };
+      frameRef.current = requestAnimationFrame(() => void scan());
+    } catch (error) {
+      stopCamera();
+      const name = error instanceof DOMException ? error.name : "";
+      setMessage(name === "NotAllowedError" ? "A permissão da câmara foi recusada. Autoriza a câmara nas definições do navegador." : "Não foi possível abrir a câmara deste telemóvel.");
+    }
+  }
+
+  async function submitRide(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!passenger || !token) return;
+    if (!gps) { setMessage("É necessária a localização GPS actual do motorista."); captureGps(); return; }
+    if (destination.trim().length < 2) { setMessage("Indica o destino da viagem."); return; }
+    setSaving(true);
+    setMessage("");
+    try {
+      const result = await createRide({ data: { passengerCardToken: token, destinationDescription: destination.trim(), pickupLat: gps.lat, pickupLng: gps.lng } });
+      setCreated(result);
+      toast.success("Viagem registada no painel do motorista.");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Não foi possível registar a viagem.");
+    } finally { setSaving(false); }
+  }
+
+  return (
+    <section className="space-y-3 rounded-2xl border-2 border-primary/30 bg-primary/5 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3">
+          <span className="grid h-11 w-11 place-items-center rounded-xl bg-primary/10 text-primary"><ScanLine className="h-6 w-6" /></span>
+          <div><h2 className="font-display text-lg font-black">Registar viagem por QR</h2><p className="text-xs text-muted-foreground">O motorista regista a viagem pelo passageiro.</p></div>
+        </div>
+        <button type="button" onClick={() => { setExpanded(value => !value); setMessage(""); }} className="min-h-11 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">{expanded ? "Fechar" : "Iniciar registo"}</button>
+      </div>
+      {expanded && (
+        <div className="space-y-4 border-t border-primary/20 pt-4">
+          {!passenger ? (
+            <>
+              <p className="text-sm">Aponta a câmara ao QR do cartão Bazar Seguro do passageiro.</p>
+              <div className="overflow-hidden rounded-xl border border-border bg-black">
+                <video ref={videoRef} playsInline muted className={cameraOn ? "block aspect-video w-full object-cover" : "hidden"} />
+                {!cameraOn && <div className="grid aspect-video place-items-center text-center text-sm text-white/70"><Camera className="mb-2 h-8 w-8" />A câmara será activada quando iniciares a leitura.</div>}
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {!cameraOn ? <button type="button" onClick={() => void startCamera()} disabled={busy} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"><Camera className="h-4 w-4" /> Ler QR do passageiro</button> : <button type="button" onClick={stopCamera} className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 py-2 text-sm font-bold"><CameraOff className="h-4 w-4" /> Parar câmara</button>}
+              </div>
+              {busy && <p className="text-sm">A validar o cartão…</p>}
+            </>
+          ) : created ? (
+            <div className="space-y-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-4">
+              <p className="flex items-center gap-2 font-bold text-emerald-700"><CheckCircle2 className="h-5 w-5" /> Viagem registada</p>
+              <p className="text-sm">Passageiro: <b>{created.passengerName}</b></p>
+              <p className="text-sm">Destino: <b>{destination}</b></p>
+              <p className="text-sm">Distância estimada: <b>{(created.distanceMeters / 1000).toLocaleString("pt-AO", { maximumFractionDigits: 1 })} km</b></p>
+              <p className="text-lg font-black">{created.fareKz.toLocaleString("pt-AO")} Kz</p>
+              <p className="text-xs text-muted-foreground">A viagem ficou associada ao motorista e ao passageiro identificado pelo QR. Não é necessária confirmação num telemóvel do passageiro.</p>
+              <button type="button" onClick={() => { setPassenger(null); setToken(""); setDestination(""); setGps(null); setCreated(null); setExpanded(false); }} className="min-h-10 rounded-lg border border-border px-3 py-2 text-sm font-bold">Concluir</button>
+            </div>
+          ) : (
+            <form onSubmit={submitRide} className="space-y-3">
+              <div className="flex items-center gap-3 rounded-xl bg-background p-3">
+                <span className="grid h-10 w-10 place-items-center rounded-full bg-primary/10 text-primary"><UserRound className="h-5 w-5" /></span>
+                <div className="min-w-0 flex-1"><p className="text-xs text-muted-foreground">Passageiro identificado automaticamente</p><p className="truncate font-bold">{passenger.name}</p><p className="text-xs text-muted-foreground">Identificação: {passenger.public_code}</p></div>
+                <ShieldCheck className="h-5 w-5 shrink-0 text-emerald-600" />
+              </div>
+              <div className="rounded-xl border border-border bg-background p-3">
+                <div className="flex items-center justify-between gap-3"><div><p className="text-sm font-bold">Localização actual do motorista</p><p className="text-xs text-muted-foreground">{gpsLoading ? "A obter GPS automaticamente…" : gps ? "GPS obtido automaticamente" : gpsError || "A localização é necessária."}</p></div><button type="button" onClick={captureGps} disabled={gpsLoading} className="rounded-lg border border-border px-3 py-2 text-xs font-bold disabled:opacity-50">{gpsLoading ? "A localizar…" : "Actualizar GPS"}</button></div>
+                {gps && <p className="mt-2 text-xs text-muted-foreground">{gps.lat.toFixed(5)}, {gps.lng.toFixed(5)}</p>}
+              </div>
+              <label className="block space-y-1 text-sm font-bold">Destino da viagem<input required minLength={2} maxLength={240} value={destination} onChange={event => setDestination(event.target.value)} placeholder="Ex.: Hospital, mercado, bairro…" className="h-12 w-full rounded-xl border border-border bg-background px-3 font-normal" /></label>
+              <p className="text-xs text-muted-foreground">O nome e a identificação vêm do QR. A origem vem do GPS. Só precisas de indicar o destino.</p>
+              <button type="submit" disabled={saving || gpsLoading || !gps || destination.trim().length < 2} className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-black text-primary-foreground disabled:opacity-50">{saving ? "A registar viagem…" : "Confirmar e registar viagem"}</button>
+            </form>
+          )}
+          {message && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{message}</p>}
+        </div>
+      )}
+    </section>
+  );
+}
+
 
 function MototaxiDriverPage() {
   const { user, loading } = useSession();
@@ -334,6 +521,8 @@ function MototaxiDriverPage() {
         <h1 className="font-display text-2xl font-black">Painel de Motorista — Bazar do Bié Transportes</h1>
         <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">Angola</span>
       </div>
+
+      <DriverQrRideRegistration />
 
       <Link to="/bazar-seguro" className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 transition hover:bg-primary/10">
         <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><ShieldCheck className="h-5 w-5" /></span>
