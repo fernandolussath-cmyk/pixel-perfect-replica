@@ -542,6 +542,11 @@ function MototaxiDriverPage() {
                       <p className="text-lg font-black">{Number(r.driver_proposed_fare_kz ?? 0).toLocaleString("pt-AO")} Kz</p>
                       <p className="text-muted-foreground">A aguardar a decisão do passageiro.</p>
                     </div>
+                  ) : r.status === "pendente" && (r as any).request_origin === "motorista" ? (
+                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">
+                      <p className="font-bold">Pedido enviado ao passageiro</p>
+                      <p className="text-muted-foreground">A aguardar que o passageiro aceite ou recuse. Não precisas de confirmar novamente.</p>
+                    </div>
                   ) : r.status === "pendente" ? (
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       <button onClick={() => respond(r.id, true)} className="min-h-11 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">Aceitar</button>
