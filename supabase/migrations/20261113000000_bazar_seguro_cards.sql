@@ -91,7 +91,9 @@ begin
   elsif p_subject_type = 'motorista' then
     select md.user_id into v_user_id
     from public.mototaxi_drivers md
-    where md.id = p_subject_id and md.approval_status = 'aprovado';
+    where md.id = p_subject_id
+      and md.approval_status = 'aprovado'
+      and md.bi_status = 'verificado';
   else
     raise exception 'Tipo de cartão inválido.';
   end if;
@@ -162,7 +164,9 @@ begin
   end if;
   if v_old.subject_type = 'motorista' and not exists (
     select 1 from public.mototaxi_drivers md
-    where md.id = v_old.driver_id and md.approval_status = 'aprovado'
+    where md.id = v_old.driver_id
+      and md.approval_status = 'aprovado'
+      and md.bi_status = 'verificado'
   ) then
     raise exception 'O motorista não está aprovado. Não é possível renovar.';
   end if;
@@ -325,7 +329,10 @@ set search_path = ''
 as $$
 begin
   if new.approval_status = 'aprovado'
-     and (tg_op = 'INSERT' or old.approval_status is distinct from 'aprovado')
+     and new.bi_status = 'verificado'
+     and (tg_op = 'INSERT'
+       or old.approval_status is distinct from 'aprovado'
+       or old.bi_status is distinct from 'verificado')
      and not exists (
        select 1 from public.safety_cards sc
        where sc.subject_type = 'motorista'
@@ -351,7 +358,7 @@ create trigger trg_auto_issue_passenger_safety_card
 
 drop trigger if exists trg_auto_issue_driver_safety_card on public.mototaxi_drivers;
 create trigger trg_auto_issue_driver_safety_card
-  after insert or update of approval_status on public.mototaxi_drivers
+  after insert or update of approval_status, bi_status on public.mototaxi_drivers
   for each row execute function public.auto_issue_driver_safety_card();
 
 revoke all on function public.auto_issue_passenger_safety_card() from public, anon, authenticated;
