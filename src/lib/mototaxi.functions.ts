@@ -1387,18 +1387,16 @@ export const getAdminTaxiDocumentUrl = createServerFn({ method: "POST" })
 // Usa as colunas já utilizadas pelo fluxo normal de viagens; não depende da migração opcional request_origin.
 const QR_DRIVER_TRIP_MARKER = "[BAZAR_SEGURO_QR_DRIVER_INITIATED]";
 
+
 export const createDriverInitiatedRideRequest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({
     passengerCardToken: z.string().regex(/^[a-f0-9]{64}$/),
     destinationDescription: z.string().trim().min(2, "Indica o destino.").max(240),
-    pickupLat: geoLat,
-    pickupLng: geoLng,
+    fareKz: z.number().int().min(100).max(10_000_000),
   }).parse(data))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-
-    // O motorista é sempre obtido da sessão autenticada, nunca de um ID enviado pelo browser.
     const { data: driver, error: driverError } = await supabaseAdmin
       .from("mototaxi_drivers")
       .select("id,user_id,full_name,phone,vehicle_type,approval_status,is_available,municipality")
@@ -1408,7 +1406,6 @@ export const createDriverInitiatedRideRequest = createServerFn({ method: "POST" 
     if (!driver || driver.approval_status !== "aprovado") throw new Error("É necessário ter um perfil de motorista aprovado.");
     if (!driver.is_available) throw new Error("Activa o estado 'Disponível' no painel do motorista antes de criar a viagem.");
 
-    // O token QR é convertido no mesmo hash SHA-256 guardado na tabela de cartões.
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data.passengerCardToken));
     const tokenHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
     const { data: card, error: cardError } = await supabaseAdmin
@@ -1430,13 +1427,12 @@ export const createDriverInitiatedRideRequest = createServerFn({ method: "POST" 
     if (!passenger || passenger.user_id !== card.user_id || passenger.bi_status !== "verificado")
       throw new Error("O cartão não está associado a um cadastro de passageiro verificado.");
 
-    // O GPS é capturado no telemóvel do motorista no momento do pedido.
-    const destination = await geocodeDestination(data.destinationDescription, driver.municipality || "Angola");
-    const route = await routeDistanceMeters(data.pickupLat, data.pickupLng, destination.lat, destination.lng);
-    const vehicleType = driver.vehicle_type === "carro" ? "carro" : "moto";
-    const fareKz = fareForDistance(route.meters, vehicleType);
     const now = new Date().toISOString();
     const passengerToken = crypto.randomUUID();
+    const vehicleType = driver.vehicle_type === "carro" ? "carro" : "moto";
+    const pickupDescription = driver.municipality
+      ? "Local de partida não georreferenciado — município: " + driver.municipality
+      : "Local de partida não georreferenciado — registo presencial por QR";
     const { data: request, error: insertError } = await supabaseAdmin
       .from("mototaxi_ride_requests")
       .insert({
@@ -1444,27 +1440,28 @@ export const createDriverInitiatedRideRequest = createServerFn({ method: "POST" 
         driver_id: driver.id,
         passenger_name: passenger.full_name,
         passenger_phone: passenger.phone,
-        pickup_lat: data.pickupLat,
-        pickup_lng: data.pickupLng,
-        pickup_description: "Localização GPS do motorista",
+        pickup_lat: null,
+        pickup_lng: null,
+        pickup_description: pickupDescription,
         destination_description: data.destinationDescription,
-        destination_lat: destination.lat,
-        destination_lng: destination.lng,
-        estimated_distance_m: route.meters,
-        fare_estimate_kz: fareKz,
+        destination_lat: null,
+        destination_lng: null,
+        estimated_distance_m: null,
+        fare_estimate_kz: data.fareKz,
         driver_proposed_fare_kz: null,
         vehicle_type: vehicleType,
-        price_mode: "automatic",
+        price_mode: "manual",
         passenger_user_id: passenger.user_id,
         payment_method: "Dinheiro",
         commission_rate_pct: 5,
-        commission_amount_kz: Math.round(fareKz * 0.05),
+        commission_amount_kz: Math.round(data.fareKz * 0.05),
         accepted_at: now,
         responded_at: now,
-        trip_events: [{ status: "aceite", at: now, label: QR_DRIVER_TRIP_MARKER + " Viagem registada presencialmente pelo motorista após leitura do cartão Bazar Seguro; não exige smartphone nem confirmação digital do passageiro." }],
-        status: "aceite",
+        started_at: now,
+        trip_events: [{ status: "em_viagem", at: now, label: QR_DRIVER_TRIP_MARKER + " Viagem iniciada presencialmente pelo motorista após leitura do QR; destino e preço registados manualmente; sem GPS nem confirmação digital do passageiro." }],
+        status: "em_viagem",
       })
-      .select("id,expires_at,estimated_distance_m,fare_estimate_kz")
+      .select("id,fare_estimate_kz")
       .single();
     if (insertError || !request) throw new Error("A base de dados recusou a criação da viagem: " + (insertError?.message ?? "sem registo de confirmação"));
 
@@ -1477,8 +1474,7 @@ export const createDriverInitiatedRideRequest = createServerFn({ method: "POST" 
 
     return {
       requestId: request.id,
-      fareKz: Number(request.fare_estimate_kz ?? fareKz),
-      distanceMeters: Number(request.estimated_distance_m ?? route.meters),
+      fareKz: Number(request.fare_estimate_kz ?? data.fareKz),
       passengerName: passenger.full_name,
     };
   });
