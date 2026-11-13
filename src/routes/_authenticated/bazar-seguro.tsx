@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { SafetyCard, printSafetyCard } from "@/components/safety-card";
-import { getMySafetyCards, verifySafetyCard } from "@/lib/safety-card.functions";
+import { getMySafetyCards, verifySafetyCard, resolveSafetyCardForRide } from "@/lib/safety-card.functions";
 import { NOINDEX, seoHead, SITE_URL } from "@/lib/seo";
 
 export const Route = createFileRoute("/_authenticated/bazar-seguro")({
@@ -100,14 +100,14 @@ type BarcodeDetectorLike = {
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => BarcodeDetectorLike;
 
 function SafetyCardScanner() {
-  const verify = useServerFn(verifySafetyCard);
+  const verify = useServerFn(verifySafetyCard);\n  const resolveForRide = useServerFn(resolveSafetyCardForRide);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const frameRef = useRef<number | null>(null);
   const [cameraOn, setCameraOn] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
-  const [result, setResult] = useState<Awaited<ReturnType<typeof verify>> | null>(null);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof verify>> | null>(null);\n  const [rideTarget, setRideTarget] = useState<Awaited<ReturnType<typeof resolveForRide>> | null>(null);
 
   function stopCamera() {
     if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
