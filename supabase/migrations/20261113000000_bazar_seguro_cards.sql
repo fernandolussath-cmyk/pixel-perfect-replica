@@ -154,6 +154,19 @@ begin
   if not found then raise exception 'Cartão não encontrado.'; end if;
   if v_old.status <> 'activo' then raise exception 'Só é possível renovar um cartão activo.'; end if;
 
+  if v_old.subject_type = 'passageiro' and not exists (
+    select 1 from public.mototaxi_passengers mp
+    where mp.id = v_old.passenger_id and mp.bi_status = 'verificado'
+  ) then
+    raise exception 'O BI do passageiro já não está verificado. Não é possível renovar.';
+  end if;
+  if v_old.subject_type = 'motorista' and not exists (
+    select 1 from public.mototaxi_drivers md
+    where md.id = v_old.driver_id and md.approval_status = 'aprovado'
+  ) then
+    raise exception 'O motorista não está aprovado. Não é possível renovar.';
+  end if;
+
   update public.safety_cards set status = 'renovado' where id = v_old.id;
 
   insert into public.safety_cards(subject_type, passenger_id, driver_id, user_id, created_by)
