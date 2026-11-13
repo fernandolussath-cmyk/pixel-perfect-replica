@@ -107,6 +107,15 @@ function PassengerArea() {
           </div>}
         </section>
 
+        <Link to="/bazar-seguro" className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 transition hover:bg-primary/10">
+          <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><ShieldCheck className="h-5 w-5" /></span>
+          <span className="min-w-0 flex-1">
+            <span className="block font-bold">O meu cartão Bazar Seguro</span>
+            <span className="mt-1 block text-xs text-muted-foreground">Consulta, verifica ou imprime o teu cartão. A emissão fica disponível depois da validação do BI.</span>
+          </span>
+          <span aria-hidden="true" className="text-primary">›</span>
+        </Link>
+
         <section className="space-y-4">
           <div className="overflow-hidden rounded-[28px] border border-border bg-card shadow-sm">
             <div className="relative h-[360px] bg-secondary sm:h-[430px]">
