@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
-import { Bike, CarFront, Camera, FileUp, Loader2, MapPin, Phone, Star, Wallet } from "lucide-react";
+import { Bike, CarFront, Camera, FileUp, Loader2, MapPin, Phone, ShieldCheck, Star, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -340,7 +340,10 @@ function MototaxiDriverPage() {
           <p className="font-bold">Recebe pedidos de viagem mesmo com o site fechado</p>
           <p className="mt-1 text-sm text-muted-foreground">Ativa as notificações deste dispositivo para seres avisado assim que chegar uma solicitação.</p>
         </div>
-        <Link to="/notificacoes" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">Ativar notificações</Link>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/bazar-seguro/meu" className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl border border-primary/30 bg-background px-4 py-2.5 text-sm font-bold text-primary"><ShieldCheck className="h-4 w-4"/> O meu cartão</Link>
+          <Link to="/notificacoes" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">Ativar notificações</Link>
+        </div>
       </section>
 
       {profileQuery.isLoading && <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />}
