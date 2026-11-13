@@ -1,0 +1,252 @@
+-- Bazar Seguro: credenciais físicas com QR e validade de 90 dias.
+-- A tabela guarda apenas o token aleatório associado ao cartão; nunca dados pessoais no QR.
+create table if not exists public.safety_cards (
+  id uuid primary key default pg_catalog.gen_random_uuid(),
+  subject_type text not null check (subject_type in ('passageiro','motorista')),
+  passenger_id uuid references public.mototaxi_passengers(id) on delete restrict,
+  driver_id uuid references public.mototaxi_drivers(id) on delete restrict,
+  user_id uuid not null references auth.users(id) on delete restrict,
+  token uuid not null unique default pg_catalog.gen_random_uuid(),
+  status text not null default 'activo' check (status in ('activo','renovado','revogado')),
+  issued_at timestamptz not null default now(),
+  expires_at timestamptz not null default (now() + interval '90 days'),
+  created_by uuid not null references auth.users(id),
+  replaced_by uuid references public.safety_cards(id),
+  created_at timestamptz not null default now(),
+  constraint safety_cards_subject_check check (
+    (subject_type = 'passageiro' and passenger_id is not null and driver_id is null)
+    or (subject_type = 'motorista' and driver_id is not null and passenger_id is null)
+  )
+);
+
+create index if not exists safety_cards_subject_idx
+  on public.safety_cards(subject_type, passenger_id, driver_id, created_at desc);
+create index if not exists safety_cards_expiry_idx
+  on public.safety_cards(expires_at) where status = 'activo';
+
+create table if not exists public.safety_card_events (
+  id uuid primary key default pg_catalog.gen_random_uuid(),
+  card_id uuid not null references public.safety_cards(id) on delete restrict,
+  event_type text not null check (event_type in ('emitido','renovado','revogado')),
+  performed_by uuid references auth.users(id),
+  details jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists safety_card_events_card_idx
+  on public.safety_card_events(card_id, created_at desc);
+
+alter table public.safety_cards enable row level security;
+alter table public.safety_card_events enable row level security;
+revoke all on public.safety_cards from anon, authenticated;
+revoke all on public.safety_card_events from anon, authenticated;
+grant select on public.safety_cards to authenticated;
+grant select on public.safety_card_events to authenticated;
+
+drop policy if exists "Admins read Bazar Seguro cards" on public.safety_cards;
+create policy "Admins read Bazar Seguro cards"
+  on public.safety_cards for select to authenticated
+  using (exists (
+    select 1 from public.user_roles ur
+    where ur.user_id = (select auth.uid()) and ur.role = 'admin'
+  ));
+
+drop policy if exists "Admins read Bazar Seguro events" on public.safety_card_events;
+create policy "Admins read Bazar Seguro events"
+  on public.safety_card_events for select to authenticated
+  using (exists (
+    select 1 from public.user_roles ur
+    where ur.user_id = (select auth.uid()) and ur.role = 'admin'
+  ));
+
+create or replace function public.admin_issue_safety_card(
+  p_subject_type text,
+  p_subject_id uuid
+)
+returns public.safety_cards
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_card public.safety_cards;
+  v_user_id uuid;
+begin
+  if auth.uid() is null or not exists (
+    select 1 from public.user_roles ur
+    where ur.user_id = auth.uid() and ur.role = 'admin'
+  ) then
+    raise exception 'Acesso reservado à administração.' using errcode = '42501';
+  end if;
+
+  if p_subject_type = 'passageiro' then
+    select mp.user_id into v_user_id
+    from public.mototaxi_passengers mp where mp.id = p_subject_id;
+  elsif p_subject_type = 'motorista' then
+    select md.user_id into v_user_id
+    from public.mototaxi_drivers md
+    where md.id = p_subject_id and md.approval_status = 'aprovado';
+  else
+    raise exception 'Tipo de cartão inválido.';
+  end if;
+
+  if v_user_id is null then
+    raise exception 'Registo não encontrado ou motorista ainda não aprovado.';
+  end if;
+
+  if exists (
+    select 1 from public.safety_cards sc
+    where sc.status = 'activo'
+      and sc.expires_at > now()
+      and ((p_subject_type = 'passageiro' and sc.passenger_id = p_subject_id)
+        or (p_subject_type = 'motorista' and sc.driver_id = p_subject_id))
+  ) then
+    raise exception 'Este titular já possui um cartão activo. Utilize Renovar.';
+  end if;
+
+  insert into public.safety_cards(subject_type, passenger_id, driver_id, user_id, created_by)
+  values (
+    p_subject_type,
+    case when p_subject_type = 'passageiro' then p_subject_id else null end,
+    case when p_subject_type = 'motorista' then p_subject_id else null end,
+    v_user_id,
+    auth.uid()
+  )
+  returning * into v_card;
+
+  insert into public.safety_card_events(card_id, event_type, performed_by)
+  values (v_card.id, 'emitido', auth.uid());
+
+  return v_card;
+end;
+$$;
+
+create or replace function public.admin_renew_safety_card(p_card_id uuid)
+returns public.safety_cards
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_old public.safety_cards;
+  v_new public.safety_cards;
+begin
+  if auth.uid() is null or not exists (
+    select 1 from public.user_roles ur
+    where ur.user_id = auth.uid() and ur.role = 'admin'
+  ) then
+    raise exception 'Acesso reservado à administração.' using errcode = '42501';
+  end if;
+
+  select * into v_old from public.safety_cards where id = p_card_id for update;
+  if not found then raise exception 'Cartão não encontrado.'; end if;
+  if v_old.status <> 'activo' then raise exception 'Só é possível renovar um cartão activo.'; end if;
+
+  update public.safety_cards set status = 'renovado' where id = v_old.id;
+
+  insert into public.safety_cards(subject_type, passenger_id, driver_id, user_id, created_by)
+  values (v_old.subject_type, v_old.passenger_id, v_old.driver_id, v_old.user_id, auth.uid())
+  returning * into v_new;
+
+  update public.safety_cards set replaced_by = v_new.id where id = v_old.id;
+
+  insert into public.safety_card_events(card_id, event_type, performed_by, details)
+  values (v_old.id, 'renovado', auth.uid(), jsonb_build_object('new_card_id', v_new.id));
+  insert into public.safety_card_events(card_id, event_type, performed_by, details)
+  values (v_new.id, 'emitido', auth.uid(), jsonb_build_object('previous_card_id', v_old.id));
+
+  return v_new;
+end;
+$$;
+
+create or replace function public.admin_revoke_safety_card(p_card_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if auth.uid() is null or not exists (
+    select 1 from public.user_roles ur
+    where ur.user_id = auth.uid() and ur.role = 'admin'
+  ) then
+    raise exception 'Acesso reservado à administração.' using errcode = '42501';
+  end if;
+
+  update public.safety_cards set status = 'revogado'
+  where id = p_card_id and status = 'activo';
+  if not found then raise exception 'Cartão activo não encontrado.'; end if;
+
+  insert into public.safety_card_events(card_id, event_type, performed_by)
+  values (p_card_id, 'revogado', auth.uid());
+end;
+$$;
+
+create or replace function public.verify_safety_card(p_token uuid)
+returns table (
+  found boolean,
+  is_valid boolean,
+  card_status text,
+  subject_type text,
+  display_name text,
+  municipality text,
+  vehicle_description text,
+  issued_at timestamptz,
+  expires_at timestamptz,
+  card_code text
+)
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_card public.safety_cards;
+  v_name text;
+  v_municipality text;
+  v_vehicle text;
+  v_status text;
+begin
+  select * into v_card from public.safety_cards sc where sc.token = p_token;
+  if not found then
+    return query select false, false, 'nao_encontrado'::text, null::text, null::text,
+      null::text, null::text, null::timestamptz, null::timestamptz, null::text;
+    return;
+  end if;
+
+  if v_card.subject_type = 'passageiro' then
+    select mp.full_name, coalesce(pr.municipality, '')
+      into v_name, v_municipality
+    from public.mototaxi_passengers mp
+    left join public.profiles pr on pr.id = mp.user_id
+    where mp.id = v_card.passenger_id;
+    v_vehicle := null;
+  else
+    select md.full_name, md.municipality,
+      concat_ws(' ', md.vehicle_make, md.vehicle_model, md.vehicle_plate)
+      into v_name, v_municipality, v_vehicle
+    from public.mototaxi_drivers md
+    where md.id = v_card.driver_id;
+  end if;
+
+  v_status := case
+    when v_card.status = 'revogado' then 'revogado'
+    when v_card.expires_at <= now() then 'expirado'
+    when v_card.status = 'renovado' then 'substituido'
+    else 'activo'
+  end;
+
+  return query select true, (v_status = 'activo'), v_status, v_card.subject_type,
+    coalesce(v_name, 'Titular registado'), coalesce(v_municipality, ''),
+    v_vehicle, v_card.issued_at, v_card.expires_at,
+    upper(left(replace(v_card.id::text, '-', ''), 10));
+end;
+$$;
+
+revoke all on function public.admin_issue_safety_card(text, uuid) from public, anon;
+revoke all on function public.admin_renew_safety_card(uuid) from public, anon;
+revoke all on function public.admin_revoke_safety_card(uuid) from public, anon;
+grant execute on function public.admin_issue_safety_card(text, uuid) to authenticated;
+grant execute on function public.admin_renew_safety_card(uuid) to authenticated;
+grant execute on function public.admin_revoke_safety_card(uuid) to authenticated;
+
+revoke all on function public.verify_safety_card(uuid) from public;
+grant execute on function public.verify_safety_card(uuid) to anon, authenticated;
