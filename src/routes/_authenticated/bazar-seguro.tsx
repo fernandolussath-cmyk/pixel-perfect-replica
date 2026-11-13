@@ -39,7 +39,7 @@ function BazarSeguroAdmin() {
     enabled: isAdmin,
     queryFn: async () => {
       const { data, error } = await (supabase as any).from("mototaxi_passengers")
-        .select("id,full_name,phone,bi_status,municipality").order("full_name");
+        .select("id,full_name,phone,bi_status").order("full_name");
       if (error) throw error;
       return data ?? [];
     },
