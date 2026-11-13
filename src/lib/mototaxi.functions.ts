@@ -1383,90 +1383,115 @@ export const getAdminTaxiDocumentUrl = createServerFn({ method: "POST" })
     return { url: result.data.signedUrl };
   });
 
-// Pedido de viagem iniciado pelo motorista após leitura de um cartão Bazar Seguro.
-// A identidade do passageiro é sempre resolvida no servidor a partir do token do cartão.
+// Pedido iniciado pelo motorista depois de ler o QR do passageiro.
+// Usa as colunas já utilizadas pelo fluxo normal de viagens; não depende da migração opcional request_origin.
+const QR_DRIVER_TRIP_MARKER = "[BAZAR_SEGURO_QR_DRIVER_INITIATED]";
+
 export const createDriverInitiatedRideRequest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({
     passengerCardToken: z.string().regex(/^[a-f0-9]{64}$/),
     destinationDescription: z.string().trim().min(2, "Indica o destino.").max(240),
+    pickupLat: geoLat,
+    pickupLng: geoLng,
   }).parse(data))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const driverResult = await supabaseAdmin.from("mototaxi_drivers")
-      .select("id,user_id,full_name,phone,vehicle_type,approval_status,is_available,lat,lng,location_updated_at,municipality")
-      .eq("user_id", context.userId).maybeSingle();
-    const driver = driverResult.data;
-    if (driverResult.error || !driver || driver.approval_status !== "aprovado")
-      throw new Error("É necessário ter um perfil de motorista aprovado.");
-    if (!driver.is_available) throw new Error("Fica disponível antes de iniciar uma viagem.");
-    if (typeof driver.lat !== "number" || typeof driver.lng !== "number" ||
-        !driver.location_updated_at || Date.now() - new Date(driver.location_updated_at).getTime() > 5 * 60_000)
-      throw new Error("Não foi possível obter a tua localização atual. Ativa a localização e tenta novamente.");
 
+    // O motorista é sempre obtido da sessão autenticada, nunca de um ID enviado pelo browser.
+    const { data: driver, error: driverError } = await supabaseAdmin
+      .from("mototaxi_drivers")
+      .select("id,user_id,full_name,phone,vehicle_type,approval_status,is_available,municipality")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (driverError) throw new Error("Não foi possível consultar o perfil do motorista: " + driverError.message);
+    if (!driver || driver.approval_status !== "aprovado") throw new Error("É necessário ter um perfil de motorista aprovado.");
+    if (!driver.is_available) throw new Error("Activa o estado 'Disponível' no painel do motorista antes de criar a viagem.");
+
+    // O token QR é convertido no mesmo hash SHA-256 guardado na tabela de cartões.
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data.passengerCardToken));
     const tokenHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
-    const cardResult = await supabaseAdmin.from("safety_cards")
+    const { data: card, error: cardError } = await supabaseAdmin
+      .from("safety_cards")
       .select("user_id,holder_id,category,status,expires_at")
-      .eq("token_hash", tokenHash).maybeSingle();
-    const card = cardResult.data;
-    if (cardResult.error || !card || card.category !== "passageiro" || card.status !== "ACTIVO" || new Date(card.expires_at).getTime() <= Date.now())
-      throw new Error("O cartão do passageiro não está ativo ou não é válido.");
-    if (card.user_id === context.userId) throw new Error("Não podes iniciar uma viagem para o teu próprio cartão.");
+      .eq("token_hash", tokenHash)
+      .maybeSingle();
+    if (cardError) throw new Error("Não foi possível validar o cartão: " + cardError.message);
+    if (!card || card.category !== "passageiro" || card.status !== "ACTIVO" || new Date(card.expires_at).getTime() <= Date.now())
+      throw new Error("O QR lido não pertence a um cartão de passageiro activo.");
+    if (card.user_id === context.userId) throw new Error("Não podes criar uma viagem para o teu próprio cartão.");
 
-    const passengerResult = await supabaseAdmin.from("mototaxi_passengers")
-      .select("id,user_id,full_name,phone,bi_status").eq("id", card.holder_id).maybeSingle();
-    const passenger = passengerResult.data;
-    if (passengerResult.error || !passenger || passenger.user_id !== card.user_id || passenger.bi_status !== "verificado")
-      throw new Error("O perfil de passageiro associado ao cartão não está elegível.");
+    const { data: passenger, error: passengerError } = await supabaseAdmin
+      .from("mototaxi_passengers")
+      .select("id,user_id,full_name,phone,bi_status")
+      .eq("id", card.holder_id)
+      .maybeSingle();
+    if (passengerError) throw new Error("Não foi possível consultar o cadastro do passageiro: " + passengerError.message);
+    if (!passenger || passenger.user_id !== card.user_id || passenger.bi_status !== "verificado")
+      throw new Error("O cartão não está associado a um cadastro de passageiro verificado.");
 
+    // O GPS é capturado no telemóvel do motorista no momento do pedido.
     const destination = await geocodeDestination(data.destinationDescription, driver.municipality || "Angola");
-    const route = await routeDistanceMeters(driver.lat, driver.lng, destination.lat, destination.lng);
+    const route = await routeDistanceMeters(data.pickupLat, data.pickupLng, destination.lat, destination.lng);
     const vehicleType = driver.vehicle_type === "carro" ? "carro" : "moto";
     const fareKz = fareForDistance(route.meters, vehicleType);
     const now = new Date().toISOString();
     const passengerToken = crypto.randomUUID();
-    const { data: request, error } = await (supabaseAdmin as any).from("mototaxi_ride_requests").insert({
-      passenger_token: passengerToken,
-      driver_id: driver.id,
-      passenger_name: passenger.full_name,
-      passenger_phone: passenger.phone,
-      pickup_lat: driver.lat,
-      pickup_lng: driver.lng,
-      pickup_description: "Localização GPS do motorista",
-      destination_description: data.destinationDescription,
-      destination_lat: destination.lat,
-      destination_lng: destination.lng,
-      estimated_distance_m: route.meters,
-      fare_estimate_kz: fareKz,
-      driver_proposed_fare_kz: null,
-      vehicle_type: vehicleType,
-      price_mode: "automatic",
-      passenger_user_id: passenger.user_id,
-      payment_method: "Dinheiro",
-      commission_rate_pct: 5,
-      commission_amount_kz: Math.round(fareKz * 0.05),
-      trip_events: [{ status: "pendente", at: now, label: "Pedido de viagem iniciado pelo motorista após leitura do cartão Bazar Seguro" }],
-      status: "pendente",
-      request_origin: "motorista",
-    }).select("id,expires_at").single();
-    if (error || !request) throw new Error("Não foi possível enviar o pedido ao passageiro.");
-    return { requestId: request.id, expiresAt: request.expires_at, fareKz, distanceMeters: route.meters, passengerName: passenger.full_name };
+    const { data: request, error: insertError } = await supabaseAdmin
+      .from("mototaxi_ride_requests")
+      .insert({
+        passenger_token: passengerToken,
+        driver_id: driver.id,
+        passenger_name: passenger.full_name,
+        passenger_phone: passenger.phone,
+        pickup_lat: data.pickupLat,
+        pickup_lng: data.pickupLng,
+        pickup_description: "Localização GPS do motorista",
+        destination_description: data.destinationDescription,
+        destination_lat: destination.lat,
+        destination_lng: destination.lng,
+        estimated_distance_m: route.meters,
+        fare_estimate_kz: fareKz,
+        driver_proposed_fare_kz: null,
+        vehicle_type: vehicleType,
+        price_mode: "automatic",
+        passenger_user_id: passenger.user_id,
+        payment_method: "Dinheiro",
+        commission_rate_pct: 5,
+        commission_amount_kz: Math.round(fareKz * 0.05),
+        trip_events: [{ status: "pendente", at: now, label: QR_DRIVER_TRIP_MARKER + " Pedido iniciado pelo motorista após leitura do cartão Bazar Seguro." }],
+        status: "pendente",
+      })
+      .select("id,expires_at,estimated_distance_m,fare_estimate_kz")
+      .single();
+    if (insertError || !request) throw new Error("A base de dados recusou a criação da viagem: " + (insertError?.message ?? "sem registo de confirmação"));
+
+    return {
+      requestId: request.id,
+      expiresAt: request.expires_at,
+      fareKz: Number(request.fare_estimate_kz ?? fareKz),
+      distanceMeters: Number(request.estimated_distance_m ?? route.meters),
+      passengerName: passenger.full_name,
+    };
   });
 
 export const listMyIncomingDriverRideRequests = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data, error } = await (supabaseAdmin as any).from("mototaxi_ride_requests")
-      .select("id,driver_id,passenger_name,pickup_lat,pickup_lng,pickup_description,destination_description,estimated_distance_m,fare_estimate_kz,vehicle_type,created_at,expires_at")
+    const { data, error } = await supabaseAdmin
+      .from("mototaxi_ride_requests")
+      .select("id,driver_id,passenger_name,pickup_lat,pickup_lng,pickup_description,destination_description,estimated_distance_m,fare_estimate_kz,vehicle_type,trip_events,created_at,expires_at")
       .eq("passenger_user_id", context.userId)
-      .eq("request_origin", "motorista")
       .eq("status", "pendente")
       .gt("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false });
-    if (error) throw new Error("Não foi possível consultar os pedidos recebidos.");
-    const requests = await Promise.all((data ?? []).map(async request => {
+    if (error) throw new Error("Não foi possível consultar os pedidos recebidos: " + error.message);
+    const qrRequests = (data ?? []).filter(request =>
+      Array.isArray(request.trip_events) &&
+      request.trip_events.some((event: any) => typeof event?.label === "string" && event.label.includes(QR_DRIVER_TRIP_MARKER))
+    );
+    const requests = await Promise.all(qrRequests.map(async request => {
       const { data: driver } = await supabaseAdmin.from("mototaxi_drivers")
         .select("full_name,phone,vehicle_make,vehicle_model,vehicle_color,vehicle_plate")
         .eq("id", request.driver_id).maybeSingle();
@@ -1480,12 +1505,54 @@ export const respondToDriverInitiatedRideRequest = createServerFn({ method: "POS
   .inputValidator((data: unknown) => z.object({ requestId: z.string().uuid(), accept: z.boolean() }).parse(data))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: result, error } = await (supabaseAdmin as any).rpc("respond_driver_initiated_ride", {
-      p_request_id: data.requestId,
-      p_passenger_user_id: context.userId,
-      p_accept: data.accept,
-    });
-    if (error) throw new Error("Não foi possível responder ao pedido.");
-    if (!result?.ok) throw new Error(result?.error ?? "Este pedido já não está disponível.");
-    return { ok: true, accepted: result.accepted === true };
+    const { data: request, error: readError } = await supabaseAdmin
+      .from("mototaxi_ride_requests")
+      .select("id,driver_id,status,expires_at,trip_events")
+      .eq("id", data.requestId)
+      .eq("passenger_user_id", context.userId)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!request || request.status !== "pendente" || !Array.isArray(request.trip_events) ||
+        !request.trip_events.some((event: any) => typeof event?.label === "string" && event.label.includes(QR_DRIVER_TRIP_MARKER)))
+      throw new Error("Pedido de viagem não encontrado ou já respondido.");
+    const now = new Date().toISOString();
+    if (new Date(request.expires_at).getTime() <= Date.now()) throw new Error("Este pedido expirou.");
+    if (data.accept) {
+      const { data: driver, error: driverError } = await supabaseAdmin.from("mototaxi_drivers")
+        .select("id,approval_status,is_available")
+        .eq("id", request.driver_id).maybeSingle();
+      if (driverError) throw new Error(driverError.message);
+      if (!driver || driver.approval_status !== "aprovado" || !driver.is_available)
+        throw new Error("O motorista já não está disponível para esta viagem.");
+      const { data: activeRide, error: activeError } = await supabaseAdmin.from("mototaxi_ride_requests")
+        .select("id").eq("driver_id", request.driver_id)
+        .in("status", ["aceite","a_caminho","chegou_passageiro","em_viagem"]).limit(1);
+      if (activeError) throw new Error(activeError.message);
+      if (activeRide?.length) throw new Error("O motorista já tem outra viagem activa.");
+    }
+    const events = [...request.trip_events, {
+      status: data.accept ? "aceite" : "recusado",
+      at: now,
+      label: data.accept ? "Passageiro aceitou o pedido QR." : "Passageiro recusou o pedido QR.",
+    }];
+    const { data: updated, error: updateError } = await supabaseAdmin.from("mototaxi_ride_requests")
+      .update({
+        status: data.accept ? "aceite" : "recusado",
+        responded_at: now,
+        ...(data.accept ? { accepted_at: now } : {}),
+        trip_events: events,
+      })
+      .eq("id", request.id)
+      .eq("passenger_user_id", context.userId)
+      .eq("status", "pendente")
+      .select("id")
+      .maybeSingle();
+    if (updateError) throw new Error(updateError.message);
+    if (!updated) throw new Error("O pedido foi respondido noutro dispositivo. Actualiza a página.");
+    if (data.accept) {
+      const { error: driverUpdateError } = await supabaseAdmin.from("mototaxi_drivers")
+        .update({ is_available: false }).eq("id", request.driver_id).eq("is_available", true);
+      if (driverUpdateError) throw new Error("A viagem foi aceite, mas não foi possível actualizar a disponibilidade do motorista.");
+    }
+    return { ok: true, accepted: data.accept };
   });
