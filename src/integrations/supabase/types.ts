@@ -1668,6 +1668,7 @@ export type Database = {
           id: string
           municipality: string
           phone: string
+          province: string | null
         }
         Insert: {
           address?: string
@@ -1677,6 +1678,7 @@ export type Database = {
           id: string
           municipality?: string
           phone?: string
+          province?: string | null
         }
         Update: {
           address?: string
@@ -1686,6 +1688,7 @@ export type Database = {
           id?: string
           municipality?: string
           phone?: string
+          province?: string | null
         }
         Relationships: []
       }
@@ -1838,6 +1841,7 @@ export type Database = {
           payment_details: Json
           payment_methods: string[]
           phone: string
+          province: string | null
           store_name: string | null
           user_id: string
         }
@@ -1854,6 +1858,7 @@ export type Database = {
           payment_details?: Json
           payment_methods?: string[]
           phone?: string
+          province?: string | null
           store_name?: string | null
           user_id: string
         }
@@ -1870,6 +1875,7 @@ export type Database = {
           payment_details?: Json
           payment_methods?: string[]
           phone?: string
+          province?: string | null
           store_name?: string | null
           user_id?: string
         }
