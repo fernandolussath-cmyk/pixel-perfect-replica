@@ -57,6 +57,35 @@ export function SafetyCard({
   );
 }
 
+/** Abre uma folha de impressão isolada: só o cartão seleccionado é enviado para a impressora/PDF. */
+export function printSafetyCard(element: HTMLElement | null) {
+  if (!element) return;
+  const popup = window.open("", "_blank", "width=900,height=650");
+  if (!popup) {
+    window.alert("Permite janelas pop-up para imprimir o cartão.");
+    return;
+  }
+  const styles = [...document.querySelectorAll('link[rel="stylesheet"], style')]
+    .map((node) => node.outerHTML)
+    .join("\n");
+  const card = element.cloneNode(true) as HTMLElement;
+  card.classList.add("safety-print-target");
+  popup.document.open();
+  popup.document.write(`<!doctype html><html lang="pt"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cartão Bazar Seguro</title>${styles}<style>
+    @page{size:85.6mm 54mm;margin:0}
+    html,body{width:85.6mm!important;height:54mm!important;margin:0!important;padding:0!important;overflow:hidden!important;background:#fff!important}
+    body{display:block!important}
+    .safety-print-target{position:static!important;inset:auto!important;width:85.6mm!important;height:54mm!important;min-width:85.6mm!important;max-width:85.6mm!important;aspect-ratio:auto!important;margin:0!important;border-radius:0!important;box-sizing:border-box!important;break-after:avoid!important;page-break-after:avoid!important}
+    @media print{html,body{width:85.6mm!important;height:54mm!important}}
+  </style></head><body>${card.outerHTML}</body></html>`);
+  popup.document.close();
+  popup.onload = () => {
+    popup.focus();
+    popup.print();
+    popup.onafterprint = () => popup.close();
+  };
+}
+
 export function SafetyPublicDetails({ card }: { card: PublicSafetyCard }) {
   return (
     <dl className="grid gap-4 sm:grid-cols-2">
