@@ -56,7 +56,7 @@ function VerifyBazarSeguroCard() {
             <div className={"rounded-2xl border p-4 text-center " + (active ? "border-emerald-400/30 bg-emerald-400/10" : "border-red-400/30 bg-red-400/10")}>
               {active ? <BadgeCheck className="mx-auto mb-2 h-10 w-10 text-emerald-300"/> : <ShieldAlert className="mx-auto mb-2 h-10 w-10 text-red-300"/>}
               <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-300">Estado do cartão</p>
-              <h2 className="mt-1 text-2xl font-black">{active ? "CARTÃO VÁLIDO" : result.card_status === "expirado" ? "CARTÃO EXPIRADO" : result.card_status === "revogado" ? "CARTÃO BLOQUEADO" : "CARTÃO SUBSTITUÍDO"}</h2>
+              <h2 className="mt-1 text-2xl font-black">{active ? "CARTÃO VÁLIDO" : result.card_status === "expirado" ? "CARTÃO EXPIRADO" : result.card_status === "revogado" ? "CARTÃO BLOQUEADO" : result.card_status === "suspenso" ? "CARTÃO SUSPENSO" : result.card_status === "nao_encontrado" ? "CARTÃO NÃO ENCONTRADO" : "CARTÃO SUBSTITUÍDO"}</h2>
               <p className="mt-1 text-xs text-slate-300">{active ? "Credencial activa no momento da consulta." : "Não aceitar este cartão como credencial activa."}</p>
             </div>
             <div className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.03] p-4">
