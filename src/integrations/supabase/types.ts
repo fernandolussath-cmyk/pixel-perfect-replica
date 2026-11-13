@@ -1098,8 +1098,8 @@ export type Database = {
           request_origin: string
           payment_method: string | null
           pickup_description: string
-          pickup_lat: number
-          pickup_lng: number
+          pickup_lat: number | null
+          pickup_lng: number | null
           price_mode: string
           responded_at: string | null
           started_at: string | null
@@ -1136,8 +1136,8 @@ export type Database = {
           request_origin?: string
           payment_method?: string | null
           pickup_description?: string
-          pickup_lat: number
-          pickup_lng: number
+          pickup_lat: number | null
+          pickup_lng: number | null
           price_mode?: string
           responded_at?: string | null
           started_at?: string | null
