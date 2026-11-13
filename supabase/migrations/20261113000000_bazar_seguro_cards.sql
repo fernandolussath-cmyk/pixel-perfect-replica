@@ -279,3 +279,80 @@ grant execute on function public.admin_revoke_safety_card(uuid) to authenticated
 
 revoke all on function public.verify_safety_card(uuid) from public;
 grant execute on function public.verify_safety_card(uuid) to anon, authenticated;
+
+
+-- Acesso do titular ao seu próprio cartão (sem expor cartões de terceiros).
+alter table public.safety_cards alter column created_by drop not null;
+grant select on public.safety_cards to authenticated;
+drop policy if exists "Titulares leem o seu cartão" on public.safety_cards;
+create policy "Titulares leem o seu cartão"
+  on public.safety_cards for select to authenticated
+  using (user_id = (select auth.uid()));
+
+-- Emissão automática quando a validação do BI ou a aprovação do motorista é concluída.
+create or replace function public.auto_issue_passenger_safety_card()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.bi_status = 'verificado'
+     and (tg_op = 'INSERT' or old.bi_status is distinct from 'verificado')
+     and not exists (
+       select 1 from public.safety_cards sc
+       where sc.subject_type = 'passageiro'
+         and sc.passenger_id = new.id
+         and sc.status = 'activo'
+         and sc.expires_at > now()
+     ) then
+    insert into public.safety_cards(subject_type, passenger_id, user_id)
+    values ('passageiro', new.id, new.user_id);
+    insert into public.safety_card_events(card_id, event_type)
+    select sc.id, 'emitido' from public.safety_cards sc
+    where sc.subject_type = 'passageiro' and sc.passenger_id = new.id
+    order by sc.created_at desc limit 1;
+  end if;
+  return new;
+end;
+$$;
+
+create or replace function public.auto_issue_driver_safety_card()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if new.approval_status = 'aprovado'
+     and (tg_op = 'INSERT' or old.approval_status is distinct from 'aprovado')
+     and not exists (
+       select 1 from public.safety_cards sc
+       where sc.subject_type = 'motorista'
+         and sc.driver_id = new.id
+         and sc.status = 'activo'
+         and sc.expires_at > now()
+     ) then
+    insert into public.safety_cards(subject_type, driver_id, user_id)
+    values ('motorista', new.id, new.user_id);
+    insert into public.safety_card_events(card_id, event_type)
+    select sc.id, 'emitido' from public.safety_cards sc
+    where sc.subject_type = 'motorista' and sc.driver_id = new.id
+    order by sc.created_at desc limit 1;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_auto_issue_passenger_safety_card on public.mototaxi_passengers;
+create trigger trg_auto_issue_passenger_safety_card
+  after insert or update of bi_status on public.mototaxi_passengers
+  for each row execute function public.auto_issue_passenger_safety_card();
+
+drop trigger if exists trg_auto_issue_driver_safety_card on public.mototaxi_drivers;
+create trigger trg_auto_issue_driver_safety_card
+  after insert or update of approval_status on public.mototaxi_drivers
+  for each row execute function public.auto_issue_driver_safety_card();
+
+revoke all on function public.auto_issue_passenger_safety_card() from public, anon, authenticated;
+revoke all on function public.auto_issue_driver_safety_card() from public, anon, authenticated;
