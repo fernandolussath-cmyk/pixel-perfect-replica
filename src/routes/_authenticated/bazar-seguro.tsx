@@ -1,4 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { useQuery } from "@tanstack/react-query";
 import { Printer, RefreshCw, ShieldCheck, ScanLine, Camera, CameraOff, CheckCircle2, AlertTriangle } from "lucide-react";
@@ -36,11 +37,13 @@ function MySafetyCards() {
           <h1 className="flex items-center gap-2 font-display text-2xl font-bold">
             <ShieldCheck className="text-primary" /> Bazar Seguro
           </h1>
-          <Button asChild variant="outline"><a href="#scanner"><ScanLine /> Ler cartão</a></Button>\n          <Button variant="outline" onClick={() => void cards.refetch()}>
+          <Button asChild variant="outline"><a href="#scanner"><ScanLine /> Ler cartão</a></Button>
+          <Button variant="outline" onClick={() => void cards.refetch()}>
             <RefreshCw /> Actualizar
           </Button>
         </div>
-        <SafetyCardScanner />\n        {cards.isPending ? (
+        <SafetyCardScanner />
+        {cards.isPending ? (
           <p role="status">A carregar cartões…</p>
         ) : cards.isError ? (
           <p role="alert" className="text-destructive">
