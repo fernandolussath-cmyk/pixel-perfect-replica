@@ -341,7 +341,7 @@ function MototaxiDriverPage() {
           <span className="block font-bold">O meu cartão Bazar Seguro</span>
           <span className="mt-1 block text-xs text-muted-foreground">Consulta, verifica ou imprime o teu cartão. A emissão exige BI verificado e aprovação administrativa.</span>
         </span>
-        <span aria-hidden="true" className="text-primary">›</span>
+        <span className="mr-2 text-xs font-bold text-primary">Ler QR</span>\n          <span aria-hidden="true" className="text-primary">›</span>
       </Link>
 
       <section className="flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
