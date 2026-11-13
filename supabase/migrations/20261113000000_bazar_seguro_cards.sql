@@ -73,6 +73,7 @@ as $$
 declare
   v_card public.safety_cards;
   v_user_id uuid;
+  v_passenger_status text;
 begin
   if auth.uid() is null or not exists (
     select 1 from public.user_roles ur
@@ -82,8 +83,11 @@ begin
   end if;
 
   if p_subject_type = 'passageiro' then
-    select mp.user_id into v_user_id
+    select mp.user_id, mp.bi_status into v_user_id, v_passenger_status
     from public.mototaxi_passengers mp where mp.id = p_subject_id;
+    if v_passenger_status is distinct from 'verificado' then
+      raise exception 'O BI do passageiro precisa de estar verificado antes da emissão.';
+    end if;
   elsif p_subject_type = 'motorista' then
     select md.user_id into v_user_id
     from public.mototaxi_drivers md
@@ -213,6 +217,7 @@ declare
   v_municipality text;
   v_vehicle text;
   v_status text;
+  v_eligible boolean := true;
 begin
   select * into v_card from public.safety_cards sc where sc.token = p_token;
   if not found then
@@ -222,21 +227,23 @@ begin
   end if;
 
   if v_card.subject_type = 'passageiro' then
-    select mp.full_name, coalesce(pr.municipality, '')
-      into v_name, v_municipality
+    select mp.full_name, coalesce(pr.municipality, ''), mp.bi_status = 'verificado'
+      into v_name, v_municipality, v_eligible
     from public.mototaxi_passengers mp
     left join public.profiles pr on pr.id = mp.user_id
     where mp.id = v_card.passenger_id;
     v_vehicle := null;
   else
     select md.full_name, md.municipality,
-      concat_ws(' ', md.vehicle_make, md.vehicle_model, md.vehicle_plate)
-      into v_name, v_municipality, v_vehicle
+      concat_ws(' ', md.vehicle_make, md.vehicle_model, md.vehicle_plate),
+      md.approval_status = 'aprovado'
+      into v_name, v_municipality, v_vehicle, v_eligible
     from public.mototaxi_drivers md
     where md.id = v_card.driver_id;
   end if;
 
   v_status := case
+    when coalesce(v_eligible, false) = false then 'suspenso'
     when v_card.status = 'revogado' then 'revogado'
     when v_card.expires_at <= now() then 'expirado'
     when v_card.status = 'renovado' then 'substituido'
