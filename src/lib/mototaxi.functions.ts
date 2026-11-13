@@ -1382,3 +1382,110 @@ export const getAdminTaxiDocumentUrl = createServerFn({ method: "POST" })
     if (result.error || !result.data?.signedUrl) throw new Error("Não foi possível abrir o documento.");
     return { url: result.data.signedUrl };
   });
+
+// Pedido de viagem iniciado pelo motorista após leitura de um cartão Bazar Seguro.
+// A identidade do passageiro é sempre resolvida no servidor a partir do token do cartão.
+export const createDriverInitiatedRideRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({
+    passengerCardToken: z.string().regex(/^[a-f0-9]{64}$/),
+    destinationDescription: z.string().trim().min(2, "Indica o destino.").max(240),
+  }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const driverResult = await supabaseAdmin.from("mototaxi_drivers")
+      .select("id,user_id,full_name,phone,vehicle_type,approval_status,is_available,lat,lng,location_updated_at,municipality")
+      .eq("user_id", context.userId).maybeSingle();
+    const driver = driverResult.data;
+    if (driverResult.error || !driver || driver.approval_status !== "aprovado")
+      throw new Error("É necessário ter um perfil de motorista aprovado.");
+    if (!driver.is_available) throw new Error("Fica disponível antes de iniciar uma viagem.");
+    if (typeof driver.lat !== "number" || typeof driver.lng !== "number" ||
+        !driver.location_updated_at || Date.now() - new Date(driver.location_updated_at).getTime() > 5 * 60_000)
+      throw new Error("Não foi possível obter a tua localização atual. Ativa a localização e tenta novamente.");
+
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data.passengerCardToken));
+    const tokenHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+    const cardResult = await supabaseAdmin.from("safety_cards")
+      .select("user_id,holder_id,category,status,expires_at")
+      .eq("token_hash", tokenHash).maybeSingle();
+    const card = cardResult.data;
+    if (cardResult.error || !card || card.category !== "passageiro" || card.status !== "ACTIVO" || new Date(card.expires_at).getTime() <= Date.now())
+      throw new Error("O cartão do passageiro não está ativo ou não é válido.");
+    if (card.user_id === context.userId) throw new Error("Não podes iniciar uma viagem para o teu próprio cartão.");
+
+    const passengerResult = await supabaseAdmin.from("mototaxi_passengers")
+      .select("id,user_id,full_name,phone,bi_status").eq("id", card.holder_id).maybeSingle();
+    const passenger = passengerResult.data;
+    if (passengerResult.error || !passenger || passenger.user_id !== card.user_id || passenger.bi_status !== "verificado")
+      throw new Error("O perfil de passageiro associado ao cartão não está elegível.");
+
+    const destination = await geocodeDestination(data.destinationDescription, driver.municipality || "Angola");
+    const route = await routeDistanceMeters(driver.lat, driver.lng, destination.lat, destination.lng);
+    const vehicleType = driver.vehicle_type === "carro" ? "carro" : "moto";
+    const fareKz = fareForDistance(route.meters, vehicleType);
+    const now = new Date().toISOString();
+    const passengerToken = crypto.randomUUID();
+    const { data: request, error } = await supabaseAdmin.from("mototaxi_ride_requests").insert({
+      passenger_token: passengerToken,
+      driver_id: driver.id,
+      passenger_name: passenger.full_name,
+      passenger_phone: passenger.phone,
+      pickup_lat: driver.lat,
+      pickup_lng: driver.lng,
+      pickup_description: "Localização GPS do motorista",
+      destination_description: data.destinationDescription,
+      destination_lat: destination.lat,
+      destination_lng: destination.lng,
+      estimated_distance_m: route.meters,
+      fare_estimate_kz: fareKz,
+      driver_proposed_fare_kz: null,
+      vehicle_type: vehicleType,
+      price_mode: "automatic",
+      passenger_user_id: passenger.user_id,
+      payment_method: "Dinheiro",
+      commission_rate_pct: 5,
+      commission_amount_kz: Math.round(fareKz * 0.05),
+      trip_events: [{ status: "pendente", at: now, label: "Pedido de viagem iniciado pelo motorista após leitura do cartão Bazar Seguro" }],
+      status: "pendente",
+      request_origin: "motorista",
+    }).select("id,expires_at").single();
+    if (error || !request) throw new Error("Não foi possível enviar o pedido ao passageiro.");
+    return { requestId: request.id, expiresAt: request.expires_at, fareKz, distanceMeters: route.meters, passengerName: passenger.full_name };
+  });
+
+export const listMyIncomingDriverRideRequests = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await supabaseAdmin.from("mototaxi_ride_requests")
+      .select("id,driver_id,passenger_name,pickup_lat,pickup_lng,pickup_description,destination_description,estimated_distance_m,fare_estimate_kz,vehicle_type,created_at,expires_at")
+      .eq("passenger_user_id", context.userId)
+      .eq("request_origin", "motorista")
+      .eq("status", "pendente")
+      .gt("expires_at", new Date().toISOString())
+      .order("created_at", { ascending: false });
+    if (error) throw new Error("Não foi possível consultar os pedidos recebidos.");
+    const requests = await Promise.all((data ?? []).map(async request => {
+      const { data: driver } = await supabaseAdmin.from("mototaxi_drivers")
+        .select("full_name,phone,vehicle_make,vehicle_model,vehicle_color,vehicle_plate")
+        .eq("id", request.driver_id).maybeSingle();
+      return { ...request, driver };
+    }));
+    return { requests };
+  });
+
+export const respondToDriverInitiatedRideRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({ requestId: z.string().uuid(), accept: z.boolean() }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: result, error } = await (supabaseAdmin as any).rpc("respond_driver_initiated_ride", {
+      p_request_id: data.requestId,
+      p_passenger_user_id: context.userId,
+      p_accept: data.accept,
+    });
+    if (error) throw new Error("Não foi possível responder ao pedido.");
+    if (!result?.ok) throw new Error(result?.error ?? "Este pedido já não está disponível.");
+    return { ok: true, accepted: result.accepted === true };
+  });
