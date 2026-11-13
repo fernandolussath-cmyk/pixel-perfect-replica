@@ -99,7 +99,10 @@ function PassengerArea() {
           <div className="flex flex-wrap items-center gap-4">
             <div className="grid h-20 w-20 place-items-center overflow-hidden rounded-full bg-secondary"><UserRound className="h-8 w-8 text-muted-foreground"/></div>
             <div className="min-w-0 flex-1"><h2 className="font-display text-xl font-black">{profile.data.full_name}</h2><p className="text-sm text-muted-foreground">{profile.data.phone}</p><p className="mt-1 text-xs font-semibold">BI: {profile.data.bi_status === "verificado" ? "Verificado" : profile.data.bi_status === "rejeitado" ? "Rejeitado" : "Pendente de verificação"}</p></div>
-            <Link to="/mototaxi-cadastro" className="rounded-xl border border-border px-4 py-2 text-sm font-bold">Atualizar cadastro</Link>
+            <div className="flex flex-wrap gap-2">
+             <Link to="/bazar-seguro/meu" className="inline-flex items-center gap-2 rounded-xl border border-primary/30 px-4 py-2 text-sm font-bold text-primary"><ShieldCheck className="h-4 w-4"/> O meu cartão</Link>
+             <Link to="/mototaxi-cadastro" className="rounded-xl border border-border px-4 py-2 text-sm font-bold">Atualizar cadastro</Link>
+           </div>
           </div>
           <div className="mt-4 flex items-start gap-2 rounded-xl bg-primary/5 p-3 text-xs text-muted-foreground"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-primary"/><span>O teu BI e os teus dados de identificação são utilizados para segurança e não são mostrados aos outros passageiros.</span></div>
           {profile.data.bi_status !== "verificado" && <div className={"mt-3 rounded-xl p-3 text-sm " + (profile.data.bi_status === "rejeitado" ? "border border-rose-500/30 bg-rose-500/10 text-rose-700" : "border border-amber-500/30 bg-amber-500/10 text-amber-800")}>
