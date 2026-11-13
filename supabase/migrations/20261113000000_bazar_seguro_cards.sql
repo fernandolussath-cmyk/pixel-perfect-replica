@@ -23,6 +23,9 @@ create index if not exists safety_cards_subject_idx
   on public.safety_cards(subject_type, passenger_id, driver_id, created_at desc);
 create index if not exists safety_cards_expiry_idx
   on public.safety_cards(expires_at) where status = 'activo';
+create unique index if not exists safety_cards_one_active_per_subject_idx
+  on public.safety_cards(subject_type, coalesce(passenger_id, driver_id))
+  where status = 'activo';
 
 create table if not exists public.safety_card_events (
   id uuid primary key default pg_catalog.gen_random_uuid(),
@@ -92,6 +95,12 @@ begin
   if v_user_id is null then
     raise exception 'Registo não encontrado ou motorista ainda não aprovado.';
   end if;
+
+  update public.safety_cards sc
+    set status = 'renovado'
+    where sc.status = 'activo' and sc.expires_at <= now()
+      and ((p_subject_type = 'passageiro' and sc.passenger_id = p_subject_id)
+        or (p_subject_type = 'motorista' and sc.driver_id = p_subject_id));
 
   if exists (
     select 1 from public.safety_cards sc
