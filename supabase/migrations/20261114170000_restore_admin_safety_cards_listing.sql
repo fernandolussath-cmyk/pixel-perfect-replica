@@ -8,7 +8,7 @@ BEGIN
  IF auth.uid() IS NULL OR NOT public.has_role(auth.uid(),'admin') THEN
   RAISE EXCEPTION 'Acesso de administrador necessário' USING ERRCODE='42501';
  END IF;
- SELECT coalesce(jsonb_agg(public.safety_card_public(id)||jsonb_build_object('id',id,'token',public.safety_card_token(id)) ORDER BY issued_at DESC),'[]'::jsonb)
+ SELECT coalesce(jsonb_agg(public.safety_card_public(id)||jsonb_build_object('id',id,'token',public.safety_card_token(id),'holder_source',holder_source,'holder_id',holder_id) ORDER BY issued_at DESC),'[]'::jsonb)
  INTO cards FROM public.safety_cards;
  SELECT coalesce(jsonb_agg(h-'user_id'-'eligible'),'[]'::jsonb) INTO holders FROM (
   SELECT public.safety_holder('passageiro',id) h FROM public.mototaxi_passengers WHERE bi_status='verificado'
