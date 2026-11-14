@@ -46,7 +46,7 @@ const externalInput = z.object({
   packageWeight: z.string().trim().max(80).default(""),
   packageSize: z.string().trim().max(80).default(""),
   notes: z.string().trim().max(1000).default(""),
-  destinationZoneId: z.string().uuid(),
+  destinationZoneId: z.string().uuid().nullable(),
   originZoneId: z.string().uuid().nullable(),
   paymentMethod: z.string().trim().max(80).default("Pagamento no ato da entrega"),
 });
@@ -85,7 +85,7 @@ const marketplaceInput = z.object({
   pickupAddress: z.string().trim().min(3).max(240),
   pickupReference: z.string().trim().max(240).default(""),
   notes: z.string().trim().max(1000).default(""),
-  destinationZoneId: z.string().uuid(),
+  destinationZoneId: z.string().uuid().nullable(),
   originZoneId: z.string().uuid().nullable(),
   paymentMethod: z.string().trim().max(80).default("Pagamento no ato da entrega"),
 });
