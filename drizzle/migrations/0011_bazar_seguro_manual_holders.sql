@@ -156,7 +156,7 @@ REVOKE ALL ON FUNCTION public.admin_set_manual_holder_status(uuid,text) FROM PUB
 GRANT EXECUTE ON FUNCTION public.admin_set_manual_holder_status(uuid,text) TO authenticated;
 
 -- Listagem admin: cartões (com token para impressão e origem), titulares elegíveis com conta e titulares presenciais.
-CREATE OR REPLACE FUNCTION public.admin_safety_cards() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+CREATE OR REPLACE FUNCTION public.admin_safety_cards() RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE cards jsonb; holders jsonb; manual jsonb; events jsonb;
 BEGIN
  IF auth.uid() IS NULL OR NOT public.has_role(auth.uid(),'admin') THEN RAISE EXCEPTION 'Acesso de administrador necessário' USING ERRCODE='42501'; END IF;
