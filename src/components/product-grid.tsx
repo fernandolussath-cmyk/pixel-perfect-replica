@@ -17,10 +17,10 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
             key={p.id}
             to="/produto/$id"
             params={{ id: p.id }}
-            className="group min-w-0 overflow-hidden rounded-[1.35rem] border border-slate-200/90 bg-white text-slate-900 shadow-[0_5px_18px_rgba(15,23,42,0.055)] transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_12px_28px_rgba(15,23,42,0.10)]"
+            className="group min-w-0 overflow-hidden rounded-[1.35rem] border border-slate-200/90 bg-white text-slate-900 shadow-[0_5px_18px_rgba(15,23,42,0.055)] dark:border-slate-700 dark:bg-card dark:text-foreground dark:shadow-[0_5px_18px_rgba(0,0,0,0.22)] transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_12px_28px_rgba(15,23,42,0.10)] dark:hover:border-slate-600 dark:hover:shadow-[0_12px_28px_rgba(0,0,0,0.32)]"
           >
-            <div className="relative aspect-square overflow-hidden bg-[#f3f5f8] p-2.5 sm:p-3">
-              <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-lg bg-white">
+            <div className="relative aspect-square overflow-hidden bg-[#f3f5f8] p-2.5 sm:p-3 dark:bg-slate-800">
+              <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-lg bg-white dark:bg-slate-900">
                 {url ? (
                   <img
                     src={url}
@@ -36,7 +36,7 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
                 )}
               </div>
               {p.status === "vendido" && (
-                <span className="absolute left-3 top-3 rounded-full border border-slate-200 bg-white/95 px-2.5 py-1 text-[10px] font-bold text-slate-700 shadow-sm">
+                <span className="absolute left-3 top-3 rounded-full border border-slate-200 bg-white/95 px-2.5 py-1 text-[10px] font-bold text-slate-700 shadow-sm dark:border-slate-600 dark:bg-slate-800/95 dark:text-slate-100">
                   {PRODUCT_STATUS_LABEL["vendido"]}
                 </span>
               )}
@@ -46,7 +46,7 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
                 </span>
               )}
               {!p.is_demo && p.status !== "vendido" && (
-                <span className="absolute right-3 top-3 rounded-full border border-amber-300/80 bg-amber-50/95 px-2.5 py-1 text-[10px] font-bold text-amber-800 shadow-sm">
+                <span className="absolute right-3 top-3 rounded-full border border-amber-300/80 bg-amber-50/95 px-2.5 py-1 text-[10px] font-bold text-amber-800 shadow-sm dark:border-amber-700 dark:bg-amber-950/90 dark:text-amber-200">
                   {p.condition === "novo" ? "Novo" : "Usado"}
                 </span>
               )}
@@ -57,14 +57,14 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
               )}
             </div>
             <div className="flex min-h-[118px] flex-col p-3 sm:min-h-[132px] sm:p-4">
-              <p className="line-clamp-2 min-h-10 text-[14px] font-semibold leading-5 tracking-[-0.01em] text-slate-900 sm:text-[15px]">
+              <p className="line-clamp-2 min-h-10 text-[14px] font-semibold leading-5 tracking-[-0.01em] text-slate-900 dark:text-foreground sm:text-[15px]">
                 {p.name}
               </p>
-              <p className="mt-2 font-display text-[19px] font-extrabold leading-tight tracking-[-0.025em] text-slate-900 sm:text-[22px]">
+              <p className="mt-2 font-display text-[19px] font-extrabold leading-tight tracking-[-0.025em] text-slate-900 dark:text-foreground sm:text-[22px]">
                 {formatKz(p.price)}
               </p>
-              <div className="mt-auto flex items-center gap-1.5 pt-3 text-[11px] font-medium text-slate-500 sm:text-xs">
-                <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+              <div className="mt-auto flex items-center gap-1.5 pt-3 text-[11px] font-medium text-slate-500 dark:text-muted-foreground sm:text-xs">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
                 <span className="truncate">{p.location || p.sellers?.municipality || "Bié"}</span>
               </div>
             </div>
