@@ -35,210 +35,114 @@ export const Route = createFileRoute("/")({
   component: Index,
 });
 
-function ProductSkeleton() {
-  return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-      {Array.from({ length: 4 }).map((_, index) => (
-        <div key={index} className="overflow-hidden rounded-2xl border border-border bg-card">
-          <div className="aspect-[1.45/1] animate-pulse bg-secondary" />
-          <div className="space-y-2 p-3">
-            <div className="h-3 w-4/5 animate-pulse rounded bg-secondary" />
-            <div className="h-4 w-2/5 animate-pulse rounded bg-secondary" />
-            <div className="h-3 w-1/3 animate-pulse rounded bg-secondary" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 function Index() {
-  const navigate = useNavigate();
+  const { data: categories } = useCategories();
+  const { data: municipalities } = useMunicipalities();
   const [searchTerm, setSearchTerm] = useState("");
-  const recent = useQuery({
-    queryKey: ["home-recent"],
-    staleTime: 2 * 60_000,
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [selectedProvince, setSelectedProvince] = useState("");
+  const [selectedMunicipality, setSelectedMunicipality] = useState("");
+  const [condition, setCondition] = useState("");
+
+  const products = useQuery({
+    queryKey: ["home-marketplace-products"],
+    staleTime: 60_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("products")
         .select(PRODUCT_SELECT)
         .eq("status", "aprovado")
         .order("created_at", { ascending: false })
-        .limit(8);
+        .limit(200);
       if (error) throw error;
       return data as unknown as ProductListItem[];
     },
   });
 
-  const best = useQuery({
-    queryKey: ["home-best"],
-    staleTime: 2 * 60_000,
-    queryFn: async () => {
-      const { data, error } = await supabase
-        .from("products")
-        .select(PRODUCT_SELECT)
-        .in("status", ["aprovado", "vendido"])
-        .gt("sold_count", 0)
-        .order("sold_count", { ascending: false })
-        .limit(8);
-      if (error) throw error;
-      return data as unknown as ProductListItem[];
-    },
+  const provinceMunicipalities = (municipalities ?? [])
+    .filter((item) => !selectedProvince || item.province === selectedProvince)
+    .map((item) => item.name);
+  const visibleProducts = (products.data ?? []).filter((product) => {
+    const term = searchTerm.trim().toLocaleLowerCase("pt");
+    const matchesTerm = !term || [
+      product.name, product.categories?.name, product.location,
+      product.sellers?.municipality, product.sellers?.full_name, product.sellers?.store_name,
+    ].filter(Boolean).some((value) => String(value).toLocaleLowerCase("pt").includes(term));
+    const matchesCategory = !selectedCategory || product.categories?.slug === selectedCategory;
+    const productMunicipality = product.sellers?.municipality || product.location || "";
+    const matchesLocation = selectedMunicipality
+      ? productMunicipality.toLocaleLowerCase("pt") === selectedMunicipality.toLocaleLowerCase("pt")
+      : !selectedProvince || provinceMunicipalities.some((name) => name.toLocaleLowerCase("pt") === productMunicipality.toLocaleLowerCase("pt"));
+    const matchesCondition = !condition || product.condition === condition;
+    return matchesTerm && matchesCategory && matchesLocation && matchesCondition;
   });
-
-  function submitSearch(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    navigate({ to: "/pesquisa", search: { q: searchTerm.trim() || undefined } });
-  }
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-background">
+    <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
       <SiteHeader showSearch={false} />
-
-      <main className="mx-auto max-w-7xl space-y-12 px-3 pb-28 pt-5 sm:space-y-16 sm:px-5 sm:pt-7 md:pb-12">
-        <section className="relative isolate overflow-hidden rounded-[2rem] border border-slate-700/60 bg-[#0c192b] text-white shadow-[0_24px_70px_rgba(2,6,23,0.18)]">
-          <div aria-hidden="true" className="pointer-events-none absolute -right-24 -top-36 h-[26rem] w-[26rem] rounded-full bg-orange-500/20 blur-3xl" />
-          <div aria-hidden="true" className="pointer-events-none absolute -bottom-40 left-[28%] h-80 w-80 rounded-full bg-cyan-400/10 blur-3xl" />
-          <div className="relative grid items-center gap-8 px-5 py-9 sm:px-9 sm:py-12 lg:grid-cols-[1.08fr_0.92fr] lg:gap-5 lg:px-14 lg:py-14">
-            <div className="max-w-2xl">
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.07] px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-orange-200 sm:text-xs">
-                <MapPin className="h-3.5 w-3.5" />
-                Comércio e serviços digitais em Angola
-              </div>
-              <h1 className="mt-5 max-w-[14ch] font-display text-[2.45rem] font-black leading-[1.04] tracking-[-0.045em] sm:text-5xl lg:text-[3.65rem]">
-                O que procuras, <span className="text-orange-400">está mais perto.</span>
-              </h1>
-              <p className="mt-4 max-w-xl text-sm leading-6 text-slate-300 sm:text-base sm:leading-7">
-                Descobre produtos, encontra serviços e faz bons negócios com pessoas e empresas de Angola. Disponibilidade conforme a localidade.
-              </p>
-
-              <form onSubmit={submitSearch} className="mt-7 flex flex-col gap-2 rounded-2xl bg-white p-2 shadow-2xl shadow-black/20 sm:flex-row">
-                <div className="relative min-w-0 flex-1">
-                  <Search className="pointer-events-none absolute left-3.5 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
-                  <input
-                    value={searchTerm}
-                    onChange={(event) => setSearchTerm(event.target.value)}
-                    placeholder="O que procuras hoje?"
-                    aria-label="Pesquisar produtos e vendedores"
-                    className="h-12 w-full rounded-xl bg-transparent pl-11 pr-3 text-sm font-medium text-slate-900 outline-none placeholder:text-slate-400 focus:ring-2 focus:ring-orange-200"
-                  />
-                </div>
-                <button type="submit" className="inline-flex h-12 items-center justify-center gap-2 rounded-xl bg-orange-500 px-6 text-sm font-extrabold text-slate-950 transition hover:bg-orange-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-300 focus-visible:ring-offset-2">
-                  Pesquisar <ArrowRight className="h-4 w-4" />
-                </button>
-              </form>
-
-              <div className="mt-5 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-400">
-                <span className="font-semibold text-slate-300">Explora:</span>
-                <Link to="/pesquisa" search={{ cat: "telefones" }} className="transition hover:text-orange-300">Telefones</Link>
-                <Link to="/pesquisa" search={{ cat: "eletrodomesticos" }} className="transition hover:text-orange-300">Casa</Link>
-                <Link to="/pesquisa" search={{ cat: "roupas" }} className="transition hover:text-orange-300">Moda</Link>
-                <Link to="/pesquisa" search={{ cat: "agricultura" }} className="transition hover:text-orange-300">Agricultura</Link>
-              </div>
-            </div>
-
-            <div className="relative mx-auto hidden aspect-square w-full max-w-[390px] items-center justify-center lg:flex">
-              <div aria-hidden="true" className="absolute inset-8 rounded-full border border-white/10" />
-              <div aria-hidden="true" className="absolute inset-14 rounded-full border border-dashed border-white/15" />
-              <div aria-hidden="true" className="absolute h-64 w-64 rounded-full bg-gradient-to-br from-orange-400/35 via-orange-500/10 to-cyan-300/10 blur-2xl" />
-              <div className="relative flex h-52 w-52 rotate-[-7deg] items-center justify-center rounded-[2.5rem] border border-white/20 bg-gradient-to-br from-orange-400 to-orange-600 shadow-[0_28px_75px_rgba(249,115,22,0.28)]">
-                <ShoppingBag className="h-24 w-24 text-slate-950" strokeWidth={1.5} />
-                <span className="absolute -right-4 -top-4 flex h-12 w-12 rotate-[12deg] items-center justify-center rounded-2xl border border-white/40 bg-white text-orange-600 shadow-xl">
-                  <BadgeCheck className="h-6 w-6" />
-                </span>
-              </div>
-              <div className="absolute right-0 top-[18%] flex items-center gap-3 rounded-2xl border border-white/10 bg-slate-900/85 px-4 py-3 shadow-xl backdrop-blur">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-400/15 text-emerald-300"><Store className="h-5 w-5" /></span>
-                <span><strong className="block text-sm font-bold">Comércio local</strong><span className="text-[11px] text-slate-400">Perto de ti</span></span>
-              </div>
-              <div className="absolute bottom-[13%] left-0 flex items-center gap-3 rounded-2xl border border-white/10 bg-slate-900/85 px-4 py-3 shadow-xl backdrop-blur">
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-400/15 text-cyan-300"><Truck className="h-5 w-5" /></span>
-                <span><strong className="block text-sm font-bold">Mais oportunidades</strong><span className="text-[11px] text-slate-400">Num só lugar</span></span>
-              </div>
-              <div className="absolute bottom-3 right-[17%] rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-orange-200">
-                Nascido no Bié
-              </div>
-            </div>
+      <main className="mx-auto max-w-7xl space-y-5 px-3 pb-28 pt-4 sm:px-5 sm:pt-6 md:pb-12">
+        <section className="space-y-4">
+          <div>
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary sm:text-xs">Marketplace nacional</p>
+            <h1 className="mt-1 font-display text-2xl font-black tracking-tight sm:text-3xl">Produtos</h1>
+            <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Encontra produtos por palavra-chave, categoria e localização.</p>
           </div>
-          <div className="relative grid grid-cols-3 border-t border-white/10 bg-white/[0.035] px-3 py-4 sm:px-8">
-            <div className="flex items-center justify-center gap-2 text-center text-[10px] font-semibold text-slate-300 sm:text-xs"><BadgeCheck className="hidden h-4 w-4 text-orange-300 sm:block" />Compra e venda local</div>
-            <div className="flex items-center justify-center gap-2 border-x border-white/10 text-center text-[10px] font-semibold text-slate-300 sm:text-xs"><Search className="hidden h-4 w-4 text-orange-300 sm:block" />Pesquisa simples</div>
-            <div className="flex items-center justify-center gap-2 text-center text-[10px] font-semibold text-slate-300 sm:text-xs"><MapPin className="hidden h-4 w-4 text-orange-300 sm:block" />De Angola, para Angola</div>
+
+          <div className="grid gap-2 rounded-2xl border border-border bg-card p-3 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
+            <label className="block space-y-1 text-xs font-semibold text-muted-foreground sm:col-span-2 lg:col-span-1">
+              Pesquisar
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Nome do produto ou vendedor" className="h-11 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm text-foreground outline-none focus:border-primary" />
+              </div>
+            </label>
+            <label className="block space-y-1 text-xs font-semibold text-muted-foreground">
+              Categoria
+              <select value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary">
+                <option value="">Todas as categorias</option>
+                {categories?.map((category) => <option key={category.id} value={category.slug}>{category.name}</option>)}
+              </select>
+            </label>
+            <div className="sm:col-span-2 lg:col-span-1">
+              <ProvinceMunicipalitySelect
+                municipalities={municipalities ?? []}
+                value={selectedMunicipality}
+                onChange={setSelectedMunicipality}
+                onProvinceChange={(province) => { setSelectedProvince(province); setSelectedMunicipality(""); }}
+                required={false}
+                className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary"
+              />
+            </div>
+            <label className="block space-y-1 text-xs font-semibold text-muted-foreground">
+              Estado
+              <select value={condition} onChange={(event) => setCondition(event.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary">
+                <option value="">Novo e usado</option>
+                <option value="novo">Novo</option>
+                <option value="usado">Usado</option>
+              </select>
+            </label>
           </div>
         </section>
 
-        <section className="space-y-5">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary sm:text-xs">Novidades no marketplace</p>
-              <h2 className="mt-1 font-display text-2xl font-black tracking-tight sm:text-3xl">Acabaram de chegar</h2>
-              <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Descobre os anúncios mais recentes dos vendedores locais.</p>
-            </div>
-            <Link to="/pesquisa" className="inline-flex items-center gap-1 text-xs font-bold text-primary transition hover:gap-2 sm:text-sm">
-              Explorar produtos <ArrowRight className="h-4 w-4" />
-            </Link>
+        <section className="space-y-4">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-display text-lg font-extrabold tracking-tight sm:text-xl">Todos os produtos</h2>
+            <span className="text-xs font-medium text-muted-foreground">{products.isLoading ? "A carregar…" : `${visibleProducts.length} anúncios`}</span>
           </div>
-
-          {recent.isLoading ? (
+          {products.isLoading ? (
             <ProductSkeleton />
-          ) : recent.isError ? (
+          ) : products.isError ? (
             <div className="rounded-2xl border border-destructive/30 bg-destructive/5 p-5 text-center">
               <p className="text-sm font-semibold text-destructive">Não foi possível carregar os produtos.</p>
-              <p className="mt-1 text-xs text-muted-foreground">A ligação ao serviço de dados falhou. Os anúncios continuam guardados; tenta novamente.</p>
-              <button onClick={() => recent.refetch()} className="mt-3 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold">Tentar novamente</button>
+              <button onClick={() => products.refetch()} className="mt-3 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold">Tentar novamente</button>
             </div>
-          ) : recent.data && recent.data.length > 0 ? (
-            <ProductGrid products={recent.data} />
+          ) : visibleProducts.length ? (
+            <ProductGrid products={visibleProducts} />
           ) : (
-            <EmptyState>Ainda não há produtos publicados. Sê o primeiro a anunciar no Bazar do Bié.</EmptyState>
+            <EmptyState>Não encontrámos produtos com estes filtros.</EmptyState>
           )}
         </section>
-
-        {best.data && best.data.length > 0 && (
-          <section className="space-y-5">
-            <div className="flex items-end justify-between gap-4">
-              <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-primary sm:text-xs">Escolhas populares</p>
-                <h2 className="mt-1 font-display text-2xl font-black tracking-tight sm:text-3xl">Produtos em destaque</h2>
-              </div>
-              <Link to="/pesquisa" className="inline-flex items-center gap-1 text-xs font-bold text-primary hover:gap-2 sm:text-sm">Ver mais <ArrowRight className="h-4 w-4" /></Link>
-            </div>
-            <ProductGrid products={best.data} />
-          </section>
-        )}
-
-        <section className="grid gap-4 lg:grid-cols-[1.1fr_0.9fr]">
-          <article className="relative isolate overflow-hidden rounded-[1.75rem] border border-orange-500/20 bg-gradient-to-br from-orange-500/15 via-orange-500/5 to-transparent p-6 sm:p-8">
-            <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-16 h-56 w-56 rounded-full bg-orange-400/15 blur-3xl" />
-            <div className="relative max-w-xl">
-              <span className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-primary sm:text-xs"><Store className="h-4 w-4" /> Para vendedores</span>
-              <h2 className="mt-3 font-display text-2xl font-black leading-tight tracking-tight sm:text-3xl">O teu próximo cliente pode estar aqui.</h2>
-              <p className="mt-2 max-w-lg text-sm leading-6 text-muted-foreground">Apresenta os teus produtos a compradores em Angola e combina a entrega conforme a tua localidade.</p>
-              <Link to="/auth" className="mt-5 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground shadow-lg shadow-primary/15 transition hover:brightness-110">
-                Começar a vender <ArrowRight className="h-4 w-4" />
-              </Link>
-            </div>
-          </article>
-
-          <article className="flex flex-col justify-between gap-5 rounded-[1.75rem] border border-border bg-card p-6 sm:p-8">
-            <div>
-              <span className="inline-flex items-center gap-2 text-[10px] font-bold uppercase tracking-[0.2em] text-primary sm:text-xs"><BriefcaseBusiness className="h-4 w-4" /> Mais do que produtos</span>
-              <h2 className="mt-3 font-display text-2xl font-black leading-tight tracking-tight sm:text-3xl">Também precisas de um serviço?</h2>
-              <p className="mt-2 text-sm leading-6 text-muted-foreground">Encontra profissionais e soluções para o dia a dia, sem sair do marketplace.</p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Link to="/servicos" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-bold transition hover:border-primary/40 hover:text-primary">
-                Explorar serviços <ArrowRight className="h-4 w-4" />
-              </Link>
-              <Link to="/mototaxi" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-background px-4 py-2.5 text-sm font-bold transition hover:border-primary/40 hover:text-primary">
-                Transporte <CarFront className="h-4 w-4" />
-              </Link>
-            </div>
-          </article>
-        </section>
-
       </main>
-
       <SiteFooter />
     </div>
   );
