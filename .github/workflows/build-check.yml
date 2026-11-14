@@ -57,6 +57,17 @@ jobs:
               git push
             fi
           fi
+      - name: Repair Bazar Seguro admin cards function in live database
+        env:
+          LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
+        run: |
+          if [ -z "$LOVABLE_DB_MIGRATION_URL" ]; then
+            echo "::warning::LOVABLE_DB_MIGRATION_URL secret is not configured; live database repair was not executed."
+            exit 0
+          fi
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -c "ALTER FUNCTION public.admin_safety_cards() VOLATILE;" -c "NOTIFY pgrst, 'reload schema';"
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
