@@ -137,7 +137,7 @@ function Index() {
             <EmptyState>Não encontrámos produtos com estes filtros.</EmptyState>
           )}
         </section>
-      </main>/main>
+      </main>
       <SiteFooter />
     </div>
   );
