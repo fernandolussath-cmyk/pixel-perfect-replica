@@ -46,7 +46,7 @@ $$;
 REVOKE ALL ON FUNCTION public.safety_manual_holder(uuid) FROM PUBLIC,anon,authenticated;
 
 -- Vista pública: mesmos campos de sempre, nunca BI, telefone ou ids.
-CREATE OR REPLACE FUNCTION public.safety_card_public(_id uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+CREATE OR REPLACE FUNCTION public.safety_card_public(_id uuid) RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE c public.safety_cards; h jsonb; s text;
 BEGIN
  SELECT * INTO c FROM public.safety_cards WHERE id=_id;
