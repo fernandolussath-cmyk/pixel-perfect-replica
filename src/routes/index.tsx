@@ -85,7 +85,6 @@ function Index() {
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-3">
             <h1 className="font-display text-xl font-black tracking-tight sm:text-2xl">Todos os produtos</h1>
-            <span className="shrink-0 text-xs font-medium text-muted-foreground">{products.isLoading ? "A carregar…" : `${visibleProducts.length} anúncios`}</span>
           </div>
 
           <div className="grid min-w-0 grid-cols-2 items-start gap-2">
