@@ -2,7 +2,6 @@ import { createFileRoute } from "@tanstack/react-router";
 import { seoHead, SITE_URL, SITE_NAME } from "@/lib/seo";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -46,7 +45,6 @@ function ProductSkeleton() {
 function Index() {
   const { data: categories } = useCategories();
   const { data: municipalities } = useMunicipalities();
-  const [searchTerm, setSearchTerm] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
   const [selectedProvince, setSelectedProvince] = useState("");
   const [selectedMunicipality, setSelectedMunicipality] = useState("");
@@ -71,18 +69,13 @@ function Index() {
     .filter((item) => !selectedProvince || item.province === selectedProvince)
     .map((item) => item.name);
   const visibleProducts = (products.data ?? []).filter((product) => {
-    const term = searchTerm.trim().toLocaleLowerCase("pt");
-    const matchesTerm = !term || [
-      product.name, product.categories?.name, product.location,
-      product.sellers?.municipality, product.sellers?.full_name, product.sellers?.store_name,
-    ].filter(Boolean).some((value) => String(value).toLocaleLowerCase("pt").includes(term));
     const matchesCategory = !selectedCategory || product.categories?.slug === selectedCategory;
     const productMunicipality = product.sellers?.municipality || product.location || "";
     const matchesLocation = selectedMunicipality
       ? productMunicipality.toLocaleLowerCase("pt") === selectedMunicipality.toLocaleLowerCase("pt")
       : !selectedProvince || provinceMunicipalities.some((name) => name.toLocaleLowerCase("pt") === productMunicipality.toLocaleLowerCase("pt"));
     const matchesCondition = !condition || product.condition === condition;
-    return matchesTerm && matchesCategory && matchesLocation && matchesCondition;
+    return matchesCategory && matchesLocation && matchesCondition;
   });
 
   return (
@@ -122,7 +115,7 @@ function Index() {
 
             <button
               type="button"
-              onClick={() => { setSearchTerm(""); setSelectedCategory(""); setSelectedProvince(""); setSelectedMunicipality(""); setCondition(""); }}
+              onClick={() => { setSelectedCategory(""); setSelectedProvince(""); setSelectedMunicipality(""); setCondition(""); }}
               className="h-10 min-w-0 w-full rounded-xl border border-border bg-card px-3 text-sm font-medium text-foreground transition hover:border-primary"
             >
               Limpar filtros
