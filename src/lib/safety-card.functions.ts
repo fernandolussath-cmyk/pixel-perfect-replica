@@ -7,6 +7,7 @@ import type { Database } from "@/integrations/supabase/types";
 import {
   adminDataSchema,
   manageCardSchema,
+  manualHolderInputSchema,
   ownerCardSchema,
   publicCardSchema,
 } from "./safety-card.schemas";
@@ -73,14 +74,71 @@ export const manageSafetyCard = createServerFn({ method: "POST" })
     if (roleError || !allowed) throw new Error("Acesso reservado ao administrador.");
     const { data: result, error } = await context.supabase.rpc("manage_safety_card", {
       _action: data.action,
-      _category: data.category,
-      _holder: data.holder,
-      _card: data.card,
+      ...(data.category ? { _category: data.category } : {}),
+      ...(data.holder ? { _holder: data.holder } : {}),
+      ...(data.card ? { _card: data.card } : {}),
     });
     if (error) throw new Error("Acção recusada. Confirma a elegibilidade e o estado do cartão.");
     return publicCardSchema.parse(result);
   });
 
+
+// The new manual-holder RPCs are not yet in the generated types until the migration is applied.
+type UntypedRpc = (fn: string, args?: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
+
+export const createManualSafetyHolder = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value: unknown) => manualHolderInputSchema.parse(value))
+  .handler(async ({ data, context }) => {
+    setResponseHeader("Cache-Control", "no-store");
+    const { data: allowed, error: roleError } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (roleError || !allowed) throw new Error("Acesso reservado ao administrador.");
+    const isDriver = data.category === "motorista";
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as UntypedRpc;
+    const { data: id, error } = await rpc("admin_save_manual_holder", {
+      _category: data.category,
+      _full_name: data.fullName,
+      _bi_number: data.biNumber,
+      _province: data.province,
+      _municipality: data.municipality,
+      _phone: data.phone || null,
+      _identity_confirmed: data.identityConfirmed,
+      _vehicle_type: isDriver ? data.vehicleType : null,
+      _vehicle_make: isDriver ? data.vehicleMake : null,
+      _vehicle_model: isDriver ? data.vehicleModel : null,
+      _vehicle_color: isDriver ? data.vehicleColor : null,
+      _vehicle_plate: isDriver ? data.vehiclePlate : null,
+      _documents_confirmed: isDriver && data.documentsConfirmed,
+      _approved: isDriver && data.approved,
+    });
+    if (error) {
+      if (/BI/.test(error.message)) throw new Error("Já existe um titular presencial com este BI nesta categoria.");
+      if (/Município/.test(error.message)) throw new Error("Escolhe uma província e município válidos.");
+      throw new Error("Não foi possível registar o titular. Confirma os dados.");
+    }
+    return { id: z.string().uuid().parse(id) };
+  });
+
+export const setManualSafetyHolderStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((value: unknown) =>
+    z.object({ holder: z.string().uuid(), status: z.enum(["activo", "suspenso"]) }).parse(value),
+  )
+  .handler(async ({ data, context }) => {
+    setResponseHeader("Cache-Control", "no-store");
+    const { data: allowed, error: roleError } = await context.supabase.rpc("has_role", {
+      _user_id: context.userId,
+      _role: "admin",
+    });
+    if (roleError || !allowed) throw new Error("Acesso reservado ao administrador.");
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as UntypedRpc;
+    const { error } = await rpc("admin_set_manual_holder_status", { _holder: data.holder, _status: data.status });
+    if (error) throw new Error("Não foi possível actualizar o titular.");
+    return { ok: true };
+  });
 
 // Resolve a verified card for the authenticated Mototaxi flow.
 // Private holder/user identifiers are returned only to a signed-in user and
@@ -93,7 +151,7 @@ export const resolveSafetyCardForRide = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: card, error } = await supabaseAdmin
       .from("safety_cards")
-      .select("id,user_id,holder_id,category,status,expires_at")
+      .select("*")
       .eq("token_hash", await (async () => {
         const bytes = new TextEncoder().encode(data.token);
         const digest = await crypto.subtle.digest("SHA-256", bytes);
@@ -101,6 +159,10 @@ export const resolveSafetyCardForRide = createServerFn({ method: "POST" })
       })())
       .maybeSingle();
     if (error) throw new Error("Não foi possível localizar o cartão.");
+    // In-person cards (no account) are identification only and can never start a QR trip.
+    const source = (card as { holder_source?: string } | null)?.holder_source ?? "conta";
+    if (card && (source !== "conta" || !card.user_id))
+      throw new Error("Este cartão é apenas de identificação presencial. O titular precisa de conta para iniciar viagem pelo QR.");
     if (!card || card.status !== "ACTIVO" || new Date(card.expires_at).getTime() <= Date.now())
       throw new Error("Este cartão não está activo ou expirou.");
     if (card.user_id === context.userId) throw new Error("Lê o cartão da outra pessoa, não o teu próprio cartão.");

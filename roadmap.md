@@ -23,3 +23,8 @@
 - [ ] Motoqueiro: painel /mototaxi-motorista (disponível/online, localização, pedidos, aceitar/recusar)
 - [ ] Server functions isoladas (src/lib/mototaxi.functions.ts)
 - [ ] Testar fluxo ponta a ponta
+
+## Bazar Seguro presencial
+- [x] Migração 0011 + supabase/migrations (não aplicada; aguarda execução)
+- [x] Registo admin, emissão/gestão e bloqueio no fluxo de viagem QR
+- [ ] Aplicar migração e testar RPC/RLS na base de dados

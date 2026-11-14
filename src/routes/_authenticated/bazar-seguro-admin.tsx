@@ -7,7 +7,8 @@ import { ShieldCheck, RefreshCw, ScanLine, Printer } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SafetyCard, SafetyPublicDetails, safetyDate, printSafetyCard } from "@/components/safety-card";
 import { getAdminSafetyCards, manageSafetyCard } from "@/lib/safety-card.functions";
-import { safetyStates, type OwnerSafetyCard } from "@/lib/safety-card.schemas";
+import { safetyStates, type ManageCardInput, type OwnerSafetyCard } from "@/lib/safety-card.schemas";
+import { ManualHolderForm, ManualHolderList } from "@/components/safety-manual-holders";
 import { NOINDEX, seoHead, SITE_URL } from "@/lib/seo";
 
 export const Route = createFileRoute("/_authenticated/bazar-seguro-admin")({
@@ -30,9 +31,10 @@ function SafetyAdmin() {
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
   const [municipality, setMunicipality] = useState("");
-  const [detail, setDetail] = useState<(Omit<OwnerSafetyCard, "token"> & { id: string; token?: string }) | null>(null);
+  const [source, setSource] = useState("");
+  const [detail, setDetail] = useState<(Omit<OwnerSafetyCard, "token"> & { id: string; token?: string | undefined }) | null>(null);
   const [busy, setBusy] = useState(false);
-  async function act(input: Parameters<typeof manage>[0]["data"]) {
+  async function act(input: ManageCardInput) {
     if (!window.confirm(`Confirmar ${input.action} cartão?`)) return;
     setBusy(true);
     try {
@@ -61,7 +63,14 @@ function SafetyAdmin() {
     (card) =>
       (!category || card.category === category) &&
       (!status || card.status === status) &&
-      (!municipality || card.municipality === municipality),
+      (!municipality || card.municipality === municipality) &&
+      (!source || card.holder_source === source),
+  );
+  const refresh = () => qc.invalidateQueries({ queryKey: ["admin-safety-cards"] });
+  const activeManualHolders = new Set(
+    (data?.cards ?? [])
+      .filter((c) => c.holder_source === "presencial" && ["ACTIVO", "BLOQUEADO"].includes(c.status) && c.holder_id)
+      .map((c) => c.holder_id as string),
   );
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 pb-24">
@@ -86,7 +95,7 @@ function SafetyAdmin() {
         </p>
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-4">
             <label className="space-y-1 text-sm">
               Categoria
               <select
@@ -130,6 +139,19 @@ function SafetyAdmin() {
                 ))}
               </select>
             </label>
+            <label className="space-y-1 text-sm">
+              Origem
+              <select
+                aria-label="Origem"
+                className="h-10 w-full rounded-md border border-input bg-background px-3"
+                value={source}
+                onChange={(e) => setSource(e.target.value)}
+              >
+                <option value="">Todas</option>
+                <option value="conta">Com conta</option>
+                <option value="presencial">Presencial</option>
+              </select>
+            </label>
           </div>
           <section className="space-y-3 border-t border-border pt-5">
             <h2 className="text-lg font-semibold">Cartões ({visible.length})</h2>
@@ -145,6 +167,7 @@ function SafetyAdmin() {
                   <h3 className="break-words font-semibold">{card.name}</h3>
                   <p className="text-sm text-muted-foreground">
                     {card.category} · {card.municipality} · {card.public_code}
+                    {card.holder_source === "presencial" ? " · Presencial" : ""}
                   </p>
                   <p className="text-sm font-bold text-primary">
                     {card.status} · {safetyDate(card.expires_at)}
@@ -218,6 +241,21 @@ function SafetyAdmin() {
                   </Button>
                 </div>
               ))}
+          </section>
+          <section className="space-y-3 border-t border-border pt-5">
+            <h2 className="text-lg font-semibold">Titulares presenciais (sem conta)</h2>
+            <ManualHolderForm onSaved={refresh} />
+            <ManualHolderList
+              holders={(data?.manual_holders ?? []).filter(
+                (h) =>
+                  (!category || h.category === category) &&
+                  (!municipality || h.municipality === municipality),
+              )}
+              activeHolderIds={activeManualHolders}
+              busy={busy}
+              onIssue={(holder) => void act({ action: "emitir_presencial", holder })}
+              onChanged={refresh}
+            />
           </section>
         </>
       )}

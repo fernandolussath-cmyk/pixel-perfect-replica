@@ -35,7 +35,7 @@ export const Route = createFileRoute("/bazar-seguro_/verificar/$token")({
   errorComponent: ({ error, reset }) => (
     <main className="mx-auto max-w-xl space-y-4 p-6">
       <h1 className="text-xl font-bold">Verificação indisponível</h1>
-      <p role="alert">{error.message}</p>
+      <p role="alert">{error instanceof Error ? error.message : "Tenta novamente."}</p>
       <Button onClick={reset}>Tentar novamente</Button>
     </main>
   ),
