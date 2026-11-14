@@ -32,6 +32,7 @@ import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated
 import { Route as PagamentoSucessoRouteImport } from './routes/pagamento.sucesso'
 import { Route as ProdutoIdRouteImport } from './routes/produto.$id'
 import { Route as VendedorIdRouteImport } from './routes/vendedor.$id'
+import { Route as AuthenticatedMototaxiMotoristaNovaViagemRouteImport } from './routes/_authenticated/mototaxi-motorista.nova-viagem'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as BazarSeguroVerificarTokenRouteImport } from './routes/bazar-seguro_.verificar.$token'
 
@@ -153,6 +154,12 @@ const VendedorIdRoute = VendedorIdRouteImport.update({
   path: '/vendedor/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AuthenticatedMototaxiMotoristaNovaViagemRoute =
+  AuthenticatedMototaxiMotoristaNovaViagemRouteImport.update({
+    id: '/nova-viagem',
+    path: '/nova-viagem',
+    getParentRoute: () => AuthenticatedMototaxiMotoristaRoute,
+  } as any)
 const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
   id: '/api/public/stripe-webhook',
   path: '/api/public/stripe-webhook',
@@ -183,11 +190,12 @@ export interface FileRoutesByFullPath {
   '/alimentacao-restaurante': typeof AuthenticatedAlimentacaoRestauranteRoute
   '/bazar-seguro': typeof AuthenticatedBazarSeguroRoute
   '/bazar-seguro-admin': typeof AuthenticatedBazarSeguroAdminRoute
-  '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
+  '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRouteWithChildren
   '/painel': typeof AuthenticatedPainelRoute
   '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
   '/vendedor/$id': typeof VendedorIdRoute
+  '/mototaxi-motorista/nova-viagem': typeof AuthenticatedMototaxiMotoristaNovaViagemRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/bazar-seguro/verificar/$token': typeof BazarSeguroVerificarTokenRoute
 }
@@ -209,11 +217,12 @@ export interface FileRoutesByTo {
   '/alimentacao-restaurante': typeof AuthenticatedAlimentacaoRestauranteRoute
   '/bazar-seguro': typeof AuthenticatedBazarSeguroRoute
   '/bazar-seguro-admin': typeof AuthenticatedBazarSeguroAdminRoute
-  '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
+  '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRouteWithChildren
   '/painel': typeof AuthenticatedPainelRoute
   '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
   '/vendedor/$id': typeof VendedorIdRoute
+  '/mototaxi-motorista/nova-viagem': typeof AuthenticatedMototaxiMotoristaNovaViagemRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/bazar-seguro/verificar/$token': typeof BazarSeguroVerificarTokenRoute
 }
@@ -237,11 +246,12 @@ export interface FileRoutesById {
   '/_authenticated/alimentacao-restaurante': typeof AuthenticatedAlimentacaoRestauranteRoute
   '/_authenticated/bazar-seguro': typeof AuthenticatedBazarSeguroRoute
   '/_authenticated/bazar-seguro-admin': typeof AuthenticatedBazarSeguroAdminRoute
-  '/_authenticated/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRoute
+  '/_authenticated/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRouteWithChildren
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
   '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
   '/vendedor/$id': typeof VendedorIdRoute
+  '/_authenticated/mototaxi-motorista/nova-viagem': typeof AuthenticatedMototaxiMotoristaNovaViagemRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/bazar-seguro_/verificar/$token': typeof BazarSeguroVerificarTokenRoute
 }
@@ -270,6 +280,7 @@ export interface FileRouteTypes {
     | '/pagamento/sucesso'
     | '/produto/$id'
     | '/vendedor/$id'
+    | '/mototaxi-motorista/nova-viagem'
     | '/api/public/stripe-webhook'
     | '/bazar-seguro/verificar/$token'
   fileRoutesByTo: FileRoutesByTo
@@ -296,6 +307,7 @@ export interface FileRouteTypes {
     | '/pagamento/sucesso'
     | '/produto/$id'
     | '/vendedor/$id'
+    | '/mototaxi-motorista/nova-viagem'
     | '/api/public/stripe-webhook'
     | '/bazar-seguro/verificar/$token'
   id:
@@ -323,6 +335,7 @@ export interface FileRouteTypes {
     | '/pagamento/sucesso'
     | '/produto/$id'
     | '/vendedor/$id'
+    | '/_authenticated/mototaxi-motorista/nova-viagem'
     | '/api/public/stripe-webhook'
     | '/bazar-seguro_/verificar/$token'
   fileRoutesById: FileRoutesById
@@ -512,6 +525,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof VendedorIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_authenticated/mototaxi-motorista/nova-viagem': {
+      id: '/_authenticated/mototaxi-motorista/nova-viagem'
+      path: '/nova-viagem'
+      fullPath: '/mototaxi-motorista/nova-viagem'
+      preLoaderRoute: typeof AuthenticatedMototaxiMotoristaNovaViagemRouteImport
+      parentRoute: typeof AuthenticatedMototaxiMotoristaRoute
+    }
     '/api/public/stripe-webhook': {
       id: '/api/public/stripe-webhook'
       path: '/api/public/stripe-webhook'
@@ -529,12 +549,27 @@ declare module '@tanstack/react-router' {
   }
 }
 
+interface AuthenticatedMototaxiMotoristaRouteChildren {
+  AuthenticatedMototaxiMotoristaNovaViagemRoute: typeof AuthenticatedMototaxiMotoristaNovaViagemRoute
+}
+
+const AuthenticatedMototaxiMotoristaRouteChildren: AuthenticatedMototaxiMotoristaRouteChildren =
+  {
+    AuthenticatedMototaxiMotoristaNovaViagemRoute:
+      AuthenticatedMototaxiMotoristaNovaViagemRoute,
+  }
+
+const AuthenticatedMototaxiMotoristaRouteWithChildren =
+  AuthenticatedMototaxiMotoristaRoute._addFileChildren(
+    AuthenticatedMototaxiMotoristaRouteChildren,
+  )
+
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
   AuthenticatedAlimentacaoRestauranteRoute: typeof AuthenticatedAlimentacaoRestauranteRoute
   AuthenticatedBazarSeguroRoute: typeof AuthenticatedBazarSeguroRoute
   AuthenticatedBazarSeguroAdminRoute: typeof AuthenticatedBazarSeguroAdminRoute
-  AuthenticatedMototaxiMotoristaRoute: typeof AuthenticatedMototaxiMotoristaRoute
+  AuthenticatedMototaxiMotoristaRoute: typeof AuthenticatedMototaxiMotoristaRouteWithChildren
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
 }
 
@@ -544,7 +579,8 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
     AuthenticatedAlimentacaoRestauranteRoute,
   AuthenticatedBazarSeguroRoute: AuthenticatedBazarSeguroRoute,
   AuthenticatedBazarSeguroAdminRoute: AuthenticatedBazarSeguroAdminRoute,
-  AuthenticatedMototaxiMotoristaRoute: AuthenticatedMototaxiMotoristaRoute,
+  AuthenticatedMototaxiMotoristaRoute:
+    AuthenticatedMototaxiMotoristaRouteWithChildren,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
 }
 
