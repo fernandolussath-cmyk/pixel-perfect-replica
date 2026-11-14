@@ -67,7 +67,7 @@ function ExpressPage(){
     setBusy(true);
     try{
       const result=await runCreate({data:{
-        senderName,senderPhone,pickupAddress,pickupReference,recipientName,recipientPhone,deliveryAddress,deliveryReference,
+        senderName,senderPhone,pickupAddress:`${pickupAddress.trim()} — ${originMunicipality}, ${originProvince}`,pickupReference,recipientName,recipientPhone,deliveryAddress:`${deliveryAddress.trim()} — ${destinationMunicipality}, ${destinationProvince}`,deliveryReference,
         packageType,packageDescription,packageQuantity:Number(packageQuantity),packageWeight,packageSize,notes,
         destinationZoneId:null,originZoneId:null,paymentMethod:"Pagamento no ato da entrega",
       }});
