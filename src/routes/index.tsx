@@ -1,23 +1,10 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { seoHead, SITE_URL, SITE_NAME } from "@/lib/seo";
-import { useQuery } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
-import {
-  ArrowRight,
-  BadgeCheck,
-  BriefcaseBusiness,
-  CarFront,
-  MapPin,
-  Search,
-  ShoppingBag,
-  Store,
-  Truck,
-} from "lucide-react";
+import { Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { EmptyState, ProductGrid } from "@/components/product-grid";
-import { PRODUCT_SELECT, type ProductListItem } from "@/lib/queries";
+import { PRODUCT_SELECT, useCategories, useMunicipalities, type ProductListItem } from "@/lib/queries";
+import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 
 export const Route = createFileRoute("/")({
   head: () => ({
