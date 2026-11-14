@@ -49,7 +49,7 @@ export const getMySafetyCards = createServerFn({ method: "GET" })
     return z.array(ownerCardSchema).parse(data);
   });
 
-export const getAdminSafetyCards = createServerFn({ method: "GET" })
+export const getAdminSafetyCards = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     setResponseHeader("Cache-Control", "no-store");
