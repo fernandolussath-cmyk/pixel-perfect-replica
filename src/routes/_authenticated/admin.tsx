@@ -108,11 +108,11 @@ function AdminPage() {
         .limit(300);
       if (error) throw error;
       const rows = data ?? [];
-      const userIds = [...new Set(rows.map((row: any) => row.user_id).filter(Boolean))];
+      const userIds = [...new Set(rows.map((row: any) => row.user_id as string).filter(Boolean))];
       if (!userIds.length) return rows;
       const { data: profiles } = await supabase.from("profiles")
         .select("id,full_name,phone,municipality")
-        .in("id", userIds);
+        .in("id", userIds as string[]);
       const profilesById = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
       return rows.map((row: any) => {
         const profile = profilesById.get(row.user_id) as any;
@@ -137,11 +137,11 @@ function AdminPage() {
         .limit(300);
       if (error) throw error;
       const rows = data ?? [];
-      const userIds = [...new Set(rows.map((row: any) => row.user_id).filter(Boolean))];
+      const userIds = [...new Set(rows.map((row: any) => row.user_id as string).filter(Boolean))];
       if (!userIds.length) return rows;
       const { data: profiles } = await supabase.from("profiles")
         .select("id,full_name,phone,municipality")
-        .in("id", userIds);
+        .in("id", userIds as string[]);
       const profilesById = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
       return rows.map((row: any) => {
         const profile = profilesById.get(row.user_id) as any;

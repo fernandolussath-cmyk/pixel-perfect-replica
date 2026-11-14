@@ -75,6 +75,7 @@ export const listNearbyDrivers = createServerFn({ method: "GET" })
         province: d.province ?? "",
         municipality: d.municipality,
         lat: d.lat as number,
+        location_updated_at: d.location_updated_at,
         lng: d.lng as number,
         distanceKm: Math.round(haversineKm(data.lat, data.lng, d.lat as number, d.lng as number) * 10) / 10,
       }))

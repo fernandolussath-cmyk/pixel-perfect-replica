@@ -150,7 +150,7 @@ function DriverQrRideRegistration() {
       const checked = await verify({ data: { token: match[1] } }) as DriverQrScanResult;
       if (checked.status !== "ACTIVO" || checked.category !== "passageiro") throw new Error("O cartão não está activo ou não pertence a um passageiro.");
       setPassenger(checked);
-      setToken(match[1]);
+      setToken(match[1] ?? "");
       setDestination("");
       setFare("");
       setCreated(null);

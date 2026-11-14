@@ -64,6 +64,13 @@
       "when": 1794595587079,
       "tag": "0008_bazar_seguro_explicit_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794669536727,
+      "tag": "0009_add_missing_province_columns",
+      "breakpoints": true
     }
   ]
 }

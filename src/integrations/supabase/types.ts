@@ -517,6 +517,7 @@ export type Database = {
           id: string
           municipality: string
           phone: string
+          province: string | null
           status: string
           updated_at: string
           user_id: string | null
@@ -527,6 +528,7 @@ export type Database = {
           id?: string
           municipality?: string
           phone?: string
+          province?: string | null
           status?: string
           updated_at?: string
           user_id?: string | null
@@ -537,6 +539,7 @@ export type Database = {
           id?: string
           municipality?: string
           phone?: string
+          province?: string | null
           status?: string
           updated_at?: string
           user_id?: string | null
@@ -863,6 +866,7 @@ export type Database = {
           payment_instructions: string
           payment_methods: string[]
           phone: string
+          province: string | null
           status: string
           updated_at: string
           website: string | null
@@ -880,6 +884,7 @@ export type Database = {
           payment_instructions?: string
           payment_methods?: string[]
           phone: string
+          province?: string | null
           status?: string
           updated_at?: string
           website?: string | null
@@ -897,6 +902,7 @@ export type Database = {
           payment_instructions?: string
           payment_methods?: string[]
           phone?: string
+          province?: string | null
           status?: string
           updated_at?: string
           website?: string | null
@@ -948,6 +954,7 @@ export type Database = {
           phone: string
           photo_path: string | null
           photo_url: string | null
+          province: string | null
           rating: number
           test_drive_notes: string | null
           test_drive_status: string
@@ -981,6 +988,7 @@ export type Database = {
           phone?: string
           photo_path?: string | null
           photo_url?: string | null
+          province?: string | null
           rating?: number
           test_drive_notes?: string | null
           test_drive_status?: string
@@ -1014,6 +1022,7 @@ export type Database = {
           phone?: string
           photo_path?: string | null
           photo_url?: string | null
+          province?: string | null
           rating?: number
           test_drive_notes?: string | null
           test_drive_status?: string
@@ -1036,8 +1045,10 @@ export type Database = {
           created_at: string
           full_name: string
           id: string
+          municipality: string | null
           phone: string
           photo_path: string | null
+          province: string | null
           terms_accepted_at: string | null
           updated_at: string
           user_id: string
@@ -1048,8 +1059,10 @@ export type Database = {
           created_at?: string
           full_name: string
           id?: string
+          municipality?: string | null
           phone: string
           photo_path?: string | null
+          province?: string | null
           terms_accepted_at?: string | null
           updated_at?: string
           user_id: string
@@ -1060,8 +1073,10 @@ export type Database = {
           created_at?: string
           full_name?: string
           id?: string
+          municipality?: string | null
           phone?: string
           photo_path?: string | null
+          province?: string | null
           terms_accepted_at?: string | null
           updated_at?: string
           user_id?: string
@@ -1095,7 +1110,6 @@ export type Database = {
           passenger_phone: string
           passenger_token: string
           passenger_user_id: string | null
-          request_origin: string
           payment_method: string | null
           pickup_description: string
           pickup_lat: number | null
@@ -1133,11 +1147,10 @@ export type Database = {
           passenger_phone: string
           passenger_token: string
           passenger_user_id?: string | null
-          request_origin?: string
           payment_method?: string | null
           pickup_description?: string
-          pickup_lat: number | null
-          pickup_lng: number | null
+          pickup_lat?: number | null
+          pickup_lng?: number | null
           price_mode?: string
           responded_at?: string | null
           started_at?: string | null
@@ -1171,11 +1184,10 @@ export type Database = {
           passenger_phone?: string
           passenger_token?: string
           passenger_user_id?: string | null
-          request_origin?: string
           payment_method?: string | null
           pickup_description?: string
-          pickup_lat?: number
-          pickup_lng?: number
+          pickup_lat?: number | null
+          pickup_lng?: number | null
           price_mode?: string
           responded_at?: string | null
           started_at?: string | null
@@ -1995,6 +2007,7 @@ export type Database = {
           portfolio_urls: string[]
           price_from: number | null
           pricing_details: string
+          province: string | null
           rejection_reason: string | null
           seller_id: string
           service_area: string
@@ -2018,6 +2031,7 @@ export type Database = {
           portfolio_urls?: string[]
           price_from?: number | null
           pricing_details?: string
+          province?: string | null
           rejection_reason?: string | null
           seller_id: string
           service_area?: string
@@ -2041,6 +2055,7 @@ export type Database = {
           portfolio_urls?: string[]
           price_from?: number | null
           pricing_details?: string
+          province?: string | null
           rejection_reason?: string | null
           seller_id?: string
           service_area?: string

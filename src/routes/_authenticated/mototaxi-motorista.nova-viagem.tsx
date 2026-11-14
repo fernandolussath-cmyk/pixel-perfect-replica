@@ -22,7 +22,7 @@ function DriverNewRidePage() {
   const [gps, setGps] = useState<{ lat: number; lng: number } | null>(null);
   const [gpsError, setGpsError] = useState("");
   const [gpsLoading, setGpsLoading] = useState(true);
-  const [created, setCreated] = useState<{ fareKz: number; distanceMeters: number; passengerName: string } | null>(null);
+  const [created, setCreated] = useState<{ fareKz: number; distanceMeters?: number | undefined; passengerName: string } | null>(null);
 
   useEffect(() => {
     try {
@@ -117,7 +117,7 @@ function DriverNewRidePage() {
             <p className="text-sm">O pedido para <b>{created.passengerName}</b> foi registado. A viagem só será confirmada quando o passageiro aceitar.</p>
             <div className="rounded-xl bg-background p-4 text-sm">
               <p><b>Destino:</b> {destination}</p>
-              <p><b>Distância estimada:</b> {(created.distanceMeters / 1000).toLocaleString("pt-AO", { maximumFractionDigits: 1 })} km</p>
+              {created.distanceMeters != null && <p><b>Distância estimada:</b> {(created.distanceMeters / 1000).toLocaleString("pt-AO", { maximumFractionDigits: 1 })} km</p>}
               <p className="text-lg font-black">{created.fareKz.toLocaleString("pt-AO")} Kz</p>
               <p className="text-xs text-muted-foreground">Preço calculado automaticamente pelo percurso estimado.</p>
             </div>

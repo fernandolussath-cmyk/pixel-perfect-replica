@@ -39,7 +39,7 @@ function AuthPage() {
 
   async function goHome(userId: string) {
     const { data: authData } = await supabase.auth.getUser();
-    if (authData.user?.id === userId && authData.user.user_metadata?.user_category === "passageiro") {
+    if (authData.user?.id === userId && authData.user.user_metadata?.["user_category"] === "passageiro") {
       navigate({ to: "/mototaxi-cadastro", replace: true });
       return;
     }
