@@ -1,3 +1,7 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { seoHead, SITE_URL, SITE_NAME } from "@/lib/seo";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 import { Search } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
@@ -21,6 +25,23 @@ export const Route = createFileRoute("/")({
   }),
   component: Index,
 });
+
+function ProductSkeleton() {
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+      {Array.from({ length: 8 }).map((_, index) => (
+        <div key={index} className="overflow-hidden rounded-[1.35rem] border border-border bg-card">
+          <div className="aspect-square animate-pulse bg-secondary" />
+          <div className="space-y-3 p-3 sm:p-4">
+            <div className="h-4 w-4/5 animate-pulse rounded bg-secondary" />
+            <div className="h-5 w-2/5 animate-pulse rounded bg-secondary" />
+            <div className="h-3 w-1/3 animate-pulse rounded bg-secondary" />
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 function Index() {
   const { data: categories } = useCategories();
