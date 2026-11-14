@@ -55,9 +55,9 @@ export function SellerExpressPanel({ seller }: { seller: { id:string; full_name:
     try{
       const { data, error } = await (supabase as any).rpc("create_marketplace_express_delivery", {
         _sale_id: saleId,
-        _pickup_address: pickupAddress.trim(),
+        _pickup_address: `${pickupAddress.trim()} — ${originMunicipality}, ${originProvince}`,
         _pickup_reference: pickupReference.trim(),
-        _notes: notes.trim(),
+        _notes: [`Localidade de destino: ${destinationMunicipality}, ${destinationProvince}`, notes.trim()].filter(Boolean).join("\n"),
         _destination_zone_id: null,
         _origin_zone_id: null,
         _payment_method: paymentMethod,
