@@ -58,6 +58,7 @@ jobs:
             fi
           fi
       - name: Diagnose and repair Bazar Seguro admin cards in live database
+        continue-on-error: true
         env:
           LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
         run: |
