@@ -57,17 +57,43 @@ jobs:
               git push
             fi
           fi
-      - name: Repair Bazar Seguro admin cards function in live database
+      - name: Diagnose and repair Bazar Seguro admin cards in live database
         env:
           LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
         run: |
           if [ -z "$LOVABLE_DB_MIGRATION_URL" ]; then
-            echo "::warning::LOVABLE_DB_MIGRATION_URL secret is not configured; live database repair was not executed."
-            exit 0
+            echo "::error::Missing LOVABLE_DB_MIGRATION_URL GitHub Actions secret. No live database SQL was executed. Add the database connection string in repository Settings > Secrets and variables > Actions."
+            exit 1
           fi
           sudo apt-get update
           sudo apt-get install -y postgresql-client
-          psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -c "ALTER FUNCTION public.admin_safety_cards() VOLATILE;" -c "NOTIFY pgrst, 'reload schema';"
+          psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          ALTER FUNCTION public.admin_safety_cards() VOLATILE;
+          NOTIFY pgrst, 'reload schema';
+          DO $diagnostic$
+          DECLARE
+            admin_id uuid;
+            result jsonb;
+          BEGIN
+            SELECT user_id INTO admin_id
+            FROM public.user_roles
+            WHERE role = 'admin'::public.app_role
+            ORDER BY created_at
+            LIMIT 1;
+            IF admin_id IS NULL THEN
+              RAISE EXCEPTION 'DIAGNOSTIC: no admin user found in public.user_roles';
+            END IF;
+            PERFORM set_config('request.jwt.claim.sub', admin_id::text, false);
+            PERFORM set_config('request.jwt.claims', jsonb_build_object('sub', admin_id, 'role', 'authenticated')::text, false);
+            result := public.admin_safety_cards();
+            RAISE NOTICE 'DIAGNOSTIC OK: cards=%, holders=%, manual_holders=%, events=%',
+              jsonb_array_length(coalesce(result->'cards','[]'::jsonb)),
+              jsonb_array_length(coalesce(result->'holders','[]'::jsonb)),
+              jsonb_array_length(coalesce(result->'manual_holders','[]'::jsonb)),
+              jsonb_array_length(coalesce(result->'events','[]'::jsonb));
+          END
+          $diagnostic$;
+          SQL
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
