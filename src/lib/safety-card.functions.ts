@@ -56,15 +56,13 @@ export const getAdminSafetyCards = createServerFn({ method: "GET" })
       _user_id: context.userId,
       _role: "admin",
     });
-    if (roleError) {
-      throw new Error(`Falha ao validar permissões administrativas: ${roleError.message}`);
-    }
+    if (roleError) throw new Error(`Falha ao validar permissões administrativas: ${roleError.message}`);
     if (!allowed) throw new Error("Acesso reservado ao administrador.");
 
+    // Keep the original cards RPC as the source of truth. Manual-holder
+    // management is loaded independently so it can never hide existing cards.
     const { data, error } = await context.supabase.rpc("admin_safety_cards");
     if (error) {
-      // Surface the database diagnostic to an authenticated admin instead of
-      // replacing every failure with an unhelpful generic message.
       const detail = [error.code, error.message, error.details, error.hint]
         .filter((part): part is string => Boolean(part))
         .join(" — ");
@@ -78,9 +76,20 @@ export const getAdminSafetyCards = createServerFn({ method: "GET" })
         .join("; ");
       throw new Error(`A base de dados respondeu, mas os dados dos cartões não correspondem ao formato esperado: ${detail}`);
     }
-    return parsed.data;
-  });
 
+    const rpc = context.supabase.rpc.bind(context.supabase) as unknown as UntypedRpc;
+    const { data: manualHolders, error: manualError } = await rpc("admin_safety_manual_holders");
+    if (manualError) {
+      // Existing cards must remain visible even if the optional manual-holder
+      // endpoint has not yet been deployed.
+      return parsed.data;
+    }
+    const manualParsed = z.array(manualHolderSchema).safeParse(manualHolders);
+    return {
+      ...parsed.data,
+      manual_holders: manualParsed.success ? manualParsed.data : [],
+    };
+  });
 export const manageSafetyCard = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((value: unknown) => manageCardSchema.parse(value))
