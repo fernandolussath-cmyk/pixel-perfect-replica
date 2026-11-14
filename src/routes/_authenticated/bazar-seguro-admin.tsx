@@ -9,6 +9,7 @@ import { SafetyCard, SafetyPublicDetails, safetyDate, printSafetyCard } from "@/
 import { getAdminSafetyCards, manageSafetyCard } from "@/lib/safety-card.functions";
 import { safetyStates, type ManageCardInput, type OwnerSafetyCard } from "@/lib/safety-card.schemas";
 import { ManualHolderForm, ManualHolderList } from "@/components/safety-manual-holders";
+import { useMunicipalities } from "@/lib/queries";
 import { NOINDEX, seoHead, SITE_URL } from "@/lib/seo";
 
 export const Route = createFileRoute("/_authenticated/bazar-seguro-admin")({
@@ -30,7 +31,15 @@ function SafetyAdmin() {
   const query = useQuery({ queryKey: ["admin-safety-cards"], queryFn: () => load() });
   const [category, setCategory] = useState("");
   const [status, setStatus] = useState("");
+  const [province, setProvince] = useState("");
   const [municipality, setMunicipality] = useState("");
+  const locationCatalog = useMunicipalities();
+  const allMunicipalities = locationCatalog.data ?? [];
+  const provinces = [...new Set(allMunicipalities.map((item) => item.province))].sort((a, b) => a.localeCompare(b, "pt"));
+  const provinceMunicipalities = allMunicipalities
+    .filter((item) => !province || item.province === province)
+    .sort((a, b) => a.name.localeCompare(b.name, "pt"));
+  const provinceByMunicipality = new Map(allMunicipalities.map((item) => [item.name, item.province]));
   const [source, setSource] = useState("");
   const [detail, setDetail] = useState<(Omit<OwnerSafetyCard, "token"> & { id: string; token?: string | undefined }) | null>(null);
   const [busy, setBusy] = useState(false);
@@ -52,17 +61,11 @@ function SafetyAdmin() {
     }
   }
   const data = query.data;
-  const municipalities = [
-    ...new Set(
-      [...(data?.cards ?? []), ...(data?.holders ?? [])]
-        .map((item) => item.municipality)
-        .filter((item): item is string => Boolean(item)),
-    ),
-  ].sort();
   const visible = (data?.cards ?? []).filter(
     (card) =>
       (!category || card.category === category) &&
       (!status || card.status === status) &&
+      (!province || provinceByMunicipality.get(card.municipality ?? "") === province) &&
       (!municipality || card.municipality === municipality) &&
       (!source || card.holder_source === source),
   );
@@ -126,16 +129,34 @@ function SafetyAdmin() {
               </select>
             </label>
             <label className="space-y-1 text-sm">
+              Província
+              <select
+                aria-label="Província"
+                className="h-10 w-full rounded-md border border-input bg-background px-3"
+                value={province}
+                onChange={(e) => {
+                  setProvince(e.target.value);
+                  setMunicipality("");
+                }}
+              >
+                <option value="">Todas as províncias</option>
+                {provinces.map((item) => (
+                  <option key={item} value={item}>{item}</option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1 text-sm">
               Município
               <select
                 aria-label="Município"
                 className="h-10 w-full rounded-md border border-input bg-background px-3"
                 value={municipality}
                 onChange={(e) => setMunicipality(e.target.value)}
+                disabled={locationCatalog.isLoading || provinceMunicipalities.length === 0}
               >
-                <option value="">Todos</option>
-                {municipalities.map((m) => (
-                  <option key={m}>{m}</option>
+                <option value="">{province ? "Todos os municípios" : "Todos os municípios"}</option>
+                {provinceMunicipalities.map((item) => (
+                  <option key={item.id} value={item.name}>{item.name}</option>
                 ))}
               </select>
             </label>
@@ -166,7 +187,7 @@ function SafetyAdmin() {
                 <div className="min-w-0">
                   <h3 className="break-words font-semibold">{card.name}</h3>
                   <p className="text-sm text-muted-foreground">
-                    {card.category} · {card.municipality} · {card.public_code}
+                    {card.category} · {card.municipality}{provinceByMunicipality.get(card.municipality ?? "") ? `, ${provinceByMunicipality.get(card.municipality ?? "")}` : ""} · {card.public_code}
                     {card.holder_source === "presencial" ? " · Presencial" : ""}
                   </p>
                   <p className="text-sm font-bold text-primary">
@@ -214,6 +235,7 @@ function SafetyAdmin() {
               .filter(
                 (h) =>
                   (!category || h.category === category) &&
+                  (!province || provinceByMunicipality.get(h.municipality) === province) &&
                   (!municipality || h.municipality === municipality),
               )
               .map((holder) => (
@@ -249,6 +271,7 @@ function SafetyAdmin() {
               holders={(data?.manual_holders ?? []).filter(
                 (h) =>
                   (!category || h.category === category) &&
+                  (!province || h.province === province) &&
                   (!municipality || h.municipality === municipality),
               )}
               activeHolderIds={activeManualHolders}
