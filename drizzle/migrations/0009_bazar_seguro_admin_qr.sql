@@ -1,6 +1,6 @@
 -- Admin-only QR tokens for printing/reissuing the visual safety card.
 CREATE OR REPLACE FUNCTION public.admin_safety_cards() RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=public,pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=public,pg_temp AS $$
 DECLARE cards jsonb; holders jsonb; events jsonb;
 BEGIN
  IF auth.uid() IS NULL OR NOT public.has_role(auth.uid(),'admin') THEN
