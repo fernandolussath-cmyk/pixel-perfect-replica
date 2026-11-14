@@ -37,7 +37,6 @@ export function ProvinceMunicipalitySelect({
     const match = municipalities.find((item) => item.name === value);
     if (match && match.province !== province) {
       setProvince(match.province);
-      onProvinceChange?.(match.province);
     }
   }, [value, municipalities, province, onProvinceChange]);
 
