@@ -132,7 +132,6 @@ function ProductPage() {
   const phone = product.contact_phone || product.sellers?.phone || "";
   const msg = `Olá! Vi o seu produto "${product.name}" (${formatKz(product.price)}) no Bazar do Bié. Ainda está disponível?`;
   const mainUrl = images[active] ? urls?.[images[active]] : null;
-  const sellerPaymentMethods = product.sellers?.payment_methods ?? [];
   const paymentMethodLabel = paymentMethod === "keche" ? "CASH" : paymentMethod === "iban" ? "Transferência bancária" : "Multicaixa Express";
   const buyerFullAddress = [buyerAddress.trim(), buyerMunicipality, buyerProvince].filter(Boolean).join(", ");
   const reservedMessage = [
@@ -213,10 +212,6 @@ function ProductPage() {
           </div>
           <p className="text-sm text-muted-foreground">Quantidade: {product.quantity}</p>
           <p className="whitespace-pre-line text-sm leading-relaxed">{product.description || "Sem descrição."}</p>
-          <div className="rounded-2xl border border-primary/25 bg-primary/5 p-4">
-            <p className="font-bold">Métodos de pagamento aceites</p>
-            <p className="mt-1 text-sm leading-6">O pagamento é combinado diretamente com o vendedor, fora da plataforma. Não são publicados IBAN, números de conta ou outros dados financeiros.</p>{sellerPaymentMethods.length>0?<div className="mt-3 flex flex-wrap gap-2">{sellerPaymentMethods.map((method:string)=><span key={method} className="rounded-lg bg-background px-3 py-2 text-sm font-semibold">{method==="keche"?"CASH":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</span>)}</div>:<p className="mt-2 text-sm text-amber-700">O vendedor ainda não selecionou os métodos de pagamento. Contacta-o para combinar.</p>}
-          </div>
           {product.status === "reservado" && (
             <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
               <p className="font-bold">Compra confirmada — entrega em 24 horas</p>
