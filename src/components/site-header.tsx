@@ -155,9 +155,7 @@ export function SiteHeader({ initialQuery = "", showSearch = true }: { initialQu
       </header>
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/95 px-2 pb-[env(safe-area-inset-bottom)] pt-1.5 shadow-[0_-8px_30px_rgba(0,0,0,0.08)] backdrop-blur md:hidden" aria-label="Navegação principal">
-        <div className="mx-auto grid max-w-lg grid-cols-5 gap-1">
-          <Link to="/" className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold text-foreground transition hover:bg-primary/5"><Home className="h-5 w-5" />Início</Link>
-          <Link to="/pesquisa" className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold text-foreground transition hover:bg-primary/5"><ShoppingBag className="h-5 w-5" />Produtos</Link>
+        <div className="mx-auto grid max-w-lg grid-cols-3 gap-1">
           <Link to="/servicos" className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold text-foreground transition hover:bg-primary/5"><BriefcaseBusiness className="h-5 w-5" />Serviços</Link>
           <Link to="/mototaxi" className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold text-foreground transition hover:bg-primary/5"><CarFront className="h-5 w-5" />Transporte</Link>
           <Link to={user ? "/painel" : "/auth"} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold text-foreground transition hover:bg-primary/5"><UserRound className="h-5 w-5" />Conta</Link>
