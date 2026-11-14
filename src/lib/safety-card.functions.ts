@@ -56,10 +56,29 @@ export const getAdminSafetyCards = createServerFn({ method: "GET" })
       _user_id: context.userId,
       _role: "admin",
     });
-    if (roleError || !allowed) throw new Error("Acesso reservado ao administrador.");
+    if (roleError) {
+      throw new Error(`Falha ao validar permissões administrativas: ${roleError.message}`);
+    }
+    if (!allowed) throw new Error("Acesso reservado ao administrador.");
+
     const { data, error } = await context.supabase.rpc("admin_safety_cards");
-    if (error) throw new Error("Não foi possível consultar os cartões.");
-    return adminDataSchema.parse(data);
+    if (error) {
+      // Surface the database diagnostic to an authenticated admin instead of
+      // replacing every failure with an unhelpful generic message.
+      const detail = [error.code, error.message, error.details, error.hint]
+        .filter((part): part is string => Boolean(part))
+        .join(" — ");
+      throw new Error(`Falha na consulta admin_safety_cards: ${detail}`);
+    }
+
+    const parsed = adminDataSchema.safeParse(data);
+    if (!parsed.success) {
+      const detail = parsed.error.issues
+        .map((issue) => `${issue.path.join(".") || "resposta"}: ${issue.message}`)
+        .join("; ");
+      throw new Error(`A base de dados respondeu, mas os dados dos cartões não correspondem ao formato esperado: ${detail}`);
+    }
+    return parsed.data;
   });
 
 export const manageSafetyCard = createServerFn({ method: "POST" })
