@@ -87,56 +87,50 @@ function Index() {
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
-      <SiteHeader showSearch={false} />
-      <main className="mx-auto max-w-7xl space-y-5 px-3 pb-28 pt-4 sm:px-5 sm:pt-6 md:pb-12">
-        <section className="space-y-4">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-primary sm:text-xs">Marketplace nacional</p>
-            <h1 className="mt-1 font-display text-2xl font-black tracking-tight sm:text-3xl">Produtos</h1>
-            <p className="mt-1 text-xs text-muted-foreground sm:text-sm">Encontra produtos por palavra-chave, categoria e localização.</p>
+      <SiteHeader />
+      <main className="mx-auto max-w-7xl space-y-4 px-3 pb-28 pt-4 sm:px-5 sm:pt-5 md:pb-12">
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="font-display text-xl font-black tracking-tight sm:text-2xl">Todos os produtos</h1>
+            <span className="shrink-0 text-xs font-medium text-muted-foreground">{products.isLoading ? "A carregar…" : `${visibleProducts.length} anúncios`}</span>
           </div>
 
-          <div className="grid gap-2 rounded-2xl border border-border bg-card p-3 shadow-sm sm:grid-cols-2 lg:grid-cols-4">
-            <label className="block space-y-1 text-xs font-semibold text-muted-foreground sm:col-span-2 lg:col-span-1">
-              Pesquisar
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                <input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Nome do produto ou vendedor" className="h-11 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm text-foreground outline-none focus:border-primary" />
-              </div>
-            </label>
-            <label className="block space-y-1 text-xs font-semibold text-muted-foreground">
-              Categoria
-              <select value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary">
-                <option value="">Todas as categorias</option>
-                {categories?.map((category) => <option key={category.id} value={category.slug}>{category.name}</option>)}
-              </select>
-            </label>
-            <div className="sm:col-span-2 lg:col-span-1">
+          <div className="grid min-w-0 grid-cols-2 items-start gap-2">
+            <select value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)} className="h-10 min-w-0 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary">
+              <option value="">Todas as categorias</option>
+              {categories?.map((category) => <option key={category.id} value={category.slug}>{category.name}</option>)}
+            </select>
+
+            <div className="min-w-0">
               <ProvinceMunicipalitySelect
                 municipalities={municipalities ?? []}
                 value={selectedMunicipality}
                 onChange={setSelectedMunicipality}
                 onProvinceChange={(province) => { setSelectedProvince(province); setSelectedMunicipality(""); }}
                 required={false}
-                className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary"
+                provinceLabel="Província"
+                municipalityLabel="Município"
+                className="h-10 min-w-0 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary"
               />
             </div>
-            <label className="block space-y-1 text-xs font-semibold text-muted-foreground">
-              Estado
-              <select value={condition} onChange={(event) => setCondition(event.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm text-foreground outline-none focus:border-primary">
-                <option value="">Novo e usado</option>
-                <option value="novo">Novo</option>
-                <option value="usado">Usado</option>
-              </select>
-            </label>
+
+            <select value={condition} onChange={(event) => setCondition(event.target.value)} className="h-10 min-w-0 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary">
+              <option value="">Novo e usado</option>
+              <option value="novo">Novo</option>
+              <option value="usado">Usado</option>
+            </select>
+
+            <button
+              type="button"
+              onClick={() => { setSearchTerm(""); setSelectedCategory(""); setSelectedProvince(""); setSelectedMunicipality(""); setCondition(""); }}
+              className="h-10 min-w-0 w-full rounded-xl border border-border bg-card px-3 text-sm font-medium text-foreground transition hover:border-primary"
+            >
+              Limpar filtros
+            </button>
           </div>
         </section>
 
-        <section className="space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-lg font-extrabold tracking-tight sm:text-xl">Todos os produtos</h2>
-            <span className="text-xs font-medium text-muted-foreground">{products.isLoading ? "A carregar…" : `${visibleProducts.length} anúncios`}</span>
-          </div>
+        <section className="space-y-3">
           {products.isLoading ? (
             <ProductSkeleton />
           ) : products.isError ? (
@@ -150,7 +144,7 @@ function Index() {
             <EmptyState>Não encontrámos produtos com estes filtros.</EmptyState>
           )}
         </section>
-      </main>
+      </main>/main>
       <SiteFooter />
     </div>
   );
