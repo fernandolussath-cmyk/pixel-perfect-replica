@@ -8,6 +8,7 @@ import {
   adminDataSchema,
   manageCardSchema,
   manualHolderInputSchema,
+  manualHolderSchema,
   ownerCardSchema,
   publicCardSchema,
 } from "./safety-card.schemas";
