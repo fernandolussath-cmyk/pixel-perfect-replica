@@ -825,7 +825,7 @@ export const trackPublicOrder = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: reservation, error } = await (supabaseAdmin as any)
       .from("product_reservations")
-      .select("id,tracking_code,buyer_phone,status,created_at,product_id")
+      .select("id,tracking_code,buyer_phone,status,created_at,product_id,status_history")
       .eq("tracking_code", data.trackingCode)
       .maybeSingle();
     if (error) throw new Error("Não foi possível consultar a encomenda. Tenta novamente.");
@@ -833,18 +833,14 @@ export const trackPublicOrder = createServerFn({ method: "POST" })
     if (!reservation || normalizePhone(reservation.buyer_phone) !== normalizePhone(data.buyerPhone)) {
       throw new Error("Não encontrámos uma encomenda com esse código e telefone.");
     }
-    const [{ data: product }, { data: history, error: historyError }] = await Promise.all([
-      supabaseAdmin.from("products").select("name").eq("id", reservation.product_id).maybeSingle(),
-      (supabaseAdmin as any).from("product_reservation_status_history")
-        .select("status,created_at").eq("reservation_id", reservation.id).order("created_at", { ascending: true }),
-    ]);
-    if (historyError) throw new Error("Não foi possível carregar o histórico da encomenda.");
+    const { data: product } = await supabaseAdmin
+      .from("products").select("name").eq("id", reservation.product_id).maybeSingle();
     return {
       trackingCode: reservation.tracking_code as string,
       productName: product?.name ?? "Produto",
       status: reservation.status as string,
       createdAt: reservation.created_at as string,
-      history: (history ?? []).map((entry: any) => ({
+      history: (Array.isArray(reservation.status_history) ? reservation.status_history : []).map((entry: any) => ({
         status: String(entry.status),
         createdAt: String(entry.created_at),
       })),
