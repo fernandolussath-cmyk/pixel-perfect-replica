@@ -38,6 +38,7 @@ function CartPage() {
   const [paymentMethods, setPaymentMethods] = useState<Record<string, PaymentMethod>>({});
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [createdOrders, setCreatedOrders] = useState<Array<{ id: string; trackingCode: string; productName: string; quantity: number }>>([]);
 
   const productsQuery = useQuery({
     queryKey: ["cart-products", items.map((item) => item.productId).join(",")],
@@ -113,6 +114,7 @@ function CartPage() {
         publicLandmarks: landmarks,
         buyerWhatsAppConsent,
       } });
+      setCreatedOrders(result.reservations);
       clearCart();
       setSuccess(true);
       toast.success(`${result.reservations.length} pedido(s) registado(s) com sucesso.`);
@@ -136,8 +138,17 @@ function CartPage() {
           <section className="rounded-2xl border border-emerald-500/25 bg-card p-6 text-center">
             <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-500" />
             <h2 className="mt-3 font-display text-xl font-black">Pedidos registados com sucesso</h2>
-            <p className="mt-2 text-sm leading-6 text-muted-foreground">As encomendas foram separadas por vendedor. Cada vendedor poderá confirmar os seus artigos e contactar-te para combinar a entrega.</p>
-            <Link to="/" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Continuar a comprar</Link>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">As encomendas foram separadas por vendedor. Guarda o código de cada uma para acompanhares o estado sem criar conta.</p>
+            <div className="mt-5 space-y-3 text-left">
+              {createdOrders.map((order) => <article key={order.id} className="rounded-xl border border-border bg-background p-4">
+                <p className="font-semibold">{order.productName} <span className="text-xs font-normal text-muted-foreground">· {order.quantity} unidade(s)</span></p>
+                <p className="mt-2 text-xs text-muted-foreground">Código de acompanhamento</p>
+                <p className="mt-1 select-all font-mono text-lg font-black tracking-widest">{order.trackingCode || "Código indisponível"}</p>
+                {order.trackingCode && <button type="button" onClick={() => { void navigator.clipboard.writeText(order.trackingCode).then(() => toast.success("Código copiado."), () => toast.error("Não foi possível copiar o código.")); }} className="mt-2 text-xs font-semibold text-primary">Copiar código</button>}
+              </article>)}
+            </div>
+            <Link to="/acompanhar-encomenda" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl border border-primary px-5 py-3 text-sm font-bold text-primary">Acompanhar encomenda</Link>
+            <Link to="/" className="ml-2 mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Continuar a comprar</Link>
           </section>
         ) : items.length === 0 ? (
           <section className="rounded-2xl border border-border bg-card p-8 text-center">
