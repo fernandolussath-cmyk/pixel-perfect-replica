@@ -34,6 +34,7 @@ function CartPage() {
   const [buyerProvince, setBuyerProvince] = useState("Bié");
   const [buyerMunicipality, setBuyerMunicipality] = useState("Kuito");
   const [landmarks, setLandmarks] = useState("");
+  const [buyerWhatsAppConsent, setBuyerWhatsAppConsent] = useState(false);
   const [paymentMethods, setPaymentMethods] = useState<Record<string, PaymentMethod>>({});
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -110,6 +111,7 @@ function CartPage() {
         buyerName, buyerPhone,
         buyerAddress: [buyerStreet.trim(), buyerMunicipality, buyerProvince].filter(Boolean).join(", "),
         publicLandmarks: landmarks,
+        buyerWhatsAppConsent,
       } });
       clearCart();
       setSuccess(true);
@@ -196,6 +198,10 @@ function CartPage() {
               <label className="block space-y-1 text-sm font-semibold">Morada de entrega<input required minLength={3} maxLength={150} value={buyerStreet} onChange={(event) => setBuyerStreet(event.target.value)} placeholder="Bairro, rua e número da casa" className="h-11 w-full rounded-xl border border-border bg-background px-3" /></label>
               <ProvinceMunicipalitySelect municipalities={municipalities ?? []} value={buyerMunicipality} onChange={setBuyerMunicipality} onProvinceChange={setBuyerProvince} className="h-11 w-full rounded-xl border border-border bg-background px-3" provinceLabel="Província de entrega" municipalityLabel="Município de entrega" />
               <label className="block space-y-1 text-sm font-semibold">Pontos de referência públicos<textarea required minLength={3} maxLength={240} value={landmarks} onChange={(event) => setLandmarks(event.target.value)} placeholder="Ex.: perto do hospital, mercado ou jardim municipal" className="w-full rounded-xl border border-border bg-background px-3 py-2" /></label>
+              <label className="flex items-start gap-3 rounded-xl border border-border p-3 text-sm font-medium">
+                <input type="checkbox" checked={buyerWhatsAppConsent} onChange={(event) => setBuyerWhatsAppConsent(event.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
+                <span>Quero receber pelo WhatsApp a confirmação e as actualizações desta encomenda do Bazar do Bié.</span>
+              </label>
               <div className="flex items-center justify-between border-t border-border pt-3"><span className="text-sm font-semibold">Total dos produtos</span><strong className="font-display text-xl font-black text-primary">{formatKz(total)}</strong></div>
               <p className="text-xs leading-5 text-muted-foreground">O pagamento é combinado directamente com cada vendedor. A plataforma não recebe pagamentos nesta operação. Cada pedido aguarda a confirmação do respectivo vendedor.</p>
               <button type="submit" disabled={submitting || productsQuery.isLoading || productsQuery.isError || invalidStock || missingPaymentMethod || unavailableCount > 0 || !products.length} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{submitting ? "A registar encomendas…" : "Finalizar encomenda"}</button>
