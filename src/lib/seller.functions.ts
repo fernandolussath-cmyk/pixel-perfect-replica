@@ -647,6 +647,7 @@ const cartCheckoutInput = z.object({
   buyerPhone: z.string().trim().min(6, "Indica um telefone válido").max(40),
   buyerAddress: z.string().trim().min(3, "Indica a morada de entrega").max(240),
   publicLandmarks: z.string().trim().min(3, "Indica pontos de referência públicos").max(240),
+  buyerWhatsAppConsent: z.boolean().default(false),
 });
 
 export const reserveCartProducts = createServerFn({ method: "POST" })
@@ -676,7 +677,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
 
     const sellerIds = [...new Set<string>(reservations.map((row: any) => row.seller_id).filter(Boolean))];
     const { data: sellers } = sellerIds.length
-      ? await supabaseAdmin.from("sellers").select("id,phone").in("id", sellerIds)
+      ? await supabaseAdmin.from("sellers").select("id,phone,store_name,full_name").in("id", sellerIds)
       : { data: [] as any[] };
     const sellerPhones = new Map((sellers ?? []).map((seller: any) => [seller.id, seller.phone || ""]));
 
@@ -707,6 +708,38 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
       }
     }
 
+    let buyerWhatsAppSent = 0;
+    if (data.buyerWhatsAppConsent) {
+      const bySeller = new Map<string, any[]>();
+      for (const row of reservations as any[]) {
+        const current = bySeller.get(row.seller_id) ?? [];
+        current.push(row);
+        bySeller.set(row.seller_id, current);
+      }
+      for (const [sellerId, sellerRows] of bySeller) {
+        try {
+          const first = sellerRows[0];
+          const seller = (sellers ?? []).find((entry: any) => entry.id === sellerId);
+          const itemsSummary = sellerRows.map((row: any) => `${Number(row.quantity || 1)} x ${row.product_name || "Produto"}`).join("; ");
+          const totalKz = sellerRows.reduce((sum: number, row: any) => sum + Number(row.unit_price || 0) * Number(row.quantity || 1), 0);
+          const { sendWhatsAppBuyerConfirmation } = await import("@/lib/whatsapp.server");
+          const result = await sendWhatsAppBuyerConfirmation({
+            recipientPhone: data.buyerPhone,
+            buyerName: data.buyerName,
+            itemsSummary,
+            totalKz,
+            sellerName: seller?.store_name || seller?.full_name || "Vendedor",
+            buyerAddress: data.buyerAddress,
+            reservationId: String(first.reservation_id),
+          });
+          if (result.sent) buyerWhatsAppSent += 1;
+          else if (result.reason) console.warn(result.reason);
+        } catch (notificationError) {
+          console.error("Buyer WhatsApp confirmation failed:", notificationError);
+        }
+      }
+    }
+
     return {
       reservations: reservations.map((row: any) => ({
         id: String(row.reservation_id),
@@ -716,6 +749,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
         expiresAt: String(row.expires_at),
       })),
       whatsappSent,
+      buyerWhatsAppSent,
     };
   });
 
