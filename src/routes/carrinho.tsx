@@ -1,0 +1,189 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useServerFn } from "@tanstack/react-start";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { ArrowLeft, Minus, Plus, ShoppingCart, Trash2, CheckCircle2 } from "lucide-react";
+import { toast } from "sonner";
+import { SiteHeader } from "@/components/site-header";
+import { SiteFooter } from "@/components/site-footer";
+import { EmptyState } from "@/components/product-grid";
+import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
+import { useMunicipalities } from "@/lib/queries";
+import { useSignedImageUrls } from "@/lib/images";
+import { formatKz } from "@/lib/format";
+import { getPublicProductDetail, reserveCartProducts } from "@/lib/seller.functions";
+import { useCart } from "@/lib/cart";
+
+export const Route = createFileRoute("/carrinho")({
+  head: () => ({ meta: [{ title: "O meu carrinho — Bazar do Bié" }, { name: "robots", content: "noindex" }] }),
+  component: CartPage,
+});
+
+type CartProduct = NonNullable<Awaited<ReturnType<typeof getPublicProductDetail>>>;
+type PaymentMethod = "keche" | "iban" | "express";
+const paymentLabel: Record<PaymentMethod, string> = { keche: "CASH", iban: "Transferência bancária", express: "Multicaixa Express" };
+
+function CartPage() {
+  const { items, count, setQuantity, removeItem, clearCart } = useCart();
+  const { data: municipalities } = useMunicipalities();
+  const getProduct = useServerFn(getPublicProductDetail);
+  const checkout = useServerFn(reserveCartProducts);
+  const [buyerName, setBuyerName] = useState("");
+  const [buyerPhone, setBuyerPhone] = useState("");
+  const [buyerStreet, setBuyerStreet] = useState("");
+  const [buyerProvince, setBuyerProvince] = useState("Bié");
+  const [buyerMunicipality, setBuyerMunicipality] = useState("Kuito");
+  const [landmarks, setLandmarks] = useState("");
+  const [paymentMethods, setPaymentMethods] = useState<Record<string, PaymentMethod>>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [success, setSuccess] = useState(false);
+
+  const productsQuery = useQuery({
+    queryKey: ["cart-products", items.map((item) => item.productId).join(",")],
+    enabled: items.length > 0,
+    queryFn: async () => Promise.all(items.map((item) => getProduct({ data: { productId: item.productId } }))),
+    staleTime: 15_000,
+  });
+  const products = (productsQuery.data ?? []).filter((product): product is CartProduct => Boolean(product));
+  const productById = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
+  const imagePaths = products.flatMap((product) => product.product_images.map((image) => image.url));
+  const { data: imageUrls } = useSignedImageUrls(imagePaths);
+  const groups = useMemo(() => {
+    const map = new Map<string, CartProduct[]>();
+    for (const product of products) map.set(product.seller_id, [...(map.get(product.seller_id) ?? []), product]);
+    return [...map.entries()].map(([sellerId, sellerProducts]) => ({
+      sellerId, seller: sellerProducts[0].sellers, products: sellerProducts,
+      methods: [...new Set(sellerProducts.flatMap((product) => product.sellers?.payment_methods ?? []))] as PaymentMethod[],
+    }));
+  }, [products]);
+
+  useEffect(() => {
+    setPaymentMethods((current) => {
+      const next = { ...current };
+      let changed = false;
+      for (const group of groups) {
+        if (group.methods.length && !group.methods.includes(next[group.sellerId])) {
+          next[group.sellerId] = group.methods[0];
+          changed = true;
+        }
+      }
+      return changed ? next : current;
+    });
+  }, [groups]);
+
+  const total = items.reduce((sum, item) => sum + (productById.get(item.productId) ? Number(productById.get(item.productId)!.price) * item.quantity : 0), 0);
+  const unavailableCount = items.filter((item) => !productById.has(item.productId)).length;
+  const invalidStock = items.some((item) => {
+    const product = productById.get(item.productId);
+    return !product || product.status !== "aprovado" || item.quantity > Number(product.quantity || 0);
+  });
+  const missingPaymentMethod = groups.some((group) => !group.methods.length || !paymentMethods[group.sellerId]);
+
+  async function onCheckout(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (unavailableCount || invalidStock) return toast.error("Remove ou ajusta os produtos indisponíveis antes de finalizar.");
+    if (missingPaymentMethod) return toast.error("Um ou mais vendedores ainda não têm método de pagamento disponível.");
+    setSubmitting(true);
+    try {
+      const result = await checkout({ data: {
+        items: items.map((item) => ({ productId: item.productId, quantity: item.quantity, paymentMethod: paymentMethods[productById.get(item.productId)!.seller_id] })),
+        buyerName, buyerPhone,
+        buyerAddress: [buyerStreet.trim(), buyerMunicipality, buyerProvince].filter(Boolean).join(", "),
+        publicLandmarks: landmarks,
+      } });
+      clearCart();
+      setSuccess(true);
+      toast.success(`${result.reservations.length} pedido(s) registado(s) com sucesso.`);
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível finalizar o carrinho.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <div className="min-h-screen bg-background text-foreground">
+      <SiteHeader />
+      <main className="mx-auto max-w-4xl space-y-5 px-3 pb-28 pt-5 sm:px-5">
+        <div className="flex items-center gap-3">
+          <Link to="/" aria-label="Voltar aos produtos" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card"><ArrowLeft className="h-5 w-5" /></Link>
+          <div><h1 className="font-display text-2xl font-black">O meu carrinho</h1><p className="text-sm text-muted-foreground">${count} artigo(s) no carrinho</p></div>
+        </div>
+
+        {success ? (
+          <section className="rounded-2xl border border-emerald-500/25 bg-card p-6 text-center">
+            <CheckCircle2 className="mx-auto h-14 w-14 text-emerald-500" />
+            <h2 className="mt-3 font-display text-xl font-black">Pedidos registados com sucesso</h2>
+            <p className="mt-2 text-sm leading-6 text-muted-foreground">As encomendas foram separadas por vendedor. Cada vendedor poderá confirmar os seus artigos e contactar-te para combinar a entrega.</p>
+            <Link to="/" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Continuar a comprar</Link>
+          </section>
+        ) : items.length === 0 ? (
+          <section className="rounded-2xl border border-border bg-card p-8 text-center">
+            <ShoppingCart className="mx-auto h-12 w-12 text-muted-foreground" />
+            <h2 className="mt-3 font-display text-lg font-bold">O carrinho está vazio</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Adiciona produtos de diferentes vendedores e reúne tudo aqui.</p>
+            <Link to="/" className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Explorar produtos</Link>
+          </section>
+        ) : (
+          <>
+            {productsQuery.isLoading ? <EmptyState>A carregar os produtos do carrinho…</EmptyState> : productsQuery.isError ? <EmptyState>Não foi possível actualizar os produtos do carrinho. Tenta novamente.</EmptyState> : (
+              <div className="space-y-3">
+                {items.map((item) => {
+                  const product = productById.get(item.productId);
+                  if (!product) return <section key={item.productId} className="rounded-2xl border border-destructive/30 bg-card p-4"><p className="font-semibold">Produto indisponível</p><p className="mt-1 text-sm text-muted-foreground">Este produto já não está disponível ou foi removido.</p><button type="button" onClick={() => removeItem(item.productId)} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-destructive"><Trash2 className="h-4 w-4" /> Remover</button></section>;
+                  const imagePath = [...product.product_images].sort((a,b) => a.position-b.position)[0]?.url;
+                  const imageUrl = imagePath ? imageUrls?.[imagePath] : null;
+                  const stock = Number(product.quantity || 0);
+                  return <section key={item.productId} className="flex gap-3 rounded-2xl border border-border bg-card p-3 sm:p-4">
+                    <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{imageUrl ? <img src={imageUrl} alt={product.name} className="h-full w-full object-contain" /> : <div className="grid h-full place-items-center text-xs text-muted-foreground">Sem foto</div>}</div>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate font-bold">{product.name}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">{product.sellers?.store_name || product.sellers?.full_name || "Vendedor"}</p>
+                      <p className="mt-1 font-display text-lg font-black text-primary">{formatKz(Number(product.price) * item.quantity)}</p>
+                      <p className="text-xs text-muted-foreground">{formatKz(Number(product.price))} por unidade · Disponíveis: {stock}</p>
+                      {item.quantity > stock && <p className="mt-1 text-xs font-semibold text-destructive">Quantidade superior ao stock disponível.</p>}
+                      <div className="mt-2 flex items-center justify-between gap-2">
+                        <div className="inline-flex items-center gap-2 rounded-lg border border-border px-2 py-1">
+                          <button type="button" aria-label="Diminuir quantidade" disabled={item.quantity <= 1} onClick={() => setQuantity(item.productId, item.quantity - 1)} className="disabled:opacity-40"><Minus className="h-4 w-4" /></button>
+                          <span className="min-w-5 text-center text-sm font-bold">{item.quantity}</span>
+                          <button type="button" aria-label="Aumentar quantidade" disabled={item.quantity >= 100000} onClick={() => setQuantity(item.productId, item.quantity + 1)}><Plus className="h-4 w-4" /></button>
+                        </div>
+                        <button type="button" onClick={() => removeItem(item.productId)} className="inline-flex items-center gap-1 text-xs font-semibold text-destructive"><Trash2 className="h-4 w-4" /> Remover</button>
+                      </div>
+                    </div>
+                  </section>;
+                })}
+              </div>
+            )}
+
+            {groups.length > 0 && <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+              <h2 className="font-display text-lg font-black">Pagamento por vendedor</h2>
+              <p className="text-sm text-muted-foreground">Cada vendedor recebe uma encomenda separada e o seu próprio método de pagamento.</p>
+              {groups.map((group) => <label key={group.sellerId} className="block space-y-1 text-sm font-semibold">
+                {group.seller?.store_name || group.seller?.full_name || "Vendedor"}
+                <select value={paymentMethods[group.sellerId] || ""} onChange={(event) => setPaymentMethods((current) => ({ ...current, [group.sellerId]: event.target.value as PaymentMethod }))} className="h-11 w-full rounded-xl border border-border bg-background px-3">
+                  <option value="" disabled>Escolher método de pagamento</option>
+                  {group.methods.map((method) => <option key={method} value={method}>{paymentLabel[method]}</option>)}
+                </select>
+                {!group.methods.length && <span className="block text-xs font-normal text-destructive">Este vendedor ainda não configurou métodos de pagamento.</span>}
+              </label>)}
+            </section>}
+
+            <form onSubmit={onCheckout} className="space-y-3 rounded-2xl border border-border bg-card p-4">
+              <h2 className="font-display text-lg font-black">Dados para a encomenda</h2>
+              <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={buyerName} onChange={(event) => setBuyerName(event.target.value)} placeholder="O teu nome" className="h-11 w-full rounded-xl border border-border bg-background px-3" /></label>
+              <label className="block space-y-1 text-sm font-semibold">Telefone / WhatsApp<input required minLength={6} maxLength={40} value={buyerPhone} onChange={(event) => setBuyerPhone(event.target.value)} placeholder="+244 923 000 000" className="h-11 w-full rounded-xl border border-border bg-background px-3" /></label>
+              <label className="block space-y-1 text-sm font-semibold">Morada de entrega<input required minLength={3} maxLength={150} value={buyerStreet} onChange={(event) => setBuyerStreet(event.target.value)} placeholder="Bairro, rua e número da casa" className="h-11 w-full rounded-xl border border-border bg-background px-3" /></label>
+              <ProvinceMunicipalitySelect municipalities={municipalities ?? []} value={buyerMunicipality} onChange={setBuyerMunicipality} onProvinceChange={setBuyerProvince} className="h-11 w-full rounded-xl border border-border bg-background px-3" provinceLabel="Província de entrega" municipalityLabel="Município de entrega" />
+              <label className="block space-y-1 text-sm font-semibold">Pontos de referência públicos<textarea required minLength={3} maxLength={240} value={landmarks} onChange={(event) => setLandmarks(event.target.value)} placeholder="Ex.: perto do hospital, mercado ou jardim municipal" className="w-full rounded-xl border border-border bg-background px-3 py-2" /></label>
+              <div className="flex items-center justify-between border-t border-border pt-3"><span className="text-sm font-semibold">Total dos produtos</span><strong className="font-display text-xl font-black text-primary">{formatKz(total)}</strong></div>
+              <p className="text-xs leading-5 text-muted-foreground">O pagamento é combinado directamente com cada vendedor. A plataforma não recebe pagamentos nesta operação. Cada pedido aguarda a confirmação do respectivo vendedor.</p>
+              <button type="submit" disabled={submitting || productsQuery.isLoading || productsQuery.isError || invalidStock || missingPaymentMethod || unavailableCount > 0 || !products.length} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{submitting ? "A registar encomendas…" : "Finalizar encomenda"}</button>
+            </form>
+          </>
+        )}
+      </main>
+      <SiteFooter />
+    </div>
+  );
+}
