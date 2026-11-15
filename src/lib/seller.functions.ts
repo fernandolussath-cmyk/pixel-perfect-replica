@@ -743,6 +743,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
     return {
       reservations: reservations.map((row: any) => ({
         id: String(row.reservation_id),
+        trackingCode: String(row.tracking_code || ""),
         productName: String(row.product_name || "Produto"),
         quantity: Number(row.quantity || 1),
         sellerId: String(row.seller_id),
@@ -801,6 +802,101 @@ export const confirmProductReservation = createServerFn({ method: "POST" })
       commissionAmount: Number(row.commission_amount ?? 0),
       remainingQuantity: Number(row.remaining_quantity ?? 0),
     };
+  });
+
+
+const publicTrackingInput = z.object({
+  trackingCode: z.string().trim().toUpperCase().regex(/^[0-9A-F]{16}$/, "Código de acompanhamento inválido."),
+  buyerPhone: z.string().trim().min(6).max(40),
+});
+
+export const trackPublicOrder = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => publicTrackingInput.parse(data))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: reservation, error } = await (supabaseAdmin as any)
+      .from("product_reservations")
+      .select("id,tracking_code,buyer_phone,status,created_at,product_id")
+      .eq("tracking_code", data.trackingCode)
+      .maybeSingle();
+    if (error) throw new Error("Não foi possível consultar a encomenda. Tenta novamente.");
+    const normalizePhone = (value: string) => value.replace(/\D/g, "");
+    if (!reservation || normalizePhone(reservation.buyer_phone) !== normalizePhone(data.buyerPhone)) {
+      throw new Error("Não encontrámos uma encomenda com esse código e telefone.");
+    }
+    const [{ data: product }, { data: history, error: historyError }] = await Promise.all([
+      supabaseAdmin.from("products").select("name").eq("id", reservation.product_id).maybeSingle(),
+      (supabaseAdmin as any).from("product_reservation_status_history")
+        .select("status,created_at").eq("reservation_id", reservation.id).order("created_at", { ascending: true }),
+    ]);
+    if (historyError) throw new Error("Não foi possível carregar o histórico da encomenda.");
+    return {
+      trackingCode: reservation.tracking_code as string,
+      productName: product?.name ?? "Produto",
+      status: reservation.status as string,
+      createdAt: reservation.created_at as string,
+      history: (history ?? []).map((entry: any) => ({
+        status: String(entry.status),
+        createdAt: String(entry.created_at),
+      })),
+    };
+  });
+
+export const getSellerTrackedProductReservations = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const seller = await getSellerContext(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await (supabaseAdmin as any)
+      .from("product_reservations")
+      .select("id,tracking_code,product_id,buyer_name,requested_quantity,created_at,status")
+      .eq("seller_id", seller.id)
+      .in("status", ["confirmed", "preparing", "shipped"])
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error(error.message || "Não foi possível carregar as encomendas em acompanhamento.");
+    const productIds = [...new Set<string>((rows ?? []).map((row: any) => String(row.product_id)))];
+    if (!productIds.length) return [];
+    const { data: products, error: productsError } = await supabaseAdmin
+      .from("products").select("id,name").in("id", productIds);
+    if (productsError) throw new Error(productsError.message);
+    const names = new Map((products ?? []).map((row: any) => [row.id, row.name]));
+    return (rows ?? []).map((row: any) => ({ ...row, product_name: names.get(row.product_id) ?? "Produto" }));
+  });
+
+export const updateReservationTrackingStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({
+    reservationId: z.string().uuid(),
+    status: z.enum(["preparing", "shipped", "delivered", "refused"]),
+  }).parse(data))
+  .handler(async ({ data, context }) => {
+    const seller = await getSellerContext(context.supabase, context.userId);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: reservation, error: readError } = await (supabaseAdmin as any)
+      .from("product_reservations")
+      .select("id,status,seller_id")
+      .eq("id", data.reservationId)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!reservation || reservation.seller_id !== seller.id) throw new Error("Encomenda não encontrada.");
+    const allowed: Record<string, string[]> = {
+      confirmed: ["preparing"],
+      preparing: ["shipped"],
+      shipped: ["delivered"],
+      active: ["refused"],
+    };
+    if (!(allowed[reservation.status] ?? []).includes(data.status)) {
+      throw new Error("Esta actualização não é permitida para o estado actual da encomenda.");
+    }
+    const { error: updateError } = await (supabaseAdmin as any)
+      .from("product_reservations")
+      .update({ status: data.status, resolved_at: ["delivered", "refused"].includes(data.status) ? new Date().toISOString() : null })
+      .eq("id", data.reservationId)
+      .eq("seller_id", seller.id)
+      .eq("status", reservation.status);
+    if (updateError) throw new Error(updateError.message || "Não foi possível actualizar a encomenda.");
+    return { ok: true, status: data.status };
   });
 
 export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
