@@ -32,19 +32,8 @@ ALTER TABLE public.product_reservations
   ADD CONSTRAINT product_reservations_status_check
   CHECK (status IN ('active', 'confirmed', 'expired_sold', 'cancelled', 'preparing', 'shipped', 'delivered', 'refused'));
 
-CREATE TABLE IF NOT EXISTS public.product_reservation_status_history (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  reservation_id uuid NOT NULL REFERENCES public.product_reservations(id) ON DELETE CASCADE,
-  status text NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now()
-);
-
-CREATE INDEX IF NOT EXISTS product_reservation_status_history_reservation_idx
-  ON public.product_reservation_status_history (reservation_id, created_at);
-
-ALTER TABLE public.product_reservation_status_history ENABLE ROW LEVEL SECURITY;
-REVOKE ALL ON public.product_reservation_status_history FROM anon, authenticated;
-GRANT ALL ON public.product_reservation_status_history TO service_role;
+ALTER TABLE public.product_reservations
+  ADD COLUMN IF NOT EXISTS status_history jsonb NOT NULL DEFAULT '[]'::jsonb;
 
 -- Generate an opaque 64-bit human-typeable code on every new reservation.
 CREATE OR REPLACE FUNCTION public.set_product_reservation_tracking_code()
@@ -75,20 +64,17 @@ CREATE TRIGGER product_reservations_set_tracking_code
   BEFORE INSERT ON public.product_reservations
   FOR EACH ROW EXECUTE FUNCTION public.set_product_reservation_tracking_code();
 
--- Keep an immutable timeline whenever a reservation is created or its state changes.
+-- Keep an immutable timeline in the private reservation row whenever its state changes.
 CREATE OR REPLACE FUNCTION public.record_product_reservation_status()
 RETURNS trigger
 LANGUAGE plpgsql
 SET search_path = public
 AS $$
 BEGIN
-  IF TG_OP = 'INSERT' THEN
-    INSERT INTO public.product_reservation_status_history (reservation_id, status)
-    VALUES (NEW.id, NEW.status);
-  ELSIF NEW.status IS DISTINCT FROM OLD.status THEN
-    INSERT INTO public.product_reservation_status_history (reservation_id, status)
-    VALUES (NEW.id, NEW.status);
-  END IF;
+  UPDATE public.product_reservations
+  SET status_history = COALESCE(status_history, '[]'::jsonb) ||
+    jsonb_build_array(jsonb_build_object('status', NEW.status, 'created_at', now()))
+  WHERE id = NEW.id;
   RETURN NEW;
 END;
 $$;
@@ -101,12 +87,8 @@ CREATE TRIGGER product_reservations_record_status
   FOR EACH ROW EXECUTE FUNCTION public.record_product_reservation_status();
 
 -- Backfill the initial timeline entry for existing reservations.
-INSERT INTO public.product_reservation_status_history (reservation_id, status, created_at)
-SELECT pr.id, pr.status, pr.created_at
-FROM public.product_reservations pr
-WHERE NOT EXISTS (
-  SELECT 1 FROM public.product_reservation_status_history h
-  WHERE h.reservation_id = pr.id
-);
+UPDATE public.product_reservations
+SET status_history = jsonb_build_array(jsonb_build_object('status', status, 'created_at', created_at))
+WHERE status_history = '[]'::jsonb;
 
 NOTIFY pgrst, 'reload schema';
