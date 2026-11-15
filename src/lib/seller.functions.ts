@@ -770,7 +770,7 @@ export const getSellerPendingProductReservations = createServerFn({ method: "GET
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: reservations, error } = await (supabaseAdmin as any)
       .from("product_reservations")
-      .select("id,product_id,buyer_name,buyer_phone,buyer_address,public_landmarks,payment_method,requested_quantity,created_at,expires_at,status")
+      .select("id,tracking_code,product_id,buyer_name,buyer_phone,buyer_address,public_landmarks,payment_method,requested_quantity,created_at,expires_at,status")
       .eq("seller_id", seller.id)
       .eq("status", "active")
       .gt("expires_at", new Date().toISOString())
