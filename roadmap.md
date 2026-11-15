@@ -14,7 +14,7 @@
 ## Em curso
 - [x] Stripe removido do checkout do comprador
 - [ ] Kursinha: integração de checkout bloqueada — falta API de criação de pagamento (documentação pública só tem webhooks)
-- [ ] WhatsApp Business: ligação por concluir (cartão recusado; reabrir via connect) — bloqueado no utilizador
+- [x] WhatsApp Business: ligação confirmada pelo utilizador; validar ligação e implementar avisos de compra a comprador e vendedor
 - [ ] Stripe: falta STRIPE_WEBHOOK_SECRET — utilizador deve criar webhook no painel Stripe e guardar a Signing secret (whsec_) — bloqueado no utilizador
 
 ## Módulo Mototáxi (nova tarefa)
