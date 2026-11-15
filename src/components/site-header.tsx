@@ -1,9 +1,10 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Search, Store, Shield, BriefcaseBusiness, CarFront, UserRound, Menu, X, ShoppingBag, Home, MessageCircle, Bell, Truck, UtensilsCrossed, Sun, Moon } from "lucide-react";
+import { Search, Store, Shield, BriefcaseBusiness, CarFront, UserRound, Menu, X, ShoppingBag, ShoppingCart, Home, MessageCircle, Bell, Truck, UtensilsCrossed, Sun, Moon } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";
+import { useCart } from "@/lib/cart";
 
 export function SiteHeader({ initialQuery = "", showSearch = true }: { initialQuery?: string; showSearch?: boolean }) {
   const navigate = useNavigate();
@@ -12,6 +13,7 @@ export function SiteHeader({ initialQuery = "", showSearch = true }: { initialQu
   const [darkTheme, setDarkTheme] = useState(false);
   const [adIndex, setAdIndex] = useState(0);
   const { user } = useSession();
+  const { count: cartCount } = useCart();
   const { isAdmin } = useIsAdmin();
 
   const homepageAds = useQuery({
@@ -95,6 +97,10 @@ export function SiteHeader({ initialQuery = "", showSearch = true }: { initialQu
             )}
 
             <div className="relative ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
+              <Link to="/carrinho" aria-label={`Carrinho${cartCount ? `, ${cartCount} artigos` : ""}`} className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-sm transition hover:border-primary hover:bg-primary/5 sm:h-11 sm:w-11">
+                <ShoppingCart className="h-5 w-5" />
+                {cartCount > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">{cartCount > 99 ? "99+" : cartCount}</span>}
+              </Link>
               <button
                 type="button"
                 onClick={toggleTheme}
