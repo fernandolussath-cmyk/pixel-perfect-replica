@@ -150,8 +150,8 @@ export async function sendWhatsAppBuyerConfirmation(
   const accessToken = process.env["WHATSAPP_ACCESS_TOKEN"];
   const phoneNumberId = process.env["WHATSAPP_PHONE_NUMBER_ID"] || "1374112033796595";
   const apiVersion = process.env["WHATSAPP_API_VERSION"] || "v27.0";
-  const templateName = process.env["WHATSAPP_BUYER_TEMPLATE_NAME"] || "bazar_do_bie_compra_confirmada";
-  const templateLanguage = process.env["WHATSAPP_BUYER_TEMPLATE_LANGUAGE"] || "pt_PT";
+  const templateName = process.env["WHATSAPP_BUYER_TEMPLATE_NAME"] || "jaspers_market_order_confirmation_v1";
+  const templateLanguage = process.env["WHATSAPP_BUYER_TEMPLATE_LANGUAGE"] || "en_US";
 
   const recipient = normalizeWhatsAppNumber(data.recipientPhone);
   if (!accessToken || !phoneNumberId) {
@@ -171,13 +171,12 @@ export async function sendWhatsAppBuyerConfirmation(
     return { sent: false, reason: "A confirmação WhatsApp deste pedido já foi processada ou está a ser enviada." };
   }
 
+  // Template jaspers_market_order_confirmation_v1: {{1}} buyer name, {{2}} order number, {{3}} estimated delivery.
+  // The checkout currently has no reliable delivery estimate, so state that it will be confirmed.
   const parameters = [
     data.buyerName,
-    data.itemsSummary,
-    `${data.totalKz.toLocaleString("pt-PT")} Kz`,
-    data.sellerName,
-    data.buyerAddress,
     data.reservationId,
+    "To be confirmed",
   ].map((value) => ({ type: "text", text: text(value) }));
 
   try {
