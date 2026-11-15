@@ -636,6 +636,89 @@ export const reserveProduct = createServerFn({ method: "POST" })
     };
   });
 
+
+const cartCheckoutInput = z.object({
+  items: z.array(z.object({
+    productId: z.string().uuid(),
+    quantity: z.number().int().min(1).max(100000),
+    paymentMethod: z.enum(["keche", "iban", "express"]),
+  })).min(1).max(30),
+  buyerName: z.string().trim().min(2, "Indica o teu nome").max(120),
+  buyerPhone: z.string().trim().min(6, "Indica um telefone válido").max(40),
+  buyerAddress: z.string().trim().min(3, "Indica a morada de entrega").max(240),
+  publicLandmarks: z.string().trim().min(3, "Indica pontos de referência públicos").max(240),
+});
+
+export const reserveCartProducts = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => cartCheckoutInput.parse(data))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const uniqueProductIds = new Set(data.items.map((item) => item.productId));
+    if (uniqueProductIds.size !== data.items.length) {
+      throw new Error("O carrinho contém produtos duplicados. Actualiza-o e tenta novamente.");
+    }
+
+    const { data: reservations, error } = await (supabaseAdmin as any).rpc("reserve_product_cart", {
+      _items: data.items.map((item) => ({
+        productId: item.productId,
+        quantity: item.quantity,
+        paymentMethod: item.paymentMethod,
+      })),
+      _buyer_name: data.buyerName,
+      _buyer_phone: data.buyerPhone,
+      _buyer_address: data.buyerAddress,
+      _public_landmarks: data.publicLandmarks,
+    });
+    if (error) throw new Error(error.message || "Não foi possível finalizar o carrinho.");
+    if (!Array.isArray(reservations) || reservations.length !== data.items.length) {
+      throw new Error("O sistema não confirmou todos os pedidos do carrinho.");
+    }
+
+    const sellerIds = [...new Set<string>(reservations.map((row: any) => row.seller_id).filter(Boolean))];
+    const { data: sellers } = sellerIds.length
+      ? await supabaseAdmin.from("sellers").select("id,phone").in("id", sellerIds)
+      : { data: [] as any[] };
+    const sellerPhones = new Map((sellers ?? []).map((seller: any) => [seller.id, seller.phone || ""]));
+
+    let whatsappSent = 0;
+    for (const row of reservations as any[]) {
+      try {
+        const { pushEvents } = await import("@/lib/push.server");
+        await pushEvents.newOrderToSeller(row.seller_id, row.product_name || "Produto", Number(row.quantity || 1));
+
+        const { sendWhatsAppOrderNotification } = await import("@/lib/whatsapp.server");
+        const whatsappResult = await sendWhatsAppOrderNotification({
+          recipientPhone: row.contact_phone || sellerPhones.get(row.seller_id) || "",
+          productName: row.product_name || "Produto",
+          buyerName: data.buyerName,
+          buyerPhone: data.buyerPhone,
+          quantity: Number(row.quantity || 1),
+          totalKz: Number(row.unit_price || 0) * Number(row.quantity || 1),
+          buyerAddress: data.buyerAddress,
+          publicLandmarks: data.publicLandmarks,
+          paymentMethod: row.payment_method,
+          reservationId: String(row.reservation_id),
+        });
+        if (whatsappResult.sent) whatsappSent += 1;
+        else if (whatsappResult.reason) console.warn(whatsappResult.reason);
+      } catch (notificationError) {
+        // Notification failures never undo a successfully registered order.
+        console.error("Cart order notification failed:", notificationError);
+      }
+    }
+
+    return {
+      reservations: reservations.map((row: any) => ({
+        id: String(row.reservation_id),
+        productName: String(row.product_name || "Produto"),
+        quantity: Number(row.quantity || 1),
+        sellerId: String(row.seller_id),
+        expiresAt: String(row.expires_at),
+      })),
+      whatsappSent,
+    };
+  });
+
 export const getSellerPendingProductReservations = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
