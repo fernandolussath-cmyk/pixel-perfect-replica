@@ -3,7 +3,7 @@ import { seoHead, SITE_URL, NOINDEX, getProductSeo } from "@/lib/seo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
-import { CheckCircle2, MessageCircle, Phone, Store } from "lucide-react";
+import { CheckCircle2, MessageCircle, Phone, Store, ShoppingCart } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
@@ -16,6 +16,7 @@ import { PRODUCT_SELECT, type ProductListItem } from "@/lib/queries";
 import { formatDate, formatKz, whatsappLink } from "@/lib/format";
 import { addComment, getPublicProductDetail, reserveProduct } from "@/lib/seller.functions";
 import { ChatLauncher } from "@/components/chat";
+import { useCart } from "@/lib/cart";
 
 export const Route = createFileRoute("/produto/$id")({
   loader: ({ params }) => getProductSeo({ data: { id: params.id } }).catch(() => null),
@@ -49,6 +50,7 @@ function ProductPage() {
   const images = [...(product?.product_images ?? [])].sort((a, b) => a.position - b.position).map((i) => i.url);
   const { data: urls } = useSignedImageUrls(images);
   const [active, setActive] = useState(0);
+  const { addItem } = useCart();
   const [buyerName, setBuyerName] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
   const [buyerAddress, setBuyerAddress] = useState("");
@@ -217,6 +219,11 @@ function ProductPage() {
               <p className="font-bold">Compra confirmada — entrega em 24 horas</p>
               <p className="mt-1">O produto está reservado para ti e indisponível para outros compradores. O vendedor deve combinar contigo e concluir a entrega dentro do prazo de 24 horas.{reservationExpiresAt ? ` Prazo indicado: ${new Date(reservationExpiresAt).toLocaleString("pt-PT")}.` : ""}</p>
             </div>
+          )}
+          {product.status === "aprovado" && (
+            <button type="button" onClick={() => { addItem(id, purchaseQuantity); toast.success(`${product.name} adicionado ao carrinho.`); }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary/5 px-4 py-3 text-sm font-bold text-primary transition hover:bg-primary/10">
+              <ShoppingCart className="h-4 w-4" /> Adicionar ao carrinho
+            </button>
           )}
           {product.status === "aprovado" && (
             <form onSubmit={onReserve} className="space-y-3 rounded-2xl border border-primary/30 bg-card p-4">
