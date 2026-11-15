@@ -9,7 +9,7 @@ import { useSession, useMySeller } from "@/hooks/use-session";
 import { useCategories, useMunicipalities } from "@/lib/queries";
 import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 import { uploadProductImage, uploadPaymentProof, useSignedImageUrls } from "@/lib/images";
-import { confirmProductReservation, createProduct, getSellerPendingProductReservations, markProductSold, saveSellerPaymentSettings as saveSellerPaymentSettingsFn, submitCommissionPayment, updateProductDeliveryDetails } from "@/lib/seller.functions";
+import { confirmProductReservation, createProduct, getSellerPendingProductReservations, getSellerTrackedProductReservations, markProductSold, saveSellerPaymentSettings as saveSellerPaymentSettingsFn, submitCommissionPayment, updateProductDeliveryDetails, updateReservationTrackingStatus } from "@/lib/seller.functions";
 import { formatDate, formatKz } from "@/lib/format";
 import { ChatInbox } from "@/components/chat";
 import { SellerExpressPanel } from "@/components/seller-express-panel";
@@ -112,6 +112,15 @@ function SellerDashboard() {
   const runCreate=useServerFn(createProduct); const runSold=useServerFn(markProductSold); const runPayment=useServerFn(submitCommissionPayment); const runUpdateDelivery=useServerFn(updateProductDeliveryDetails); const runSavePaymentSettings=useServerFn(saveSellerPaymentSettingsFn);
   const runGetPendingReservations=useServerFn(getSellerPendingProductReservations);
   const runConfirmReservation=useServerFn(confirmProductReservation);
+  const runGetTrackedReservations=useServerFn(getSellerTrackedProductReservations);
+  const runUpdateTrackingStatus=useServerFn(updateReservationTrackingStatus);
+  const [updatingTrackingId,setUpdatingTrackingId]=useState<string|null>(null);
+  const trackedReservations=useQuery({
+    queryKey:["seller-tracked-product-reservations",seller?.id],
+    enabled:!!seller,
+    refetchInterval:30000,
+    queryFn:()=>runGetTrackedReservations(),
+  });
   const pendingReservations=useQuery({
     queryKey:["seller-pending-product-reservations",seller?.id],
     enabled:!!seller,
@@ -231,7 +240,20 @@ function SellerDashboard() {
     }
   }
 
-  async function refresh() { await Promise.all([products.refetch(),sales.refetch(),commissions.refetch(),payments.refetch(),pendingReservations.refetch(),refetchSeller()]); }
+  async function refresh() { await Promise.all([products.refetch(),sales.refetch(),commissions.refetch(),payments.refetch(),pendingReservations.refetch(),trackedReservations.refetch(),refetchSeller()]); }
+  async function onUpdateTrackingStatus(reservationId:string,status:"preparing"|"shipped"|"delivered"|"refused") {
+    if(updatingTrackingId)return;
+    setUpdatingTrackingId(reservationId);
+    try {
+      await runUpdateTrackingStatus({data:{reservationId,status}});
+      toast.success(status==="refused"?"Pedido recusado.":status==="preparing"?"Encomenda marcada como em preparação.":status==="shipped"?"Encomenda marcada como enviada.":"Encomenda marcada como entregue.");
+      await Promise.all([pendingReservations.refetch(),trackedReservations.refetch()]);
+    } catch(err) {
+      toast.error(err instanceof Error?err.message:"Não foi possível actualizar o estado da encomenda.");
+    } finally {
+      setUpdatingTrackingId(null);
+    }
+  }
   async function onConfirmReservation(reservationId:string) {
     if(confirmingReservationId)return;
     setConfirmingReservationId(reservationId);
@@ -459,9 +481,34 @@ function SellerDashboard() {
               <p><span className="text-muted-foreground">Pagamento: </span>{request.payment_method==="keche"?"CASH":request.payment_method==="iban"?"Transferência bancária":"Multicaixa Express"}</p>
               <p><span className="text-muted-foreground">Comissão prevista (5%): </span><strong>{formatKz(Number(request.product?.price??0)*Number(request.requested_quantity??1)*0.05)}</strong></p>
             </div>
-            <button disabled={!!confirmingReservationId||busy} onClick={()=>void onConfirmReservation(request.id)} className={primary+" w-full"}>
-              <CheckCircle2 className="h-4 w-4"/>{confirmingReservationId===request.id?"A confirmar…":"Confirmar venda"}
-            </button>
+            {request.tracking_code&&<p className="rounded-lg border border-dashed border-border px-3 py-2 text-xs">Código para o comprador: <strong className="font-mono tracking-wider">{request.tracking_code}</strong></p>}
+            <div className="grid grid-cols-2 gap-2">
+              <button disabled={!!confirmingReservationId||busy||updatingTrackingId===request.id} onClick={()=>void onConfirmReservation(request.id)} className={primary+" w-full"}>
+                <CheckCircle2 className="h-4 w-4"/>{confirmingReservationId===request.id?"A confirmar…":"Confirmar venda"}
+              </button>
+              <button disabled={!!confirmingReservationId||busy||!!updatingTrackingId} onClick={()=>void onUpdateTrackingStatus(request.id,"refused")} className={outline+" w-full text-destructive"}>
+                Recusar pedido
+              </button>
+            </div>
+          </article>)}
+        </div>}
+      </section>
+      <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <div>
+          <h2 className="font-display text-xl font-black">Encomendas em acompanhamento</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Actualiza o progresso para que o comprador acompanhe a entrega através do código e telefone.</p>
+        </div>
+        {trackedReservations.isLoading?<p className="text-sm text-muted-foreground">A carregar encomendas…</p>:trackedReservations.error?<p className="text-sm text-destructive">Não foi possível carregar as encomendas em acompanhamento.</p>:!trackedReservations.data?.length?<p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">Ainda não existem encomendas confirmadas em preparação ou envio.</p>:<div className="grid gap-3 lg:grid-cols-2">
+          {trackedReservations.data.map((request:any)=><article key={request.id} className="space-y-3 rounded-xl border border-border p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div><h3 className="font-bold">{request.product_name}</h3><p className="text-xs text-muted-foreground">{formatDate(request.created_at)} · {request.buyer_name}</p></div>
+              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold">{request.status==="confirmed"?"Confirmada":request.status==="preparing"?"Em preparação":"Enviada"}</span>
+            </div>
+            <p className="rounded-lg border border-dashed border-border px-3 py-2 text-xs">Código: <strong className="font-mono tracking-wider">{request.tracking_code}</strong></p>
+            <p className="text-sm text-muted-foreground">Quantidade: <strong className="text-foreground">{request.requested_quantity}</strong></p>
+            {request.status==="confirmed"&&<button disabled={!!updatingTrackingId} onClick={()=>void onUpdateTrackingStatus(request.id,"preparing")} className={primary+" w-full"}>{updatingTrackingId===request.id?"A actualizar…":"Iniciar preparação"}</button>}
+            {request.status==="preparing"&&<button disabled={!!updatingTrackingId} onClick={()=>void onUpdateTrackingStatus(request.id,"shipped")} className={primary+" w-full"}>{updatingTrackingId===request.id?"A actualizar…":"Marcar como enviada"}</button>}
+            {request.status==="shipped"&&<button disabled={!!updatingTrackingId} onClick={()=>void onUpdateTrackingStatus(request.id,"delivered")} className={primary+" w-full"}>{updatingTrackingId===request.id?"A actualizar…":"Confirmar entrega"}</button>}
           </article>)}
         </div>}
       </section>
