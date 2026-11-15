@@ -25,6 +25,7 @@ const statusLabels: Record<string, string> = {
   delivered: "Entregue",
   refused: "Recusada pelo vendedor",
   cancelled: "Cancelada",
+  expired: "Reserva expirada",
   expired_sold: "Reserva concluída automaticamente",
 };
 
