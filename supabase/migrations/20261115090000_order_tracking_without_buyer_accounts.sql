@@ -68,6 +68,7 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION public.set_product_reservation_tracking_code() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.set_product_reservation_tracking_code() TO service_role;
 
 DROP TRIGGER IF EXISTS product_reservations_set_tracking_code ON public.product_reservations;
 CREATE TRIGGER product_reservations_set_tracking_code
@@ -92,6 +93,7 @@ BEGIN
 END;
 $$;
 REVOKE ALL ON FUNCTION public.record_product_reservation_status() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.record_product_reservation_status() TO service_role;
 
 DROP TRIGGER IF EXISTS product_reservations_record_status ON public.product_reservations;
 CREATE TRIGGER product_reservations_record_status
