@@ -71,7 +71,10 @@ function CartPage() {
     });
   }, [groups]);
 
-  const total = items.reduce((sum, item) => sum + (productById.get(item.productId) ? Number(productById.get(item.productId)!.price) * item.quantity : 0), 0);
+  const total = items.reduce((sum, item) => {
+    const product = productById.get(item.productId);
+    return sum + (product ? Number(product.price) * item.quantity : 0);
+  }, 0);
   const unavailableCount = items.filter((item) => !productById.has(item.productId)).length;
   const invalidStock = items.some((item) => {
     const product = productById.get(item.productId);
@@ -79,14 +82,31 @@ function CartPage() {
   });
   const missingPaymentMethod = groups.some((group) => !group.methods.length || !paymentMethods[group.sellerId]);
 
-  async function onCheckout(event: FormEvent<HTMLFormElement>) {
+  async function onCheckout(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (unavailableCount || invalidStock) return toast.error("Remove ou ajusta os produtos indisponíveis antes de finalizar.");
-    if (missingPaymentMethod) return toast.error("Um ou mais vendedores ainda não têm método de pagamento disponível.");
+    if (unavailableCount || invalidStock) {
+      toast.error("Remove ou ajusta os produtos indisponíveis antes de finalizar.");
+      return;
+    }
+    if (missingPaymentMethod) {
+      toast.error("Um ou mais vendedores ainda não têm método de pagamento disponível.");
+      return;
+    }
+    const checkoutItems = items.flatMap((item) => {
+      const product = productById.get(item.productId);
+      const paymentMethod = product ? paymentMethods[product.seller_id] : undefined;
+      return product && paymentMethod
+        ? [{ productId: item.productId, quantity: item.quantity, paymentMethod }]
+        : [];
+    });
+    if (checkoutItems.length !== items.length) {
+      toast.error("Não foi possível validar os métodos de pagamento do carrinho.");
+      return;
+    }
     setSubmitting(true);
     try {
       const result = await checkout({ data: {
-        items: items.map((item) => ({ productId: item.productId, quantity: item.quantity, paymentMethod: paymentMethods[productById.get(item.productId)!.seller_id] })),
+        items: checkoutItems,
         buyerName, buyerPhone,
         buyerAddress: [buyerStreet.trim(), buyerMunicipality, buyerProvince].filter(Boolean).join(", "),
         publicLandmarks: landmarks,
