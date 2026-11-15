@@ -1796,39 +1796,42 @@ export type Database = {
           created_by: string | null
           expires_at: string
           holder_id: string
+          holder_source: string
           id: string
           issued_at: string
           public_code: string
           replaced_by: string | null
           status: string
           token_hash: string
-          user_id: string
+          user_id: string | null
         }
         Insert: {
           category: string
           created_by?: string | null
           expires_at?: string
           holder_id: string
+          holder_source?: string
           id?: string
           issued_at?: string
           public_code: string
           replaced_by?: string | null
           status?: string
           token_hash: string
-          user_id: string
+          user_id?: string | null
         }
         Update: {
           category?: string
           created_by?: string | null
           expires_at?: string
           holder_id?: string
+          holder_source?: string
           id?: string
           issued_at?: string
           public_code?: string
           replaced_by?: string | null
           status?: string
           token_hash?: string
-          user_id?: string
+          user_id?: string | null
         }
         Relationships: [
           {
@@ -1839,6 +1842,81 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      safety_manual_holders: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          bi_number: string
+          category: string
+          created_at: string
+          created_by: string
+          documents_verified_at: string | null
+          documents_verified_by: string | null
+          full_name: string
+          id: string
+          identity_verified_at: string
+          identity_verified_by: string
+          municipality: string
+          phone: string | null
+          province: string
+          status: string
+          updated_at: string
+          vehicle_color: string | null
+          vehicle_make: string | null
+          vehicle_model: string | null
+          vehicle_plate: string | null
+          vehicle_type: string | null
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          bi_number: string
+          category: string
+          created_at?: string
+          created_by: string
+          documents_verified_at?: string | null
+          documents_verified_by?: string | null
+          full_name: string
+          id?: string
+          identity_verified_at?: string
+          identity_verified_by: string
+          municipality: string
+          phone?: string | null
+          province: string
+          status?: string
+          updated_at?: string
+          vehicle_color?: string | null
+          vehicle_make?: string | null
+          vehicle_model?: string | null
+          vehicle_plate?: string | null
+          vehicle_type?: string | null
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          bi_number?: string
+          category?: string
+          created_at?: string
+          created_by?: string
+          documents_verified_at?: string | null
+          documents_verified_by?: string | null
+          full_name?: string
+          id?: string
+          identity_verified_at?: string
+          identity_verified_by?: string
+          municipality?: string
+          phone?: string | null
+          province?: string
+          status?: string
+          updated_at?: string
+          vehicle_color?: string | null
+          vehicle_make?: string | null
+          vehicle_model?: string | null
+          vehicle_plate?: string | null
+          vehicle_type?: string | null
+        }
+        Relationships: []
       }
       sales: {
         Row: {
@@ -2301,6 +2379,29 @@ export type Database = {
         Returns: Json
       }
       admin_safety_cards: { Args: never; Returns: Json }
+      admin_save_manual_holder: {
+        Args: {
+          _approved?: boolean
+          _bi_number: string
+          _category: string
+          _documents_confirmed?: boolean
+          _full_name: string
+          _identity_confirmed: boolean
+          _municipality: string
+          _phone: string
+          _province: string
+          _vehicle_color?: string
+          _vehicle_make?: string
+          _vehicle_model?: string
+          _vehicle_plate?: string
+          _vehicle_type?: string
+        }
+        Returns: string
+      }
+      admin_set_manual_holder_status: {
+        Args: { _holder: string; _status: string }
+        Returns: undefined
+      }
       admin_update_express_delivery: {
         Args: {
           _delivery_id: string
@@ -2487,6 +2588,16 @@ export type Database = {
               reservation_id: string
             }[]
           }
+      reserve_product_cart: {
+        Args: {
+          _buyer_address: string
+          _buyer_name: string
+          _buyer_phone: string
+          _items: Json
+          _public_landmarks: string
+        }
+        Returns: Json
+      }
       respond_mototaxi_fare_proposal: {
         Args: {
           p_accept: boolean
@@ -2514,6 +2625,11 @@ export type Database = {
         Args: { _category: string; _holder: string; _renew?: boolean }
         Returns: string
       }
+      safety_issue_manual: {
+        Args: { _holder: string; _renew?: boolean }
+        Returns: string
+      }
+      safety_manual_holder: { Args: { _holder: string }; Returns: Json }
       save_food_restaurant:
         | {
             Args: {
