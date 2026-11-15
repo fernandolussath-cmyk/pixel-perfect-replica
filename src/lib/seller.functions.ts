@@ -589,6 +589,14 @@ export const reserveProduct = createServerFn({ method: "POST" })
       throw new Error("A reserva não foi confirmada pelo sistema.");
     }
 
+    const { data: trackingRow, error: trackingError } = await supabaseAdmin
+      .from("product_reservations")
+      .select("tracking_code")
+      .eq("id", String(result.reservation_id))
+      .maybeSingle();
+    if (trackingError) console.error("Não foi possível obter o código de acompanhamento:", trackingError.message);
+    const trackingCode = String(trackingRow?.tracking_code ?? "");
+
     let whatsappSent = false;
     try {
       const { data: product } = await supabaseAdmin
@@ -618,6 +626,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
         publicLandmarks: data.publicLandmarks,
         paymentMethod: data.paymentMethod,
         reservationId: String(result.reservation_id),
+        trackingCode,
       });
       whatsappSent = whatsappResult.sent;
       if (!whatsappSent && whatsappResult.reason) {
@@ -630,6 +639,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
 
     return {
       id: result.reservation_id as string,
+      trackingCode,
       expiresAt: result.expires_at as string,
       remainingQuantity: Number(result.remaining_quantity ?? 0),
       whatsappSent,
@@ -680,7 +690,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
       .from("product_reservations")
       .select("id,tracking_code")
       .in("id", reservationIds);
-    if (trackingError) throw new Error("As encomendas foram registadas, mas não foi possível obter os códigos de acompanhamento. Contacta o suporte com o teu telefone.");
+    if (trackingError) console.error("Não foi possível obter os códigos de acompanhamento:", trackingError.message);
 
     const trackingCodes = new Map((trackingRows ?? []).map((row: any) => [String(row.id), String(row.tracking_code)]));
 
@@ -708,6 +718,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
           publicLandmarks: data.publicLandmarks,
           paymentMethod: row.payment_method,
           reservationId: String(row.reservation_id),
+          trackingCode: trackingCodes.get(String(row.reservation_id)) || "",
         });
         if (whatsappResult.sent) whatsappSent += 1;
         else if (whatsappResult.reason) console.warn(whatsappResult.reason);
@@ -740,6 +751,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
             sellerName: seller?.store_name || seller?.full_name || "Vendedor",
             buyerAddress: data.buyerAddress,
             reservationId: String(first.reservation_id),
+            trackingCodes: sellerRows.map((row: any) => trackingCodes.get(String(row.reservation_id)) || "").filter(Boolean),
           });
           if (result.sent) buyerWhatsAppSent += 1;
           else if (result.reason) console.warn(result.reason);
@@ -814,6 +826,14 @@ export const confirmProductReservation = createServerFn({ method: "POST" })
   });
 
 
+function normalizeAngolaTrackingPhone(value: string): string {
+  const digits = value.replace(/\D/g, "").replace(/^00/, "");
+  if (digits.startsWith("244")) return digits;
+  if (digits.length === 9 && digits.startsWith("9")) return `244${digits}`;
+  if (digits.length === 10 && digits.startsWith("09")) return `244${digits.slice(1)}`;
+  return digits;
+}
+
 const publicTrackingInput = z.object({
   trackingCode: z.string().trim().toUpperCase().regex(/^[0-9A-F]{16}$/, "Código de acompanhamento inválido."),
   buyerPhone: z.string().trim().min(6).max(40),
@@ -840,10 +860,12 @@ export const trackPublicOrder = createServerFn({ method: "POST" })
       productName: product?.name ?? "Produto",
       status: reservation.status as string,
       createdAt: reservation.created_at as string,
-      history: (Array.isArray(reservation.status_history) ? reservation.status_history : []).map((entry: any) => ({
-        status: String(entry.status),
-        createdAt: String(entry.created_at),
-      })),
+      history: (Array.isArray(reservation.status_history) && reservation.status_history.length
+        ? reservation.status_history
+        : [{ status: reservation.status, created_at: reservation.created_at }]).map((entry: any) => ({
+          status: String(entry.status),
+          createdAt: String(entry.created_at),
+        })),
     };
   });
 
