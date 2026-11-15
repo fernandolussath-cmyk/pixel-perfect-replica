@@ -29,8 +29,8 @@ export async function sendWhatsAppOrderNotification(
   data: WhatsAppOrderNotification,
 ): Promise<{ sent: boolean; messageId?: string; reason?: string }> {
   const accessToken = process.env["WHATSAPP_ACCESS_TOKEN"];
-  const phoneNumberId = process.env["WHATSAPP_PHONE_NUMBER_ID"];
-  const apiVersion = process.env["WHATSAPP_API_VERSION"] || "v23.0";
+  const phoneNumberId = process.env["WHATSAPP_PHONE_NUMBER_ID"] || "1374112033796595";
+  const apiVersion = process.env["WHATSAPP_API_VERSION"] || "v27.0";
   const templateName = process.env["WHATSAPP_ORDER_TEMPLATE_NAME"] || "bazar_do_bie_novo_pedido";
   const templateLanguage = process.env["WHATSAPP_ORDER_TEMPLATE_LANGUAGE"] || "pt_PT";
 
@@ -114,6 +114,7 @@ export async function sendWhatsAppOrderNotification(
     await (supabaseAdmin as any).rpc("complete_whatsapp_order_notification", {
       _reservation_id: data.reservationId,
       _status: "failed",
+      _message_id: null,
       _error_message: detail,
     });
     throw new Error(`WhatsApp Business: ${detail}`);
@@ -124,6 +125,7 @@ export async function sendWhatsAppOrderNotification(
     _reservation_id: data.reservationId,
     _status: "sent",
     _message_id: messageId || null,
+    _error_message: null,
   });
 
   return {
@@ -146,8 +148,8 @@ export async function sendWhatsAppBuyerConfirmation(
   data: WhatsAppBuyerConfirmation,
 ): Promise<{ sent: boolean; messageId?: string; reason?: string }> {
   const accessToken = process.env["WHATSAPP_ACCESS_TOKEN"];
-  const phoneNumberId = process.env["WHATSAPP_PHONE_NUMBER_ID"];
-  const apiVersion = process.env["WHATSAPP_API_VERSION"] || "v23.0";
+  const phoneNumberId = process.env["WHATSAPP_PHONE_NUMBER_ID"] || "1374112033796595";
+  const apiVersion = process.env["WHATSAPP_API_VERSION"] || "v27.0";
   const templateName = process.env["WHATSAPP_BUYER_TEMPLATE_NAME"] || "bazar_do_bie_compra_confirmada";
   const templateLanguage = process.env["WHATSAPP_BUYER_TEMPLATE_LANGUAGE"] || "pt_PT";
 
@@ -211,6 +213,7 @@ export async function sendWhatsAppBuyerConfirmation(
       await (supabaseAdmin as any).rpc("complete_whatsapp_buyer_notification", {
         _reservation_id: data.reservationId,
         _status: "failed",
+        _message_id: null,
         _error_message: detail,
       });
       throw new Error(`WhatsApp Business (comprador): ${detail}`);
@@ -221,12 +224,14 @@ export async function sendWhatsAppBuyerConfirmation(
       _reservation_id: data.reservationId,
       _status: "sent",
       _message_id: messageId || null,
+      _error_message: null,
     });
     return { sent: true, ...(messageId ? { messageId } : {}) };
   } catch (error) {
     await (supabaseAdmin as any).rpc("complete_whatsapp_buyer_notification", {
       _reservation_id: data.reservationId,
       _status: "failed",
+      _message_id: null,
       _error_message: error instanceof Error ? error.message : "Erro desconhecido ao enviar WhatsApp.",
     });
     throw error;
