@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useSession } from "@/hooks/use-session";
 
 export type CartLine = { productId: string; quantity: number };
 type CartContextValue = {
@@ -9,35 +10,72 @@ type CartContextValue = {
   removeItem: (productId: string) => void;
   clearCart: () => void;
 };
-const STORAGE_KEY = "bazar-do-bie-cart-v1";
+
+const LEGACY_STORAGE_KEY = "bazar-do-bie-cart-v1";
+const GUEST_ID_KEY = "bazar-do-bie-guest-id";
 const CartContext = createContext<CartContextValue | null>(null);
 
+function getGuestId() {
+  let guestId = localStorage.getItem(GUEST_ID_KEY);
+  if (!guestId) {
+    guestId = typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID()
+      : `guest-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    localStorage.setItem(GUEST_ID_KEY, guestId);
+  }
+  return guestId;
+}
+
+function readCart(key: string): CartLine[] {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((item): item is CartLine =>
+      item && typeof item.productId === "string" &&
+      Number.isInteger(item.quantity) && item.quantity > 0
+    );
+  } catch {
+    localStorage.removeItem(key);
+    return [];
+  }
+}
+
 export function CartProvider({ children }: { children: ReactNode }) {
+  const { user, loading: sessionLoading } = useSession();
   const [items, setItems] = useState<CartLine[]>([]);
+  const [storageKey, setStorageKey] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as unknown;
-        if (Array.isArray(parsed)) {
-          setItems(parsed.filter((item): item is CartLine =>
-            item && typeof item.productId === "string" &&
-            Number.isInteger(item.quantity) && item.quantity > 0
-          ));
-        }
+    if (sessionLoading) return;
+
+    setReady(false);
+    const nextKey = user?.id
+      ? `bazar-do-bie-cart-user-v1:${user.id}`
+      : `bazar-do-bie-cart-guest-v1:${getGuestId()}`;
+
+    // Preserve an existing anonymous cart for the current guest, but never
+    // expose the old shared cart to authenticated accounts.
+    if (!user && !localStorage.getItem(nextKey)) {
+      const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+      if (legacy) {
+        localStorage.setItem(nextKey, legacy);
+        localStorage.removeItem(LEGACY_STORAGE_KEY);
       }
-    } catch {
-      localStorage.removeItem(STORAGE_KEY);
-    } finally {
-      setReady(true);
     }
-  }, []);
+
+    setItems(readCart(nextKey));
+    setStorageKey(nextKey);
+    setReady(true);
+  }, [user?.id, sessionLoading, user]);
 
   useEffect(() => {
-    if (ready) localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
-  }, [items, ready]);
+    if (ready && storageKey) {
+      localStorage.setItem(storageKey, JSON.stringify(items));
+    }
+  }, [items, ready, storageKey]);
 
   const addItem = useCallback((productId: string, quantity = 1) => {
     setItems((current) => {
