@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { seoHead, SITE_URL, NOINDEX, getProductSeo } from "@/lib/seo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -41,7 +41,6 @@ export const Route = createFileRoute("/produto/$id")({
 
 function ProductPage() {
   const { id } = Route.useParams();
-  const navigate = useNavigate();
   const runGetProductDetail = useServerFn(getPublicProductDetail);
   const { data: product, isLoading, error: productError } = useQuery({
     queryKey: ["product", id],
@@ -75,17 +74,10 @@ function ProductPage() {
   const [acceptPurchase, setAcceptPurchase] = useState(false);
   const [reserving, setReserving] = useState(false);
   const [reservationExpiresAt, setReservationExpiresAt] = useState<string | null>(null);
+  const [trackingCode, setTrackingCode] = useState<string | null>(null);
   const [purchaseSuccess, setPurchaseSuccess] = useState(false);
   const runReserve = useServerFn(reserveProduct);
   const qc = useQueryClient();
-
-  useEffect(() => {
-    if (!purchaseSuccess) return;
-    const timeout = window.setTimeout(() => {
-      void navigate({ to: "/" });
-    }, 17000);
-    return () => window.clearTimeout(timeout);
-  }, [purchaseSuccess, navigate]);
 
   const others = useQuery({
     queryKey: ["seller-others", product?.seller_id, id],
@@ -119,9 +111,19 @@ function ProductPage() {
           <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
             O vendedor entrará em contacto contigo em breve para confirmar a compra e combinar a entrega. Mantém o teu WhatsApp disponível.
           </p>
-          <p className="mt-6 text-sm font-semibold text-emerald-700">
-            Vais regressar à página inicial em 17 segundos.
-          </p>
+          {trackingCode ? (
+            <div className="mt-6 w-full rounded-2xl border border-primary/25 bg-primary/5 p-4">
+              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Código de acompanhamento</p>
+              <p className="mt-2 break-all font-mono text-xl font-black tracking-widest">{trackingCode}</p>
+              <p className="mt-2 text-sm text-muted-foreground">Guarda este código. Para consultar a encomenda, usa também o mesmo telefone indicado na compra.</p>
+              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
+                <button type="button" onClick={() => void navigator.clipboard.writeText(trackingCode).then(() => toast.success("Código copiado.")).catch(() => toast.error("Não foi possível copiar o código."))} className="min-h-11 flex-1 rounded-xl border border-border px-4 py-2 text-sm font-bold">Copiar código</button>
+                <Link to="/acompanhar-encomenda" className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Acompanhar encomenda</Link>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-6 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800">A compra foi registada. O código de acompanhamento ainda não está disponível; guarda o telefone usado na compra e contacta o vendedor.</p>
+          )}
         </section>
       </main>
     );
@@ -164,6 +166,7 @@ function ProductPage() {
     try {
       const result = await runReserve({ data: { productId: id, buyerName, buyerPhone, buyerAddress: buyerFullAddress, publicLandmarks, paymentMethod, quantity: purchaseQuantity } });
       setReservationExpiresAt(result.expiresAt);
+      setTrackingCode(result.trackingCode || null);
       setPurchaseSuccess(true);
       await qc.invalidateQueries({ queryKey: ["product", id] });
     } catch (error) {
