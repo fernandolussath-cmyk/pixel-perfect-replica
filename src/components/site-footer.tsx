@@ -59,6 +59,7 @@ export function SiteFooter() {
             </a>
             <a href="https://www.tiktok.com/@amandiolussath19" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm font-semibold transition hover:border-primary/50 hover:text-primary"><Music2 className="h-4 w-4" /> TikTok</a>
           </div>
+          <Link to="/acompanhar-encomenda" className="inline-flex items-center text-sm font-semibold text-primary hover:underline">Acompanhar encomenda</Link>
           {data?.contact_email && <a href={`mailto:${data.contact_email}`} className="inline-block text-sm font-medium text-primary hover:underline">{data.contact_email}</a>}
         </div>
       </div>
