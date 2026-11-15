@@ -675,6 +675,15 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
       throw new Error("O sistema não confirmou todos os pedidos do carrinho.");
     }
 
+    const reservationIds = reservations.map((row: any) => String(row.reservation_id));
+    const { data: trackingRows, error: trackingError } = await (supabaseAdmin as any)
+      .from("product_reservations")
+      .select("id,tracking_code")
+      .in("id", reservationIds);
+    if (trackingError) throw new Error("As encomendas foram registadas, mas não foi possível obter os códigos de acompanhamento. Contacta o suporte com o teu telefone.");
+
+    const trackingCodes = new Map((trackingRows ?? []).map((row: any) => [String(row.id), String(row.tracking_code)]));
+
     const sellerIds = [...new Set<string>(reservations.map((row: any) => row.seller_id).filter(Boolean))];
     const { data: sellers } = sellerIds.length
       ? await supabaseAdmin.from("sellers").select("id,phone,store_name,full_name").in("id", sellerIds)
@@ -743,7 +752,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
     return {
       reservations: reservations.map((row: any) => ({
         id: String(row.reservation_id),
-        trackingCode: String(row.tracking_code || ""),
+        trackingCode: trackingCodes.get(String(row.reservation_id)) || "",
         productName: String(row.product_name || "Produto"),
         quantity: Number(row.quantity || 1),
         sellerId: String(row.seller_id),
