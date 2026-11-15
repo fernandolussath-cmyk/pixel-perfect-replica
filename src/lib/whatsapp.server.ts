@@ -9,6 +9,7 @@ export type WhatsAppOrderNotification = {
   publicLandmarks: string;
   paymentMethod: string;
   reservationId?: string;
+  trackingCode?: string;
   onlinePaymentConfirmed?: boolean;
 };
 
@@ -29,14 +30,17 @@ export async function sendWhatsAppOrderNotification(
   data: WhatsAppOrderNotification,
 ): Promise<{ sent: boolean; messageId?: string; reason?: string }> {
   const accessToken = process.env["WHATSAPP_ACCESS_TOKEN"];
-  const phoneNumberId = process.env["WHATSAPP_PHONE_NUMBER_ID"] || "1374112033796595";
+  const phoneNumberId = process.env["WHATSAPP_PHONE_NUMBER_ID"];
   const apiVersion = process.env["WHATSAPP_API_VERSION"] || "v27.0";
-  const templateName = process.env["WHATSAPP_ORDER_TEMPLATE_NAME"] || "bazar_do_bie_novo_pedido";
+  const templateName = process.env["WHATSAPP_ORDER_TEMPLATE_NAME"];
   const templateLanguage = process.env["WHATSAPP_ORDER_TEMPLATE_LANGUAGE"] || "pt_PT";
 
   const recipient = normalizeWhatsAppNumber(data.recipientPhone);
   if (!accessToken || !phoneNumberId) {
     return { sent: false, reason: "WhatsApp Business Cloud API ainda não está configurado no servidor." };
+  }
+  if (!templateName) {
+    return { sent: false, reason: "O template aprovado de notificação ao vendedor ainda não está configurado no servidor." };
   }
   if (!recipient) {
     return { sent: false, reason: "O vendedor não tem um número de WhatsApp válido." };
@@ -74,7 +78,7 @@ export async function sendWhatsAppOrderNotification(
     data.buyerAddress,
     data.publicLandmarks,
     paymentLabel,
-    data.reservationId || "—",
+    data.trackingCode || data.reservationId || "—",
   ].map((value) => ({ type: "text", text: text(value) }));
 
   const response = await fetch(
@@ -141,14 +145,15 @@ export type WhatsAppBuyerConfirmation = {
   totalKz: number;
   sellerName: string;
   buyerAddress: string;
-  reservationId: string;
+  reservationId?: string;
+  trackingCodes?: string[];
 };
 
 export async function sendWhatsAppBuyerConfirmation(
   data: WhatsAppBuyerConfirmation,
 ): Promise<{ sent: boolean; messageId?: string; reason?: string }> {
   const accessToken = process.env["WHATSAPP_ACCESS_TOKEN"];
-  const phoneNumberId = process.env["WHATSAPP_PHONE_NUMBER_ID"] || "1374112033796595";
+  const phoneNumberId = process.env["WHATSAPP_PHONE_NUMBER_ID"];
   const apiVersion = process.env["WHATSAPP_API_VERSION"] || "v27.0";
   const templateName = process.env["WHATSAPP_BUYER_TEMPLATE_NAME"] || "jaspers_market_order_confirmation_v1";
   const templateLanguage = process.env["WHATSAPP_BUYER_TEMPLATE_LANGUAGE"] || "en_US";
@@ -175,7 +180,7 @@ export async function sendWhatsAppBuyerConfirmation(
   // The checkout currently has no reliable delivery estimate, so state that it will be confirmed.
   const parameters = [
     data.buyerName,
-    data.reservationId,
+    data.trackingCodes?.join(", ") || data.reservationId || "—",
     "To be confirmed",
   ].map((value) => ({ type: "text", text: text(value) }));
 
