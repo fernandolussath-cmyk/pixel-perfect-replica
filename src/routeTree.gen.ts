@@ -10,11 +10,11 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
-import { Route as CarrinhoRouteImport } from './routes/carrinho'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AdminLoginRouteImport } from './routes/admin-login'
 import { Route as AlimentacaoRouteImport } from './routes/alimentacao'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as CarrinhoRouteImport } from './routes/carrinho'
 import { Route as ExpressRouteImport } from './routes/express'
 import { Route as MensagensRouteImport } from './routes/mensagens'
 import { Route as MototaxiRouteImport } from './routes/mototaxi'
@@ -42,11 +42,6 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
-const CarrinhoRoute = CarrinhoRouteImport.update({
-  id: '/carrinho',
-  path: '/carrinho',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
   getParentRoute: () => rootRouteImport,
@@ -64,6 +59,11 @@ const AlimentacaoRoute = AlimentacaoRouteImport.update({
 const AuthRoute = AuthRouteImport.update({
   id: '/auth',
   path: '/auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CarrinhoRoute = CarrinhoRouteImport.update({
+  id: '/carrinho',
+  path: '/carrinho',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExpressRoute = ExpressRouteImport.update({
@@ -180,10 +180,10 @@ const BazarSeguroVerificarTokenRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
-  '/carrinho': typeof CarrinhoRoute
   '/admin-login': typeof AdminLoginRoute
   '/alimentacao': typeof AlimentacaoRoute
   '/auth': typeof AuthRoute
+  '/carrinho': typeof CarrinhoRoute
   '/express': typeof ExpressRoute
   '/mensagens': typeof MensagensRoute
   '/mototaxi': typeof MototaxiRoute
@@ -208,10 +208,10 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
-  '/carrinho': typeof CarrinhoRoute
   '/admin-login': typeof AdminLoginRoute
   '/alimentacao': typeof AlimentacaoRoute
   '/auth': typeof AuthRoute
+  '/carrinho': typeof CarrinhoRoute
   '/express': typeof ExpressRoute
   '/mensagens': typeof MensagensRoute
   '/mototaxi': typeof MototaxiRoute
@@ -237,11 +237,11 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
-  '/carrinho': typeof CarrinhoRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/admin-login': typeof AdminLoginRoute
   '/alimentacao': typeof AlimentacaoRoute
   '/auth': typeof AuthRoute
+  '/carrinho': typeof CarrinhoRoute
   '/express': typeof ExpressRoute
   '/mensagens': typeof MensagensRoute
   '/mototaxi': typeof MototaxiRoute
@@ -268,10 +268,10 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/carrinho'
     | '/admin-login'
     | '/alimentacao'
     | '/auth'
+    | '/carrinho'
     | '/express'
     | '/mensagens'
     | '/mototaxi'
@@ -296,10 +296,10 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/carrinho'
     | '/admin-login'
     | '/alimentacao'
     | '/auth'
+    | '/carrinho'
     | '/express'
     | '/mensagens'
     | '/mototaxi'
@@ -324,11 +324,11 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
-    | '/carrinho'
     | '/_authenticated'
     | '/admin-login'
     | '/alimentacao'
     | '/auth'
+    | '/carrinho'
     | '/express'
     | '/mensagens'
     | '/mototaxi'
@@ -354,11 +354,11 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
-  CarrinhoRoute: typeof CarrinhoRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AdminLoginRoute: typeof AdminLoginRoute
   AlimentacaoRoute: typeof AlimentacaoRoute
   AuthRoute: typeof AuthRoute
+  CarrinhoRoute: typeof CarrinhoRoute
   ExpressRoute: typeof ExpressRoute
   MensagensRoute: typeof MensagensRoute
   MototaxiRoute: typeof MototaxiRoute
@@ -382,13 +382,6 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/carrinho': {
-      id: '/carrinho'
-      path: '/carrinho'
-      fullPath: '/carrinho'
-      preLoaderRoute: typeof CarrinhoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_authenticated': {
@@ -417,6 +410,13 @@ declare module '@tanstack/react-router' {
       path: '/auth'
       fullPath: '/auth'
       preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/carrinho': {
+      id: '/carrinho'
+      path: '/carrinho'
+      fullPath: '/carrinho'
+      preLoaderRoute: typeof CarrinhoRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/express': {
@@ -609,11 +609,11 @@ const AuthenticatedRouteRouteWithChildren =
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
-  CarrinhoRoute: CarrinhoRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AdminLoginRoute: AdminLoginRoute,
   AlimentacaoRoute: AlimentacaoRoute,
   AuthRoute: AuthRoute,
+  CarrinhoRoute: CarrinhoRoute,
   ExpressRoute: ExpressRoute,
   MensagensRoute: MensagensRoute,
   MototaxiRoute: MototaxiRoute,
