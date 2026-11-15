@@ -894,9 +894,13 @@ export const updateReservationTrackingStatus = createServerFn({ method: "POST" }
     if (!(allowed[reservation.status] ?? []).includes(data.status)) {
       throw new Error("Esta actualização não é permitida para o estado actual da encomenda.");
     }
+    const updatePayload: Record<string, unknown> = { status: data.status };
+    if (["delivered", "refused"].includes(data.status)) {
+      updatePayload.resolved_at = new Date().toISOString();
+    }
     const { data: updatedReservation, error: updateError } = await (supabaseAdmin as any)
       .from("product_reservations")
-      .update({ status: data.status, resolved_at: ["delivered", "refused"].includes(data.status) ? new Date().toISOString() : null })
+      .update(updatePayload)
       .eq("id", data.reservationId)
       .eq("seller_id", seller.id)
       .eq("status", reservation.status)
