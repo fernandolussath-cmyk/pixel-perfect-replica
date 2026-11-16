@@ -80,6 +80,7 @@ function toolDefinitions() {
         },
         additionalProperties: false,
       },
+      securitySchemes: [{ type: "noauth" }],
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     {
@@ -91,12 +92,14 @@ function toolDefinitions() {
         required: ["product_id"],
         additionalProperties: false,
       },
+      securitySchemes: [{ type: "noauth" }],
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     {
       name: "list_categories",
       description: "Lista as categorias activas de produtos do Bazar do Bié.",
       inputSchema: { type: "object", properties: {}, additionalProperties: false },
+      securitySchemes: [{ type: "noauth" }],
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
     {
@@ -108,6 +111,7 @@ function toolDefinitions() {
         required: ["seller_id"],
         additionalProperties: false,
       },
+      securitySchemes: [{ type: "noauth" }],
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },
     },
   ];
