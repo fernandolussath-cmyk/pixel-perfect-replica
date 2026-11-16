@@ -45,7 +45,7 @@ function jsonRpcError(
   );
 }
 
-function cors(response: Response, request: Request) {
+function cors(response: Response) {
   const headers = new Headers(response.headers);
   headers.set("Access-Control-Allow-Origin", "*");
   headers.set("Access-Control-Allow-Methods", "POST, OPTIONS");
@@ -140,9 +140,9 @@ async function callTool(name: string, rawArgs: unknown) {
   }
 
   if (name === "search_products") {
-    const query = typeof args.query === "string" ? args.query.trim().replace(/[,%()]/g, " ").slice(0, 100) : "";
-    const municipality = typeof args.municipality === "string" ? args.municipality.trim().slice(0, 100) : "";
-    const category = typeof args.category === "string" ? args.category.trim().slice(0, 80) : "";
+    const query = typeof args.query === "string" ? args.query.trim().replace(/[^\\p{L}\\p{N}\\s_-]/gu, " ").slice(0, 100) : "";
+    const municipality = typeof args.municipality === "string" ? args.municipality.trim().replace(/[%_,.()]/g, " ").slice(0, 100) : "";
+    const category = typeof args.category === "string" ? args.category.trim().replace(/[%_,.()]/g, " ").slice(0, 80) : "";
     const limit = typeof args.limit === "number" && Number.isInteger(args.limit)
       ? Math.max(1, Math.min(20, args.limit))
       : 10;
@@ -164,6 +164,7 @@ async function callTool(name: string, rawArgs: unknown) {
       .from("products")
       .select("id,seller_id,category_id,name,description,price,quantity,location,delivery_location,condition,status,created_at")
       .eq("status", "aprovado")
+      .eq("is_demo", false)
       .gt("quantity", 0)
       .order("created_at", { ascending: false })
       .limit(limit);
@@ -230,6 +231,7 @@ async function callTool(name: string, rawArgs: unknown) {
       .select("id,seller_id,category_id,name,description,price,quantity,location,delivery_location,condition,status,created_at")
       .eq("id", args.product_id)
       .eq("status", "aprovado")
+      .eq("is_demo", false)
       .maybeSingle();
     if (error) throw new Error(error.message);
     if (!product) throw new Error("Produto não encontrado ou não está publicado.");
@@ -271,7 +273,6 @@ async function callTool(name: string, rawArgs: unknown) {
       id: seller.id,
       name: seller.store_name || seller.full_name,
       municipality: seller.municipality,
-      public_address: seller.address,
       logo_url: seller.logo_url,
     });
   }
@@ -349,7 +350,7 @@ async function handleMcp(request: Request): Promise<Response> {
 export const Route = createFileRoute("/api/mcp")({
   server: {
     handlers: {
-      POST: async ({ request }) => cors(await handleMcp(request), request),
+      POST: async ({ request }) => cors(await handleMcp(request)),
       OPTIONS: async ({ request }) => cors(await handleMcp(request), request),
     },
   },
