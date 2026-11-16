@@ -268,6 +268,16 @@ function SellerDashboard() {
       setConfirmingReservationId(null);
     }
   }
+  async function copyProductLink(productId:string) {
+    const url = `${window.location.origin}/produto/${productId}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Link do produto copiado. Já podes partilhá-lo.");
+    } catch {
+      toast.error("Não foi possível copiar automaticamente. Tenta novamente no navegador.");
+    }
+  }
+
   async function onCreate(e:FormEvent) {
     e.preventDefault(); if(!user)return;
     setBusy(true);
@@ -515,7 +525,7 @@ function SellerDashboard() {
 
       </>}
       {sellerSection==="products" && <>
-      <section className="space-y-3"><h2 className="font-display text-xl font-black">Os meus produtos</h2>{products.isLoading?<p>A carregar…</p>:!products.data?.length?<p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não publicaste produtos.</p>:<div className="grid gap-3 sm:grid-cols-2">{products.data.map(p=><article key={p.id} className="flex gap-3 rounded-2xl border border-border bg-card p-3"><div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{p.product_images[0]&&imageUrls?.[p.product_images[0].url]?<img src={imageUrls[p.product_images[0].url]} alt={p.name} className="h-full w-full object-cover"/>:<div className="grid h-full place-items-center"><Store className="h-6 w-6 text-muted-foreground"/></div>}</div><div className="min-w-0 flex-1"><h3 className="font-bold">{p.name}</h3><p className="text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{p.status} · Disponível: {p.quantity} · Vendidas: {p.sold_count ?? 0} · {formatDate(p.created_at)}</p>{p.rejection_reason&&<p className="mt-1 text-xs text-destructive">{p.rejection_reason}</p>}{p.status==="aprovado"&&p.quantity>0&&<button disabled={busy} onClick={()=>void sold(p)} className={primary+" mt-2"}><CheckCircle2 className="h-4 w-4"/> Registar venda</button>}</div></article>)}</div>}</section>
+      <section className="space-y-3"><h2 className="font-display text-xl font-black">Os meus produtos</h2>{products.isLoading?<p>A carregar…</p>:!products.data?.length?<p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Ainda não publicaste produtos.</p>:<div className="grid gap-3 sm:grid-cols-2">{products.data.map(p=><article key={p.id} className="flex gap-3 rounded-2xl border border-border bg-card p-3"><div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{p.product_images[0]&&imageUrls?.[p.product_images[0].url]?<img src={imageUrls[p.product_images[0].url]} alt={p.name} className="h-full w-full object-cover"/>:<div className="grid h-full place-items-center"><Store className="h-6 w-6 text-muted-foreground"/></div>}</div><div className="min-w-0 flex-1"><h3 className="font-bold">{p.name}</h3><p className="text-sm text-primary">{formatKz(p.price)}</p><p className="text-xs text-muted-foreground">{p.status} · Disponível: {p.quantity} · Vendidas: {p.sold_count ?? 0} · {formatDate(p.created_at)}</p>{p.rejection_reason&&<p className="mt-1 text-xs text-destructive">{p.rejection_reason}</p>}{(p.status==="aprovado"||p.status==="vendido")&&<button type="button" onClick={()=>void copyProductLink(p.id)} className={outline+" mt-2 mr-2"}><Copy className="h-4 w-4"/> Copiar link</button>}{p.status==="aprovado"&&p.quantity>0&&<button disabled={busy} onClick={()=>void sold(p)} className={primary+" mt-2"}><CheckCircle2 className="h-4 w-4"/> Registar venda</button>}</div></article>)}</div>}</section>
 
       </>}
 
