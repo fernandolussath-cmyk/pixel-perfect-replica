@@ -263,7 +263,7 @@ async function callTool(name: string, rawArgs: unknown) {
     if (!validUuid(args.seller_id)) throw new Error("Indica um identificador UUID válido para o vendedor.");
     const { data: seller, error } = await db
       .from("sellers")
-      .select("id,full_name,store_name,municipality,address,logo_url,account_status")
+      .select("id,full_name,store_name,municipality,logo_url,account_status")
       .eq("id", args.seller_id)
       .eq("account_status", "ativa")
       .maybeSingle();
@@ -351,7 +351,7 @@ export const Route = createFileRoute("/api/mcp")({
   server: {
     handlers: {
       POST: async ({ request }) => cors(await handleMcp(request)),
-      OPTIONS: async ({ request }) => cors(await handleMcp(request), request),
+      OPTIONS: async ({ request }) => cors(await handleMcp(request)),
     },
   },
 });
