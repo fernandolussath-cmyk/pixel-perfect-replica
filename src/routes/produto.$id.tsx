@@ -73,7 +73,6 @@ function ProductPage() {
   }, [product?.sellers?.payment_methods, product?.quantity, product?.min_order_quantity, paymentMethod, purchaseQuantity]);
   const deliveryCovered = product ? isProductDeliveryCovered(product, buyerMunicipality, buyerProvince) : false;
   const destinationDeliveryFee = deliveryCovered ? Number(product?.delivery_fee ?? 0) : 0;
-  const totalUnitPrice = product ? Number(product.price) + destinationDeliveryFee : 0;
   const discountPercentage = product ? productDiscountPercent(product.original_price, Number(product.price)) : 0;
   const minimumOrderQuantity = Math.max(1, Number(product?.min_order_quantity ?? 1));
   const [acceptPurchase, setAcceptPurchase] = useState(false);
@@ -150,8 +149,8 @@ function ProductPage() {
     `Produto: ${product.name}`,
     `Quantidade pretendida: ${purchaseQuantity} unidade(s)`,
     `Preço unitário do produto: ${formatKz(product.price)}`,
-    `Entrega: ${deliveryCovered ? "incluída no preço final" : "a negociar"}`,
-    `Valor da entrega incluída: ${formatKz(destinationDeliveryFee)}`,
+    `Entrega: ${deliveryCovered ? (destinationDeliveryFee > 0 ? "incluída no total da encomenda" : "gratuita na área definida") : "a negociar com o vendedor"}`,
+    `Taxa de entrega: ${deliveryCovered ? (destinationDeliveryFee > 0 ? `${formatKz(destinationDeliveryFee)} (cobrada uma única vez por encomenda)` : "0 Kz") : "a definir directamente com o vendedor"}`,
     `Total estimado: ${formatKz(orderTotal)}`,
     "",
     "DADOS DO COMPRADOR",
@@ -227,8 +226,14 @@ function ProductPage() {
             <h1 className="mt-1 font-display text-2xl font-black">{product.name}</h1>
             <div className="mt-2 space-y-1">
               {discountPercentage>0&&<div className="flex items-center gap-2"><span className="text-sm text-muted-foreground line-through">{formatKz(product.original_price!)}</span><span className="rounded-full bg-rose-500/10 px-2 py-1 text-xs font-bold text-rose-700 dark:text-rose-300">{discountPercentage}% de desconto</span></div>}
-              <p className="font-display text-3xl font-black text-primary">{formatKz(deliveryCovered ? totalUnitPrice : product.price)}</p>
-              {deliveryCovered ? <p className="rounded-xl bg-emerald-500/10 p-3 text-sm font-bold text-emerald-700 dark:text-emerald-300">Frete grátis · entrega incluída neste preço</p> : <p className="rounded-xl bg-amber-500/10 p-3 text-sm font-semibold text-amber-800 dark:text-amber-200">Frete a negociar para este município.</p>}
+              <p className="font-display text-3xl font-black text-primary">{formatKz(product.price)} <span className="text-sm font-medium text-muted-foreground">por unidade</span></p>
+              {deliveryCovered ? (
+                <p className="rounded-xl bg-emerald-500/10 p-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
+                  {destinationDeliveryFee > 0 ? `Taxa de entrega: ${formatKz(destinationDeliveryFee)} por encomenda, cobrada uma única vez.` : "Entrega gratuita na área definida pelo vendedor."}
+                </p>
+              ) : (
+                <p className="rounded-xl bg-amber-500/10 p-3 text-sm font-semibold text-amber-800 dark:text-amber-200">Entrega a negociar com o vendedor para este município; a taxa ainda não está incluída.</p>
+              )}
               <p className="text-xs font-semibold text-muted-foreground">Pagamento no acto da entrega</p>
             </div>
           </div>
@@ -250,6 +255,12 @@ function ProductPage() {
               <div><h2 className="font-display text-lg font-black">Queres comprar este produto?</h2><p className="mt-1 text-sm text-muted-foreground">O vendedor terá 24 horas para confirmar o pedido e combinar a entrega. O pagamento é feito apenas no acto da entrega, directamente ao vendedor; o Bazar do Bié não recebe pagamentos antecipados.</p></div>
               <div className="rounded-xl border border-border bg-secondary/40 p-3"><p className="text-sm font-bold">Métodos de pagamento aceites pelo vendedor</p>{(product.sellers?.payment_methods??[]).length ? <div className="mt-2 flex flex-wrap gap-2">{(product.sellers?.payment_methods??[]).map((method:string)=><span key={method} className="rounded-full border border-primary/25 bg-primary/5 px-3 py-1 text-xs font-semibold">{method==="keche"?"CASH":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</span>)}</div> : <p className="mt-1 text-sm text-muted-foreground">O vendedor ainda não indicou os métodos de pagamento aceites.</p>}</div>
               <label className="block space-y-1 text-sm font-semibold">Quantidade pretendida<input required type="number" min={minimumOrderQuantity} max={product.quantity} step="1" value={purchaseQuantity} onChange={e=>setPurchaseQuantity(Math.max(minimumOrderQuantity, Math.min(product.quantity, Number(e.target.value)||minimumOrderQuantity)))} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /><span className="block text-xs font-normal text-muted-foreground">Mínimo: {minimumOrderQuantity} · Disponíveis: {product.quantity} unidade(s).</span></label>
+              <div className="rounded-xl border border-border bg-secondary/40 p-3 text-sm">
+                <p className="font-bold">Resumo da encomenda</p>
+                <div className="mt-2 flex justify-between gap-3"><span>Produtos ({purchaseQuantity} × {formatKz(Number(product.price))})</span><span>{formatKz(Number(product.price) * purchaseQuantity)}</span></div>
+                <div className="mt-1 flex justify-between gap-3"><span>Entrega</span><span>{deliveryCovered ? (destinationDeliveryFee > 0 ? `${formatKz(destinationDeliveryFee)} (uma vez)` : "Grátis") : "A negociar com o vendedor"}</span></div>
+                <div className="mt-2 flex justify-between gap-3 border-t border-border pt-2 font-bold"><span>Total estimado{!deliveryCovered ? " (sem entrega)" : ""}</span><span>{formatKz(orderTotal)}</span></div>
+              </div>
               <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={buyerName} onChange={e=>setBuyerName(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="O teu nome" /></label>
               <label className="block space-y-1 text-sm font-semibold">Telefone / WhatsApp para contacto<input required minLength={6} maxLength={40} value={buyerPhone} onChange={e=>setBuyerPhone(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="+244 923 000 000" /></label>
               <label className="block space-y-1 text-sm font-semibold">Morada de entrega<input required minLength={3} maxLength={150} value={buyerAddress} onChange={e=>setBuyerAddress(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Bairro, rua e número da casa" /></label><div className="sm:col-span-2"><ProvinceMunicipalitySelect municipalities={municipalities??[]} value={buyerMunicipality} onChange={setBuyerMunicipality} onProvinceChange={setBuyerProvince} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" provinceLabel="Província de entrega" municipalityLabel="Município de entrega"/></div>

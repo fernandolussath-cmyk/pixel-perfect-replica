@@ -193,7 +193,13 @@ function CartPage() {
                       {discount>0&&<p className="mt-1 text-xs"><span className="text-muted-foreground line-through">{formatKz(Number(product.original_price))}</span> <span className="font-bold text-rose-600">{discount}% desconto</span></p>}
                       <p className="mt-1 font-display text-lg font-black text-primary">{formatKz(lineTotal)}</p>
                       <p className="text-xs text-muted-foreground">{formatKz(Number(product.price))} por unidade · Disponíveis: {stock}</p>
-                      {covered ? <p className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Frete grátis · entrega incluída no total</p> : <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">Frete a negociar</p>}
+                      {covered ? (
+                        <p className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                          {deliveryFee > 0 ? `Taxa de entrega: ${formatKz(deliveryFee)}, cobrada uma vez por encomenda.` : "Entrega gratuita na área definida pelo vendedor."}
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">Entrega a negociar com o vendedor; a taxa não está incluída no total.</p>
+                      )}
                       <p className="mt-1 text-[10px] text-muted-foreground">Pagamento no acto da entrega · Mínimo: {minimum} unidade(s)</p>
                       {item.quantity > stock && <p className="mt-1 text-xs font-semibold text-destructive">Quantidade superior ao stock disponível.</p>}
                       {item.quantity < minimum && <p className="mt-1 text-xs font-semibold text-destructive">A quantidade mínima deste produto é {minimum}.</p>}
@@ -236,7 +242,7 @@ function CartPage() {
                 <span>Quero receber pelo WhatsApp a confirmação e as actualizações desta encomenda do Bazar do Bié.</span>
               </label>
               <div className="flex items-center justify-between border-t border-border pt-3"><span className="text-sm font-semibold">Total dos produtos e entregas incluídas</span><strong className="font-display text-xl font-black text-primary">{formatKz(total)}</strong></div>
-              <p className="text-xs leading-5 text-muted-foreground">Pagamento no acto da entrega. Não é efectuado qualquer pagamento antecipado através do Bazar do Bié. A entrega dentro da área definida pelo vendedor já está incluída no total; fora dessa área, o frete será negociado directamente com o vendedor. Cada pedido aguarda a confirmação do respectivo vendedor.</p>
+              <p className="text-xs leading-5 text-muted-foreground">Pagamento no acto da entrega. Não é efectuado qualquer pagamento antecipado através do Bazar do Bié. Dentro da área definida pelo vendedor, a taxa de entrega é cobrada uma única vez por encomenda, independentemente da quantidade. Fora dessa área, a entrega não está incluída no total e será negociada directamente com o vendedor. Cada pedido aguarda a confirmação do respectivo vendedor.</p>
               <button type="submit" disabled={submitting || productsQuery.isLoading || productsQuery.isError || invalidStock || invalidMinimum || missingPaymentMethod || unavailableCount > 0 || !products.length} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{submitting ? "A registar encomendas…" : "Finalizar encomenda"}</button>
             </form>
           </>

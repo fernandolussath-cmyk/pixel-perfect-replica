@@ -71,11 +71,13 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
                   {formatKz(p.price)}
                 </p>
                 {p.delivery_scope === "unconfigured" ? (
-                  <p className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">Frete a negociar</p>
-                ) : (
+                  <p className="text-[10px] font-semibold text-amber-700 dark:text-amber-300">Entrega a negociar com o vendedor</p>
+                ) : Number(p.delivery_fee || 0) > 0 ? (
                   <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                    Entrega incluída na área definida pelo vendedor · total: {formatKz(Number(p.price) + Number(p.delivery_fee || 0))}
+                    Entrega na área do vendedor: {formatKz(Number(p.delivery_fee))} por encomenda
                   </p>
+                ) : (
+                  <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">Entrega gratuita na área definida pelo vendedor</p>
                 )}
                 {p.sold_count > 0 && <p className="text-[10px] text-slate-500 dark:text-muted-foreground">{p.sold_count} vendidos</p>}
                 <p className="text-[10px] font-semibold text-slate-500 dark:text-muted-foreground">Pagamento no acto da entrega</p>

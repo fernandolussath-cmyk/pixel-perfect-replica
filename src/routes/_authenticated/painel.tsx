@@ -283,6 +283,10 @@ function SellerDashboard() {
     e.preventDefault(); if(!user)return;
     setBusy(true);
     try {
+      if(!deliveryFee.trim() || !Number.isFinite(Number(deliveryFee)) || Number(deliveryFee)<0){
+        toast.error("Indica a taxa de entrega. Se a entrega for gratuita, escreve 0 Kz.");
+        return;
+      }
       if(originalPrice.trim() && Number(originalPrice)<=Number(price)){
         toast.error("O preço antigo deve ser superior ao preço actual.");
         return;
@@ -459,7 +463,7 @@ function SellerDashboard() {
           {discountPercentage>0&&<p className="rounded-lg bg-rose-500/10 px-3 py-2 text-sm font-bold text-rose-700 dark:text-rose-300 sm:col-span-2">Desconto calculado automaticamente: {discountPercentage}%</p>}
           <label className="space-y-1 text-sm font-semibold">Quantidade em stock<input required type="number" min="0" step="1" className={input} value={quantity} onChange={e=>setQuantity(e.target.value)} /></label>
           <label className="space-y-1 text-sm font-semibold">Quantidade mínima por pedido<input required type="number" min="1" max="100000" step="1" className={input} value={minOrderQuantity} onChange={e=>setMinOrderQuantity(e.target.value)} /><span className="block text-xs font-normal text-muted-foreground">O comprador terá de encomendar pelo menos esta quantidade.</span></label>
-          <label className="space-y-1 text-sm font-semibold">Valor da entrega (Kz)<input required type="number" min="0" step="1" className={input} value={deliveryFee} onChange={e=>setDeliveryFee(e.target.value)} /><span className="block text-xs font-normal text-muted-foreground">Este valor é acrescentado ao preço do produto dentro da área seleccionada e apresentado como entrega incluída.</span></label>
+          <label className="space-y-1 text-sm font-semibold">Valor da entrega (Kz)<input required type="number" min="0" step="1" className={input} value={deliveryFee} onChange={e=>setDeliveryFee(e.target.value)} /><span className="block text-xs font-normal text-muted-foreground">Esta taxa é cobrada uma única vez por encomenda, independentemente da quantidade de unidades.</span></label>
           <label className="space-y-1 text-sm font-semibold">Área de entrega incluída<select required className={input} value={deliveryScope} onChange={e=>setDeliveryScope(e.target.value as "municipality"|"province")}><option value="municipality">Apenas no meu município ({seller?.municipality || location})</option><option value="province">Em todos os municípios da minha província ({seller?.province || province})</option></select><span className="block text-xs font-normal text-muted-foreground">Fora desta área, o comprador verá “Frete a negociar”.</span></label>
           <div className="sm:col-span-1"><ProvinceMunicipalitySelect municipalities={municipalities??[]} className={input} value={location} onChange={setLocation} onProvinceChange={setProvince}/></div>
           <label className="space-y-1 text-sm font-semibold">Telefone / WhatsApp<input required minLength={6} className={input} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="923 000 000" /></label>
@@ -467,7 +471,7 @@ function SellerDashboard() {
           <label className="space-y-1 text-sm font-semibold">Condição<select className={input} value={condition} onChange={e=>setCondition(e.target.value as "novo"|"usado")}><option value="novo">Novo</option><option value="usado">Usado</option></select></label>
           <label className="space-y-1 text-sm font-semibold">Fotografias (até 8)<input type="file" accept="image/jpeg,image/png,image/webp" multiple className={input+" pt-2"} onChange={e=>{const files=Array.from(e.target.files??[]);if(files.length>8){toast.error("Podes selecionar no máximo 8 imagens.");e.target.value="";setImages([]);return;}setImages(files);}} /></label>
           <label className="space-y-1 text-sm font-semibold sm:col-span-2">Descrição<textarea maxLength={2000} rows={3} className={input+" h-auto py-2"} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Detalhes do produto, estado, acessórios…"/></label>
-          <p className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs leading-5 text-muted-foreground sm:col-span-2">Pagamento no acto da entrega. Dentro da área seleccionada, o valor de entrega é acrescentado ao preço do produto e aparece como entrega incluída. Fora dessa área, a entrega será negociada directamente com o comprador.</p>
+          <p className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs leading-5 text-muted-foreground sm:col-span-2">Pagamento no acto da entrega. Dentro da área seleccionada, a taxa de entrega é acrescentada uma única vez ao total da encomenda, e não por unidade. Fora dessa área, a entrega não está incluída no total e será negociada directamente com o comprador.</p>
           {images.length>0&&<p className="text-xs text-muted-foreground sm:col-span-2">{images.length} imagem(ns) selecionada(s).</p>}
           <div className="sm:col-span-2"><button disabled={busy||!seller.can_publish} className={primary}><Upload className="h-4 w-4"/>{busy?"A processar…":"Enviar para aprovação"}</button></div>
         </form>
@@ -499,7 +503,7 @@ function SellerDashboard() {
               <p><span className="text-muted-foreground">Comprador: </span><strong>{request.buyer_name}</strong></p>
               <p><span className="text-muted-foreground">Telefone: </span>{request.buyer_phone}</p>
               <p><span className="text-muted-foreground">Quantidade: </span><strong>{request.requested_quantity}</strong></p>
-              <p><span className="text-muted-foreground">Total estimado: </span><strong>{formatKz(Number(request.unit_price_snapshot??request.product?.price??0)*Number(request.requested_quantity??1)+Number(request.delivery_fee_snapshot??0))}</strong></p><p><span className="text-muted-foreground">Entrega: </span>{request.delivery_included_snapshot?"Incluída no total":"A negociar"}</p>
+              <p><span className="text-muted-foreground">Total estimado: </span><strong>{formatKz(Number(request.unit_price_snapshot??request.product?.price??0)*Number(request.requested_quantity??1)+Number(request.delivery_fee_snapshot??0))}</strong></p><p><span className="text-muted-foreground">Entrega: </span>{request.delivery_included_snapshot ? (Number(request.delivery_fee_snapshot ?? 0) > 0 ? `Taxa de ${formatKz(Number(request.delivery_fee_snapshot))}, cobrada uma vez` : "Grátis na área definida") : "A negociar com o comprador"}</p>
               <p className="sm:col-span-2"><span className="text-muted-foreground">Morada/localização: </span>{request.buyer_address||"Não indicada"}</p>
               <p className="sm:col-span-2"><span className="text-muted-foreground">Pontos de referência: </span>{request.public_landmarks||"Não indicados"}</p>
               <p><span className="text-muted-foreground">Pagamento: </span>{request.payment_method==="keche"?"CASH":request.payment_method==="iban"?"Transferência bancária":"Multicaixa Express"}</p>
