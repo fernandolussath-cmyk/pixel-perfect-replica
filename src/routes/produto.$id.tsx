@@ -226,8 +226,8 @@ function ProductPage() {
             <h1 className="mt-1 font-display text-2xl font-black">{product.name}</h1>
             <div className="mt-2 space-y-1">
               {discountPercentage>0&&<div className="flex items-center gap-2"><span className="text-sm text-muted-foreground line-through">{formatKz(product.original_price!)}</span><span className="rounded-full bg-rose-500/10 px-2 py-1 text-xs font-bold text-rose-700 dark:text-rose-300">{discountPercentage}% de desconto</span></div>}
-              <p className="font-display text-3xl font-black text-primary">{formatKz(product.price)}</p>
-              {deliveryCovered ? <div className="rounded-xl bg-emerald-500/10 p-3 text-sm"><p className="font-bold text-emerald-700 dark:text-emerald-300">Frete grátis · entrega incluída no preço final</p>{destinationDeliveryFee>0&&<p className="mt-1 text-xs text-muted-foreground">Valor de entrega incluído: {formatKz(destinationDeliveryFee)}</p>}<p className="mt-1 font-display text-lg font-black">Total com entrega: {formatKz(totalUnitPrice)}</p></div> : <p className="rounded-xl bg-amber-500/10 p-3 text-sm font-semibold text-amber-800 dark:text-amber-200">Frete a negociar para este município.</p>}
+              <p className="font-display text-3xl font-black text-primary">{formatKz(deliveryCovered ? totalUnitPrice : product.price)}</p>
+              {deliveryCovered ? <p className="rounded-xl bg-emerald-500/10 p-3 text-sm font-bold text-emerald-700 dark:text-emerald-300">Frete grátis · entrega incluída neste preço</p> : <p className="rounded-xl bg-amber-500/10 p-3 text-sm font-semibold text-amber-800 dark:text-amber-200">Frete a negociar para este município.</p>}
               <p className="text-xs font-semibold text-muted-foreground">Pagamento no acto da entrega</p>
             </div>
           </div>
