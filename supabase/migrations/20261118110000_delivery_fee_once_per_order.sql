@@ -1,4 +1,15 @@
 -- Delivery is charged once per reservation/order, regardless of item quantity.
+-- Existing listings predate explicit delivery setup; mark them for negotiation.
+BEGIN;
+ALTER TABLE public.products DROP CONSTRAINT IF EXISTS products_delivery_scope_valid;
+ALTER TABLE public.products
+  ADD CONSTRAINT products_delivery_scope_valid
+  CHECK (delivery_scope IN ('municipality', 'province', 'unconfigured'));
+ALTER TABLE public.products ALTER COLUMN delivery_scope SET DEFAULT 'unconfigured';
+UPDATE public.products
+SET delivery_scope = 'unconfigured'
+WHERE delivery_scope IN ('municipality', 'province');
+
 CREATE OR REPLACE FUNCTION public.confirm_product_reservation(_reservation_id uuid, _seller_id uuid)
 RETURNS TABLE(sale_id uuid, commission_amount numeric, remaining_quantity integer)
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
@@ -80,3 +91,4 @@ COMMENT ON FUNCTION public.confirm_product_reservation(uuid, uuid)
 IS 'bazar-delivery-fee-once-per-order-v1';
 
 NOTIFY pgrst, 'reload schema';
+COMMIT;
