@@ -1,13 +1,13 @@
-import { Link, useNavigate } from "@tanstack/react-router";
-import { Search, Store, Shield, BriefcaseBusiness, CarFront, UserRound, Menu, X, ShoppingBag, ShoppingCart, Home, MessageCircle, Bell, Truck, UtensilsCrossed, Sun, Moon } from "lucide-react";
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
+import { Search, Store, Shield, BriefcaseBusiness, CarFront, UserRound, Menu, X, ShoppingBag, ShoppingCart, Home, MessageCircle, Bell, Truck, UtensilsCrossed, Sun, Moon, Check } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";
 import { useCart } from "@/lib/cart";
 
-export function SiteHeader({ initialQuery = "", showSearch = true }: { initialQuery?: string; showSearch?: boolean }) {
-  const navigate = useNavigate();
+export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle = false }: { initialQuery?: string; showSearch?: boolean; homepageStyle?: boolean }) {
+  const navigate = useNavigate();\n  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [q, setQ] = useState(initialQuery);
   const [menuOpen, setMenuOpen] = useState(false);
   const [darkTheme, setDarkTheme] = useState(false);
@@ -68,7 +68,7 @@ export function SiteHeader({ initialQuery = "", showSearch = true }: { initialQu
 
   return (
     <>
-      <header className="sticky top-0 z-30 border-b border-border/60 bg-background/95 backdrop-blur">
+      <header className={`sticky top-0 z-30 border-b border-border/30 backdrop-blur ${homepageStyle ? "bg-[#ff1744]/95 text-white" : "bg-background/95"}`}>
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 py-2.5 sm:px-4 sm:py-3">
           <div className="flex items-center gap-2 sm:gap-3">
             <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2">
@@ -162,10 +162,10 @@ export function SiteHeader({ initialQuery = "", showSearch = true }: { initialQu
 
       <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-border/80 bg-background/95 px-2 pb-[env(safe-area-inset-bottom)] pt-1.5 shadow-[0_-8px_30px_rgba(0,0,0,0.08)] backdrop-blur md:hidden" aria-label="Navegação principal">
         <div className="mx-auto grid max-w-lg grid-cols-4 gap-1">
-          <Link to="/" className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold text-foreground transition hover:bg-primary/5"><Home className="h-5 w-5" />Início</Link>
-          <Link to="/servicos" className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold text-foreground transition hover:bg-primary/5"><BriefcaseBusiness className="h-5 w-5" />Serviços</Link>
-          <Link to="/mototaxi" className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold text-foreground transition hover:bg-primary/5"><CarFront className="h-5 w-5" />Transporte</Link>
-          <Link to={user ? "/painel" : "/auth"} className="flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold text-foreground transition hover:bg-primary/5"><UserRound className="h-5 w-5" />Conta</Link>
+          {(() => { const active = pathname === "/"; return <Link to="/" className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition ${active ? "bg-[#ff1744]/10 text-[#ff1744]" : "text-foreground hover:bg-primary/5"}`}><Home className="h-5 w-5" />Início{active && <Check className="absolute right-2 top-1 h-3.5 w-3.5" strokeWidth={3} />}</Link>; })()}
+          {(() => { const active = pathname.startsWith("/servicos"); return <Link to="/servicos" className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition ${active ? "bg-[#ff1744]/10 text-[#ff1744]" : "text-foreground hover:bg-primary/5"}`}><BriefcaseBusiness className="h-5 w-5" />Serviços{active && <Check className="absolute right-2 top-1 h-3.5 w-3.5" strokeWidth={3} />}</Link>; })()}
+          {(() => { const active = pathname.startsWith("/mototaxi"); return <Link to="/mototaxi" className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition ${active ? "bg-[#ff1744]/10 text-[#ff1744]" : "text-foreground hover:bg-primary/5"}`}><CarFront className="h-5 w-5" />Transporte{active && <Check className="absolute right-2 top-1 h-3.5 w-3.5" strokeWidth={3} />}</Link>; })()}
+          {(() => { const active = pathname === "/painel" || pathname === "/auth"; return <Link to={user ? "/painel" : "/auth"} className={`relative flex min-h-14 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold transition ${active ? "bg-[#ff1744]/10 text-[#ff1744]" : "text-foreground hover:bg-primary/5"}`}><UserRound className="h-5 w-5" />Conta{active && <Check className="absolute right-2 top-1 h-3.5 w-3.5" strokeWidth={3} />}</Link>; })()}
         </div>
       </nav>
     </>
