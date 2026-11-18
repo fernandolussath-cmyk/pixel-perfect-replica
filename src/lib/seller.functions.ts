@@ -640,7 +640,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
         buyerName: data.buyerName,
         buyerPhone: data.buyerPhone,
         quantity: data.quantity,
-        totalKz: (Number(trackingRow?.unit_price_snapshot ?? result.unit_price ?? product?.price ?? 0) + Number(trackingRow?.delivery_fee_snapshot ?? result.delivery_fee ?? 0)) * data.quantity,
+        totalKz: Number(trackingRow?.unit_price_snapshot ?? result.unit_price ?? product?.price ?? 0) * data.quantity + Number(trackingRow?.delivery_fee_snapshot ?? result.delivery_fee ?? 0),
         buyerAddress: data.buyerAddress,
         publicLandmarks: data.publicLandmarks,
         paymentMethod: data.paymentMethod,
@@ -739,7 +739,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
           buyerName: data.buyerName,
           buyerPhone: data.buyerPhone,
           quantity: Number(row.quantity || 1),
-          totalKz: (Number(row.unit_price || 0) + Number(row.delivery_fee || 0)) * Number(row.quantity || 1),
+          totalKz: Number(row.unit_price || 0) * Number(row.quantity || 1) + Number(row.delivery_fee || 0),
           buyerAddress: data.buyerAddress,
           publicLandmarks: data.publicLandmarks,
           paymentMethod: row.payment_method,
@@ -767,7 +767,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
           const first = sellerRows[0];
           const seller = (sellers ?? []).find((entry: any) => entry.id === sellerId);
           const itemsSummary = sellerRows.map((row: any) => `${Number(row.quantity || 1)} x ${row.product_name || "Produto"}`).join("; ");
-          const totalKz = sellerRows.reduce((sum: number, row: any) => sum + (Number(row.unit_price || 0) + Number(row.delivery_fee || 0)) * Number(row.quantity || 1), 0);
+          const totalKz = sellerRows.reduce((sum: number, row: any) => sum + Number(row.unit_price || 0) * Number(row.quantity || 1) + Number(row.delivery_fee || 0), 0);
           const { sendWhatsAppBuyerConfirmation } = await import("@/lib/whatsapp.server");
           const result = await sendWhatsAppBuyerConfirmation({
             recipientPhone: data.buyerPhone,
