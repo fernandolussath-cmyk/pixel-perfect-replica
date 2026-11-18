@@ -10,7 +10,7 @@ export type ProductListItem = {
   price: number;
   original_price: number | null;
   delivery_fee: number;
-  delivery_scope: "municipality" | "province";
+  delivery_scope: "municipality" | "province" | "unconfigured";
   min_order_quantity: number;
   condition: string;
   location: string;
@@ -33,6 +33,7 @@ export function isProductDeliveryCovered(
   buyerMunicipality: string,
   buyerProvince: string,
 ) {
+  if (product.delivery_scope === "unconfigured") return false;
   const sellerProvince = normalizeDeliveryArea(product.sellers?.province);
   const destinationProvince = normalizeDeliveryArea(buyerProvince);
   if (!sellerProvince || !destinationProvince || sellerProvince !== destinationProvince) return false;
