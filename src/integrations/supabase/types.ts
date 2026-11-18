@@ -1542,6 +1542,9 @@ export type Database = {
           expires_at: string
           id: string
           payment_method: string
+          unit_price_snapshot: number
+          delivery_fee_snapshot: number
+          delivery_included_snapshot: boolean
           product_id: string
           public_landmarks: string
           requested_quantity: number
@@ -1572,6 +1575,9 @@ export type Database = {
           expires_at?: string
           id?: string
           payment_method?: string
+          unit_price_snapshot?: number
+          delivery_fee_snapshot?: number
+          delivery_included_snapshot?: boolean
           product_id?: string
           public_landmarks?: string
           requested_quantity?: number
@@ -1603,12 +1609,16 @@ export type Database = {
           contact_email: string
           contact_phone: string
           created_at: string
+          delivery_fee: number
           delivery_location: string
+          delivery_scope: string
           description: string
           id: string
           is_demo: boolean
           location: string
+          min_order_quantity: number
           name: string
+          original_price: number | null
           price: number
           quantity: number
           rejection_reason: string | null
@@ -1623,12 +1633,16 @@ export type Database = {
           contact_email?: string
           contact_phone?: string
           created_at?: string
+          delivery_fee?: number
           delivery_location?: string
+          delivery_scope?: string
           description?: string
           id?: string
           is_demo?: boolean
           location?: string
+          min_order_quantity?: number
           name: string
+          original_price?: number | null
           price?: number
           quantity?: number
           rejection_reason?: string | null
@@ -1648,7 +1662,9 @@ export type Database = {
           id?: string
           is_demo?: boolean
           location?: string
+          min_order_quantity?: number
           name?: string
+          original_price?: number | null
           price?: number
           quantity?: number
           rejection_reason?: string | null
@@ -1925,6 +1941,7 @@ export type Database = {
           buyer_name: string | null
           buyer_phone: string | null
           created_at: string
+          delivery_fee_amount: number
           id: string
           payment_method: string | null
           product_id: string
@@ -1940,6 +1957,7 @@ export type Database = {
           buyer_name?: string | null
           buyer_phone?: string | null
           created_at?: string
+          delivery_fee_amount?: number
           id?: string
           payment_method?: string | null
           product_id: string
