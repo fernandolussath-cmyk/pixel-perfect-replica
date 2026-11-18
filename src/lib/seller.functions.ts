@@ -764,7 +764,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
           const first = sellerRows[0];
           const seller = (sellers ?? []).find((entry: any) => entry.id === sellerId);
           const itemsSummary = sellerRows.map((row: any) => `${Number(row.quantity || 1)} x ${row.product_name || "Produto"}`).join("; ");
-          const totalKz = sellerRows.reduce((sum: number, row: any) => sum + Number(row.unit_price || 0) * Number(row.quantity || 1), 0);
+          const totalKz = sellerRows.reduce((sum: number, row: any) => sum + (Number(row.unit_price || 0) + Number(row.delivery_fee || 0)) * Number(row.quantity || 1), 0);
           const { sendWhatsAppBuyerConfirmation } = await import("@/lib/whatsapp.server");
           const result = await sendWhatsAppBuyerConfirmation({
             recipientPhone: data.buyerPhone,
