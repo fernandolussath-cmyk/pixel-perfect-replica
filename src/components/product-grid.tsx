@@ -71,7 +71,7 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
                   {formatKz(p.price)}
                 </p>
                 <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                  Frete grátis · total na área de entrega: {formatKz(Number(p.price) + Number(p.delivery_fee || 0))}
+                  Entrega incluída na área definida pelo vendedor · total com entrega: {formatKz(Number(p.price) + Number(p.delivery_fee || 0))}
                 </p>
                 {p.sold_count > 0 && <p className="text-[10px] text-slate-500 dark:text-muted-foreground">{p.sold_count} vendidos</p>}
                 <p className="text-[10px] font-semibold text-slate-500 dark:text-muted-foreground">Pagamento no acto da entrega</p>
