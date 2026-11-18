@@ -143,6 +143,7 @@ function ProductPage() {
   const mainUrl = images[active] ? urls?.[images[active]] : null;
   const paymentMethodLabel = paymentMethod === "keche" ? "CASH" : paymentMethod === "iban" ? "Transferência bancária" : "Multicaixa Express";
   const buyerFullAddress = [buyerAddress.trim(), buyerMunicipality, buyerProvince].filter(Boolean).join(", ");
+  const orderTotal = product.price * purchaseQuantity + destinationDeliveryFee;
   const reservedMessage = [
     "Olá! Recebeste um novo pedido de compra através do Bazar do Bié.",
     "",
@@ -151,7 +152,7 @@ function ProductPage() {
     `Preço unitário do produto: ${formatKz(product.price)}`,
     `Entrega: ${deliveryCovered ? "incluída no preço final" : "a negociar"}`,
     `Valor da entrega incluída: ${formatKz(destinationDeliveryFee)}`,
-    `Total estimado: ${formatKz(totalUnitPrice * purchaseQuantity)}`,
+    `Total estimado: ${formatKz(orderTotal)}`,
     "",
     "DADOS DO COMPRADOR",
     `Nome: ${buyerName}`,
