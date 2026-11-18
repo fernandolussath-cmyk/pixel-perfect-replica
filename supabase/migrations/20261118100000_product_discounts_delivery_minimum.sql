@@ -268,7 +268,7 @@ BEGIN
   v_unit_price := COALESCE(NULLIF(v_reservation.unit_price_snapshot, 0), v_product.price);
   v_delivery_fee := COALESCE(v_reservation.delivery_fee_snapshot, 0);
   v_goods_amount := round(v_unit_price * v_reservation.requested_quantity, 2);
-  v_amount := round((v_unit_price + v_delivery_fee) * v_reservation.requested_quantity, 2);
+  v_amount := round(v_unit_price * v_reservation.requested_quantity + v_delivery_fee, 2);
   v_commission := round(v_goods_amount * 0.05, 2);
 
   INSERT INTO public.sales (
@@ -278,7 +278,7 @@ BEGIN
   VALUES (
     v_product.id, _seller_id, v_reservation.buyer_name, v_reservation.buyer_phone,
     v_reservation.buyer_address, v_reservation.public_landmarks, v_reservation.payment_method,
-    v_amount, round(v_delivery_fee * v_reservation.requested_quantity, 2),
+    v_amount, v_delivery_fee,
     v_reservation.requested_quantity, now(), 'registada'
   ) RETURNING id INTO v_sale_id;
 
@@ -301,7 +301,7 @@ BEGIN
   VALUES ('produto_vendido', 'Venda confirmada pelo vendedor: ' || v_reservation.requested_quantity || ' unidade(s) de ' || v_product.name,
     jsonb_build_object('product_id', v_product.id, 'reservation_id', v_reservation.id, 'sale_id', v_sale_id,
       'seller_id', _seller_id, 'buyer_name', v_reservation.buyer_name, 'quantity', v_reservation.requested_quantity,
-      'amount', v_amount, 'delivery_fee_amount', round(v_delivery_fee * v_reservation.requested_quantity, 2),
+      'amount', v_amount, 'delivery_fee_amount', v_delivery_fee,
       'remaining_quantity', remaining_quantity));
   INSERT INTO public.notifications (type, message, metadata)
   VALUES ('comissao_pendente', 'Comissão pendente de ' || v_commission || ' Kz',
