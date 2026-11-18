@@ -2583,39 +2583,34 @@ export type Database = {
           sale_id: string
         }[]
       }
-      reserve_product:
-        | {
-            Args: {
-              _buyer_address: string
-              _buyer_name: string
-              _buyer_phone: string
-              _payment_method: string
-              _product_id: string
-              _public_landmarks: string
-            }
-            Returns: Json
-          }
-        | {
-            Args: {
-              _buyer_address: string
-              _buyer_name: string
-              _buyer_phone: string
-              _payment_method: string
-              _product_id: string
-              _public_landmarks: string
-              _quantity: number
-            }
-            Returns: {
-              expires_at: string
-              remaining_quantity: number
-              reservation_id: string
-            }[]
-          }
+      reserve_product: {
+        Args: {
+          _buyer_address: string
+          _buyer_municipality: string
+          _buyer_name: string
+          _buyer_phone: string
+          _buyer_province: string
+          _payment_method: string
+          _product_id: string
+          _public_landmarks: string
+          _quantity: number
+        }
+        Returns: {
+          delivery_fee: number
+          delivery_included: boolean
+          expires_at: string
+          remaining_quantity: number
+          reservation_id: string
+          unit_price: number
+        }[]
+      }
       reserve_product_cart: {
         Args: {
           _buyer_address: string
+          _buyer_municipality: string
           _buyer_name: string
           _buyer_phone: string
+          _buyer_province: string
           _items: Json
           _public_landmarks: string
         }
