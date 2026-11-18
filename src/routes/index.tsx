@@ -82,7 +82,7 @@ function Index() {
     <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
       <SiteHeader homepageStyle />
       <main className="mx-auto max-w-7xl space-y-4 px-3 pb-28 pt-4 sm:px-5 sm:pt-5 md:pb-12">
-        <section className="space-y-3">
+        <section className="space-y-3 rounded-b-2xl bg-gradient-to-b from-[#ff1744] via-[#ff1744]/15 to-transparent px-1 pb-4 pt-2">
           <div className="flex items-center justify-between gap-3">
             <h1 className="font-display text-xl font-black tracking-tight sm:text-2xl">Todos os produtos</h1>
           </div>
