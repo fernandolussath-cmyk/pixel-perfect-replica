@@ -78,7 +78,7 @@ function CartPage() {
     if (!product) return sum;
     const covered = isProductDeliveryCovered(product, buyerMunicipality, buyerProvince);
     const deliveryFee = covered ? Number(product.delivery_fee || 0) : 0;
-    return sum + (Number(product.price) + deliveryFee) * item.quantity;
+    return sum + Number(product.price) * item.quantity + deliveryFee;
   }, 0);
   const unavailableCount = items.filter((item) => !productById.has(item.productId)).length;
   const invalidStock = items.some((item) => {
@@ -183,7 +183,7 @@ function CartPage() {
                   const minimum = Math.max(1, Number(product.min_order_quantity || 1));
                   const covered = isProductDeliveryCovered(product, buyerMunicipality, buyerProvince);
                   const deliveryFee = covered ? Number(product.delivery_fee || 0) : 0;
-                  const lineTotal = (Number(product.price) + deliveryFee) * item.quantity;
+                  const lineTotal = Number(product.price) * item.quantity + deliveryFee;
                   const discount = productDiscountPercent(product.original_price, Number(product.price));
                   return <section key={item.productId} className="flex gap-3 rounded-2xl border border-border bg-card p-3 sm:p-4">
                     <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{imageUrl ? <img src={imageUrl} alt={product.name} className="h-full w-full object-contain" /> : <div className="grid h-full place-items-center text-xs text-muted-foreground">Sem foto</div>}</div>
