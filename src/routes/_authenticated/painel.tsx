@@ -67,7 +67,7 @@ function SellerDashboard() {
   const { data: categories } = useCategories();
   const { data: municipalities } = useMunicipalities();
   const [name,setName]=useState(""); const [description,setDescription]=useState(""); const [categoryId,setCategoryId]=useState("");
-  const [price,setPrice]=useState(""); const [originalPrice,setOriginalPrice]=useState(""); const [deliveryFee,setDeliveryFee]=useState("0"); const [deliveryScope,setDeliveryScope]=useState<"municipality"|"province">("municipality"); const [minOrderQuantity,setMinOrderQuantity]=useState("1"); const [quantity,setQuantity]=useState("1"); const [location,setLocation]=useState(seller?.municipality ?? "Kuito"); const [province,setProvince]=useState(seller?.province ?? "Bié");
+  const [price,setPrice]=useState(""); const [originalPrice,setOriginalPrice]=useState(""); const [deliveryFee,setDeliveryFee]=useState(""); const [deliveryScope,setDeliveryScope]=useState<"municipality"|"province">("municipality"); const [minOrderQuantity,setMinOrderQuantity]=useState("1"); const [quantity,setQuantity]=useState("1"); const [location,setLocation]=useState(seller?.municipality ?? "Kuito"); const [province,setProvince]=useState(seller?.province ?? "Bié");
   const [deliveryLocation,setDeliveryLocation]=useState("");
   const discountPercentage=Number(originalPrice)>Number(price)&&Number(originalPrice)>0?Math.round(((Number(originalPrice)-Number(price))/Number(originalPrice))*100):0;
   const [phone,setPhone]=useState(seller?.phone ?? ""); const [condition,setCondition]=useState<"novo"|"usado">("novo");
@@ -295,7 +295,7 @@ function SellerDashboard() {
       for(const file of images) paths.push(await uploadProductImage(user.id,file));
       await runCreate({data:{name,categoryId:categoryId||null,description,price:Number(price),originalPrice:originalPrice.trim()?Number(originalPrice):null,deliveryFee:Number(deliveryFee),deliveryScope,minOrderQuantity:Number(minOrderQuantity),quantity:Number(quantity),location:`${location}, ${province}`,deliveryLocation,contactPhone:phone,condition,imagePaths:paths}});
       toast.success("Produto enviado para aprovação.");
-      setName("");setDescription("");setCategoryId("");setPrice("");setOriginalPrice("");setDeliveryFee("0");setDeliveryScope("municipality");setMinOrderQuantity("1");setQuantity("1");setDeliveryLocation("");setImages([]);
+      setName("");setDescription("");setCategoryId("");setPrice("");setOriginalPrice("");setDeliveryFee("");setDeliveryScope("municipality");setMinOrderQuantity("1");setQuantity("1");setDeliveryLocation("");setImages([]);
       await products.refetch();
     } catch(err) { toast.error(err instanceof Error?err.message:"Não foi possível publicar o produto."); }
     finally {setBusy(false);}
