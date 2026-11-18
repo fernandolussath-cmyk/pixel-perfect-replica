@@ -240,7 +240,7 @@ function ProductPage() {
             </div>
           )}
           {product.status === "aprovado" && (
-            <button type="button" onClick={() => { addItem(id, purchaseQuantity); toast.success(`${product.name} adicionado ao carrinho.`); }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary/5 px-4 py-3 text-sm font-bold text-primary transition hover:bg-primary/10">
+            <button type="button" disabled={product.quantity < minimumOrderQuantity} onClick={() => { addItem(id, purchaseQuantity); toast.success(`${product.name} adicionado ao carrinho.`); }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary/5 px-4 py-3 text-sm font-bold text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50">
               <ShoppingCart className="h-4 w-4" /> Adicionar ao carrinho
             </button>
           )}
