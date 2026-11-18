@@ -95,6 +95,22 @@ jobs:
           END
           $diagnostic$;
           SQL
+      - name: Apply one-time product delivery fee correction
+        env:
+          LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
+        run: |
+          if [ -z "$LOVABLE_DB_MIGRATION_URL" ]; then
+            echo "::warning::LOVABLE_DB_MIGRATION_URL is not configured; delivery fee correction was not applied to the live database."
+            exit 0
+          fi
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          marker="$(psql "$LOVABLE_DB_MIGRATION_URL" -X -Atqc "SELECT COALESCE(obj_description('public.confirm_product_reservation(uuid,uuid)'::regprocedure, 'pg_proc'), '')")"
+          if [ "$marker" != "bazar-delivery-fee-once-per-order-v1" ]; then
+            psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261118110000_delivery_fee_once_per_order.sql
+          else
+            echo "Delivery fee correction already applied."
+          fi
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
