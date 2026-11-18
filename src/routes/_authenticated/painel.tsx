@@ -499,7 +499,7 @@ function SellerDashboard() {
               <p><span className="text-muted-foreground">Comprador: </span><strong>{request.buyer_name}</strong></p>
               <p><span className="text-muted-foreground">Telefone: </span>{request.buyer_phone}</p>
               <p><span className="text-muted-foreground">Quantidade: </span><strong>{request.requested_quantity}</strong></p>
-              <p><span className="text-muted-foreground">Total estimado: </span><strong>{formatKz((Number(request.unit_price_snapshot??request.product?.price??0)+Number(request.delivery_fee_snapshot??0))*Number(request.requested_quantity??1))}</strong></p><p><span className="text-muted-foreground">Entrega: </span>{request.delivery_included_snapshot?"Incluída no total":"A negociar"}</p>
+              <p><span className="text-muted-foreground">Total estimado: </span><strong>{formatKz(Number(request.unit_price_snapshot??request.product?.price??0)*Number(request.requested_quantity??1)+Number(request.delivery_fee_snapshot??0))}</strong></p><p><span className="text-muted-foreground">Entrega: </span>{request.delivery_included_snapshot?"Incluída no total":"A negociar"}</p>
               <p className="sm:col-span-2"><span className="text-muted-foreground">Morada/localização: </span>{request.buyer_address||"Não indicada"}</p>
               <p className="sm:col-span-2"><span className="text-muted-foreground">Pontos de referência: </span>{request.public_landmarks||"Não indicados"}</p>
               <p><span className="text-muted-foreground">Pagamento: </span>{request.payment_method==="keche"?"CASH":request.payment_method==="iban"?"Transferência bancária":"Multicaixa Express"}</p>
