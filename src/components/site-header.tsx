@@ -127,7 +127,7 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
               </button>
 
               {menuOpen && (
-                <div className="absolute right-0 top-12 z-50 w-64 rounded-2xl border border-border bg-background p-2 shadow-xl sm:top-14">
+                <div className="absolute right-0 top-12 z-50 w-64 rounded-2xl border border-border bg-background p-2 text-foreground shadow-xl sm:top-14">
                   <p className="px-3 pb-2 pt-1 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Menu</p>
                   <Link to="/" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><Home className="h-5 w-5 text-primary" /> Página inicial</Link>
                   <Link to="/alimentacao" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl border border-emerald-600/20 bg-emerald-600/10 px-3 py-3 text-sm font-extrabold text-emerald-700 hover:bg-emerald-600/20 dark:text-emerald-300"><UtensilsCrossed className="h-5 w-5 shrink-0" /> Alimentação <span className="ml-auto" aria-hidden="true">→</span></Link>
