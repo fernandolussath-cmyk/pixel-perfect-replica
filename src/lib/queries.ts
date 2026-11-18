@@ -25,7 +25,7 @@ export type ProductListItem = {
 
 
 function normalizeDeliveryArea(value: string | null | undefined) {
-  return (value ?? "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").trim().toLocaleLowerCase("pt");
+  return (value ?? "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim().toLocaleLowerCase("pt");
 }
 
 export function isProductDeliveryCovered(
