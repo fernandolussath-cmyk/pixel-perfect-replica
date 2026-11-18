@@ -7,7 +7,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { useCart } from "@/lib/cart";
 
 export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle = false }: { initialQuery?: string; showSearch?: boolean; homepageStyle?: boolean }) {
-  const navigate = useNavigate();\n  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const [q, setQ] = useState(initialQuery);
   const [menuOpen, setMenuOpen] = useState(false);
   const [darkTheme, setDarkTheme] = useState(false);
