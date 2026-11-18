@@ -193,7 +193,7 @@ function CartPage() {
                       {discount>0&&<p className="mt-1 text-xs"><span className="text-muted-foreground line-through">{formatKz(Number(product.original_price))}</span> <span className="font-bold text-rose-600">{discount}% desconto</span></p>}
                       <p className="mt-1 font-display text-lg font-black text-primary">{formatKz(lineTotal)}</p>
                       <p className="text-xs text-muted-foreground">{formatKz(Number(product.price))} por unidade · Disponíveis: {stock}</p>
-                      {covered ? <p className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Frete grátis · {deliveryFee>0 ? "entrega de " + formatKz(deliveryFee) + " incluída" : "entrega incluída"}</p> : <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">Frete a negociar</p>}
+                      {covered ? <p className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Frete grátis · entrega incluída no total</p> : <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">Frete a negociar</p>}
                       <p className="mt-1 text-[10px] text-muted-foreground">Pagamento no acto da entrega · Mínimo: {minimum} unidade(s)</p>
                       {item.quantity > stock && <p className="mt-1 text-xs font-semibold text-destructive">Quantidade superior ao stock disponível.</p>}
                       {item.quantity < minimum && <p className="mt-1 text-xs font-semibold text-destructive">A quantidade mínima deste produto é {minimum}.</p>}
