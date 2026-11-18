@@ -4,7 +4,7 @@
 ALTER TABLE public.products
   ADD COLUMN IF NOT EXISTS original_price numeric(14,2),
   ADD COLUMN IF NOT EXISTS delivery_fee numeric(14,2) NOT NULL DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS delivery_scope text NOT NULL DEFAULT 'municipality',
+  ADD COLUMN IF NOT EXISTS delivery_scope text NOT NULL DEFAULT 'unconfigured',
   ADD COLUMN IF NOT EXISTS min_order_quantity integer NOT NULL DEFAULT 1;
 
 ALTER TABLE public.product_reservations
@@ -29,7 +29,7 @@ BEGIN
     ALTER TABLE public.products ADD CONSTRAINT products_delivery_fee_nonnegative CHECK (delivery_fee >= 0);
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'products_delivery_scope_valid') THEN
-    ALTER TABLE public.products ADD CONSTRAINT products_delivery_scope_valid CHECK (delivery_scope IN ('municipality','province'));
+    ALTER TABLE public.products ADD CONSTRAINT products_delivery_scope_valid CHECK (delivery_scope IN ('municipality','province','unconfigured'));
   END IF;
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'products_min_order_quantity_positive') THEN
     ALTER TABLE public.products ADD CONSTRAINT products_min_order_quantity_positive CHECK (min_order_quantity >= 1);
