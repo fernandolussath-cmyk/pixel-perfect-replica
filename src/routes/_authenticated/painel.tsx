@@ -499,11 +499,11 @@ function SellerDashboard() {
               <p><span className="text-muted-foreground">Comprador: </span><strong>{request.buyer_name}</strong></p>
               <p><span className="text-muted-foreground">Telefone: </span>{request.buyer_phone}</p>
               <p><span className="text-muted-foreground">Quantidade: </span><strong>{request.requested_quantity}</strong></p>
-              <p><span className="text-muted-foreground">Total estimado: </span><strong>{formatKz(Number(request.product?.price??0)*Number(request.requested_quantity??1))}</strong></p>
+              <p><span className="text-muted-foreground">Total estimado: </span><strong>{formatKz((Number(request.unit_price_snapshot??request.product?.price??0)+Number(request.delivery_fee_snapshot??0))*Number(request.requested_quantity??1))}</strong></p><p><span className="text-muted-foreground">Entrega: </span>{request.delivery_included_snapshot?"Incluída no total":"A negociar"}</p>
               <p className="sm:col-span-2"><span className="text-muted-foreground">Morada/localização: </span>{request.buyer_address||"Não indicada"}</p>
               <p className="sm:col-span-2"><span className="text-muted-foreground">Pontos de referência: </span>{request.public_landmarks||"Não indicados"}</p>
               <p><span className="text-muted-foreground">Pagamento: </span>{request.payment_method==="keche"?"CASH":request.payment_method==="iban"?"Transferência bancária":"Multicaixa Express"}</p>
-              <p><span className="text-muted-foreground">Comissão prevista (5%): </span><strong>{formatKz(Number(request.product?.price??0)*Number(request.requested_quantity??1)*0.05)}</strong></p>
+              <p><span className="text-muted-foreground">Comissão prevista (5%): </span><strong>{formatKz(Number(request.unit_price_snapshot??request.product?.price??0)*Number(request.requested_quantity??1)*0.05)}</strong></p>
             </div>
             {request.tracking_code&&<p className="rounded-lg border border-dashed border-border px-3 py-2 text-xs">Código para o comprador: <strong className="font-mono tracking-wider">{request.tracking_code}</strong></p>}
             <div className="grid grid-cols-2 gap-2">
