@@ -1,7 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, ImageOff, MapPin } from "lucide-react";
 import { useSignedImageUrls } from "@/lib/images";
-import { firstImage, type ProductListItem } from "@/lib/queries";
+import { firstImage, productDiscountPercent, type ProductListItem } from "@/lib/queries";
 import { formatKz, PRODUCT_STATUS_LABEL } from "@/lib/format";
 
 export function ProductGrid({ products }: { products: ProductListItem[] }) {
@@ -60,9 +60,22 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
               <p className="line-clamp-2 min-h-10 text-[14px] font-semibold leading-5 tracking-[-0.01em] text-slate-900 dark:text-foreground sm:text-[15px]">
                 {p.name}
               </p>
-              <p className="mt-2 font-display text-[19px] font-extrabold leading-tight tracking-[-0.025em] text-slate-900 dark:text-foreground sm:text-[22px]">
-                {formatKz(p.price)}
-              </p>
+              <div className="mt-2 space-y-1">
+                {p.original_price && p.original_price > p.price && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                    <span className="text-slate-400 line-through dark:text-slate-500">{formatKz(p.original_price)}</span>
+                    <span className="rounded-full bg-rose-100 px-1.5 py-0.5 font-bold text-rose-700 dark:bg-rose-950/60 dark:text-rose-300">{productDiscountPercent(p.original_price, p.price)}% desconto</span>
+                  </div>
+                )}
+                <p className="font-display text-[19px] font-extrabold leading-tight tracking-[-0.025em] text-slate-900 dark:text-foreground sm:text-[22px]">
+                  {formatKz(p.price)}
+                </p>
+                <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  Frete grátis · total na área de entrega: {formatKz(Number(p.price) + Number(p.delivery_fee || 0))}
+                </p>
+                {p.sold_count > 0 && <p className="text-[10px] text-slate-500 dark:text-muted-foreground">{p.sold_count} vendidos</p>}
+                <p className="text-[10px] font-semibold text-slate-500 dark:text-muted-foreground">Pagamento no acto da entrega</p>
+              </div>
               <div className="mt-auto flex items-center gap-1.5 pt-3 text-[11px] font-medium text-slate-500 dark:text-muted-foreground sm:text-xs">
                 <MapPin className="h-3.5 w-3.5 shrink-0 text-slate-400 dark:text-slate-500" />
                 <span className="truncate">{p.location || p.sellers?.municipality || "Bié"}</span>
