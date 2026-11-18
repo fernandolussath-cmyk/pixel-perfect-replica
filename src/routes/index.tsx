@@ -80,7 +80,7 @@ function Index() {
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
-      <SiteHeader />
+      <SiteHeader homepageStyle />
       <main className="mx-auto max-w-7xl space-y-4 px-3 pb-28 pt-4 sm:px-5 sm:pt-5 md:pb-12">
         <section className="space-y-3">
           <div className="flex items-center justify-between gap-3">
