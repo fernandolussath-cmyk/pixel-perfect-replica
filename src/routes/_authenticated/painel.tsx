@@ -67,8 +67,9 @@ function SellerDashboard() {
   const { data: categories } = useCategories();
   const { data: municipalities } = useMunicipalities();
   const [name,setName]=useState(""); const [description,setDescription]=useState(""); const [categoryId,setCategoryId]=useState("");
-  const [price,setPrice]=useState(""); const [quantity,setQuantity]=useState("1"); const [location,setLocation]=useState(seller?.municipality ?? "Kuito"); const [province,setProvince]=useState(seller?.province ?? "Bié");
+  const [price,setPrice]=useState(""); const [originalPrice,setOriginalPrice]=useState(""); const [deliveryFee,setDeliveryFee]=useState("0"); const [deliveryScope,setDeliveryScope]=useState<"municipality"|"province">("municipality"); const [minOrderQuantity,setMinOrderQuantity]=useState("1"); const [quantity,setQuantity]=useState("1"); const [location,setLocation]=useState(seller?.municipality ?? "Kuito"); const [province,setProvince]=useState(seller?.province ?? "Bié");
   const [deliveryLocation,setDeliveryLocation]=useState("");
+  const discountPercentage=Number(originalPrice)>Number(price)&&Number(originalPrice)>0?Math.round(((Number(originalPrice)-Number(price))/Number(originalPrice))*100):0;
   const [phone,setPhone]=useState(seller?.phone ?? ""); const [condition,setCondition]=useState<"novo"|"usado">("novo");
   const [images,setImages]=useState<File[]>([]); const [busy,setBusy]=useState(false);
   const [paymentMethods,setPaymentMethods]=useState<string[]>([]); const [savingPaymentMethods,setSavingPaymentMethods]=useState(false);
@@ -282,11 +283,19 @@ function SellerDashboard() {
     e.preventDefault(); if(!user)return;
     setBusy(true);
     try {
+      if(originalPrice.trim() && Number(originalPrice)<=Number(price)){
+        toast.error("O preço antigo deve ser superior ao preço actual.");
+        return;
+      }
+      if(Number(quantity)>0 && Number(minOrderQuantity)>Number(quantity)){
+        toast.error("A quantidade mínima não pode ser superior ao stock disponível.");
+        return;
+      }
       const paths:string[]=[];
       for(const file of images) paths.push(await uploadProductImage(user.id,file));
-      await runCreate({data:{name,categoryId:categoryId||null,description,price:Number(price),quantity:Number(quantity),location:`${location}, ${province}`,deliveryLocation,contactPhone:phone,condition,imagePaths:paths}});
+      await runCreate({data:{name,categoryId:categoryId||null,description,price:Number(price),originalPrice:originalPrice.trim()?Number(originalPrice):null,deliveryFee:Number(deliveryFee),deliveryScope,minOrderQuantity:Number(minOrderQuantity),quantity:Number(quantity),location:`${location}, ${province}`,deliveryLocation,contactPhone:phone,condition,imagePaths:paths}});
       toast.success("Produto enviado para aprovação.");
-      setName("");setDescription("");setCategoryId("");setPrice("");setQuantity("1");setDeliveryLocation("");setImages([]);
+      setName("");setDescription("");setCategoryId("");setPrice("");setOriginalPrice("");setDeliveryFee("0");setDeliveryScope("municipality");setMinOrderQuantity("1");setQuantity("1");setDeliveryLocation("");setImages([]);
       await products.refetch();
     } catch(err) { toast.error(err instanceof Error?err.message:"Não foi possível publicar o produto."); }
     finally {setBusy(false);}
@@ -445,15 +454,20 @@ function SellerDashboard() {
         <form onSubmit={onCreate} className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm font-semibold">Nome do produto<input required minLength={2} maxLength={120} className={input} value={name} onChange={e=>setName(e.target.value)} placeholder="Ex.: Telefone Samsung"/></label>
           <label className="space-y-1 text-sm font-semibold">Categoria<select className={input} value={categoryId} onChange={e=>setCategoryId(e.target.value)}><option value="">Selecionar categoria</option>{(categories??[]).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-          <label className="space-y-1 text-sm font-semibold">Preço (Kz)<input required type="number" min="0" step="1" className={input} value={price} onChange={e=>setPrice(e.target.value)} /></label>
-          <label className="space-y-1 text-sm font-semibold">Quantidade<input required type="number" min="0" step="1" className={input} value={quantity} onChange={e=>setQuantity(e.target.value)} /></label>
+          <label className="space-y-1 text-sm font-semibold">Preço actual (Kz)<input required type="number" min="0" step="1" className={input} value={price} onChange={e=>setPrice(e.target.value)} /></label>
+          <label className="space-y-1 text-sm font-semibold">Preço antigo (opcional)<input type="number" min="0" step="1" className={input} value={originalPrice} onChange={e=>setOriginalPrice(e.target.value)} placeholder="Ex.: 100000" /></label>
+          {discountPercentage>0&&<p className="rounded-lg bg-rose-500/10 px-3 py-2 text-sm font-bold text-rose-700 dark:text-rose-300 sm:col-span-2">Desconto calculado automaticamente: {discountPercentage}%</p>}
+          <label className="space-y-1 text-sm font-semibold">Quantidade em stock<input required type="number" min="0" step="1" className={input} value={quantity} onChange={e=>setQuantity(e.target.value)} /></label>
+          <label className="space-y-1 text-sm font-semibold">Quantidade mínima por pedido<input required type="number" min="1" max="100000" step="1" className={input} value={minOrderQuantity} onChange={e=>setMinOrderQuantity(e.target.value)} /><span className="block text-xs font-normal text-muted-foreground">O comprador terá de encomendar pelo menos esta quantidade.</span></label>
+          <label className="space-y-1 text-sm font-semibold">Valor da entrega (Kz)<input required type="number" min="0" step="1" className={input} value={deliveryFee} onChange={e=>setDeliveryFee(e.target.value)} /><span className="block text-xs font-normal text-muted-foreground">Este valor é acrescentado ao preço do produto dentro da área seleccionada e apresentado como entrega incluída.</span></label>
+          <label className="space-y-1 text-sm font-semibold">Área de entrega incluída<select required className={input} value={deliveryScope} onChange={e=>setDeliveryScope(e.target.value as "municipality"|"province")}><option value="municipality">Apenas no meu município ({location})</option><option value="province">Em todos os municípios da minha província ({province})</option></select><span className="block text-xs font-normal text-muted-foreground">Fora desta área, o comprador verá “Frete a negociar”.</span></label>
           <div className="sm:col-span-1"><ProvinceMunicipalitySelect municipalities={municipalities??[]} className={input} value={location} onChange={setLocation} onProvinceChange={setProvince}/></div>
           <label className="space-y-1 text-sm font-semibold">Telefone / WhatsApp<input required minLength={6} className={input} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="923 000 000" /></label>
           <label className="space-y-1 text-sm font-semibold sm:col-span-2">Local público de entrega (obrigatório)<input required minLength={5} maxLength={240} className={input} value={deliveryLocation} onChange={e=>setDeliveryLocation(e.target.value)} placeholder="Ex.: Luanda, jardim municipal, junto à entrada principal do banco..." /><span className="block text-xs font-normal text-muted-foreground">Indica um ponto público concreto. Não coloques moradas privadas.</span></label>
           <label className="space-y-1 text-sm font-semibold">Condição<select className={input} value={condition} onChange={e=>setCondition(e.target.value as "novo"|"usado")}><option value="novo">Novo</option><option value="usado">Usado</option></select></label>
           <label className="space-y-1 text-sm font-semibold">Fotografias (até 8)<input type="file" accept="image/jpeg,image/png,image/webp" multiple className={input+" pt-2"} onChange={e=>{const files=Array.from(e.target.files??[]);if(files.length>8){toast.error("Podes selecionar no máximo 8 imagens.");e.target.value="";setImages([]);return;}setImages(files);}} /></label>
           <label className="space-y-1 text-sm font-semibold sm:col-span-2">Descrição<textarea maxLength={2000} rows={3} className={input+" h-auto py-2"} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Detalhes do produto, estado, acessórios…"/></label>
-          <p className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs leading-5 text-muted-foreground sm:col-span-2">Importante: o comprador paga apenas no ato da entrega. Nunca solicites pagamentos antecipados pela plataforma.</p>
+          <p className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs leading-5 text-muted-foreground sm:col-span-2">Pagamento no acto da entrega. Dentro da área seleccionada, o valor de entrega é acrescentado ao preço do produto e aparece como entrega incluída. Fora dessa área, a entrega será negociada directamente com o comprador.</p>
           {images.length>0&&<p className="text-xs text-muted-foreground sm:col-span-2">{images.length} imagem(ns) selecionada(s).</p>}
           <div className="sm:col-span-2"><button disabled={busy||!seller.can_publish} className={primary}><Upload className="h-4 w-4"/>{busy?"A processar…":"Enviar para aprovação"}</button></div>
         </form>
