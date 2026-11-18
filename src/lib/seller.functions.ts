@@ -78,6 +78,9 @@ const productInput = z.object({
 }).refine((data) => data.originalPrice === null || data.originalPrice > data.price, {
   message: "O preço antigo deve ser superior ao preço actual.",
   path: ["originalPrice"],
+}).refine((data) => data.quantity === 0 || data.minOrderQuantity <= data.quantity, {
+  message: "A quantidade mínima não pode ser superior ao stock disponível.",
+  path: ["minOrderQuantity"],
 });
 
 async function getSellerContext(supabase: any, userId: string) {
