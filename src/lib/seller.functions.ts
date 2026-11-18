@@ -65,12 +65,19 @@ const productInput = z.object({
   categoryId: z.string().uuid().nullable(),
   description: z.string().trim().max(2000).default(""),
   price: z.number().nonnegative().max(1_000_000_000),
+  originalPrice: z.number().positive().max(1_000_000_000).nullable().default(null),
+  deliveryFee: z.number().nonnegative().max(1_000_000_000),
+  deliveryScope: z.enum(["municipality", "province"]),
+  minOrderQuantity: z.number().int().min(1).max(100000),
   quantity: z.number().int().min(0).max(100000),
   location: z.string().trim().min(2).max(120),
   deliveryLocation: z.string().trim().min(5, "Indique um local público de entrega").max(240),
   contactPhone: z.string().trim().min(6).max(40),
   condition: z.enum(["novo", "usado"]),
   imagePaths: z.array(z.string().trim().min(1).max(300)).max(8).default([]),
+}).refine((data) => data.originalPrice === null || data.originalPrice > data.price, {
+  message: "O preço antigo deve ser superior ao preço actual.",
+  path: ["originalPrice"],
 });
 
 async function getSellerContext(supabase: any, userId: string) {
@@ -153,6 +160,10 @@ export const createProduct = createServerFn({ method: "POST" })
         name: data.name,
         description: data.description,
         price: data.price,
+        original_price: data.originalPrice,
+        delivery_fee: data.deliveryFee,
+        delivery_scope: data.deliveryScope,
+        min_order_quantity: data.minOrderQuantity,
         quantity: data.quantity,
         location: data.location,
         delivery_location: data.deliveryLocation,
@@ -483,7 +494,7 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: product, error } = await supabaseAdmin
       .from("products")
-      .select("id, seller_id, category_id, name, description, price, quantity, location, delivery_location, contact_phone, condition, status, sold_count, created_at, is_demo")
+      .select("id, seller_id, category_id, name, description, price, original_price, delivery_fee, delivery_scope, min_order_quantity, quantity, location, delivery_location, contact_phone, condition, status, sold_count, created_at, is_demo")
       .eq("id", data.productId)
       .in("status", ["aprovado", "reservado"])
       .maybeSingle();
@@ -492,7 +503,7 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
 
     const [imagesResult, sellerResult, categoryResult] = await Promise.all([
       supabaseAdmin.from("product_images").select("url, position").eq("product_id", product.id).order("position"),
-      supabaseAdmin.from("sellers").select("id, full_name, store_name, municipality, phone").eq("id", product.seller_id).maybeSingle(),
+      supabaseAdmin.from("sellers").select("id, full_name, store_name, municipality, province, phone").eq("id", product.seller_id).maybeSingle(),
       product.category_id
         ? supabaseAdmin.from("categories").select("name, slug").eq("id", product.category_id).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
@@ -548,6 +559,7 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
         full_name: sellerResult.data.full_name,
         store_name: sellerResult.data.store_name,
         municipality: sellerResult.data.municipality,
+        province: sellerResult.data.province,
         phone: sellerResult.data.phone,
         payment_methods: paymentMethods,
       } : null,
@@ -565,6 +577,8 @@ export const reserveProduct = createServerFn({ method: "POST" })
       publicLandmarks: z.string().trim().min(3, "Indica pontos de referência públicos").max(240),
       paymentMethod: z.enum(["keche", "iban", "express"]),
       quantity: z.number().int().min(1).max(100000),
+      buyerMunicipality: z.string().trim().min(2).max(120),
+      buyerProvince: z.string().trim().min(2).max(80),
     }).parse(data),
   )
   .handler(async ({ data }) => {
@@ -577,6 +591,8 @@ export const reserveProduct = createServerFn({ method: "POST" })
       _public_landmarks: data.publicLandmarks,
       _payment_method: data.paymentMethod,
       _quantity: data.quantity,
+      _buyer_municipality: data.buyerMunicipality,
+      _buyer_province: data.buyerProvince,
     });
     if (error) {
       if (error.message?.includes("já não está disponível")) {
@@ -591,7 +607,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
 
     const { data: trackingRow, error: trackingError } = await supabaseAdmin
       .from("product_reservations")
-      .select("tracking_code")
+      .select("tracking_code,unit_price_snapshot,delivery_fee_snapshot,delivery_included_snapshot")
       .eq("id", String(result.reservation_id))
       .maybeSingle();
     if (trackingError) console.error("Não foi possível obter o código de acompanhamento:", trackingError.message);
@@ -621,7 +637,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
         buyerName: data.buyerName,
         buyerPhone: data.buyerPhone,
         quantity: data.quantity,
-        totalKz: Number(product?.price || 0) * data.quantity,
+        totalKz: (Number(trackingRow?.unit_price_snapshot ?? result.unit_price ?? product?.price ?? 0) + Number(trackingRow?.delivery_fee_snapshot ?? result.delivery_fee ?? 0)) * data.quantity,
         buyerAddress: data.buyerAddress,
         publicLandmarks: data.publicLandmarks,
         paymentMethod: data.paymentMethod,
@@ -643,6 +659,9 @@ export const reserveProduct = createServerFn({ method: "POST" })
       expiresAt: result.expires_at as string,
       remainingQuantity: Number(result.remaining_quantity ?? 0),
       whatsappSent,
+      unitPrice: Number(trackingRow?.unit_price_snapshot ?? result.unit_price ?? 0),
+      deliveryFee: Number(trackingRow?.delivery_fee_snapshot ?? result.delivery_fee ?? 0),
+      deliveryIncluded: Boolean(trackingRow?.delivery_included_snapshot ?? result.delivery_included ?? false),
     };
   });
 
@@ -656,6 +675,8 @@ const cartCheckoutInput = z.object({
   buyerName: z.string().trim().min(2, "Indica o teu nome").max(120),
   buyerPhone: z.string().trim().min(6, "Indica um telefone válido").max(40),
   buyerAddress: z.string().trim().min(3, "Indica a morada de entrega").max(240),
+  buyerMunicipality: z.string().trim().min(2).max(120),
+  buyerProvince: z.string().trim().min(2).max(80),
   publicLandmarks: z.string().trim().min(3, "Indica pontos de referência públicos").max(240),
   buyerWhatsAppConsent: z.boolean().default(false),
 });
@@ -679,6 +700,8 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
       _buyer_phone: data.buyerPhone,
       _buyer_address: data.buyerAddress,
       _public_landmarks: data.publicLandmarks,
+      _buyer_municipality: data.buyerMunicipality,
+      _buyer_province: data.buyerProvince,
     });
     if (error) throw new Error(error.message || "Não foi possível finalizar o carrinho.");
     if (!Array.isArray(reservations) || reservations.length !== data.items.length) {
@@ -713,7 +736,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
           buyerName: data.buyerName,
           buyerPhone: data.buyerPhone,
           quantity: Number(row.quantity || 1),
-          totalKz: Number(row.unit_price || 0) * Number(row.quantity || 1),
+          totalKz: (Number(row.unit_price || 0) + Number(row.delivery_fee || 0)) * Number(row.quantity || 1),
           buyerAddress: data.buyerAddress,
           publicLandmarks: data.publicLandmarks,
           paymentMethod: row.payment_method,
@@ -782,7 +805,7 @@ export const getSellerPendingProductReservations = createServerFn({ method: "GET
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: reservations, error } = await (supabaseAdmin as any)
       .from("product_reservations")
-      .select("id,tracking_code,product_id,buyer_name,buyer_phone,buyer_address,public_landmarks,payment_method,requested_quantity,created_at,expires_at,status")
+      .select("id,tracking_code,product_id,buyer_name,buyer_phone,buyer_address,public_landmarks,payment_method,requested_quantity,unit_price_snapshot,delivery_fee_snapshot,delivery_included_snapshot,created_at,expires_at,status")
       .eq("seller_id", seller.id)
       .eq("status", "active")
       .gt("expires_at", new Date().toISOString())
