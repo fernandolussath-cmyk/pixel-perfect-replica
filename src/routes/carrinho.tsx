@@ -8,7 +8,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { EmptyState } from "@/components/product-grid";
 import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
-import { useMunicipalities } from "@/lib/queries";
+import { isProductDeliveryCovered, productDiscountPercent, useMunicipalities } from "@/lib/queries";
 import { useSignedImageUrls } from "@/lib/images";
 import { formatKz } from "@/lib/format";
 import { getPublicProductDetail, reserveCartProducts } from "@/lib/seller.functions";
@@ -75,12 +75,19 @@ function CartPage() {
 
   const total = items.reduce((sum, item) => {
     const product = productById.get(item.productId);
-    return sum + (product ? Number(product.price) * item.quantity : 0);
+    if (!product) return sum;
+    const covered = isProductDeliveryCovered(product, buyerMunicipality, buyerProvince);
+    const deliveryFee = covered ? Number(product.delivery_fee || 0) : 0;
+    return sum + (Number(product.price) + deliveryFee) * item.quantity;
   }, 0);
   const unavailableCount = items.filter((item) => !productById.has(item.productId)).length;
   const invalidStock = items.some((item) => {
     const product = productById.get(item.productId);
     return !product || product.status !== "aprovado" || item.quantity > Number(product.quantity || 0);
+  });
+  const invalidMinimum = items.some((item) => {
+    const product = productById.get(item.productId);
+    return !!product && item.quantity < Math.max(1, Number(product.min_order_quantity || 1));
   });
   const missingPaymentMethod = groups.some((group) => !group.methods.length || !paymentMethods[group.sellerId]);
 
@@ -88,6 +95,10 @@ function CartPage() {
     event.preventDefault();
     if (unavailableCount || invalidStock) {
       toast.error("Remove ou ajusta os produtos indisponíveis antes de finalizar.");
+      return;
+    }
+    if (invalidMinimum) {
+      toast.error("Um ou mais produtos não atingem a quantidade mínima exigida pelo vendedor.");
       return;
     }
     if (missingPaymentMethod) {
@@ -111,6 +122,8 @@ function CartPage() {
         items: checkoutItems,
         buyerName, buyerPhone,
         buyerAddress: [buyerStreet.trim(), buyerMunicipality, buyerProvince].filter(Boolean).join(", "),
+        buyerMunicipality,
+        buyerProvince,
         publicLandmarks: landmarks,
         buyerWhatsAppConsent,
       } });
@@ -167,17 +180,26 @@ function CartPage() {
                   const imagePath = [...product.product_images].sort((a,b) => a.position-b.position)[0]?.url;
                   const imageUrl = imagePath ? imageUrls?.[imagePath] : null;
                   const stock = Number(product.quantity || 0);
+                  const minimum = Math.max(1, Number(product.min_order_quantity || 1));
+                  const covered = isProductDeliveryCovered(product, buyerMunicipality, buyerProvince);
+                  const deliveryFee = covered ? Number(product.delivery_fee || 0) : 0;
+                  const lineTotal = (Number(product.price) + deliveryFee) * item.quantity;
+                  const discount = productDiscountPercent(product.original_price, Number(product.price));
                   return <section key={item.productId} className="flex gap-3 rounded-2xl border border-border bg-card p-3 sm:p-4">
                     <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{imageUrl ? <img src={imageUrl} alt={product.name} className="h-full w-full object-contain" /> : <div className="grid h-full place-items-center text-xs text-muted-foreground">Sem foto</div>}</div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-bold">{product.name}</p>
                       <p className="mt-1 text-xs text-muted-foreground">{product.sellers?.store_name || product.sellers?.full_name || "Vendedor"}</p>
-                      <p className="mt-1 font-display text-lg font-black text-primary">{formatKz(Number(product.price) * item.quantity)}</p>
+                      {discount>0&&<p className="mt-1 text-xs"><span className="text-muted-foreground line-through">{formatKz(Number(product.original_price))}</span> <span className="font-bold text-rose-600">{discount}% desconto</span></p>}
+                      <p className="mt-1 font-display text-lg font-black text-primary">{formatKz(lineTotal)}</p>
                       <p className="text-xs text-muted-foreground">{formatKz(Number(product.price))} por unidade · Disponíveis: {stock}</p>
+                      {covered ? <p className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">Frete grátis · {deliveryFee>0 ? "entrega de " + formatKz(deliveryFee) + " incluída" : "entrega incluída"}</p> : <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">Frete a negociar</p>}
+                      <p className="mt-1 text-[10px] text-muted-foreground">Pagamento no acto da entrega · Mínimo: {minimum} unidade(s)</p>
                       {item.quantity > stock && <p className="mt-1 text-xs font-semibold text-destructive">Quantidade superior ao stock disponível.</p>}
+                      {item.quantity < minimum && <p className="mt-1 text-xs font-semibold text-destructive">A quantidade mínima deste produto é {minimum}.</p>}
                       <div className="mt-2 flex items-center justify-between gap-2">
                         <div className="inline-flex items-center gap-2 rounded-lg border border-border px-2 py-1">
-                          <button type="button" aria-label="Diminuir quantidade" disabled={item.quantity <= 1} onClick={() => setQuantity(item.productId, item.quantity - 1)} className="disabled:opacity-40"><Minus className="h-4 w-4" /></button>
+                          <button type="button" aria-label="Diminuir quantidade" disabled={item.quantity <= minimum} onClick={() => setQuantity(item.productId, item.quantity - 1)} className="disabled:opacity-40"><Minus className="h-4 w-4" /></button>
                           <span className="min-w-5 text-center text-sm font-bold">{item.quantity}</span>
                           <button type="button" aria-label="Aumentar quantidade" disabled={item.quantity >= 100000} onClick={() => setQuantity(item.productId, item.quantity + 1)}><Plus className="h-4 w-4" /></button>
                         </div>
@@ -213,9 +235,9 @@ function CartPage() {
                 <input type="checkbox" checked={buyerWhatsAppConsent} onChange={(event) => setBuyerWhatsAppConsent(event.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
                 <span>Quero receber pelo WhatsApp a confirmação e as actualizações desta encomenda do Bazar do Bié.</span>
               </label>
-              <div className="flex items-center justify-between border-t border-border pt-3"><span className="text-sm font-semibold">Total dos produtos</span><strong className="font-display text-xl font-black text-primary">{formatKz(total)}</strong></div>
-              <p className="text-xs leading-5 text-muted-foreground">O pagamento é combinado directamente com cada vendedor. A plataforma não recebe pagamentos nesta operação. Cada pedido aguarda a confirmação do respectivo vendedor.</p>
-              <button type="submit" disabled={submitting || productsQuery.isLoading || productsQuery.isError || invalidStock || missingPaymentMethod || unavailableCount > 0 || !products.length} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{submitting ? "A registar encomendas…" : "Finalizar encomenda"}</button>
+              <div className="flex items-center justify-between border-t border-border pt-3"><span className="text-sm font-semibold">Total dos produtos e entregas incluídas</span><strong className="font-display text-xl font-black text-primary">{formatKz(total)}</strong></div>
+              <p className="text-xs leading-5 text-muted-foreground">Pagamento no acto da entrega. Não é efectuado qualquer pagamento antecipado através do Bazar do Bié. A entrega dentro da área definida pelo vendedor já está incluída no total; fora dessa área, o frete será negociado directamente com o vendedor. Cada pedido aguarda a confirmação do respectivo vendedor.</p>
+              <button type="submit" disabled={submitting || productsQuery.isLoading || productsQuery.isError || invalidStock || invalidMinimum || missingPaymentMethod || unavailableCount > 0 || !products.length} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{submitting ? "A registar encomendas…" : "Finalizar encomenda"}</button>
             </form>
           </>
         )}
