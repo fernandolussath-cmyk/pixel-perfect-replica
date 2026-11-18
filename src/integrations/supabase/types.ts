@@ -1560,6 +1560,9 @@ export type Database = {
           expires_at: string
           id?: string
           payment_method: string
+          unit_price_snapshot?: number
+          delivery_fee_snapshot?: number
+          delivery_included_snapshot?: boolean
           product_id: string
           public_landmarks?: string
           requested_quantity?: number
@@ -1657,7 +1660,9 @@ export type Database = {
           contact_email?: string
           contact_phone?: string
           created_at?: string
+          delivery_fee?: number
           delivery_location?: string
+          delivery_scope?: string
           description?: string
           id?: string
           is_demo?: boolean
