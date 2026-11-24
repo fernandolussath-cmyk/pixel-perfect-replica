@@ -125,7 +125,8 @@ jobs:
             supabase/migrations/20261124153000_affiliate_service_rpc_auth_fix.sql \
             supabase/migrations/20261124154000_affiliate_cart_rpc_signature_fix.sql \
             supabase/migrations/20261124155000_restrict_affiliate_checkout_rpcs.sql \
-            supabase/migrations/20261124160000_institutional_platform_affiliate.sql
+            supabase/migrations/20261124160000_institutional_platform_affiliate.sql \
+            supabase/migrations/20261124170000_affiliate_subscription_requests.sql
           do
             echo "Applying $migration"
             psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -f "$migration"
