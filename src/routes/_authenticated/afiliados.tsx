@@ -102,12 +102,7 @@ function AffiliatePage() {
             <button type="button" className="ml-2 underline" onClick={() => void query.refetch()}>Tentar novamente</button>
           </div>
         ) : !affiliate ? (
-          <section className="rounded-2xl border border-border bg-card p-5 sm:p-7">
-            <div className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary"><Users className="h-6 w-6"/></div>
-            <h2 className="mt-4 font-display text-xl font-black">Ainda não és afiliado</h2>
-            <p className="mt-2 max-w-xl text-sm leading-6 text-muted-foreground">Activa a tua conta com o mesmo utilizador que já usas para comprar ou vender no Bazar do Bié. Não precisas de criar uma segunda conta.</p>
-            <button type="button" onClick={() => void activateAccount()} disabled={busy} className={primary + " mt-5"}>{busy ? "A activar…" : "Tornar-me afiliado"}</button>
-          </section>
+          <AffiliateSubscriptionCheckout user={user} />
         ) : (
           <>
             <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
