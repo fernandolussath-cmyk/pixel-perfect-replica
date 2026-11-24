@@ -285,6 +285,7 @@ export const reviewAffiliateSubscriptionRequest = createServerFn({ method: "POST
   .inputValidator((data: unknown) => z.object({
     requestId: z.string().uuid(),
     decision: z.enum(["approved","rejected"]),
+    approvedMonths: z.union([z.literal(1),z.literal(3),z.literal(6),z.literal(12)]).optional(),
     adminNote: z.string().trim().max(500).default(""),
   }).parse(data))
   .handler(async ({ data, context }) => {
@@ -295,19 +296,27 @@ export const reviewAffiliateSubscriptionRequest = createServerFn({ method: "POST
     if (readError) throw new Error(readError.message);
     if (!request || request.status !== "pending") throw new Error("Este pedido já foi revisto ou não existe.");
     if (data.decision === "approved") {
+      const approvedMonths = data.approvedMonths ?? Number(request.months);
+      const discounts: Record<number,number> = { 1:0, 3:5, 6:11, 12:17 };
+      const approvedDiscount = discounts[approvedMonths];
+      const approvedAmount = Math.round(999 * approvedMonths * (1 - approvedDiscount/100));
       const { data: existingAffiliate, error: existingAffiliateError } = await (supabaseAdmin as any).from("affiliates").select("id").eq("user_id",request.user_id).maybeSingle();
       if (existingAffiliateError) throw new Error(existingAffiliateError.message);
       if (existingAffiliate) throw new Error("Este utilizador já tem uma conta de afiliado.");
       const code = "BIE" + crypto.randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase();
       const startDate = new Date();
       const expiryDate = new Date(startDate);
-      expiryDate.setMonth(expiryDate.getMonth() + Number(request.months));
+      expiryDate.setMonth(expiryDate.getMonth() + approvedMonths);
       const { error: affiliateError } = await (supabaseAdmin as any).from("affiliates")
-        .insert({ user_id: request.user_id, code, status: "active", subscription_started_at: startDate.toISOString(), subscription_expires_at: expiryDate.toISOString(), subscription_months: Number(request.months) });
+        .insert({ user_id: request.user_id, code, status: "active", subscription_started_at: startDate.toISOString(), subscription_expires_at: expiryDate.toISOString(), subscription_months: approvedMonths });
       if (affiliateError && !affiliateError.message?.includes("duplicate")) throw new Error(affiliateError.message);
     }
+    const approvedMonths = data.decision === "approved" ? (data.approvedMonths ?? Number(request.months)) : null;
+    const discounts: Record<number,number> = { 1:0, 3:5, 6:11, 12:17 };
+    const approvedDiscount = approvedMonths ? discounts[approvedMonths] : null;
+    const approvedAmount = approvedMonths ? Math.round(999 * approvedMonths * (1 - Number(approvedDiscount)/100)) : null;
     const { error } = await (supabaseAdmin as any).from("affiliate_subscription_requests")
-      .update({ status: data.decision, reviewed_at: new Date().toISOString(), reviewed_by: context.userId, admin_note: data.adminNote })
+      .update({ status: data.decision, approved_months: approvedMonths, approved_discount_percent: approvedDiscount, approved_amount_kz: approvedAmount, reviewed_at: new Date().toISOString(), reviewed_by: context.userId, admin_note: data.adminNote })
       .eq("id", data.requestId).eq("status", "pending");
     if (error) throw new Error(error.message);
     return { ok: true };
