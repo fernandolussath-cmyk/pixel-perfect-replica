@@ -430,7 +430,7 @@ export const reviewAffiliateSubscriptionRequest = createServerFn({ method: "POST
     await assertAdmin(supabaseAdmin, context.userId);
     const { data: request, error: readError } = await (supabaseAdmin as any)
       .from("notifications")
-      .select("id,metadata,created_at")
+      .select("id,message,metadata,created_at")
       .eq("id", data.requestId)
       .eq("type", AFFILIATE_SUBSCRIPTION_NOTIFICATION_TYPE)
       .maybeSingle();
