@@ -259,7 +259,7 @@ function ProductPage() {
           {product.status === "reservado" && (
             <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
               <p className="font-bold">Compra confirmada — entrega em 24 horas</p>
-              <p className="mt-1">O produto está reservado para ti e indisponível para outros compradores. O vendedor deve combinar contigo e concluir a entrega dentro do prazo de 24 horas.{reservationExpiresAt ? ` Prazo indicado: ${new Date(reservationExpiresAt).toLocaleString("pt-PT")}.` : ""}</p>
+              <p className="mt-1">O produto está reservado para ti e indisponível para outros compradores. O vendedor prepara o produto e regista a passagem ao Bazar do Bié Express, que acompanha a entrega final.{reservationExpiresAt ? ` Prazo de confirmação: ${new Date(reservationExpiresAt).toLocaleString("pt-PT")}.` : ""}</p>
             </div>
           )}
           {product.status === "aprovado" && (
