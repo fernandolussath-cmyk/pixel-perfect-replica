@@ -429,11 +429,11 @@ export const markProductSold = createServerFn({ method: "POST" })
       throw new Error(saleError?.message || "Não foi possível guardar a venda.");
     }
 
-    const commissionAmount = Math.round(data.amount * 0.05 * 100) / 100;
+    const commissionAmount = Math.round(data.amount * 0.055 * 100) / 100;
     const { error: commissionError } = await supabaseAdmin.from("commissions").insert({
       sale_id: sale.id,
       seller_id: seller.id,
-      percent: 5,
+      percent: 5.5,
       amount: commissionAmount,
       status: "pendente",
     });
