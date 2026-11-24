@@ -73,7 +73,7 @@ BEGIN
   )
   RETURNING id INTO v_sale_id;
 
-  v_commission := round(_amount * 0.05, 2);
+  v_commission := round(_amount * 0.055, 2);
 
   INSERT INTO public.commissions (
     sale_id,
@@ -85,7 +85,7 @@ BEGIN
   VALUES (
     v_sale_id,
     _seller_id,
-    5,
+    5.5,
     v_commission,
     'pendente'
   );
