@@ -25,6 +25,7 @@ import { Route as PesquisaRouteImport } from './routes/pesquisa'
 import { Route as ServicosRouteImport } from './routes/servicos'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
+import { Route as AuthenticatedAfiliadosRouteImport } from './routes/_authenticated/afiliados'
 import { Route as AuthenticatedAlimentacaoRestauranteRouteImport } from './routes/_authenticated/alimentacao-restaurante'
 import { Route as AuthenticatedBazarSeguroRouteImport } from './routes/_authenticated/bazar-seguro'
 import { Route as AuthenticatedBazarSeguroAdminRouteImport } from './routes/_authenticated/bazar-seguro-admin'
@@ -116,6 +117,11 @@ const AuthenticatedAdminRoute = AuthenticatedAdminRouteImport.update({
   path: '/admin',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedAfiliadosRoute = AuthenticatedAfiliadosRouteImport.update({
+  id: '/afiliados',
+  path: '/afiliados',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAlimentacaoRestauranteRoute =
   AuthenticatedAlimentacaoRestauranteRouteImport.update({
     id: '/alimentacao-restaurante',
@@ -194,6 +200,7 @@ export interface FileRoutesByFullPath {
   '/servicos': typeof ServicosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/afiliados': typeof AuthenticatedAfiliadosRoute
   '/alimentacao-restaurante': typeof AuthenticatedAlimentacaoRestauranteRoute
   '/bazar-seguro': typeof AuthenticatedBazarSeguroRoute
   '/bazar-seguro-admin': typeof AuthenticatedBazarSeguroAdminRoute
@@ -252,6 +259,7 @@ export interface FileRoutesById {
   '/servicos': typeof ServicosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
+  '/_authenticated/afiliados': typeof AuthenticatedAfiliadosRoute
   '/_authenticated/alimentacao-restaurante': typeof AuthenticatedAlimentacaoRestauranteRoute
   '/_authenticated/bazar-seguro': typeof AuthenticatedBazarSeguroRoute
   '/_authenticated/bazar-seguro-admin': typeof AuthenticatedBazarSeguroAdminRoute
@@ -489,6 +497,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/afiliados': {
+      id: '/_authenticated/afiliados'
+      path: '/afiliados'
+      fullPath: '/afiliados'
+      preLoaderRoute: typeof AuthenticatedAfiliadosRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/alimentacao-restaurante': {
       id: '/_authenticated/alimentacao-restaurante'
       path: '/alimentacao-restaurante'
@@ -586,6 +601,7 @@ const AuthenticatedMototaxiMotoristaRouteWithChildren =
 
 interface AuthenticatedRouteRouteChildren {
   AuthenticatedAdminRoute: typeof AuthenticatedAdminRoute
+  AuthenticatedAfiliadosRoute: typeof AuthenticatedAfiliadosRoute
   AuthenticatedAlimentacaoRestauranteRoute: typeof AuthenticatedAlimentacaoRestauranteRoute
   AuthenticatedBazarSeguroRoute: typeof AuthenticatedBazarSeguroRoute
   AuthenticatedBazarSeguroAdminRoute: typeof AuthenticatedBazarSeguroAdminRoute
@@ -595,6 +611,7 @@ interface AuthenticatedRouteRouteChildren {
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedAdminRoute: AuthenticatedAdminRoute,
+  AuthenticatedAfiliadosRoute: AuthenticatedAfiliadosRoute,
   AuthenticatedAlimentacaoRestauranteRoute:
     AuthenticatedAlimentacaoRestauranteRoute,
   AuthenticatedBazarSeguroRoute: AuthenticatedBazarSeguroRoute,
