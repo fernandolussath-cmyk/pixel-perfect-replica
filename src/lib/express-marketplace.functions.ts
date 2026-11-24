@@ -56,7 +56,7 @@ export const updateMarketplaceExpressStatus = createServerFn({ method: "POST" })
 
     const { data: updated, error } = await (supabaseAdmin as any)
       .from("product_reservations")
-      .update({ status: data.status, resolved_at: new Date().toISOString() })
+      .update({ status: data.status, resolved_at: new Date().toISOString(), express_delivery_note: data.note })
       .eq("id", data.reservationId)
       .eq("status", reservation.status)
       .select("id,status")
@@ -64,17 +64,5 @@ export const updateMarketplaceExpressStatus = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     if (!updated) throw new Error("A encomenda já foi actualizada por outro operador.");
 
-    if (data.note) {
-      const { data: current } = await (supabaseAdmin as any)
-        .from("product_reservations").select("status_history").eq("id", data.reservationId).maybeSingle();
-      if (current?.status_history) {
-        await (supabaseAdmin as any).from("product_reservations")
-          .update({ status_history: [...current.status_history, {
-            status: data.status, created_at: new Date().toISOString(),
-            note: data.note, source: "bazar_express_admin",
-          }] })
-          .eq("id", data.reservationId);
-      }
-    }
     return { ok: true, status: data.status };
   });
