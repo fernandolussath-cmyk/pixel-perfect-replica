@@ -229,6 +229,7 @@ export interface FileRoutesByTo {
   '/servicos': typeof ServicosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
+  '/afiliados': typeof AuthenticatedAfiliadosRoute
   '/alimentacao-restaurante': typeof AuthenticatedAlimentacaoRestauranteRoute
   '/bazar-seguro': typeof AuthenticatedBazarSeguroRoute
   '/bazar-seguro-admin': typeof AuthenticatedBazarSeguroAdminRoute
