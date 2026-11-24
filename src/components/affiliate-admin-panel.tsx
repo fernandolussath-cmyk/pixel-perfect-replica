@@ -1,10 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
-import { CheckCircle2, Clock3, XCircle } from "lucide-react";
+import { CheckCircle2, Clock3, XCircle, Copy, Building2, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatDateTime, formatKz } from "@/lib/format";
-import { getAdminAffiliatePayoutRequests, reviewAffiliatePayout } from "@/lib/affiliate.functions";
+import { getAdminAffiliatePayoutRequests, getPlatformAffiliateCampaign, reviewAffiliatePayout } from "@/lib/affiliate.functions";
 
 const button = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold disabled:opacity-50";
 const primary = button + " bg-primary text-primary-foreground";
@@ -14,6 +14,12 @@ export function AffiliateAdminPanel() {
   const qc = useQueryClient();
   const [busyId, setBusyId] = useState("");
   const getRequests = useServerFn(getAdminAffiliatePayoutRequests);
+  const getPlatformCampaign = useServerFn(getPlatformAffiliateCampaign);
+  const platform = useQuery({
+    queryKey: ["admin-platform-affiliate-campaign"],
+    queryFn: () => getPlatformCampaign(),
+    refetchInterval: 30000,
+  });
   const review = useServerFn(reviewAffiliatePayout);
   const query = useQuery({
     queryKey: ["admin-affiliate-payout-requests"],
@@ -48,6 +54,48 @@ export function AffiliateAdminPanel() {
         <h1 className="font-display text-2xl font-black">Programa de afiliados</h1>
         <p className="mt-1 text-sm text-muted-foreground">Analisa os pedidos de levantamento. Uma comissão só fica disponível depois de a entrega ser confirmada pelo Bazar Express.</p>
       </div>
+      <section className="space-y-4 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:p-5">
+        <div className="flex items-start gap-3">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><Building2 className="h-5 w-5"/></span>
+          <div>
+            <h2 className="font-display text-xl font-black">Afiliado institucional · Bazar do Bié</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Estes links atribuem as vendas ao Bazar do Bié, e não à conta pessoal de um colaborador. Usa-os nas campanhas oficiais da plataforma.</p>
+          </div>
+        </div>
+        {platform.isLoading ? <p className="text-sm text-muted-foreground">A carregar campanha institucional…</p> : platform.isError ? (
+          <p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">Não foi possível carregar a campanha institucional. Confirma se a migração do afiliado institucional já foi aplicada.</p>
+        ) : (
+          <>
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
+              <div><p className="text-xs font-bold uppercase text-muted-foreground">Código oficial</p><p className="font-mono text-xl font-black">{platform.data?.affiliate.code}</p><p className="text-xs text-muted-foreground">{platform.data?.clicks ?? 0} cliques únicos</p></div>
+              <div className="grid grid-cols-2 gap-2 text-right text-sm">
+                <div><p className="text-xs text-muted-foreground">A aguardar entrega</p><strong>{formatKz(platform.data?.totals.pending ?? 0)}</strong></div>
+                <div><p className="text-xs text-muted-foreground">Disponível</p><strong>{formatKz(platform.data?.totals.available ?? 0)}</strong></div>
+                <div><p className="text-xs text-muted-foreground">Solicitada</p><strong>{formatKz(platform.data?.totals.requested ?? 0)}</strong></div>
+                <div><p className="text-xs text-muted-foreground">Paga</p><strong>{formatKz(platform.data?.totals.paid ?? 0)}</strong></div>
+              </div>
+            </div>
+            <div>
+              <h3 className="font-bold">Produtos elegíveis para campanhas</h3>
+              {(platform.data?.products ?? []).length ? (
+                <div className="mt-2 grid gap-2 sm:grid-cols-2">
+                  {(platform.data?.products ?? []).map((product: any) => (
+                    <article key={product.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-card p-3">
+                      <div className="min-w-0"><p className="truncate font-semibold">{product.name}</p><p className="text-xs text-muted-foreground">{formatKz(Number(product.price))} · {Number(product.affiliate_commission_percent)}% de comissão</p></div>
+                      <button type="button" className={outline} onClick={async () => {
+                        const url = window.location.origin + "/produto/" + product.id + "?ref=" + encodeURIComponent(platform.data!.affiliate.code);
+                        try { await navigator.clipboard.writeText(url); toast.success("Link institucional copiado."); }
+                        catch { toast.error("Não foi possível copiar o link."); }
+                      }}><Copy className="h-4 w-4"/>Copiar link</button>
+                    </article>
+                  ))}
+                </div>
+              ) : <p className="mt-2 text-sm text-muted-foreground">Ainda não existem produtos autorizados pelos vendedores.</p>}
+            </div>
+            <p className="flex items-center gap-2 text-xs text-muted-foreground"><Link2 className="h-3.5 w-3.5"/>Comissões institucionais são registadas separadamente das comissões dos afiliados individuais.</p>
+          </>
+        )}
+      </section>
       {query.isLoading ? <p className="text-sm text-muted-foreground">A carregar levantamentos…</p> : query.isError ? (
         <div className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive">
           Não foi possível carregar os levantamentos.
