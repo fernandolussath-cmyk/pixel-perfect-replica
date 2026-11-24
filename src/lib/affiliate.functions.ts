@@ -184,3 +184,53 @@ export const reviewAffiliatePayout = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message || "Não foi possível actualizar o levantamento.");
     return { ok: true };
   });
+
+
+export const getPlatformAffiliateCampaign = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const supabaseAdmin = await getAdminClient();
+    await assertAdmin(supabaseAdmin, context.userId);
+    const { data: affiliate, error: affiliateError } = await (supabaseAdmin as any)
+      .from("affiliates")
+      .select("id,code,status,affiliate_type")
+      .eq("affiliate_type", "platform")
+      .maybeSingle();
+    if (affiliateError) throw new Error(affiliateError.message);
+    if (!affiliate) throw new Error("A identidade institucional do Bazar do Bié ainda não está configurada.");
+
+    const [productsResult, commissionsResult, clicksResult] = await Promise.all([
+      (supabaseAdmin as any).from("products")
+        .select("id,name,price,affiliate_commission_percent")
+        .eq("status", "aprovado")
+        .eq("affiliate_enabled", true)
+        .gt("affiliate_commission_percent", 0)
+        .order("created_at", { ascending: false })
+        .limit(100),
+      (supabaseAdmin as any).from("affiliate_commissions")
+        .select("id,amount_kz,status,created_at,product_name_snapshot")
+        .eq("affiliate_id", affiliate.id)
+        .order("created_at", { ascending: false })
+        .limit(200),
+      (supabaseAdmin as any).from("affiliate_clicks")
+        .select("id", { count: "exact", head: true })
+        .eq("affiliate_id", affiliate.id),
+    ]);
+    if (productsResult.error) throw new Error(productsResult.error.message);
+    if (commissionsResult.error) throw new Error(commissionsResult.error.message);
+    if (clicksResult.error) throw new Error(clicksResult.error.message);
+
+    const commissions = commissionsResult.data ?? [];
+    return {
+      affiliate,
+      products: productsResult.data ?? [],
+      clicks: clicksResult.count ?? 0,
+      totals: {
+        pending: commissions.filter((row: any) => row.status === "aguarda_entrega").reduce((sum: number, row: any) => sum + Number(row.amount_kz || 0), 0),
+        available: commissions.filter((row: any) => row.status === "disponivel").reduce((sum: number, row: any) => sum + Number(row.amount_kz || 0), 0),
+        requested: commissions.filter((row: any) => row.status === "solicitada").reduce((sum: number, row: any) => sum + Number(row.amount_kz || 0), 0),
+        paid: commissions.filter((row: any) => row.status === "paga").reduce((sum: number, row: any) => sum + Number(row.amount_kz || 0), 0),
+      },
+      commissions,
+    };
+  });
