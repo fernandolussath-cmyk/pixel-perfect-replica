@@ -1,4 +1,8 @@
 BEGIN;
+ALTER TABLE public.affiliates ADD COLUMN IF NOT EXISTS subscription_started_at timestamptz;
+ALTER TABLE public.affiliates ADD COLUMN IF NOT EXISTS subscription_expires_at timestamptz;
+ALTER TABLE public.affiliates ADD COLUMN IF NOT EXISTS subscription_months integer;
+
 CREATE TABLE IF NOT EXISTS public.affiliate_subscription_requests (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
