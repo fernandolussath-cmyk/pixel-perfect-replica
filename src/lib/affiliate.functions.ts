@@ -234,3 +234,75 @@ export const getPlatformAffiliateCampaign = createServerFn({ method: "GET" })
       commissions,
     };
   });
+
+export const submitAffiliateSubscriptionRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({
+    months: z.union([z.literal(1), z.literal(3), z.literal(6), z.literal(12)]),
+    discountPercent: z.number().min(0).max(17),
+    amountKz: z.number().int().positive(),
+  }).parse(data))
+  .handler(async ({ data, context }) => {
+    const supabaseAdmin = await getAdminClient();
+    const { data: existing, error: existingError } = await (supabaseAdmin as any)
+      .from("affiliate_subscription_requests")
+      .select("id,status")
+      .eq("user_id", context.userId)
+      .eq("status", "pending")
+      .maybeSingle();
+    if (existingError) throw new Error(existingError.message);
+    if (existing) return { id: existing.id, status: existing.status };
+    const { data: request, error } = await (supabaseAdmin as any)
+      .from("affiliate_subscription_requests")
+      .insert({ user_id: context.userId, months: data.months, discount_percent: data.discountPercent, amount_kz: data.amountKz, status: "pending" })
+      .select("id,status")
+      .single();
+    if (error) throw new Error(error.message || "Não foi possível registar o pedido de adesão.");
+    return request;
+  });
+
+export const getAdminAffiliateSubscriptionRequests = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const supabaseAdmin = await getAdminClient();
+    await assertAdmin(supabaseAdmin, context.userId);
+    const { data, error } = await (supabaseAdmin as any)
+      .from("affiliate_subscription_requests")
+      .select("id,user_id,months,discount_percent,amount_kz,status,created_at,reviewed_at,admin_note")
+      .order("created_at", { ascending: false }).limit(200);
+    if (error) throw new Error(error.message);
+    const ids = [...new Set((data ?? []).map((r:any) => r.user_id).filter(Boolean))];
+    const { data: profiles, error: profileError } = ids.length
+      ? await supabaseAdmin.from("profiles").select("id,full_name,phone").in("id", ids)
+      : { data: [], error: null };
+    if (profileError) throw new Error(profileError.message);
+    const profileMap = new Map((profiles ?? []).map((p:any) => [p.id,p]));
+    return (data ?? []).map((r:any) => ({ ...r, full_name: profileMap.get(r.user_id)?.full_name || "Nome não disponível", phone: profileMap.get(r.user_id)?.phone || "" }));
+  });
+
+export const reviewAffiliateSubscriptionRequest = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({
+    requestId: z.string().uuid(),
+    decision: z.enum(["approved","rejected"]),
+    adminNote: z.string().trim().max(500).default(""),
+  }).parse(data))
+  .handler(async ({ data, context }) => {
+    const supabaseAdmin = await getAdminClient();
+    await assertAdmin(supabaseAdmin, context.userId);
+    const { data: request, error: readError } = await (supabaseAdmin as any)
+      .from("affiliate_subscription_requests").select("id,user_id,months,status").eq("id",data.requestId).maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (!request || request.status !== "pending") throw new Error("Este pedido já foi revisto ou não existe.");
+    if (data.decision === "approved") {
+      const code = "BIE" + crypto.randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase();
+      const { error: affiliateError } = await (supabaseAdmin as any).from("affiliates")
+        .insert({ user_id: request.user_id, code, status: "active" });
+      if (affiliateError && !affiliateError.message?.includes("duplicate")) throw new Error(affiliateError.message);
+    }
+    const { error } = await (supabaseAdmin as any).from("affiliate_subscription_requests")
+      .update({ status: data.decision, reviewed_at: new Date().toISOString(), reviewed_by: context.userId, admin_note: data.adminNote })
+      .eq("id", data.requestId).eq("status", "pending");
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
