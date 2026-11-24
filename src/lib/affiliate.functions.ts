@@ -18,16 +18,65 @@ async function assertAdmin(supabaseAdmin: any, userId: string) {
   if (!data) throw new Error("Apenas a administração pode executar esta operação.");
 }
 
+const AFFILIATE_SUBSCRIPTION_NOTIFICATION_TYPE = "affiliate_subscription_request";
+
+function subscriptionMetadata(value: unknown): Record<string, any> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, any>
+    : {};
+}
+
+function affiliatePlan(months: 1 | 3 | 6 | 12) {
+  const discounts: Record<number, number> = { 1: 0, 3: 5, 6: 11, 12: 17 };
+  const discountPercent = discounts[months];
+  const amountKz = Math.round(999 * months * (1 - discountPercent / 100));
+  return { discountPercent, amountKz };
+}
+
+async function getAffiliateSubscriptionNotifications(supabaseAdmin: any, userId: string) {
+  const { data, error } = await (supabaseAdmin as any)
+    .from("notifications")
+    .select("id,message,metadata,created_at")
+    .eq("type", AFFILIATE_SUBSCRIPTION_NOTIFICATION_TYPE)
+    .contains("metadata", { user_id: userId })
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (error) throw new Error(error.message);
+  return (data ?? []).map((row: any) => ({
+    ...row,
+    subscription: subscriptionMetadata(row.metadata),
+  }));
+}
+
+async function getLatestApprovedAffiliateSubscription(supabaseAdmin: any, userId: string) {
+  const rows = await getAffiliateSubscriptionNotifications(supabaseAdmin, userId);
+  return rows.find((row: any) => row.subscription.status === "approved") ?? null;
+}
+
+async function getPendingAffiliateSubscriptionRequest(supabaseAdmin: any, userId: string) {
+  const rows = await getAffiliateSubscriptionNotifications(supabaseAdmin, userId);
+  return rows.find((row: any) => row.subscription.status === "pending") ?? null;
+}
+
 export const activateAffiliate = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     const supabaseAdmin = await getAdminClient();
     const { data: existing, error: readError } = await (supabaseAdmin as any)
       .from("affiliates")
-      .select("id,user_id,code,status,created_at")
+      .select("id,user_id,code,status,created_at,affiliate_type")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (readError) throw new Error(readError.message);
+
+    if (existing?.affiliate_type === "platform") return existing;
+
+    const approvedRequest = await getLatestApprovedAffiliateSubscription(supabaseAdmin, context.userId);
+    const expiresAt = approvedRequest?.subscription?.subscription_expires_at;
+    if (!approvedRequest || !expiresAt || new Date(expiresAt).getTime() <= Date.now()) {
+      throw new Error("A adesão ao programa de afiliados exige um plano pago e aprovação da administração. Escolhe um plano e solicita a adesão.");
+    }
+
     if (existing) {
       if (existing.status !== "active") throw new Error("A tua conta de afiliado está suspensa. Contacta a administração.");
       return existing;
@@ -49,7 +98,7 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
     const supabaseAdmin = await getAdminClient();
     const { data: affiliate, error } = await (supabaseAdmin as any)
       .from("affiliates")
-      .select("id,user_id,code,status,created_at")
+      .select("id,user_id,code,status,created_at,affiliate_type")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -64,9 +113,37 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
       .limit(100);
     if (productsError) throw new Error(productsError.message);
 
-    if (!affiliate) {
+    const pendingRequest = await getPendingAffiliateSubscriptionRequest(supabaseAdmin, context.userId);
+    let subscriptionRequestStatus = pendingRequest ? "pending" : "required";
+    let validAffiliate = affiliate;
+
+    if (affiliate && affiliate.affiliate_type !== "platform") {
+      const approvedRequest = await getLatestApprovedAffiliateSubscription(supabaseAdmin, context.userId);
+      const expiresAt = approvedRequest?.subscription?.subscription_expires_at;
+      const membershipIsValid = !!expiresAt && new Date(expiresAt).getTime() > Date.now();
+
+      if (!membershipIsValid) {
+        subscriptionRequestStatus = approvedRequest ? "expired" : (pendingRequest ? "pending" : "required");
+        if (affiliate.status === "active") {
+          const { error: suspendError } = await (supabaseAdmin as any)
+            .from("affiliates")
+            .update({ status: "suspended" })
+            .eq("id", affiliate.id);
+          if (suspendError) throw new Error(suspendError.message);
+        }
+        validAffiliate = null;
+      } else if (affiliate.status !== "active") {
+        subscriptionRequestStatus = "suspended";
+        validAffiliate = null;
+      } else {
+        subscriptionRequestStatus = "active";
+      }
+    }
+
+    if (!validAffiliate) {
       return {
         affiliate: null,
+        subscriptionRequestStatus,
         clicks: 0,
         commissions: [],
         payouts: [],
@@ -76,9 +153,9 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
     }
 
     const [clicksResult, commissionsResult, payoutsResult] = await Promise.all([
-      (supabaseAdmin as any).from("affiliate_clicks").select("id", { count: "exact", head: true }).eq("affiliate_id", affiliate.id),
-      (supabaseAdmin as any).from("affiliate_commissions").select("id,product_name_snapshot,quantity,base_amount_kz,percent,amount_kz,status,created_at,delivered_at,paid_at").eq("affiliate_id", affiliate.id).order("created_at", { ascending: false }).limit(200),
-      (supabaseAdmin as any).from("affiliate_payout_requests").select("id,amount_kz,status,note,admin_note,requested_at,reviewed_at").eq("affiliate_id", affiliate.id).order("requested_at", { ascending: false }).limit(100),
+      (supabaseAdmin as any).from("affiliate_clicks").select("id", { count: "exact", head: true }).eq("affiliate_id", validAffiliate.id),
+      (supabaseAdmin as any).from("affiliate_commissions").select("id,product_name_snapshot,quantity,base_amount_kz,percent,amount_kz,status,created_at,delivered_at,paid_at").eq("affiliate_id", validAffiliate.id).order("created_at", { ascending: false }).limit(200),
+      (supabaseAdmin as any).from("affiliate_payout_requests").select("id,amount_kz,status,note,admin_note,requested_at,reviewed_at").eq("affiliate_id", validAffiliate.id).order("requested_at", { ascending: false }).limit(100),
     ]);
     if (clicksResult.error) throw new Error(clicksResult.error.message);
     if (commissionsResult.error) throw new Error(commissionsResult.error.message);
@@ -94,7 +171,8 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
     };
 
     return {
-      affiliate,
+      affiliate: validAffiliate,
+      subscriptionRequestStatus,
       clicks: clicksResult.count ?? 0,
       commissions,
       payouts: payoutsResult.data ?? [],
@@ -112,11 +190,23 @@ export const recordAffiliateClick = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const supabaseAdmin = await getAdminClient();
     const [{ data: affiliate, error: affiliateError }, { data: product, error: productError }] = await Promise.all([
-      (supabaseAdmin as any).from("affiliates").select("id").eq("code", data.affiliateCode).eq("status", "active").maybeSingle(),
+      (supabaseAdmin as any).from("affiliates").select("id,user_id,status,affiliate_type").eq("code", data.affiliateCode).eq("status", "active").maybeSingle(),
       (supabaseAdmin as any).from("products").select("id,affiliate_enabled,affiliate_commission_percent,status").eq("id", data.productId).maybeSingle(),
     ]);
     if (affiliateError) throw new Error(affiliateError.message);
     if (productError) throw new Error(productError.message);
+
+    if (affiliate && affiliate.affiliate_type !== "platform") {
+      const approvedRequest = await getLatestApprovedAffiliateSubscription(supabaseAdmin, affiliate.user_id);
+      const expiresAt = approvedRequest?.subscription?.subscription_expires_at;
+      if (!expiresAt || new Date(expiresAt).getTime() <= Date.now()) {
+        const { error: suspendError } = await (supabaseAdmin as any)
+          .from("affiliates").update({ status: "suspended" }).eq("id", affiliate.id);
+        if (suspendError) throw new Error(suspendError.message);
+        return { tracked: false };
+      }
+    }
+
     if (!affiliate || !product || product.status !== "aprovado" || !product.affiliate_enabled || Number(product.affiliate_commission_percent) <= 0) {
       return { tracked: false };
     }
@@ -244,21 +334,48 @@ export const submitAffiliateSubscriptionRequest = createServerFn({ method: "POST
   }).parse(data))
   .handler(async ({ data, context }) => {
     const supabaseAdmin = await getAdminClient();
-    const { data: existing, error: existingError } = await (supabaseAdmin as any)
-      .from("affiliate_subscription_requests")
-      .select("id,status")
-      .eq("user_id", context.userId)
-      .eq("status", "pending")
+    const plan = affiliatePlan(data.months);
+    if (data.discountPercent !== plan.discountPercent || data.amountKz !== plan.amountKz) {
+      throw new Error("O valor do plano foi alterado. Actualiza a página e confirma o preço antes de solicitar a adesão.");
+    }
+
+    const existingPending = await getPendingAffiliateSubscriptionRequest(supabaseAdmin, context.userId);
+    if (existingPending) return { id: existingPending.id, status: "pending" };
+
+    const { data: profile, error: profileError } = await supabaseAdmin
+      .from("profiles")
+      .select("full_name,phone")
+      .eq("id", context.userId)
       .maybeSingle();
-    if (existingError) throw new Error(existingError.message);
-    if (existing) return { id: existing.id, status: existing.status };
+    if (profileError) throw new Error(profileError.message);
+
+    const requestedAt = new Date().toISOString();
+    const metadata = {
+      user_id: context.userId,
+      full_name: profile?.full_name || "",
+      phone: profile?.phone || "",
+      months: data.months,
+      discount_percent: plan.discountPercent,
+      amount_kz: plan.amountKz,
+      status: "pending",
+      requested_at: requestedAt,
+      payment_method: "reference",
+      payment_entity: "10116",
+      payment_reference: "926892288",
+    };
     const { data: request, error } = await (supabaseAdmin as any)
-      .from("affiliate_subscription_requests")
-      .insert({ user_id: context.userId, months: data.months, discount_percent: data.discountPercent, amount_kz: data.amountKz, status: "pending" })
-      .select("id,status")
+      .from("notifications")
+      .insert({
+        type: AFFILIATE_SUBSCRIPTION_NOTIFICATION_TYPE,
+        recipient: "admin",
+        message: `Novo pedido de adesão ao programa de afiliados: ${profile?.full_name || "Utilizador"} — ${data.months} mês(es), ${plan.amountKz.toLocaleString("pt-AO")} Kz.`,
+        metadata,
+        read: false,
+      })
+      .select("id,created_at")
       .single();
     if (error) throw new Error(error.message || "Não foi possível registar o pedido de adesão.");
-    return request;
+    return { id: request.id, status: "pending", created_at: request.created_at };
   });
 
 export const getAdminAffiliateSubscriptionRequests = createServerFn({ method: "GET" })
@@ -267,57 +384,126 @@ export const getAdminAffiliateSubscriptionRequests = createServerFn({ method: "G
     const supabaseAdmin = await getAdminClient();
     await assertAdmin(supabaseAdmin, context.userId);
     const { data, error } = await (supabaseAdmin as any)
-      .from("affiliate_subscription_requests")
-      .select("id,user_id,months,discount_percent,amount_kz,status,created_at,reviewed_at,admin_note")
-      .order("created_at", { ascending: false }).limit(200);
+      .from("notifications")
+      .select("id,message,metadata,created_at")
+      .eq("type", AFFILIATE_SUBSCRIPTION_NOTIFICATION_TYPE)
+      .order("created_at", { ascending: false })
+      .limit(200);
     if (error) throw new Error(error.message);
-    const ids = [...new Set((data ?? []).map((r:any) => r.user_id).filter(Boolean))];
+
+    const rows = (data ?? []).map((row: any) => ({
+      ...row,
+      subscription: subscriptionMetadata(row.metadata),
+    }));
+    const ids = [...new Set(rows.map((row: any) => row.subscription.user_id).filter(Boolean))];
     const { data: profiles, error: profileError } = ids.length
       ? await supabaseAdmin.from("profiles").select("id,full_name,phone").in("id", ids)
       : { data: [], error: null };
     if (profileError) throw new Error(profileError.message);
-    const profileMap = new Map((profiles ?? []).map((p:any) => [p.id,p]));
-    return (data ?? []).map((r:any) => ({ ...r, full_name: profileMap.get(r.user_id)?.full_name || "Nome não disponível", phone: profileMap.get(r.user_id)?.phone || "" }));
+    const profileMap = new Map((profiles ?? []).map((profile: any) => [profile.id, profile]));
+
+    return rows.map((row: any) => ({
+      id: row.id,
+      user_id: row.subscription.user_id,
+      months: Number(row.subscription.months ?? 1),
+      discount_percent: Number(row.subscription.discount_percent ?? 0),
+      amount_kz: Number(row.subscription.amount_kz ?? 999),
+      status: row.subscription.status ?? "pending",
+      created_at: row.subscription.requested_at ?? row.created_at,
+      reviewed_at: row.subscription.reviewed_at ?? null,
+      admin_note: row.subscription.admin_note ?? "",
+      full_name: row.subscription.full_name || profileMap.get(row.subscription.user_id)?.full_name || "Nome não disponível",
+      phone: row.subscription.phone || profileMap.get(row.subscription.user_id)?.phone || "",
+    }));
   });
 
 export const reviewAffiliateSubscriptionRequest = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({
     requestId: z.string().uuid(),
-    decision: z.enum(["approved","rejected"]),
-    approvedMonths: z.union([z.literal(1),z.literal(3),z.literal(6),z.literal(12)]).optional(),
+    decision: z.enum(["approved", "rejected"]),
+    approvedMonths: z.union([z.literal(1), z.literal(3), z.literal(6), z.literal(12)]).optional(),
     adminNote: z.string().trim().max(500).default(""),
   }).parse(data))
   .handler(async ({ data, context }) => {
     const supabaseAdmin = await getAdminClient();
     await assertAdmin(supabaseAdmin, context.userId);
     const { data: request, error: readError } = await (supabaseAdmin as any)
-      .from("affiliate_subscription_requests").select("id,user_id,months,status").eq("id",data.requestId).maybeSingle();
+      .from("notifications")
+      .select("id,metadata,created_at")
+      .eq("id", data.requestId)
+      .eq("type", AFFILIATE_SUBSCRIPTION_NOTIFICATION_TYPE)
+      .maybeSingle();
     if (readError) throw new Error(readError.message);
-    if (!request || request.status !== "pending") throw new Error("Este pedido já foi revisto ou não existe.");
+    if (!request) throw new Error("Este pedido de adesão não existe.");
+    const requestMetadata = subscriptionMetadata(request.metadata);
+    if (requestMetadata.status !== "pending") throw new Error("Este pedido já foi revisto.");
+
+    const reviewedAt = new Date().toISOString();
+    let updatedMetadata: Record<string, any> = {
+      ...requestMetadata,
+      reviewed_at: reviewedAt,
+      reviewed_by: context.userId,
+      admin_note: data.adminNote,
+    };
+    let nextMessage = request.message || "Pedido de adesão ao programa de afiliados";
+
     if (data.decision === "approved") {
-      const approvedMonths = data.approvedMonths ?? Number(request.months);
-      const discounts: Record<number,number> = { 1:0, 3:5, 6:11, 12:17 };
-      const approvedDiscount = discounts[approvedMonths];
-      const approvedAmount = Math.round(999 * approvedMonths * (1 - approvedDiscount/100));
-      const { data: existingAffiliate, error: existingAffiliateError } = await (supabaseAdmin as any).from("affiliates").select("id").eq("user_id",request.user_id).maybeSingle();
+      const approvedMonths = data.approvedMonths ?? Number(requestMetadata.months);
+      const plan = affiliatePlan(approvedMonths as 1 | 3 | 6 | 12);
+      const userId = String(requestMetadata.user_id || "");
+      if (!userId) throw new Error("O pedido não contém o identificador do utilizador.");
+
+      const previousApproval = await getLatestApprovedAffiliateSubscription(supabaseAdmin, userId);
+      const previousExpiry = previousApproval?.subscription?.subscription_expires_at;
+      const now = new Date();
+      const startsAt = previousExpiry && new Date(previousExpiry).getTime() > now.getTime()
+        ? new Date(previousExpiry)
+        : now;
+      const expiresAt = new Date(startsAt);
+      expiresAt.setMonth(expiresAt.getMonth() + approvedMonths);
+
+      const { data: existingAffiliate, error: existingAffiliateError } = await (supabaseAdmin as any)
+        .from("affiliates")
+        .select("id,user_id,code,status")
+        .eq("user_id", userId)
+        .maybeSingle();
       if (existingAffiliateError) throw new Error(existingAffiliateError.message);
-      if (existingAffiliate) throw new Error("Este utilizador já tem uma conta de afiliado.");
-      const code = "BIE" + crypto.randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase();
-      const startDate = new Date();
-      const expiryDate = new Date(startDate);
-      expiryDate.setMonth(expiryDate.getMonth() + approvedMonths);
-      const { error: affiliateError } = await (supabaseAdmin as any).from("affiliates")
-        .insert({ user_id: request.user_id, code, status: "active", subscription_started_at: startDate.toISOString(), subscription_expires_at: expiryDate.toISOString(), subscription_months: approvedMonths });
-      if (affiliateError && !affiliateError.message?.includes("duplicate")) throw new Error(affiliateError.message);
+
+      if (existingAffiliate) {
+        const { error: affiliateUpdateError } = await (supabaseAdmin as any)
+          .from("affiliates")
+          .update({ status: "active" })
+          .eq("id", existingAffiliate.id);
+        if (affiliateUpdateError) throw new Error(affiliateUpdateError.message);
+      } else {
+        const code = "BIE" + crypto.randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase();
+        const { error: affiliateInsertError } = await (supabaseAdmin as any)
+          .from("affiliates")
+          .insert({ user_id: userId, code, status: "active" });
+        if (affiliateInsertError) throw new Error(affiliateInsertError.message);
+      }
+
+      updatedMetadata = {
+        ...updatedMetadata,
+        status: "approved",
+        approved_months: approvedMonths,
+        approved_discount_percent: plan.discountPercent,
+        approved_amount_kz: plan.amountKz,
+        subscription_started_at: startsAt.toISOString(),
+        subscription_expires_at: expiresAt.toISOString(),
+      };
+      nextMessage = `Adesão de afiliado aprovada: ${requestMetadata.full_name || "Utilizador"} — ${approvedMonths} mês(es).`;
+    } else {
+      updatedMetadata = { ...updatedMetadata, status: "rejected" };
+      nextMessage = `Pedido de adesão ao programa de afiliados rejeitado: ${requestMetadata.full_name || "Utilizador"}.`;
     }
-    const approvedMonths = data.decision === "approved" ? (data.approvedMonths ?? Number(request.months)) : null;
-    const discounts: Record<number,number> = { 1:0, 3:5, 6:11, 12:17 };
-    const approvedDiscount = approvedMonths ? discounts[approvedMonths] : null;
-    const approvedAmount = approvedMonths ? Math.round(999 * approvedMonths * (1 - Number(approvedDiscount)/100)) : null;
-    const { error } = await (supabaseAdmin as any).from("affiliate_subscription_requests")
-      .update({ status: data.decision, approved_months: approvedMonths, approved_discount_percent: approvedDiscount, approved_amount_kz: approvedAmount, reviewed_at: new Date().toISOString(), reviewed_by: context.userId, admin_note: data.adminNote })
-      .eq("id", data.requestId).eq("status", "pending");
-    if (error) throw new Error(error.message);
+
+    const { error: updateError } = await (supabaseAdmin as any)
+      .from("notifications")
+      .update({ metadata: updatedMetadata, message: nextMessage, read: false })
+      .eq("id", data.requestId)
+      .eq("type", AFFILIATE_SUBSCRIPTION_NOTIFICATION_TYPE);
+    if (updateError) throw new Error(updateError.message);
     return { ok: true };
   });
