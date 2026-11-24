@@ -6,7 +6,7 @@ import { Copy, Link2, Package, ShoppingBag, Wallet, Users, BadgeCheck } from "lu
 import { toast } from "sonner";
 import { useSession } from "@/hooks/use-session";
 import { formatDateTime, formatKz } from "@/lib/format";
-import { activateAffiliate, getAffiliateDashboard, requestAffiliatePayout } from "@/lib/affiliate.functions";
+import { activateAffiliate, getAffiliateDashboard, requestAffiliatePayout, submitAffiliateSubscriptionRequest } from "@/lib/affiliate.functions";
 
 export const Route = createFileRoute("/_authenticated/afiliados")({
   head: () => ({ meta: [{ title: "Programa de afiliados — Bazar do Bié" }, { name: "robots", content: "noindex,nofollow" }] }),
@@ -184,6 +184,9 @@ function AffiliatePage() {
 
 function AffiliateSubscriptionCheckout({ user }: { user: any }) {
   const [selected, setSelected] = useState("1");
+  const [submitted, setSubmitted] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const submitRequest = useServerFn(submitAffiliateSubscriptionRequest);
   const base = 999;
   const plans = [
     { months: 1, discount: 0, label: "Mensal" },
@@ -235,7 +238,17 @@ function AffiliateSubscriptionCheckout({ user }: { user: any }) {
         <p className="text-xs text-muted-foreground">Após pagar, usa o botão abaixo e envia o comprovativo na conversa.</p>
       </div>
       <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 font-bold text-white">Enviar comprovativo pelo WhatsApp</a>
-      <p className="text-xs leading-5 text-muted-foreground">A adesão só será activada após confirmação do pagamento pela equipa. A aprovação poderá ser recusada caso o pagamento não seja confirmado.</p>
+      <button type="button" disabled={busy || submitted} onClick={async () => {
+        setBusy(true);
+        try {
+          await submitRequest({ data: { months: plan.months as 1|3|6|12, discountPercent: plan.discount, amountKz: total } });
+          setSubmitted(true);
+          toast.success("Pedido de adesão enviado à administração para verificação.");
+        } catch (error) {
+          toast.error(error instanceof Error ? error.message : "Não foi possível registar o pedido.");
+        } finally { setBusy(false); }
+      }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-primary px-4 py-3 font-bold text-primary disabled:opacity-50">{busy ? "A registar pedido…" : submitted ? "Pedido registado — aguarda aprovação" : "Já enviei o comprovativo — solicitar adesão"}</button>
+      <p className="text-xs leading-5 text-muted-foreground">Ao clicar no botão acima, o pedido fica registado no painel administrativo. A equipa confirma o pagamento e aprova ou rejeita a adesão. A aprovação não é automática.</p>
     </section>
   );
 }
