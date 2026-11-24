@@ -4,7 +4,7 @@ import { useState } from "react";
 import { CheckCircle2, Clock3, XCircle, Copy, Building2, Link2 } from "lucide-react";
 import { toast } from "sonner";
 import { formatDateTime, formatKz } from "@/lib/format";
-import { getAdminAffiliatePayoutRequests, getPlatformAffiliateCampaign, reviewAffiliatePayout } from "@/lib/affiliate.functions";
+import { getAdminAffiliatePayoutRequests, getPlatformAffiliateCampaign, reviewAffiliatePayout, getAdminAffiliateSubscriptionRequests, reviewAffiliateSubscriptionRequest } from "@/lib/affiliate.functions";
 
 const button = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold disabled:opacity-50";
 const primary = button + " bg-primary text-primary-foreground";
@@ -21,11 +21,26 @@ export function AffiliateAdminPanel() {
     refetchInterval: 30000,
   });
   const review = useServerFn(reviewAffiliatePayout);
+  const getSubscriptions = useServerFn(getAdminAffiliateSubscriptionRequests);
+  const reviewSubscription = useServerFn(reviewAffiliateSubscriptionRequest);
+  const subscriptionQuery = useQuery({ queryKey: ["admin-affiliate-subscription-requests"], queryFn: () => getSubscriptions(), refetchInterval: 15000 });
   const query = useQuery({
     queryKey: ["admin-affiliate-payout-requests"],
     queryFn: () => getRequests(),
     refetchInterval: 30000,
   });
+
+  async function decideSubscription(id: string, decision: "approved" | "rejected") {
+    const note = window.prompt(decision === "rejected" ? "Motivo da rejeição da adesão:" : "Observação da aprovação (opcional):", "") ?? "";
+    if (decision === "rejected" && !note.trim()) { toast.error("Indica o motivo da rejeição."); return; }
+    setBusyId(id);
+    try {
+      await reviewSubscription({ data: { requestId: id, decision, adminNote: note } });
+      await qc.invalidateQueries({ queryKey: ["admin-affiliate-subscription-requests"] });
+      toast.success(decision === "approved" ? "Adesão aprovada e conta de afiliado criada." : "Pedido de adesão rejeitado.");
+    } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível rever o pedido."); }
+    finally { setBusyId(""); }
+  }
 
   async function decide(id: string, decision: "pago" | "rejeitado") {
     const note = window.prompt(
@@ -95,6 +110,20 @@ export function AffiliateAdminPanel() {
             <p className="flex items-center gap-2 text-xs text-muted-foreground"><Link2 className="h-3.5 w-3.5"/>Comissões institucionais são registadas separadamente das comissões dos afiliados individuais.</p>
           </>
         )}
+      </section>
+      <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
+        <div className="flex items-center justify-between gap-3">
+          <div><h2 className="font-display text-xl font-black">Pedidos de adesão</h2><p className="text-sm text-muted-foreground">Confirma os pagamentos enviados pelo WhatsApp e aprova ou rejeita os pedidos.</p></div>
+          {subscriptionQuery.data?.filter((r:any)=>r.status==="pending").length ? <span className="rounded-full bg-amber-500/10 px-3 py-1 text-sm font-bold text-amber-700">{subscriptionQuery.data.filter((r:any)=>r.status==="pending").length} pendente(s)</span>:null}
+        </div>
+        {subscriptionQuery.isLoading ? <p className="text-sm text-muted-foreground">A carregar pedidos de adesão…</p> : subscriptionQuery.isError ? <p className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive">Não foi possível carregar pedidos de adesão. <button className="underline" onClick={()=>void subscriptionQuery.refetch()}>Tentar novamente</button></p> : !(subscriptionQuery.data??[]).length ? <p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">Ainda não existem pedidos de adesão.</p> : <div className="space-y-3">
+          {(subscriptionQuery.data??[]).map((r:any)=><article key={r.id} className="space-y-3 rounded-xl border border-border p-4">
+            <div className="flex flex-wrap justify-between gap-2"><div><p className="font-bold">{r.full_name}</p><p className="text-xs text-muted-foreground">{r.phone || "Sem telefone registado"} · {formatDateTime(r.created_at)}</p></div><span className={"rounded-full px-3 py-1 text-xs font-bold "+(r.status==="pending"?"bg-amber-500/10 text-amber-700":r.status==="approved"?"bg-emerald-500/10 text-emerald-700":"bg-destructive/10 text-destructive")}>{r.status==="pending"?"Pendente":r.status==="approved"?"Aprovado":"Rejeitado"}</span></div>
+            <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3"><div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Plano</p><strong>{r.months===1?"Mensal":r.months===3?"Trimestral":r.months===6?"Semestral":"Anual"} · {r.months} meses</strong></div><div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Desconto</p><strong>{r.discount_percent}%</strong></div><div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Total</p><strong>{formatKz(Number(r.amount_kz))}</strong></div></div>
+            {r.admin_note && <p className="text-sm text-muted-foreground">Nota: {r.admin_note}</p>}
+            {r.status==="pending" && <div className="grid grid-cols-2 gap-2"><button type="button" disabled={busyId===r.id} onClick={()=>void decideSubscription(r.id,"approved")} className={primary}><CheckCircle2 className="h-4 w-4"/>Aprovar afiliado</button><button type="button" disabled={busyId===r.id} onClick={()=>void decideSubscription(r.id,"rejected")} className={outline+" text-destructive"}><XCircle className="h-4 w-4"/>Rejeitar</button></div>}
+          </article>)}
+        </div>}
       </section>
       {query.isLoading ? <p className="text-sm text-muted-foreground">A carregar levantamentos…</p> : query.isError ? (
         <div className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive">
