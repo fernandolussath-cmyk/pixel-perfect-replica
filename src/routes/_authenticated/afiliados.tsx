@@ -205,7 +205,7 @@ function AffiliateSubscriptionCheckout({ user }: { user: any }) {
     "",
     "Pagamento por referência:",
     "Entidade: 10116 (EDES)",
-    "Referência: 9268928982",
+    "Referência: 926892288",
     "",
     "Segue em anexo o comprovativo de pagamento. Solicito a verificação e activação da minha adesão."
   ].join("\n");
@@ -230,7 +230,7 @@ function AffiliateSubscriptionCheckout({ user }: { user: any }) {
       <div className="rounded-xl border border-border p-4 space-y-2">
         <h3 className="font-bold">Dados para pagamento por referência</h3>
         <div className="flex justify-between gap-3 text-sm"><span>Entidade</span><strong>10116 — EDES</strong></div>
-        <div className="flex justify-between gap-3 text-sm"><span>Referência</span><strong>9268928982</strong></div>
+        <div className="flex justify-between gap-3 text-sm"><span>Referência</span><strong>926892288</strong></div>
         <div className="flex justify-between gap-3 text-sm"><span>Valor do plano</span><strong>{total.toLocaleString("pt-AO")} Kz</strong></div>
         <p className="text-xs text-muted-foreground">Após pagar, usa o botão abaixo e envia o comprovativo na conversa.</p>
       </div>
