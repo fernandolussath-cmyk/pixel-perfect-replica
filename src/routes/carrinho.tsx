@@ -13,6 +13,7 @@ import { useSignedImageUrls } from "@/lib/images";
 import { formatKz } from "@/lib/format";
 import { getPublicProductDetail, reserveCartProducts } from "@/lib/seller.functions";
 import { useCart } from "@/lib/cart";
+import { getProductAffiliateCode } from "@/lib/affiliate-attribution";
 
 export const Route = createFileRoute("/carrinho")({
   head: () => ({ meta: [{ title: "O meu carrinho — Bazar do Bié" }, { name: "robots", content: "noindex" }] }),
@@ -109,7 +110,7 @@ function CartPage() {
       const product = productById.get(item.productId);
       const paymentMethod = product ? paymentMethods[product.seller_id] : undefined;
       return product && paymentMethod
-        ? [{ productId: item.productId, quantity: item.quantity, paymentMethod }]
+        ? [{ productId: item.productId, quantity: item.quantity, paymentMethod, affiliateCode: getProductAffiliateCode(item.productId) }]
         : [];
     });
     if (checkoutItems.length !== items.length) {
@@ -200,6 +201,7 @@ function CartPage() {
                       ) : (
                         <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">Entrega a negociar com o vendedor; a taxa não está incluída no total.</p>
                       )}
+                      <p className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-sky-700 dark:text-sky-300">Entrega coordenada pelo Bazar do Bié Express</p>
                       <p className="mt-1 text-[10px] text-muted-foreground">Pagamento no acto da entrega · Mínimo: {minimum} unidade(s)</p>
                       {item.quantity > stock && <p className="mt-1 text-xs font-semibold text-destructive">Quantidade superior ao stock disponível.</p>}
                       {item.quantity < minimum && <p className="mt-1 text-xs font-semibold text-destructive">A quantidade mínima deste produto é {minimum}.</p>}
