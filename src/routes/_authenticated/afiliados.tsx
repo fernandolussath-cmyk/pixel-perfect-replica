@@ -102,7 +102,7 @@ function AffiliatePage() {
             <button type="button" className="ml-2 underline" onClick={() => void query.refetch()}>Tentar novamente</button>
           </div>
         ) : !affiliate ? (
-          <AffiliateSubscriptionCheckout user={user} />
+          <AffiliateSubscriptionCheckout user={user} subscriptionStatus={data?.subscriptionRequestStatus} />
         ) : (
           <>
             <section className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
@@ -182,7 +182,7 @@ function AffiliatePage() {
   );
 }
 
-function AffiliateSubscriptionCheckout({ user }: { user: any }) {
+function AffiliateSubscriptionCheckout({ user, subscriptionStatus }: { user: any; subscriptionStatus?: string }) {
   const [selected, setSelected] = useState("1");
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -238,7 +238,10 @@ function AffiliateSubscriptionCheckout({ user }: { user: any }) {
         <p className="text-xs text-muted-foreground">Após pagar, usa o botão abaixo e envia o comprovativo na conversa.</p>
       </div>
       <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 font-bold text-white">Enviar comprovativo pelo WhatsApp</a>
-      <button type="button" disabled={busy || submitted} onClick={async () => {
+      {subscriptionStatus === "pending" && <p className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-700">O teu pedido já está registado e aguarda a confirmação do pagamento pela equipa administrativa.</p>}
+      {subscriptionStatus === "expired" && <p className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 text-sm text-amber-700">A tua adesão anterior expirou. Escolhe um novo plano e solicita a renovação.</p>}
+      {subscriptionStatus === "suspended" && <p className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">A tua conta de afiliado está suspensa. Contacta a administração antes de efectuar um novo pagamento.</p>}
+      <button type="button" disabled={busy || submitted || subscriptionStatus === "pending"} onClick={async () => {
         setBusy(true);
         try {
           await submitRequest({ data: { months: plan.months as 1|3|6|12, discountPercent: plan.discount, amountKz: total } });
@@ -247,7 +250,7 @@ function AffiliateSubscriptionCheckout({ user }: { user: any }) {
         } catch (error) {
           toast.error(error instanceof Error ? error.message : "Não foi possível registar o pedido.");
         } finally { setBusy(false); }
-      }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-primary px-4 py-3 font-bold text-primary disabled:opacity-50">{busy ? "A registar pedido…" : submitted ? "Pedido registado — aguarda aprovação" : "Já enviei o comprovativo — solicitar adesão"}</button>
+      }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-primary px-4 py-3 font-bold text-primary disabled:opacity-50">{busy ? "A registar pedido…" : (submitted || subscriptionStatus === "pending") ? "Pedido registado — aguarda aprovação" : "Já enviei o comprovativo — solicitar adesão"}</button>
       <p className="text-xs leading-5 text-muted-foreground">Ao clicar no botão acima, o pedido fica registado no painel administrativo. A equipa confirma o pagamento e aprova ou rejeita a adesão. A aprovação não é automática.</p>
     </section>
   );
