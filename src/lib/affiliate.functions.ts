@@ -295,9 +295,15 @@ export const reviewAffiliateSubscriptionRequest = createServerFn({ method: "POST
     if (readError) throw new Error(readError.message);
     if (!request || request.status !== "pending") throw new Error("Este pedido já foi revisto ou não existe.");
     if (data.decision === "approved") {
+      const { data: existingAffiliate, error: existingAffiliateError } = await (supabaseAdmin as any).from("affiliates").select("id").eq("user_id",request.user_id).maybeSingle();
+      if (existingAffiliateError) throw new Error(existingAffiliateError.message);
+      if (existingAffiliate) throw new Error("Este utilizador já tem uma conta de afiliado.");
       const code = "BIE" + crypto.randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase();
+      const startDate = new Date();
+      const expiryDate = new Date(startDate);
+      expiryDate.setMonth(expiryDate.getMonth() + Number(request.months));
       const { error: affiliateError } = await (supabaseAdmin as any).from("affiliates")
-        .insert({ user_id: request.user_id, code, status: "active" });
+        .insert({ user_id: request.user_id, code, status: "active", subscription_started_at: startDate.toISOString(), subscription_expires_at: expiryDate.toISOString(), subscription_months: Number(request.months) });
       if (affiliateError && !affiliateError.message?.includes("duplicate")) throw new Error(affiliateError.message);
     }
     const { error } = await (supabaseAdmin as any).from("affiliate_subscription_requests")
