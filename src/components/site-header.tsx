@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Search, Store, Shield, BriefcaseBusiness, CarFront, UserRound, Menu, X, ShoppingBag, ShoppingCart, Home, MessageCircle, Bell, Truck, UtensilsCrossed, Sun, Moon, Check } from "lucide-react";
+import { Search, Store, Shield, BriefcaseBusiness, CarFront, UserRound, Menu, X, ShoppingBag, ShoppingCart, Home, MessageCircle, Bell, Truck, UtensilsCrossed, Sun, Moon, Check, Users } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
@@ -136,6 +136,7 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
                   <Link to="/express" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl bg-primary/5 px-3 py-3 text-sm font-bold text-primary"><Truck className="h-5 w-5" /> Bazar do Bié Express</Link>
                   <Link to={user ? "/alimentacao-restaurante" : "/auth"} onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><Store className="h-5 w-5 text-primary" /> Painel do Restaurante</Link>
                   <Link to="/pesquisa" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><ShoppingBag className="h-5 w-5 text-primary" /> Produtos</Link>\n                  <Link to="/acompanhar-encomenda" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><Truck className="h-5 w-5 text-primary" /> Acompanhar encomenda</Link>
+                  {user && <Link to="/afiliados" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><Users className="h-5 w-5 text-primary" /> Programa de afiliados</Link>}
                   {user && <Link to="/mensagens" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl bg-primary/5 px-3 py-3 text-sm font-bold text-primary"><MessageCircle className="h-5 w-5" /> Mensagens</Link>}
                   {user && <Link to="/mototaxi-passageiro" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl bg-primary/5 px-3 py-3 text-sm font-bold text-primary"><UserRound className="h-5 w-5" /> Painel do Passageiro</Link>}
                   {user && <Link to="/bazar-seguro" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><Shield className="h-5 w-5 text-primary" /> Bazar Seguro</Link>}
