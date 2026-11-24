@@ -182,6 +182,64 @@ function AffiliatePage() {
   );
 }
 
+function AffiliateSubscriptionCheckout({ user }: { user: any }) {
+  const [selected, setSelected] = useState("1");
+  const base = 999;
+  const plans = [
+    { months: 1, discount: 0, label: "Mensal" },
+    { months: 3, discount: 5, label: "Trimestral" },
+    { months: 6, discount: 11, label: "Semestral" },
+    { months: 12, discount: 17, label: "Anual" },
+  ];
+  const plan = plans.find(p => String(p.months) === selected) ?? plans[0];
+  const total = Math.round(base * plan.months * (1 - plan.discount / 100));
+  const fullName = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.user_metadata?.nome || user?.email || "Nome não identificado";
+  const message = [
+    "PEDIDO DE ADESÃO — BAZAR DO BIÉ | PROGRAMA DE AFILIADOS",
+    "",
+    "Nome: " + fullName,
+    "Plano: " + plan.label + " (" + plan.months + " mês(es))",
+    "Preço base: 999 Kz/mês",
+    "Desconto: " + plan.discount + "%",
+    "Total a pagar: " + total.toLocaleString("pt-AO") + " Kz",
+    "",
+    "Pagamento por referência:",
+    "Entidade: 10116 (EDES)",
+    "Referência: 9268928982",
+    "",
+    "Segue em anexo o comprovativo de pagamento. Solicito a verificação e activação da minha adesão."
+  ].join("\n");
+  const whatsapp = "https://wa.me/244931243054?text=" + encodeURIComponent(message);
+  return (
+    <section className="rounded-2xl border border-border bg-card p-5 sm:p-7 space-y-5">
+      <div className="grid h-12 w-12 place-items-center rounded-2xl bg-primary/10 text-primary"><Users className="h-6 w-6"/></div>
+      <h2 className="font-display text-xl font-black">Adere ao Programa de Afiliados</h2>
+      <p className="text-sm leading-6 text-muted-foreground">A adesão é paga. Escolhe o período, realiza o pagamento por referência e envia o comprovativo directamente pelo WhatsApp para a equipa confirmar. Não armazenamos comprovativos na plataforma.</p>
+      <div className="grid gap-3 sm:grid-cols-2">
+        {plans.map(p => {
+          const amount = Math.round(base * p.months * (1-p.discount/100));
+          return (
+            <button key={p.months} type="button" onClick={() => setSelected(String(p.months))} className={"rounded-2xl border p-4 text-left transition " + (selected === String(p.months) ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border")}>
+              <div className="flex items-start justify-between gap-2"><span className="font-bold">{p.label}</span>{p.discount>0 && <span className="rounded-full bg-emerald-500/10 px-2 py-1 text-xs font-bold text-emerald-700">-{p.discount}%</span>}</div>
+              <p className="mt-2 text-2xl font-black">{amount.toLocaleString("pt-AO")} Kz</p>
+              <p className="text-xs text-muted-foreground">{p.months} {p.months===1?"mês":"meses"} · {p.discount ? "desconto aplicado" : "sem desconto"}</p>
+            </button>
+          );
+        })}
+      </div>
+      <div className="rounded-xl border border-border p-4 space-y-2">
+        <h3 className="font-bold">Dados para pagamento por referência</h3>
+        <div className="flex justify-between gap-3 text-sm"><span>Entidade</span><strong>10116 — EDES</strong></div>
+        <div className="flex justify-between gap-3 text-sm"><span>Referência</span><strong>9268928982</strong></div>
+        <div className="flex justify-between gap-3 text-sm"><span>Valor do plano</span><strong>{total.toLocaleString("pt-AO")} Kz</strong></div>
+        <p className="text-xs text-muted-foreground">Após pagar, usa o botão abaixo e envia o comprovativo na conversa.</p>
+      </div>
+      <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 font-bold text-white">Enviar comprovativo pelo WhatsApp</a>
+      <p className="text-xs leading-5 text-muted-foreground">A adesão só será activada após confirmação do pagamento pela equipa. A aprovação poderá ser recusada caso o pagamento não seja confirmado.</p>
+    </section>
+  );
+}
+
 function Stat({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
   return (
     <article className="rounded-2xl border border-border bg-card p-4">
