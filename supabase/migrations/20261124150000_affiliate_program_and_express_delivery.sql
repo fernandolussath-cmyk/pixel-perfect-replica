@@ -190,8 +190,7 @@ DECLARE
   v_percent numeric(5,2);
 BEGIN
   v_result := public.reserve_product_cart(
-    _items, _buyer_name, _buyer_phone, _buyer_address,
-    _public_landmarks, _buyer_municipality, _buyer_province
+    _items, _buyer_name, _buyer_phone, _buyer_address, _public_landmarks
   );
 
   FOR v_row IN SELECT value FROM jsonb_array_elements(v_result)
