@@ -68,6 +68,8 @@ const productInput = z.object({
   originalPrice: z.number().positive().max(1_000_000_000).nullable().default(null),
   deliveryFee: z.number().nonnegative().max(1_000_000_000),
   deliveryScope: z.enum(["municipality", "province"]),
+  affiliateEnabled: z.boolean().default(false),
+  affiliateCommissionPercent: z.number().min(0).max(100).default(0),
   minOrderQuantity: z.number().int().min(1).max(100000),
   quantity: z.number().int().min(0).max(100000),
   location: z.string().trim().min(2).max(120),
@@ -166,6 +168,8 @@ export const createProduct = createServerFn({ method: "POST" })
         original_price: data.originalPrice,
         delivery_fee: data.deliveryFee,
         delivery_scope: data.deliveryScope,
+        affiliate_enabled: data.affiliateEnabled,
+        affiliate_commission_percent: data.affiliateEnabled ? data.affiliateCommissionPercent : 0,
         min_order_quantity: data.minOrderQuantity,
         quantity: data.quantity,
         location: data.location,
@@ -497,7 +501,7 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: product, error } = await supabaseAdmin
       .from("products")
-      .select("id, seller_id, category_id, name, description, price, original_price, delivery_fee, delivery_scope, min_order_quantity, quantity, location, delivery_location, contact_phone, condition, status, sold_count, created_at, is_demo")
+      .select("id, seller_id, category_id, name, description, price, original_price, delivery_fee, delivery_scope, affiliate_enabled, affiliate_commission_percent, min_order_quantity, quantity, location, delivery_location, contact_phone, condition, status, sold_count, created_at, is_demo")
       .eq("id", data.productId)
       .in("status", ["aprovado", "reservado"])
       .maybeSingle();
@@ -582,11 +586,12 @@ export const reserveProduct = createServerFn({ method: "POST" })
       quantity: z.number().int().min(1).max(100000),
       buyerMunicipality: z.string().trim().min(2).max(120),
       buyerProvince: z.string().trim().min(2).max(80),
+      affiliateCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{6,24}$/).nullable().optional(),
     }).parse(data),
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: reservation, error } = await (supabaseAdmin as any).rpc("reserve_product", {
+    const { data: reservation, error } = await (supabaseAdmin as any).rpc("reserve_product_with_affiliate", {
       _product_id: data.productId,
       _buyer_name: data.buyerName,
       _buyer_phone: data.buyerPhone,
@@ -596,6 +601,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
       _quantity: data.quantity,
       _buyer_municipality: data.buyerMunicipality,
       _buyer_province: data.buyerProvince,
+      _affiliate_code: data.affiliateCode ?? null,
     });
     if (error) {
       if (error.message?.includes("já não está disponível")) {
@@ -674,6 +680,7 @@ const cartCheckoutInput = z.object({
     productId: z.string().uuid(),
     quantity: z.number().int().min(1).max(100000),
     paymentMethod: z.enum(["keche", "iban", "express"]),
+    affiliateCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{6,24}$/).nullable().optional(),
   })).min(1).max(30),
   buyerName: z.string().trim().min(2, "Indica o teu nome").max(120),
   buyerPhone: z.string().trim().min(6, "Indica um telefone válido").max(40),
@@ -693,11 +700,12 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
       throw new Error("O carrinho contém produtos duplicados. Actualiza-o e tenta novamente.");
     }
 
-    const { data: reservations, error } = await (supabaseAdmin as any).rpc("reserve_product_cart", {
+    const { data: reservations, error } = await (supabaseAdmin as any).rpc("reserve_product_cart_with_affiliates", {
       _items: data.items.map((item) => ({
         productId: item.productId,
         quantity: item.quantity,
         paymentMethod: item.paymentMethod,
+        affiliateCode: item.affiliateCode ?? null,
       })),
       _buyer_name: data.buyerName,
       _buyer_phone: data.buyerPhone,
@@ -921,7 +929,7 @@ export const updateReservationTrackingStatus = createServerFn({ method: "POST" }
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({
     reservationId: z.string().uuid(),
-    status: z.enum(["preparing", "shipped", "delivered", "refused"]),
+    status: z.enum(["preparing", "shipped", "refused"]),
   }).parse(data))
   .handler(async ({ data, context }) => {
     const seller = await getSellerContext(context.supabase, context.userId);
@@ -936,7 +944,6 @@ export const updateReservationTrackingStatus = createServerFn({ method: "POST" }
     const allowed: Record<string, string[]> = {
       confirmed: ["preparing"],
       preparing: ["shipped"],
-      shipped: ["delivered"],
       active: ["refused"],
     };
     if (!(allowed[reservation.status] ?? []).includes(data.status)) {
