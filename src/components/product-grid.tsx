@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router";
-import { ArrowUpRight, ImageOff, MapPin } from "lucide-react";
+import { ArrowUpRight, ImageOff, MapPin, Truck } from "lucide-react";
 import { useSignedImageUrls } from "@/lib/images";
 import { firstImage, productDiscountPercent, type ProductListItem } from "@/lib/queries";
 import { formatKz, PRODUCT_STATUS_LABEL } from "@/lib/format";
@@ -79,6 +79,7 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
                 ) : (
                   <p className="text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">Entrega gratuita na área definida pelo vendedor</p>
                 )}
+                <p className="flex items-center gap-1 text-[10px] font-semibold text-sky-700 dark:text-sky-300"><Truck className="h-3 w-3 shrink-0"/>Entrega coordenada pelo Bazar do Bié Express</p>
                 {p.sold_count > 0 && <p className="text-[10px] text-slate-500 dark:text-muted-foreground">{p.sold_count} vendidos</p>}
                 <p className="text-[10px] font-semibold text-slate-500 dark:text-muted-foreground">Pagamento no acto da entrega</p>
               </div>
