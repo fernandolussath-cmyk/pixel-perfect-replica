@@ -267,7 +267,7 @@ BEGIN
   v_delivery_fee := COALESCE(v_reservation.delivery_fee_snapshot, 0);
   v_goods_amount := round(v_unit_price * v_reservation.requested_quantity, 2);
   v_amount := round(v_goods_amount + v_delivery_fee, 2);
-  v_commission := round(v_goods_amount * 0.05, 2);
+  v_commission := round(v_goods_amount * 0.055, 2);
 
   INSERT INTO public.sales (
     reservation_id, product_id, seller_id, buyer_name, buyer_phone, buyer_address,
@@ -280,7 +280,7 @@ BEGIN
   ) RETURNING id INTO v_sale_id;
 
   INSERT INTO public.commissions (sale_id, seller_id, percent, amount, status)
-  VALUES (v_sale_id, _seller_id, 5, v_commission, 'pendente');
+  VALUES (v_sale_id, _seller_id, 5.5, v_commission, 'pendente');
 
   IF v_reservation.affiliate_id IS NOT NULL
      AND v_reservation.affiliate_commission_percent_snapshot > 0 THEN
