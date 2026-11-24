@@ -13,6 +13,7 @@ const outline = button + " border border-border bg-background";
 export function AffiliateAdminPanel() {
   const qc = useQueryClient();
   const [busyId, setBusyId] = useState("");
+  const [approvedPlanMonths, setApprovedPlanMonths] = useState<Record<string,number>>({});
   const getRequests = useServerFn(getAdminAffiliatePayoutRequests);
   const getPlatformCampaign = useServerFn(getPlatformAffiliateCampaign);
   const platform = useQuery({
@@ -30,12 +31,12 @@ export function AffiliateAdminPanel() {
     refetchInterval: 30000,
   });
 
-  async function decideSubscription(id: string, decision: "approved" | "rejected") {
+  async function decideSubscription(id: string, decision: "approved" | "rejected", planMonths?: number) {
     const note = window.prompt(decision === "rejected" ? "Motivo da rejeição da adesão:" : "Observação da aprovação (opcional):", "") ?? "";
     if (decision === "rejected" && !note.trim()) { toast.error("Indica o motivo da rejeição."); return; }
     setBusyId(id);
     try {
-      await reviewSubscription({ data: { requestId: id, decision, adminNote: note } });
+      await reviewSubscription({ data: { requestId: id, decision, ...(planMonths ? { approvedMonths: planMonths as 1|3|6|12 } : {}), adminNote: note } });
       await qc.invalidateQueries({ queryKey: ["admin-affiliate-subscription-requests"] });
       toast.success(decision === "approved" ? "Adesão aprovada e conta de afiliado criada." : "Pedido de adesão rejeitado.");
     } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível rever o pedido."); }
@@ -119,9 +120,9 @@ export function AffiliateAdminPanel() {
         {subscriptionQuery.isLoading ? <p className="text-sm text-muted-foreground">A carregar pedidos de adesão…</p> : subscriptionQuery.isError ? <p className="rounded-xl border border-destructive/30 p-3 text-sm text-destructive">Não foi possível carregar pedidos de adesão. <button className="underline" onClick={()=>void subscriptionQuery.refetch()}>Tentar novamente</button></p> : !(subscriptionQuery.data??[]).length ? <p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">Ainda não existem pedidos de adesão.</p> : <div className="space-y-3">
           {(subscriptionQuery.data??[]).map((r:any)=><article key={r.id} className="space-y-3 rounded-xl border border-border p-4">
             <div className="flex flex-wrap justify-between gap-2"><div><p className="font-bold">{r.full_name}</p><p className="text-xs text-muted-foreground">{r.phone || "Sem telefone registado"} · {formatDateTime(r.created_at)}</p></div><span className={"rounded-full px-3 py-1 text-xs font-bold "+(r.status==="pending"?"bg-amber-500/10 text-amber-700":r.status==="approved"?"bg-emerald-500/10 text-emerald-700":"bg-destructive/10 text-destructive")}>{r.status==="pending"?"Pendente":r.status==="approved"?"Aprovado":"Rejeitado"}</span></div>
-            <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3"><div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Plano</p><strong>{r.months===1?"Mensal":r.months===3?"Trimestral":r.months===6?"Semestral":"Anual"} · {r.months} meses</strong></div><div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Desconto</p><strong>{r.discount_percent}%</strong></div><div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Total</p><strong>{formatKz(Number(r.amount_kz))}</strong></div></div>
+            <div className="grid grid-cols-2 gap-2 text-sm sm:grid-cols-3"><div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Plano solicitado</p><strong>{r.months===1?"Mensal":r.months===3?"Trimestral":r.months===6?"Semestral":"Anual"} · {r.months} meses</strong></div><div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Desconto</p><strong>{r.discount_percent}%</strong></div><div className="rounded-lg bg-muted/50 p-2"><p className="text-xs text-muted-foreground">Valor declarado</p><strong>{formatKz(Number(r.amount_kz))}</strong></div></div>
             {r.admin_note && <p className="text-sm text-muted-foreground">Nota: {r.admin_note}</p>}
-            {r.status==="pending" && <div className="grid grid-cols-2 gap-2"><button type="button" disabled={busyId===r.id} onClick={()=>void decideSubscription(r.id,"approved")} className={primary}><CheckCircle2 className="h-4 w-4"/>Aprovar afiliado</button><button type="button" disabled={busyId===r.id} onClick={()=>void decideSubscription(r.id,"rejected")} className={outline+" text-destructive"}><XCircle className="h-4 w-4"/>Rejeitar</button></div>}
+            {r.status==="pending" && <div className="space-y-3"><p className="text-sm font-semibold">Escolhe o plano que será activado após verificares o comprovativo:</p><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{[{months:1,label:"Mensal",price:999},{months:3,label:"Trimestral",price:2847},{months:6,label:"Semestral",price:5335},{months:12,label:"Anual",price:9950}].map(p=><button type="button" key={p.months} onClick={()=>setApprovedPlanMonths(prev=>({...prev,[r.id]:p.months}))} className={"rounded-xl border p-3 text-left text-sm "+((approvedPlanMonths[r.id]??r.months)===p.months?"border-primary bg-primary/5":"border-border")}><strong>{p.label}</strong><p className="mt-1">{formatKz(p.price)}</p></button>)}</div><div className="grid grid-cols-2 gap-2"><button type="button" disabled={busyId===r.id} onClick={()=>void decideSubscription(r.id,"approved",approvedPlanMonths[r.id]??r.months)} className={primary}><CheckCircle2 className="h-4 w-4"/>Aprovar plano escolhido</button><button type="button" disabled={busyId===r.id} onClick={()=>void decideSubscription(r.id,"rejected")} className={outline+" text-destructive"}><XCircle className="h-4 w-4"/>Rejeitar pedido</button></div></div>}
           </article>)}
         </div>}
       </section>
