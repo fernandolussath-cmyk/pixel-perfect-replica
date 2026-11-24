@@ -3,7 +3,7 @@ import { seoHead, SITE_URL, NOINDEX, getProductSeo } from "@/lib/seo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
-import { CheckCircle2, MessageCircle, Phone, Store, ShoppingCart } from "lucide-react";
+import { CheckCircle2, MessageCircle, Phone, Store, ShoppingCart, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
@@ -14,12 +14,16 @@ import { EmptyState, ProductGrid, Section } from "@/components/product-grid";
 import { useSignedImageUrls } from "@/lib/images";
 import { PRODUCT_SELECT, isProductDeliveryCovered, productDiscountPercent, type ProductListItem } from "@/lib/queries";
 import { formatDate, formatKz, whatsappLink } from "@/lib/format";
-import { addComment, getPublicProductDetail, reserveProduct } from "@/lib/seller.functions";
+import { addComment, getPublicProductDetail, reserveProduct, recordAffiliateClick } from "@/lib/seller.functions";
 import { ChatLauncher } from "@/components/chat";
 import { useCart } from "@/lib/cart";
+import { getAffiliateVisitorKey, getProductAffiliateCode, saveAffiliateProductAttribution } from "@/lib/affiliate-attribution";
 
 export const Route = createFileRoute("/produto/$id")({
   loader: ({ params }) => getProductSeo({ data: { id: params.id } }).catch(() => null),
+  validateSearch: (search: Record<string, unknown>) => ({
+    ref: typeof search.ref === "string" ? search.ref.trim().slice(0, 24) : undefined,
+  }),
   head: ({ params, loaderData }) => {
     const p = loaderData;
     if (!p) return { meta: [{ title: "Produto — Bazar do Bié" }, NOINDEX] };
@@ -41,11 +45,20 @@ export const Route = createFileRoute("/produto/$id")({
 
 function ProductPage() {
   const { id } = Route.useParams();
+  const { ref: affiliateRef } = Route.useSearch();
   const runGetProductDetail = useServerFn(getPublicProductDetail);
+  const runRecordAffiliateClick = useServerFn(recordAffiliateClick);
   const { data: product, isLoading, error: productError } = useQuery({
     queryKey: ["product", id],
     queryFn: async () => runGetProductDetail({ data: { productId: id } }),
   });
+  useEffect(() => {
+    if (!affiliateRef || !product?.affiliate_enabled) return;
+    const visitorKey = getAffiliateVisitorKey();
+    if (!visitorKey) return;
+    saveAffiliateProductAttribution(id, affiliateRef);
+    void runRecordAffiliateClick({ data: { affiliateCode: affiliateRef, productId: id, visitorKey } }).catch(() => undefined);
+  }, [affiliateRef, id, product?.affiliate_enabled, runRecordAffiliateClick]);
   const images = [...(product?.product_images ?? [])].sort((a, b) => a.position - b.position).map((i) => i.url);
   const { data: urls } = useSignedImageUrls(images);
   const [active, setActive] = useState(0);
@@ -113,7 +126,7 @@ function ProductPage() {
             OBRIGADO POR COMPRAR NO BAZAR DO BIÉ!
           </h1>
           <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
-            O vendedor entrará em contacto contigo em breve para confirmar a compra e combinar a entrega. Mantém o teu WhatsApp disponível.
+            O Bazar do Bié Express acompanhará a entrega depois de o vendedor confirmar a disponibilidade e preparar o produto. Mantém o teu WhatsApp disponível.
           </p>
           {trackingCode ? (
             <div className="mt-6 w-full rounded-2xl border border-primary/25 bg-primary/5 p-4">
@@ -175,7 +188,9 @@ function ProductPage() {
     }
     setReserving(true);
     try {
-      const result = await runReserve({ data: { productId: id, buyerName, buyerPhone, buyerAddress: buyerFullAddress, buyerMunicipality, buyerProvince, publicLandmarks, paymentMethod, quantity: purchaseQuantity } });
+      const affiliateCode = product.affiliate_enabled ? (affiliateRef || getProductAffiliateCode(id)) : null;
+      if (affiliateRef && product.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef);
+      const result = await runReserve({ data: { productId: id, buyerName, buyerPhone, buyerAddress: buyerFullAddress, buyerMunicipality, buyerProvince, publicLandmarks, paymentMethod, quantity: purchaseQuantity, affiliateCode } });
       setReservationExpiresAt(result.expiresAt);
       setTrackingCode(result.trackingCode || null);
       setPurchaseSuccess(true);
@@ -227,6 +242,7 @@ function ProductPage() {
             <div className="mt-2 space-y-1">
               {discountPercentage>0&&<div className="flex items-center gap-2"><span className="text-sm text-muted-foreground line-through">{formatKz(product.original_price!)}</span><span className="rounded-full bg-rose-500/10 px-2 py-1 text-xs font-bold text-rose-700 dark:text-rose-300">{discountPercentage}% de desconto</span></div>}
               <p className="font-display text-3xl font-black text-primary">{formatKz(product.price)} <span className="text-sm font-medium text-muted-foreground">por unidade</span></p>
+              <p className="flex items-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-sm font-semibold text-sky-800 dark:text-sky-200"><Truck className="h-4 w-4 shrink-0"/>Entrega coordenada pelo Bazar do Bié Express</p>
               {deliveryCovered ? (
                 <p className="rounded-xl bg-emerald-500/10 p-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
                   {destinationDeliveryFee > 0 ? `Taxa de entrega: ${formatKz(destinationDeliveryFee)} por encomenda, cobrada uma única vez.` : "Entrega gratuita na área definida pelo vendedor."}
@@ -246,13 +262,13 @@ function ProductPage() {
             </div>
           )}
           {product.status === "aprovado" && (
-            <button type="button" disabled={product.quantity < minimumOrderQuantity} onClick={() => { addItem(id, purchaseQuantity); toast.success(`${product.name} adicionado ao carrinho.`); }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary/5 px-4 py-3 text-sm font-bold text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="button" disabled={product.quantity < minimumOrderQuantity} onClick={() => { if (affiliateRef && product.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef); addItem(id, purchaseQuantity); toast.success(`${product.name} adicionado ao carrinho.`); }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary/5 px-4 py-3 text-sm font-bold text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50">
               <ShoppingCart className="h-4 w-4" /> Adicionar ao carrinho
             </button>
           )}
           {product.status === "aprovado" && (
             <form onSubmit={onReserve} className="space-y-3 rounded-2xl border border-primary/30 bg-card p-4">
-              <div><h2 className="font-display text-lg font-black">Queres comprar este produto?</h2><p className="mt-1 text-sm text-muted-foreground">O vendedor terá 24 horas para confirmar o pedido e combinar a entrega. O pagamento é feito apenas no acto da entrega, directamente ao vendedor; o Bazar do Bié não recebe pagamentos antecipados.</p></div>
+              <div><h2 className="font-display text-lg font-black">Queres comprar este produto?</h2><p className="mt-1 text-sm text-muted-foreground">O vendedor confirma a disponibilidade e prepara o produto. A passagem e a entrega ao comprador são acompanhadas pelo Bazar do Bié Express. O pagamento é feito no acto da entrega, de acordo com o método indicado.</p></div>
               <div className="rounded-xl border border-border bg-secondary/40 p-3"><p className="text-sm font-bold">Métodos de pagamento aceites pelo vendedor</p>{(product.sellers?.payment_methods??[]).length ? <div className="mt-2 flex flex-wrap gap-2">{(product.sellers?.payment_methods??[]).map((method:string)=><span key={method} className="rounded-full border border-primary/25 bg-primary/5 px-3 py-1 text-xs font-semibold">{method==="keche"?"CASH":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</span>)}</div> : <p className="mt-1 text-sm text-muted-foreground">O vendedor ainda não indicou os métodos de pagamento aceites.</p>}</div>
               <label className="block space-y-1 text-sm font-semibold">Quantidade pretendida<input required type="number" min={minimumOrderQuantity} max={product.quantity} step="1" value={purchaseQuantity} onChange={e=>setPurchaseQuantity(Math.max(minimumOrderQuantity, Math.min(product.quantity, Number(e.target.value)||minimumOrderQuantity)))} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /><span className="block text-xs font-normal text-muted-foreground">Mínimo: {minimumOrderQuantity} · Disponíveis: {product.quantity} unidade(s).</span></label>
               <div className="rounded-xl border border-border bg-secondary/40 p-3 text-sm">
