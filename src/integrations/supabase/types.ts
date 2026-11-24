@@ -1615,6 +1615,8 @@ export type Database = {
           delivery_fee: number
           delivery_location: string
           delivery_scope: string
+          affiliate_enabled: boolean
+          affiliate_commission_percent: number
           description: string
           id: string
           is_demo: boolean
@@ -1639,6 +1641,8 @@ export type Database = {
           delivery_fee?: number
           delivery_location?: string
           delivery_scope?: string
+          affiliate_enabled?: boolean
+          affiliate_commission_percent?: number
           description?: string
           id?: string
           is_demo?: boolean
