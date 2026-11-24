@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
 export const PRODUCT_SELECT =
-  "id, name, price, original_price, delivery_fee, delivery_scope, min_order_quantity, condition, location, status, sold_count, created_at, is_demo, product_images(url, position), sellers(id, full_name, store_name, municipality, province), categories(name, slug)";
+  "id, name, price, original_price, delivery_fee, delivery_scope, affiliate_enabled, affiliate_commission_percent, min_order_quantity, condition, location, status, sold_count, created_at, is_demo, product_images(url, position), sellers(id, full_name, store_name, municipality, province), categories(name, slug)";
 
 export type ProductListItem = {
   id: string;
@@ -11,6 +11,8 @@ export type ProductListItem = {
   original_price: number | null;
   delivery_fee: number;
   delivery_scope: "municipality" | "province" | "unconfigured";
+  affiliate_enabled: boolean;
+  affiliate_commission_percent: number;
   min_order_quantity: number;
   condition: string;
   location: string;
