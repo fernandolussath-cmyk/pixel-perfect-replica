@@ -67,7 +67,7 @@ function SellerDashboard() {
   const { data: categories } = useCategories();
   const { data: municipalities } = useMunicipalities();
   const [name,setName]=useState(""); const [description,setDescription]=useState(""); const [categoryId,setCategoryId]=useState("");
-  const [price,setPrice]=useState(""); const [originalPrice,setOriginalPrice]=useState(""); const [deliveryFee,setDeliveryFee]=useState(""); const [deliveryScope,setDeliveryScope]=useState<"municipality"|"province">("municipality"); const [minOrderQuantity,setMinOrderQuantity]=useState("1"); const [quantity,setQuantity]=useState("1"); const [location,setLocation]=useState(seller?.municipality ?? "Kuito"); const [province,setProvince]=useState(seller?.province ?? "Bié");
+  const [price,setPrice]=useState(""); const [originalPrice,setOriginalPrice]=useState(""); const [deliveryFee,setDeliveryFee]=useState(""); const [deliveryScope,setDeliveryScope]=useState<"municipality"|"province">("municipality"); const [affiliateEnabled,setAffiliateEnabled]=useState(false); const [affiliatePercent,setAffiliatePercent]=useState("10"); const [minOrderQuantity,setMinOrderQuantity]=useState("1"); const [quantity,setQuantity]=useState("1"); const [location,setLocation]=useState(seller?.municipality ?? "Kuito"); const [province,setProvince]=useState(seller?.province ?? "Bié");
   const [deliveryLocation,setDeliveryLocation]=useState("");
   const discountPercentage=Number(originalPrice)>Number(price)&&Number(originalPrice)>0?Math.round(((Number(originalPrice)-Number(price))/Number(originalPrice))*100):0;
   const [phone,setPhone]=useState(seller?.phone ?? ""); const [condition,setCondition]=useState<"novo"|"usado">("novo");
@@ -91,7 +91,7 @@ function SellerDashboard() {
   const notificationSoundEnabledRef=useRef(false);
 
   const products = useQuery({queryKey:["my-products",seller?.id],enabled:!!seller,queryFn:async()=>{
-    const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,sold_count,created_at,rejection_reason,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
+    const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,sold_count,affiliate_enabled,affiliate_commission_percent,created_at,rejection_reason,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
     if(error)throw error; return data??[];
   }});
   const sales = useQuery<any[]>({queryKey:["my-sales",seller?.id],enabled:!!seller,queryFn:async()=>{
@@ -291,15 +291,19 @@ function SellerDashboard() {
         toast.error("O preço antigo deve ser superior ao preço actual.");
         return;
       }
+      if(affiliateEnabled && (!Number.isFinite(Number(affiliatePercent)) || Number(affiliatePercent) <= 0 || Number(affiliatePercent) > 100)){
+        toast.error("Indica uma comissão de afiliado superior a 0% e até 100%.");
+        return;
+      }
       if(Number(quantity)>0 && Number(minOrderQuantity)>Number(quantity)){
         toast.error("A quantidade mínima não pode ser superior ao stock disponível.");
         return;
       }
       const paths:string[]=[];
       for(const file of images) paths.push(await uploadProductImage(user.id,file));
-      await runCreate({data:{name,categoryId:categoryId||null,description,price:Number(price),originalPrice:originalPrice.trim()?Number(originalPrice):null,deliveryFee:Number(deliveryFee),deliveryScope,minOrderQuantity:Number(minOrderQuantity),quantity:Number(quantity),location:`${location}, ${province}`,deliveryLocation,contactPhone:phone,condition,imagePaths:paths}});
+      await runCreate({data:{name,categoryId:categoryId||null,description,price:Number(price),originalPrice:originalPrice.trim()?Number(originalPrice):null,deliveryFee:Number(deliveryFee),deliveryScope,affiliateEnabled,affiliateCommissionPercent:affiliateEnabled?Number(affiliatePercent):0,minOrderQuantity:Number(minOrderQuantity),quantity:Number(quantity),location:`${location}, ${province}`,deliveryLocation,contactPhone:phone,condition,imagePaths:paths}});
       toast.success("Produto enviado para aprovação.");
-      setName("");setDescription("");setCategoryId("");setPrice("");setOriginalPrice("");setDeliveryFee("");setDeliveryScope("municipality");setMinOrderQuantity("1");setQuantity("1");setDeliveryLocation("");setImages([]);
+      setName("");setDescription("");setCategoryId("");setPrice("");setOriginalPrice("");setDeliveryFee("");setDeliveryScope("municipality");setAffiliateEnabled(false);setAffiliatePercent("10");setMinOrderQuantity("1");setQuantity("1");setDeliveryLocation("");setImages([]);
       await products.refetch();
     } catch(err) { toast.error(err instanceof Error?err.message:"Não foi possível publicar o produto."); }
     finally {setBusy(false);}
@@ -401,7 +405,11 @@ function SellerDashboard() {
   return <main className="min-h-screen bg-background">
     <header className="sticky top-0 z-20 border-b border-border/80 bg-background/90 backdrop-blur-xl"><div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4"><Link to="/" className="flex items-center gap-3 font-display text-lg font-black"><img src="/bazar-do-bie-logo.svg" alt="Logótipo Bazar do Bié" className="h-10 w-10 shrink-0 rounded-xl object-contain" /><span>Bazar do <span className="text-primary">Bié</span><span className="mt-0.5 block font-sans text-[10px] font-bold uppercase tracking-[0.18em] text-muted-foreground">Área do vendedor</span></span></Link><div className="flex items-center gap-2"><span className="hidden text-sm text-muted-foreground sm:block">{seller.store_name||seller.full_name}</span><button onClick={()=>void signOut()} className={outline}><LogOut className="h-4 w-4"/> Sair</button></div></div></header>
     <div className="mx-auto max-w-6xl space-y-6 px-4 py-6">
-      <section className="relative overflow-hidden rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-7"><div className="relative z-10"><p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">O teu negócio, num só lugar</p><h1 className="mt-2 font-display text-2xl font-black sm:text-3xl">Olá, {seller.full_name||"vendedor"}!</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Gere os teus produtos, divulga os teus serviços, regista vendas e acompanha as comissões num só lugar.</p></div><Store className="absolute -bottom-5 -right-4 h-32 w-32 text-primary/5" /></section>
+      <section className="relative overflow-hidden rounded-3xl border border-primary/15 bg-gradient-to-br from-primary/10 via-card to-card p-5 sm:p-7"><div className="relative z-10"><p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">O teu negócio, num só lugar</p><h1 className="mt-2 font-display text-2xl font-black sm:text-3xl">Olá, {seller.full_name||"vendedor"}!</h1><p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">Gere os teus produtos, divulga os teus serviços, acompanha vendas e comissões num só lugar.</p></div><Store className="absolute -bottom-5 -right-4 h-32 w-32 text-primary/5" /></section>
+      <section className="flex flex-col gap-3 rounded-2xl border border-sky-500/30 bg-sky-500/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-start gap-3"><span className="mt-0.5 text-sky-700"><Truck className="h-5 w-5"/></span><div><p className="font-bold">Entregas asseguradas pelo Bazar do Bié Express</p><p className="mt-1 text-sm text-muted-foreground">Confirma a encomenda, prepara o produto e coordena a passagem ao operador Express. A entrega ao comprador é acompanhada pelo Bazar do Bié Express.</p></div></div>
+        <Link to="/express" className={outline + " shrink-0"}>Conhecer o Express</Link>
+      </section>
       <section className="flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <p className="font-bold">Recebe pedidos mesmo com o site fechado</p>
@@ -454,7 +462,7 @@ function SellerDashboard() {
 
       </>}
       {sellerSection==="publish" && <>
-      <section id="publicar-produto" className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><PackagePlus className="h-5 w-5 text-primary"/> Formulário de produto</h2><p className="mt-1 text-sm text-muted-foreground">Os produtos novos ficam pendentes até serem aprovados pelo administrador. Até 8 imagens, máximo 5 MB cada.</p>
+      <section id="publicar-produto" className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><PackagePlus className="h-5 w-5 text-primary"/> Formulário de produto</h2><p className="mt-1 text-sm text-muted-foreground">Os produtos novos ficam pendentes até serem aprovados pelo administrador. Até 8 imagens, máximo 5 MB cada.</p><p className="mt-2 flex items-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-xs font-semibold text-sky-800 dark:text-sky-200"><Truck className="h-4 w-4 shrink-0"/> As encomendas deste Marketplace são entregues através do Bazar do Bié Express.</p>
         <form onSubmit={onCreate} className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm font-semibold">Nome do produto<input required minLength={2} maxLength={120} className={input} value={name} onChange={e=>setName(e.target.value)} placeholder="Ex.: Telefone Samsung"/></label>
           <label className="space-y-1 text-sm font-semibold">Categoria<select className={input} value={categoryId} onChange={e=>setCategoryId(e.target.value)}><option value="">Selecionar categoria</option>{(categories??[]).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
@@ -464,10 +472,15 @@ function SellerDashboard() {
           <label className="space-y-1 text-sm font-semibold">Quantidade em stock<input required type="number" min="0" step="1" className={input} value={quantity} onChange={e=>setQuantity(e.target.value)} /></label>
           <label className="space-y-1 text-sm font-semibold">Quantidade mínima por pedido<input required type="number" min="1" max="100000" step="1" className={input} value={minOrderQuantity} onChange={e=>setMinOrderQuantity(e.target.value)} /><span className="block text-xs font-normal text-muted-foreground">O comprador terá de encomendar pelo menos esta quantidade.</span></label>
           <label className="space-y-1 text-sm font-semibold">Valor da entrega (Kz)<input required type="number" min="0" step="1" className={input} value={deliveryFee} onChange={e=>setDeliveryFee(e.target.value)} /><span className="block text-xs font-normal text-muted-foreground">Esta taxa é cobrada uma única vez por encomenda, independentemente da quantidade de unidades.</span></label>
-          <label className="space-y-1 text-sm font-semibold">Área de entrega incluída<select required className={input} value={deliveryScope} onChange={e=>setDeliveryScope(e.target.value as "municipality"|"province")}><option value="municipality">Apenas no meu município ({seller?.municipality || location})</option><option value="province">Em todos os municípios da minha província ({seller?.province || province})</option></select><span className="block text-xs font-normal text-muted-foreground">Fora desta área, o comprador verá “Frete a negociar”.</span></label>
+          <label className="space-y-1 text-sm font-semibold">Área de cobertura da entrega<select required className={input} value={deliveryScope} onChange={e=>setDeliveryScope(e.target.value as "municipality"|"province")}><option value="municipality">Apenas no meu município ({seller?.municipality || location})</option><option value="province">Em todos os municípios da minha província ({seller?.province || province})</option></select><span className="block text-xs font-normal text-muted-foreground">O Bazar Express coordena a entrega dentro da área seleccionada. Fora dela, a disponibilidade e o custo devem ser confirmados.</span></label>
           <div className="sm:col-span-1"><ProvinceMunicipalitySelect municipalities={municipalities??[]} className={input} value={location} onChange={setLocation} onProvinceChange={setProvince}/></div>
           <label className="space-y-1 text-sm font-semibold">Telefone / WhatsApp<input required minLength={6} className={input} value={phone} onChange={e=>setPhone(e.target.value)} placeholder="923 000 000" /></label>
           <label className="space-y-1 text-sm font-semibold sm:col-span-2">Local público de entrega (obrigatório)<input required minLength={5} maxLength={240} className={input} value={deliveryLocation} onChange={e=>setDeliveryLocation(e.target.value)} placeholder="Ex.: Luanda, jardim municipal, junto à entrada principal do banco..." /><span className="block text-xs font-normal text-muted-foreground">Indica um ponto público concreto. Não coloques moradas privadas.</span></label>
+          <div className="space-y-3 rounded-xl border border-violet-500/25 bg-violet-500/5 p-3 sm:col-span-2">
+            <label className="flex items-start gap-2 text-sm font-semibold"><input type="checkbox" checked={affiliateEnabled} onChange={e=>setAffiliateEnabled(e.target.checked)} className="mt-1 h-4 w-4 accent-primary"/><span>Permitir promoção deste produto por afiliados</span></label>
+            {affiliateEnabled && <label className="block max-w-sm space-y-1 text-sm font-semibold">Comissão de afiliado (%)<input required type="number" min="0.01" max="100" step="0.01" className={input} value={affiliatePercent} onChange={e=>setAffiliatePercent(e.target.value)}/><span className="block text-xs font-normal text-muted-foreground">Percentagem calculada sobre o valor dos produtos, sem incluir a taxa de entrega. Só fica disponível após a entrega confirmada pelo Bazar Express.</span></label>}
+            <p className="text-xs leading-5 text-muted-foreground">Podes manter a promoção desligada. Quando activada, os afiliados verão este produto e a comissão que definiste.</p>
+          </div>
           <label className="space-y-1 text-sm font-semibold">Condição<select className={input} value={condition} onChange={e=>setCondition(e.target.value as "novo"|"usado")}><option value="novo">Novo</option><option value="usado">Usado</option></select></label>
           <label className="space-y-1 text-sm font-semibold">Fotografias (até 8)<input type="file" accept="image/jpeg,image/png,image/webp" multiple className={input+" pt-2"} onChange={e=>{const files=Array.from(e.target.files??[]);if(files.length>8){toast.error("Podes selecionar no máximo 8 imagens.");e.target.value="";setImages([]);return;}setImages(files);}} /></label>
           <label className="space-y-1 text-sm font-semibold sm:col-span-2">Descrição<textarea maxLength={2000} rows={3} className={input+" h-auto py-2"} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Detalhes do produto, estado, acessórios…"/></label>
@@ -524,19 +537,19 @@ function SellerDashboard() {
       <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
         <div>
           <h2 className="font-display text-xl font-black">Encomendas em acompanhamento</h2>
-          <p className="mt-1 text-sm text-muted-foreground">Actualiza o progresso para que o comprador acompanhe a entrega através do código e telefone.</p>
+          <p className="mt-1 text-sm text-muted-foreground">Actualiza a preparação e regista a passagem do produto ao Bazar Express. A confirmação da entrega final é reservada à operação Express.</p>
         </div>
         {trackedReservations.isLoading?<p className="text-sm text-muted-foreground">A carregar encomendas…</p>:trackedReservations.error?<p className="text-sm text-destructive">Não foi possível carregar as encomendas em acompanhamento.</p>:!trackedReservations.data?.length?<p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">Ainda não existem encomendas confirmadas em preparação ou envio.</p>:<div className="grid gap-3 lg:grid-cols-2">
           {trackedReservations.data.map((request:any)=><article key={request.id} className="space-y-3 rounded-xl border border-border p-4">
             <div className="flex items-start justify-between gap-2">
               <div><h3 className="font-bold">{request.product_name}</h3><p className="text-xs text-muted-foreground">{formatDate(request.created_at)} · {request.buyer_name}</p></div>
-              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold">{request.status==="confirmed"?"Confirmada":request.status==="preparing"?"Em preparação":"Enviada"}</span>
+              <span className="rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold">{request.status==="confirmed"?"Confirmada":request.status==="preparing"?"Em preparação":"Entregue ao Express"}</span>
             </div>
             <p className="rounded-lg border border-dashed border-border px-3 py-2 text-xs">Código: <strong className="font-mono tracking-wider">{request.tracking_code}</strong></p>
             <p className="text-sm text-muted-foreground">Quantidade: <strong className="text-foreground">{request.requested_quantity}</strong></p>
             {request.status==="confirmed"&&<button disabled={!!updatingTrackingId} onClick={()=>void onUpdateTrackingStatus(request.id,"preparing")} className={primary+" w-full"}>{updatingTrackingId===request.id?"A actualizar…":"Iniciar preparação"}</button>}
-            {request.status==="preparing"&&<button disabled={!!updatingTrackingId} onClick={()=>void onUpdateTrackingStatus(request.id,"shipped")} className={primary+" w-full"}>{updatingTrackingId===request.id?"A actualizar…":"Marcar como enviada"}</button>}
-            {request.status==="shipped"&&<button disabled={!!updatingTrackingId} onClick={()=>void onUpdateTrackingStatus(request.id,"delivered")} className={primary+" w-full"}>{updatingTrackingId===request.id?"A actualizar…":"Confirmar entrega"}</button>}
+            {request.status==="preparing"&&<button disabled={!!updatingTrackingId} onClick={()=>void onUpdateTrackingStatus(request.id,"shipped")} className={primary+" w-full"}>{updatingTrackingId===request.id?"A actualizar…":"Entregar ao Bazar Express"}</button>}
+            {request.status==="shipped"&&<p className="rounded-lg border border-sky-500/25 bg-sky-500/5 p-3 text-xs leading-5 text-sky-800 dark:text-sky-200">Produto entregue ao Bazar Express. A confirmação de entrega ao comprador será feita pela equipa de operação do Bazar Express.</p>}
           </article>)}
         </div>}
       </section>
