@@ -133,7 +133,7 @@ export const recordAffiliateClick = createServerFn({ method: "POST" })
 
 export const requestAffiliatePayout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async () => {
+  .handler(async ({ context }) => {
     const supabaseAdmin = await getAdminClient();
     const { data, error } = await (supabaseAdmin as any).rpc("request_affiliate_payout", { _user_id: context.userId });
     if (error) throw new Error(error.message || "Não foi possível solicitar o levantamento.");
