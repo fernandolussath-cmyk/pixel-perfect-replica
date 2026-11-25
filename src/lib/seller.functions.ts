@@ -574,6 +574,38 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
     };
   });
 
+async function resolveEligibleAffiliateCode(supabaseAdmin: any, rawCode: string | null | undefined): Promise<string | null> {
+  const code = String(rawCode ?? "").trim().toUpperCase();
+  if (!/^[A-Z0-9-]{6,24}$/.test(code)) return null;
+
+  const { data: affiliate, error } = await (supabaseAdmin as any)
+    .from("affiliates")
+    .select("id,user_id,code,status,affiliate_type,subscription_expires_at")
+    .eq("code", code)
+    .eq("status", "active")
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!affiliate) return null;
+  if (affiliate.affiliate_type === "platform") return affiliate.code;
+
+  let expiresAt = affiliate.subscription_expires_at as string | null;
+  if (!expiresAt && affiliate.user_id) {
+    const { data: approved, error: approvalError } = await (supabaseAdmin as any)
+      .from("notifications")
+      .select("metadata")
+      .eq("type", "affiliate_subscription_request")
+      .contains("metadata", { user_id: affiliate.user_id, status: "approved" })
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (approvalError) throw new Error(approvalError.message);
+    expiresAt = approved?.metadata?.subscription_expires_at ?? null;
+  }
+
+  if (!expiresAt || new Date(expiresAt).getTime() <= Date.now()) return null;
+  return affiliate.code;
+}
+
 export const reserveProduct = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z.object({
@@ -591,6 +623,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
   )
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const eligibleAffiliateCode = await resolveEligibleAffiliateCode(supabaseAdmin, data.affiliateCode);
     const { data: reservation, error } = await (supabaseAdmin as any).rpc("reserve_product_with_affiliate", {
       _product_id: data.productId,
       _buyer_name: data.buyerName,
@@ -601,7 +634,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
       _quantity: data.quantity,
       _buyer_municipality: data.buyerMunicipality,
       _buyer_province: data.buyerProvince,
-      _affiliate_code: data.affiliateCode ?? null,
+      _affiliate_code: eligibleAffiliateCode,
     });
     if (error) {
       if (error.message?.includes("já não está disponível")) {
@@ -700,12 +733,16 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
       throw new Error("O carrinho contém produtos duplicados. Actualiza-o e tenta novamente.");
     }
 
+    const eligibleCartItems = await Promise.all(data.items.map(async (item) => ({
+      ...item,
+      affiliateCode: await resolveEligibleAffiliateCode(supabaseAdmin, item.affiliateCode),
+    })));
     const { data: reservations, error } = await (supabaseAdmin as any).rpc("reserve_product_cart_with_affiliates", {
-      _items: data.items.map((item) => ({
+      _items: eligibleCartItems.map((item) => ({
         productId: item.productId,
         quantity: item.quantity,
         paymentMethod: item.paymentMethod,
-        affiliateCode: item.affiliateCode ?? null,
+        affiliateCode: item.affiliateCode,
       })),
       _buyer_name: data.buyerName,
       _buyer_phone: data.buyerPhone,
