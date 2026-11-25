@@ -577,17 +577,17 @@ export const reviewAffiliateSubscriptionRequest = createServerFn({ method: "POST
 
       const { data: referralAttribution, error: referralAttributionError } = await (supabaseAdmin as any)
         .from("affiliate_recruitment_attributions")
-        .select("recruiter_affiliate_id,status")
+        .select("recruiter_affiliate_id,status,created_at")
         .eq("referred_user_id", userId)
         .maybeSingle();
       if (referralAttributionError) throw new Error(referralAttributionError.message);
-      const recruiterId = referralAttribution && referralAttribution.status !== "rejected"
+      const recruiterId = referralAttribution && !["rejected", "suspicious"].includes(referralAttribution.status)
         ? referralAttribution.recruiter_affiliate_id
         : null;
 
       const { data: existingAffiliate, error: existingAffiliateError } = await (supabaseAdmin as any)
         .from("affiliates")
-        .select("id,user_id,code,status")
+        .select("id,user_id,code,status,recruited_by_affiliate_id,recruitment_locked,recruitment_reward_started_at")
         .eq("user_id", userId)
         .maybeSingle();
       if (existingAffiliateError) throw new Error(existingAffiliateError.message);
@@ -598,10 +598,11 @@ export const reviewAffiliateSubscriptionRequest = createServerFn({ method: "POST
           .update({
             status: "active",
             block_reason: null,
-            subscription_started_at: startDate.toISOString(),
+            subscription_started_at: startsAt.toISOString(),
             subscription_expires_at: expiresAt.toISOString(),
             subscription_months: approvedMonths,
-            ...(recruiterId ? { recruited_by_affiliate_id: recruiterId, recruited_at: referralAttribution?.created_at ?? reviewedAt, recruitment_locked: true } : {}),
+            ...(!existingAffiliate.recruitment_locked && !existingAffiliate.recruited_by_affiliate_id && recruiterId ? { recruited_by_affiliate_id: recruiterId, recruited_at: referralAttribution?.created_at ?? reviewedAt, recruitment_locked: true } : {}),
+            recruitment_reward_started_at: existingAffiliate.recruitment_reward_started_at || startsAt.toISOString(),
           })
           .eq("id", existingAffiliate.id);
         if (affiliateUpdateError) throw new Error(affiliateUpdateError.message);
@@ -615,6 +616,7 @@ export const reviewAffiliateSubscriptionRequest = createServerFn({ method: "POST
             subscription_expires_at: expiresAt.toISOString(),
             subscription_months: approvedMonths,
             ...(recruiterId ? { recruited_by_affiliate_id: recruiterId, recruited_at: referralAttribution?.created_at ?? reviewedAt, recruitment_locked: true } : {}),
+            recruitment_reward_started_at: startsAt.toISOString(),
           });
         if (affiliateInsertError) throw new Error(affiliateInsertError.message);
       }
