@@ -57,8 +57,11 @@ function ProductPage() {
     if (!affiliateRef || !product?.affiliate_enabled) return;
     const visitorKey = getAffiliateVisitorKey();
     if (!visitorKey) return;
-    saveAffiliateProductAttribution(id, affiliateRef);
-    void runRecordAffiliateClick({ data: { affiliateCode: affiliateRef, productId: id, visitorKey } }).catch(() => undefined);
+    void runRecordAffiliateClick({ data: { affiliateCode: affiliateRef, productId: id, visitorKey } })
+      .then((result) => {
+        if (result?.tracked) saveAffiliateProductAttribution(id, affiliateRef);
+      })
+      .catch(() => undefined);
   }, [affiliateRef, id, product?.affiliate_enabled, runRecordAffiliateClick]);
   const images = [...(product?.product_images ?? [])].sort((a, b) => a.position - b.position).map((i) => i.url);
   const { data: urls } = useSignedImageUrls(images);
