@@ -598,7 +598,6 @@ export const reviewAffiliateSubscriptionRequest = createServerFn({ method: "POST
           .update({
             status: "active",
             block_reason: null,
-            subscription_started_at: startsAt.toISOString(),
             subscription_expires_at: expiresAt.toISOString(),
             subscription_months: approvedMonths,
             ...(!existingAffiliate.recruitment_locked && !existingAffiliate.recruited_by_affiliate_id && recruiterId ? { recruited_by_affiliate_id: recruiterId, recruited_at: referralAttribution?.created_at ?? reviewedAt, recruitment_locked: true } : {}),
