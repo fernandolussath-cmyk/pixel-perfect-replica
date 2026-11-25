@@ -139,14 +139,32 @@ function AffiliatePage() {
   ].join("\n") : "";
   async function openWithdrawalWhatsApp() {
     if (!whatsapp || !createdPayout) return;
-    // Open the official chat without embedding IBAN/account details in the URL.
-    window.open("https://wa.me/" + whatsapp, "_blank", "noopener,noreferrer");
+    let copied = false;
+    // Copy before opening the external chat, while the click gesture is still active.
     try {
-      await navigator.clipboard.writeText(withdrawalMessage);
-      toast.success("Mensagem copiada. Cola-a na conversa do Bazar do Bié e prime Enviar.");
-    } catch {
-      toast.error("Não foi possível copiar automaticamente. Usa a pré-visualização da mensagem abaixo.");
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(withdrawalMessage);
+        copied = true;
+      }
+    } catch { /* try the compatibility copy fallback below */ }
+    if (!copied) {
+      try {
+        const textarea = document.createElement("textarea");
+        textarea.value = withdrawalMessage;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        textarea.style.left = "-9999px";
+        document.body.appendChild(textarea);
+        textarea.focus();
+        textarea.select();
+        copied = document.execCommand("copy");
+        document.body.removeChild(textarea);
+      } catch { copied = false; }
     }
+    window.open("https://wa.me/" + whatsapp, "_blank", "noopener,noreferrer");
+    if (copied) toast.success("Mensagem copiada. Cola-a na conversa do Bazar do Bié e prime Enviar.");
+    else toast.error("Não foi possível copiar automaticamente. Copia a mensagem na pré-visualização e cola no WhatsApp.");
   }
 
   async function shareProduct(product: any) {
