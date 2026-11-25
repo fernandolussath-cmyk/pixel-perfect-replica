@@ -126,8 +126,8 @@ export function AffiliateAdminPanel() {
       adminNote=window.prompt(decision==="rejeitado"?"Motivo da rejeição:":"Motivo do cancelamento:","")??"";
       if(!adminNote.trim()){toast.error("Indica o motivo.");return;}
     }
-    if(decision==="pago"&&(!paymentDate||!paymentReference.trim())){
-      toast.error("Preenche a data e a referência do pagamento.");return;
+    if(decision==="pago"&&!paymentDate){
+      toast.error("Indica a data do pagamento.");return;
     }
     setBusyId(id);
     try{
@@ -238,7 +238,7 @@ export function AffiliateAdminPanel() {
               <button className={outline+" text-destructive"} disabled={busyId===r.id} onClick={()=>void changePayout(r.id,"rejeitado")}><XCircle className="h-4 w-4"/>Rejeitar</button>
               <button className={outline} disabled={busyId===r.id} onClick={()=>void changePayout(r.id,"cancelado")}>Cancelar</button>
             </div>
-            {payingId===r.id&&<div className="grid gap-2 rounded-xl bg-secondary/50 p-3 sm:grid-cols-3"><label className="text-[11px] font-semibold text-muted-foreground">Data do pagamento<input type="date" value={paymentDate} onChange={e=>setPaymentDate(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"/></label><label className="text-[11px] font-semibold text-muted-foreground">Referência da transferência<input value={paymentReference} onChange={e=>setPaymentReference(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"/></label><label className="text-[11px] font-semibold text-muted-foreground">Observação<input value={paymentObservation} onChange={e=>setPaymentObservation(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"/></label><div className="sm:col-span-3 flex gap-2"><button className={primary} disabled={busyId===r.id} onClick={()=>void changePayout(r.id,"pago")}>Confirmar pagamento</button><button className={outline} onClick={()=>setPayingId("")}>Fechar</button></div></div>}
+            {payingId===r.id&&<div className="grid gap-2 rounded-xl bg-secondary/50 p-3 sm:grid-cols-3"><label className="text-[11px] font-semibold text-muted-foreground">Data do pagamento<input type="date" value={paymentDate} onChange={e=>setPaymentDate(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"/></label><label className="text-[11px] font-semibold text-muted-foreground">Referência da transferência (opcional)<input value={paymentReference} onChange={e=>setPaymentReference(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"/></label><label className="text-[11px] font-semibold text-muted-foreground">Observação<input value={paymentObservation} onChange={e=>setPaymentObservation(e.target.value)} className="mt-1 h-9 w-full rounded-lg border border-border bg-background px-2 text-sm text-foreground"/></label><div className="sm:col-span-3 flex gap-2"><button className={primary} disabled={busyId===r.id} onClick={()=>void changePayout(r.id,"pago")}>Confirmar pagamento</button><button className={outline} onClick={()=>setPayingId("")}>Fechar</button></div></div>}
           </div>}
         </article>)}</div>}
       </section>
