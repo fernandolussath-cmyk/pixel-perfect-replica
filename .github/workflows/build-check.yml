@@ -116,8 +116,8 @@ jobs:
           LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
         run: |
           if [ -z "$LOVABLE_DB_MIGRATION_URL" ]; then
-            echo "::warning::LOVABLE_DB_MIGRATION_URL is not configured; affiliate and Express database migrations were not applied."
-            exit 0
+            echo "::error::LOVABLE_DB_MIGRATION_URL is required; affiliate financial migrations cannot be skipped."
+            exit 1
           fi
           set -euo pipefail
           for migration in \
@@ -125,7 +125,9 @@ jobs:
             supabase/migrations/20261124153000_affiliate_service_rpc_auth_fix.sql \
             supabase/migrations/20261124154000_affiliate_cart_rpc_signature_fix.sql \
             supabase/migrations/20261124155000_restrict_affiliate_checkout_rpcs.sql \
-            supabase/migrations/20261124160000_institutional_platform_affiliate.sql
+            supabase/migrations/20261124160000_institutional_platform_affiliate.sql \\
+            supabase/migrations/20261125130000_professional_affiliate_program.sql \\
+            supabase/migrations/20261125140000_affiliate_server_rpc_auth.sql
           do
             echo "Applying $migration"
             psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -f "$migration"
