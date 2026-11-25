@@ -165,7 +165,7 @@ function AffiliatePage() {
               <h1 className="mt-1.5 font-display text-2xl font-black sm:text-3xl">A tua actividade de afiliado</h1>
               <p className="mt-2 text-sm leading-6 text-muted-foreground">Promove produtos autorizados, acompanha resultados e recebe por vendas entregues e confirmadas.</p>
             </div>
-            {affiliate && <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-700"><BadgeCheck className="h-4 w-4"/>Conta activa</span>}
+            {affiliate && <span className={"inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-bold "+(data?.promotionAllowed?"bg-emerald-500/10 text-emerald-700":data?.subscriptionRequestStatus==="suspended"?"bg-rose-500/10 text-rose-700":"bg-amber-500/10 text-amber-700")}><BadgeCheck className="h-4 w-4"/>{data?.promotionAllowed?"Conta activa":data?.subscriptionRequestStatus==="suspended"?"Conta bloqueada":data?.subscriptionRequestStatus==="expired"?"Adesão expirada":data?.subscriptionRequestStatus==="pending"?"Adesão em análise":"Adesão necessária"}</span>}
           </div>
         </section>
 
@@ -173,6 +173,16 @@ function AffiliatePage() {
           <AffiliateSubscriptionCheckout user={user} subscriptionStatus={data?.subscriptionRequestStatus} whatsapp={whatsapp} />
         ) : (
           <>
+            {!data?.promotionAllowed && data?.subscriptionRequestStatus !== "suspended" && (
+              <AffiliateSubscriptionCheckout user={user} subscriptionStatus={data?.subscriptionRequestStatus} whatsapp={whatsapp} />
+            )}
+            {data?.subscriptionRequestStatus === "suspended" && (
+              <section className="rounded-2xl border border-destructive/30 bg-destructive/5 p-4">
+                <p className="text-sm font-bold text-destructive">Conta de afiliado bloqueada</p>
+                <p className="mt-1 text-sm text-muted-foreground">{affiliate.block_reason || "A administração suspendeu temporariamente as actividades de promoção. Contacta a equipa para esclarecimentos."}</p>
+                <p className="mt-2 text-xs text-muted-foreground">O histórico e os valores legitimamente ganhos permanecem preservados. Podes continuar a consultar e solicitar o pagamento do saldo disponível.</p>
+              </section>
+            )}
             <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <article className="rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:col-span-2">
                 <p className="text-xs font-semibold text-muted-foreground">Saldo disponível para levantamento</p>
@@ -189,8 +199,8 @@ function AffiliatePage() {
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div><p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">O teu código individual</p><p className="mt-1 font-mono text-2xl font-black tracking-wider">{affiliate.code}</p><p className="mt-1 text-xs text-muted-foreground">A atribuição das vendas continua válida por 30 dias neste dispositivo.</p></div>
                 <div className="flex flex-wrap gap-2">
-                  <button type="button" className={outline} onClick={() => void copyText(affiliate.code, "Código copiado.")}><Copy className="h-4 w-4"/>Copiar código</button>
-                  <button type="button" className={primary} onClick={() => void copyText(window.location.origin + "/auth?affiliate_ref=" + encodeURIComponent(affiliate.code), "Link de recrutamento copiado.")}><Users className="h-4 w-4"/>Convidar afiliados</button>
+                  <button type="button" className={outline} disabled={!data?.promotionAllowed} onClick={() => void copyText(affiliate.code, "Código copiado.")}><Copy className="h-4 w-4"/>Copiar código</button>
+                  <button type="button" className={primary} disabled={!data?.promotionAllowed} onClick={() => void copyText(window.location.origin + "/auth?affiliate_ref=" + encodeURIComponent(affiliate.code), "Link de recrutamento copiado.")}><Users className="h-4 w-4"/>Convidar afiliados</button>
                 </div>
               </div>
             </section>
@@ -228,7 +238,7 @@ function AffiliatePage() {
               <div className={panel}>
                 <div className="flex items-center gap-2"><Gift className="h-5 w-5 text-primary"/><h2 className="font-display text-lg font-black">Convidar afiliados</h2></div>
                 <p className="mt-1 text-sm text-muted-foreground">Convida novos utilizadores. A pessoa convidada precisa de criar conta, pagar a adesão e ser aprovada pela equipa.</p>
-                <div className="mt-3 rounded-xl bg-secondary/60 p-3"><p className="text-[11px] font-semibold text-muted-foreground">O teu link exclusivo de recrutamento</p><p className="mt-1 break-all text-xs font-medium">{recruitmentLink}</p><div className="mt-2 flex flex-wrap gap-2"><button className={outline} onClick={() => void copyText(recruitmentLink,"Link de recrutamento copiado.")}><Copy className="h-4 w-4"/>Copiar link</button><a className={primary} href={"https://wa.me/?text="+encodeURIComponent("Junta-te ao Programa de Afiliados do Bazar do Bié através do meu convite: "+recruitmentLink)} target="_blank" rel="noopener noreferrer"><Share2 className="h-4 w-4"/>Partilhar</a></div></div>
+                <div className="mt-3 rounded-xl bg-secondary/60 p-3"><p className="text-[11px] font-semibold text-muted-foreground">O teu link exclusivo de recrutamento</p><p className="mt-1 break-all text-xs font-medium">{recruitmentLink}</p><div className="mt-2 flex flex-wrap gap-2"><button className={outline} disabled={!data?.promotionAllowed} onClick={() => void copyText(recruitmentLink,"Link de recrutamento copiado.")}><Copy className="h-4 w-4"/>Copiar link</button><a aria-disabled={!data?.promotionAllowed} className={primary+(data?.promotionAllowed?"":" pointer-events-none opacity-50")} href={data?.promotionAllowed?"https://wa.me/?text="+encodeURIComponent("Junta-te ao Programa de Afiliados do Bazar do Bié através do meu convite: "+recruitmentLink):undefined} target="_blank" rel="noopener noreferrer"><Share2 className="h-4 w-4"/>Partilhar</a></div></div>
                 <div className="mt-3 grid grid-cols-3 gap-2">
                   <MiniMetric label="Convidados" value={String(data?.referralStats?.total ?? 0)}/>
                   <MiniMetric label="Aprovados" value={String(data?.referralStats?.approved ?? 0)}/>
@@ -247,7 +257,7 @@ function AffiliatePage() {
                     return <article key={p.id} className="flex min-w-0 gap-3 rounded-xl border border-border p-3">
                       <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-secondary">{url?<img src={url} alt={p.name} loading="lazy" className="h-full w-full object-cover"/>:<div className="grid h-full place-items-center"><Package className="h-6 w-6 text-muted-foreground"/></div>}</div>
                       <div className="min-w-0 flex-1"><p className="line-clamp-2 text-sm font-bold">{p.name}</p><p className="mt-1 text-xs text-muted-foreground">{formatKz(Number(p.price))}</p><p className="mt-1 text-xs font-bold text-emerald-700">{Number(p.affiliate_commission_percent)}% · ~{formatKz(commission)} por venda</p>
-                        <div className="mt-2 flex flex-wrap gap-1.5"><button className={outline+" min-h-8 px-2 text-[11px]"} onClick={()=>void copyText(productLink(p.id),"Link do produto copiado.")}><Copy className="h-3.5 w-3.5"/>Copiar link</button><Link to="/produto/$id" params={{id:p.id}} className={outline+" min-h-8 px-2 text-[11px]"}>Ver produto</Link><button className={outline+" min-h-8 px-2 text-[11px]"} onClick={()=>void shareProduct(p)}><Share2 className="h-3.5 w-3.5"/>Partilhar</button></div>
+                        <div className="mt-2 flex flex-wrap gap-1.5"><button className={outline+" min-h-8 px-2 text-[11px]"} disabled={!data?.promotionAllowed} onClick={()=>void copyText(productLink(p.id),"Link do produto copiado.")}><Copy className="h-3.5 w-3.5"/>Copiar link</button><Link to="/produto/$id" params={{id:p.id}} className={outline+" min-h-8 px-2 text-[11px]"}>Ver produto</Link><button className={outline+" min-h-8 px-2 text-[11px]"} disabled={!data?.promotionAllowed} onClick={()=>void shareProduct(p)}><Share2 className="h-3.5 w-3.5"/>Partilhar</button></div>
                       </div>
                     </article>;
                   })}
