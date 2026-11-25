@@ -500,6 +500,36 @@ END $$;
 REVOKE ALL ON FUNCTION public.request_affiliate_payout(numeric,uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.request_affiliate_payout(numeric,uuid) TO authenticated;
 
+-- Exact daily-usage figure for the signed-in affiliate; unlike a paginated
+-- history query, this always includes every qualifying request made today.
+CREATE OR REPLACE FUNCTION public.get_affiliate_daily_payout_usage()
+RETURNS numeric
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $
+DECLARE
+  v_affiliate_id uuid;
+  v_day_start timestamptz;
+  v_day_end timestamptz;
+  v_total numeric(14,2);
+BEGIN
+  IF auth.uid() IS NULL THEN RAISE EXCEPTION 'Sessão inválida.'; END IF;
+  SELECT id INTO v_affiliate_id
+  FROM public.affiliates
+  WHERE user_id=auth.uid() AND affiliate_type='user'
+  LIMIT 1;
+  IF v_affiliate_id IS NULL THEN RETURN 0; END IF;
+
+  v_day_start := date_trunc('day',now() AT TIME ZONE 'Africa/Luanda') AT TIME ZONE 'Africa/Luanda';
+  v_day_end := v_day_start + interval '1 day';
+  SELECT COALESCE(sum(amount_kz),0) INTO v_total
+  FROM public.affiliate_payout_requests
+  WHERE affiliate_id=v_affiliate_id
+    AND requested_at>=v_day_start AND requested_at<v_day_end
+    AND status NOT IN ('rejeitado','cancelado');
+  RETURN v_total;
+END $;
+REVOKE ALL ON FUNCTION public.get_affiliate_daily_payout_usage() FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.get_affiliate_daily_payout_usage() TO authenticated;
+
 -- Admin-only payout processing. Rejection/cancellation releases allocations; payment
 -- finalizes them. The source commission/reward is never deleted or overwritten financially.
 DROP FUNCTION IF EXISTS public.review_affiliate_payout(uuid,text,text);
