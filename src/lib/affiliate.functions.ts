@@ -615,7 +615,9 @@ export const reviewAffiliateSubscriptionRequest = createServerFn({ method: "POST
         .eq("referred_user_id", userId)
         .maybeSingle();
       if (referralAttributionError) throw new Error(referralAttributionError.message);
-      const recruiterId = referralAttribution && !["rejected", "suspicious"].includes(referralAttribution.status)
+      // A captured signup link is only a candidate. Recruiter association
+      // and rewards begin after explicit administrative confirmation.
+      const recruiterId = referralAttribution?.status === "reviewed"
         ? referralAttribution.recruiter_affiliate_id
         : null;
 
