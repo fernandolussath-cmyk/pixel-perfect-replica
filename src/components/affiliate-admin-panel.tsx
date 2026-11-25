@@ -23,6 +23,7 @@ const panel = "rounded-2xl border border-border bg-card p-4 sm:p-5";
 const badgeClasses: Record<string,string> = {
   active: "bg-emerald-500/10 text-emerald-700",
   suspended: "bg-rose-500/10 text-rose-700",
+  expired: "bg-amber-500/10 text-amber-700",
   em_analise: "bg-amber-500/10 text-amber-700",
   em_processamento: "bg-blue-500/10 text-blue-700",
   pago: "bg-emerald-500/10 text-emerald-700",
@@ -32,7 +33,7 @@ const badgeClasses: Record<string,string> = {
   approved: "bg-emerald-500/10 text-emerald-700",
 };
 const badgeLabels: Record<string,string> = {
-  active: "Activo", suspended: "Bloqueado",
+  active: "Activo", suspended: "Bloqueado", expired: "Adesão expirada",
   em_analise: "Pendente", em_processamento: "Em processamento",
   pago: "Pago", rejeitado: "Rejeitado", cancelado: "Cancelado",
   pending: "Pendente", approved: "Aprovado",
@@ -92,7 +93,7 @@ export function AffiliateAdminPanel() {
     const q=search.trim().toLocaleLowerCase("pt");
     return rows.filter((a:any)=>{
       const matchesText=!q||[a.full_name,a.code,a.phone].some((v:any)=>String(v??"").toLocaleLowerCase("pt").includes(q));
-      const matchesFilter=filter==="todos"||(filter==="ativos"&&a.status==="active")||(filter==="bloqueados"&&a.status==="suspended")||(filter==="expirados"&&a.subscription_expires_at&&new Date(a.subscription_expires_at).getTime()<=Date.now());
+      const matchesFilter=filter==="todos"||(filter==="ativos"&&a.status==="active"&&!!a.subscription_expires_at&&new Date(a.subscription_expires_at).getTime()>Date.now())||(filter==="bloqueados"&&a.status==="suspended")||(filter==="expirados"&&(a.status==="active"&&(!a.subscription_expires_at||new Date(a.subscription_expires_at).getTime()<=Date.now())));
       return matchesText&&matchesFilter;
     });
   },[overview.data,search,filter]);
@@ -247,7 +248,7 @@ export function AffiliateAdminPanel() {
         <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-display text-lg font-black">Todos os afiliados</h2><p className="text-xs text-muted-foreground">Pesquisa, filtra e abre a ficha individual do afiliado.</p></div><span className="text-xs font-bold text-muted-foreground">{filteredAffiliates.length} registo(s)</span></div>
         <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_180px]"><label className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Pesquisar por nome, código ou telefone" className="h-10 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm outline-none focus:border-primary"/></label><select value={filter} onChange={e=>setFilter(e.target.value)} className="h-10 rounded-xl border border-border bg-background px-3 text-sm"><option value="todos">Todos os estados</option><option value="ativos">Activos</option><option value="bloqueados">Bloqueados</option><option value="expirados">Adesão expirada</option></select></div>
         {overview.isLoading?<p className="mt-3 text-sm text-muted-foreground">A carregar afiliados…</p>:overview.isError?<p className="mt-3 text-sm text-destructive">Não foi possível carregar a lista de afiliados.</p>:filteredAffiliates.length===0?<p className="mt-3 rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">Nenhum afiliado corresponde à pesquisa.</p>:<div className="mt-3 space-y-2">{filteredAffiliates.map((a:any)=><article key={a.id} className="rounded-xl border border-border p-3">
-          <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-bold">{a.full_name}</p><p className="font-mono text-[11px] text-muted-foreground">{a.code} · {a.phone||"Sem telefone"}</p><p className="mt-1 text-[11px] text-muted-foreground">Registo: {formatDateTime(a.created_at)} · Convidados: {a.recruited_count}</p></div><StateBadge value={a.status}/></div>
+          <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-bold">{a.full_name}</p><p className="font-mono text-[11px] text-muted-foreground">{a.code} · {a.phone||"Sem telefone"}</p><p className="mt-1 text-[11px] text-muted-foreground">Registo: {formatDateTime(a.created_at)} · Convidados: {a.recruited_count}</p></div><StateBadge value={a.status==="suspended"?"suspended":a.subscription_expires_at&&new Date(a.subscription_expires_at).getTime()>Date.now()?"active":"expired"}/></div>
           <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4"><Metric label="Cliques" value={String(a.clicks)}/><Metric label="Vendas" value={String(a.sales)}/><Metric label="Disponível" value={formatKz(a.available_kz)}/><Metric label="Aguardar entrega" value={formatKz(a.pending_kz)}/></div>
           <div className="mt-2 flex flex-wrap gap-2"><button className={outline} onClick={()=>setSelectedAffiliateId(selectedAffiliateId===a.id?"":a.id)}><Eye className="h-4 w-4"/>{selectedAffiliateId===a.id?"Fechar ficha":"Ver ficha individual"}</button><button className={a.status==="active"?outline+" text-destructive":primary} disabled={busyId===a.id} onClick={()=>void toggleAffiliate(a)}>{a.status==="active"?<><Ban className="h-4 w-4"/>Bloquear</>:<><ShieldCheck className="h-4 w-4"/>Reactivar</>}</button></div>
           {selectedAffiliateId===a.id&&<AffiliateDetail data={detail.data} summary={a} loading={detail.isLoading} error={detail.isError}/>}
