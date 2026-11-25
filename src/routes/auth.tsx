@@ -21,17 +21,20 @@ function AuthPage() {
   const [sent, setSent] = useState(false);
   const { data: municipalities } = useMunicipalities();
   const [f, setF] = useState({
-    email: "", password: "", confirm_password: "", full_name: "", store_name: "", phone: "", province: "Bié", municipality: "Kuito", address: "", partner_code: "",
+    email: "", password: "", confirm_password: "", full_name: "", store_name: "", phone: "", province: "Bié", municipality: "Kuito", address: "", partner_code: "", affiliate_referral_code: "",
   });
   const up = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const referralCode = new URLSearchParams(window.location.search).get("ref");
-    if (referralCode) {
+    const params = new URLSearchParams(window.location.search);
+    const partnerCode = params.get("ref");
+    const affiliateReferralCode = params.get("affiliate_ref");
+    if (partnerCode || affiliateReferralCode) {
       setF((current) => ({
         ...current,
-        partner_code: current.partner_code || referralCode.trim().toUpperCase(),
+        partner_code: current.partner_code || (partnerCode || "").trim().toUpperCase(),
+        affiliate_referral_code: current.affiliate_referral_code || (affiliateReferralCode || "").trim().toUpperCase(),
       }));
       setMode("signup");
     }
@@ -86,6 +89,7 @@ function AuthPage() {
               municipality: f.municipality,
               address: f.address.trim(),
               partner_code: f.partner_code.trim().toUpperCase(),
+              affiliate_referral_code: f.affiliate_referral_code.trim().toUpperCase(),
               user_category: "vendedor",
             },
           },
@@ -149,6 +153,10 @@ function AuthPage() {
                 <label className="block space-y-1 text-sm font-semibold">Código de parceiro (opcional)
                   <input className={inputCls} placeholder="Ex.: BIE2026-P01" value={f.partner_code} onChange={up("partner_code")} autoComplete="off" />
                   <span className="text-xs font-normal text-muted-foreground">Podes criar a conta sem código.</span>
+                </label>
+                <label className="block space-y-1 text-sm font-semibold">Código de convite de afiliado (opcional)
+                  <input className={inputCls} placeholder="Código de recrutamento" value={f.affiliate_referral_code} onChange={up("affiliate_referral_code")} autoComplete="off" />
+                  <span className="text-xs font-normal text-muted-foreground">Este código identifica quem te convidou para o Programa de Afiliados. Não altera a atribuição das vendas.</span>
                 </label>
               </>
             )}
