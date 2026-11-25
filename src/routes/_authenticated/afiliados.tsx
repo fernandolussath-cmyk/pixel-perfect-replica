@@ -137,9 +137,17 @@ function AffiliatePage() {
     "",
     "Solicito o processamento deste levantamento. Sei que a abertura desta conversa não confirma o envio da mensagem."
   ].join("\n") : "";
-  const withdrawalWhatsappLink = whatsapp && createdPayout
-    ? "https://wa.me/" + whatsapp + "?text=" + encodeURIComponent(withdrawalMessage)
-    : "";
+  async function openWithdrawalWhatsApp() {
+    if (!whatsapp || !createdPayout) return;
+    // Open the official chat without embedding IBAN/account details in the URL.
+    window.open("https://wa.me/" + whatsapp, "_blank", "noopener,noreferrer");
+    try {
+      await navigator.clipboard.writeText(withdrawalMessage);
+      toast.success("Mensagem copiada. Cola-a na conversa do Bazar do Bié e prime Enviar.");
+    } catch {
+      toast.error("Não foi possível copiar automaticamente. Usa a pré-visualização da mensagem abaixo.");
+    }
+  }
 
   async function shareProduct(product: any) {
     const url = productLink(product.id);
@@ -238,8 +246,12 @@ function AffiliatePage() {
                   {createdPayout && (
                     <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
                       <div className="flex items-start gap-2"><CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600"/><div><p className="text-sm font-bold">Pedido registado e saldo reservado</p><p className="mt-1 text-xs text-muted-foreground">Referência: {createdPayout.id} · {formatKz(createdPayout.amount)}</p></div></div>
-                      {withdrawalWhatsappLink ? <a href={withdrawalWhatsappLink} target="_blank" rel="noopener noreferrer" className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-3 py-2.5 text-sm font-bold text-white"><MessageCircle className="h-4 w-4"/>Abrir WhatsApp e enviar dados bancários</a> : <p className="mt-2 text-xs text-destructive">O WhatsApp oficial não está disponível nas configurações do site. Contacta a administração.</p>}
-                      <p className="mt-2 text-[11px] leading-5 text-muted-foreground">A conversa abre com a mensagem preenchida. Tens de premir Enviar no WhatsApp. O Bazar não guarda o IBAN nem considera a mensagem enviada apenas porque abriste a conversa.</p>
+                      {whatsapp ? <button type="button" onClick={() => void openWithdrawalWhatsApp()} className="mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-3 py-2.5 text-sm font-bold text-white"><MessageCircle className="h-4 w-4"/>Copiar mensagem e abrir WhatsApp oficial</button> : <p className="mt-2 text-xs text-destructive">O WhatsApp oficial não está disponível nas configurações do site. Contacta a administração.</p>}
+                      <details className="mt-2">
+                        <summary className="cursor-pointer text-[11px] font-semibold text-muted-foreground">Pré-visualizar mensagem privada</summary>
+                        <textarea readOnly value={withdrawalMessage} rows={9} className="mt-2 w-full rounded-lg border border-border bg-background p-2 text-[11px] text-foreground"/>
+                      </details>
+                      <p className="mt-2 text-[11px] leading-5 text-muted-foreground">Por segurança, o IBAN e os dados bancários não são colocados no URL do WhatsApp nem guardados na base de dados. A mensagem é copiada para colares na conversa oficial. Tens de premir Enviar; abrir o chat não confirma o envio.</p>
                     </div>
                   )}
                 </div>
