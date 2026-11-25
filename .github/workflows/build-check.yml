@@ -126,6 +126,8 @@ jobs:
             supabase/migrations/20261124154000_affiliate_cart_rpc_signature_fix.sql \
             supabase/migrations/20261124155000_restrict_affiliate_checkout_rpcs.sql \
             supabase/migrations/20261124160000_institutional_platform_affiliate.sql \
+            supabase/migrations/20261125120000_affiliate_partial_payouts_and_limits.sql \
+            supabase/migrations/20261125123000_affiliate_referral_foundation.sql \
             supabase/migrations/20261125130000_professional_affiliate_program.sql \
             supabase/migrations/20261125141000_enforce_affiliate_membership_at_checkout.sql \
           do
