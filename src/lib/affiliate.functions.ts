@@ -336,6 +336,7 @@ export const requestAffiliatePayout = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const supabaseAdmin = await getAdminClient();
     const { data: requestId, error } = await (supabaseAdmin as any).rpc("request_affiliate_payout", {
+      _user_id: context.userId,
       _amount: data.amountKz,
       _client_request_key: data.clientRequestKey,
     });
@@ -388,6 +389,7 @@ export const reviewAffiliatePayout = createServerFn({ method: "POST" })
       _payment_date: data.paymentDate || null,
       _payment_reference: data.paymentReference,
       _payment_observation: data.paymentObservation,
+      _admin_id: context.userId,
     });
     if (error) throw new Error(error.message || "Não foi possível actualizar o levantamento.");
     return { ok: true };
@@ -679,6 +681,7 @@ export const saveAffiliateProgramSettings = createServerFn({ method: "POST" })
       _daily_limit: data.dailyPayoutLimitKz,
       _reward_percent: data.referralRewardPercent,
       _reward_months: data.referralRewardMonths,
+      _admin_id: context.userId,
     });
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -701,6 +704,7 @@ export const setAffiliateStatus = createServerFn({ method: "POST" })
       _affiliate_id: data.affiliateId,
       _status: data.status,
       _reason: data.reason,
+      _admin_id: context.userId,
     });
     if (error) throw new Error(error.message);
     return { ok: true };
