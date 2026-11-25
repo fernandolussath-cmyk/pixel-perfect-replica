@@ -863,22 +863,34 @@ export const getAdminAffiliateRecruitment = createServerFn({ method: "GET" })
     if(error)throw new Error(error.message);
     const userIds=[...new Set((rows??[]).flatMap((r:any)=>[r.referred_user_id]).filter(Boolean))];
     const affiliateIds=[...new Set((rows??[]).flatMap((r:any)=>[r.recruiter_affiliate_id]).filter(Boolean))];
-    const [profiles,affiliates,rewards]=await Promise.all([
+    const [profiles,recruiterAffiliates,recruitedAffiliates]=await Promise.all([
       userIds.length?supabaseAdmin.from("profiles").select("id,full_name,phone").in("id",userIds):Promise.resolve({data:[],error:null}),
       affiliateIds.length?(supabaseAdmin as any).from("affiliates").select("id,user_id,code,status").in("id",affiliateIds):Promise.resolve({data:[],error:null}),
-      rows?.length?(supabaseAdmin as any).from("affiliate_recruitment_rewards").select("recruited_affiliate_id,reward_amount_kz,status").in("recruited_affiliate_id",[...new Set(rows.map((r:any)=>r.referred_user_id))]):Promise.resolve({data:[],error:null}),
+      userIds.length?(supabaseAdmin as any).from("affiliates").select("id,user_id,code,status,subscription_started_at,subscription_expires_at").in("user_id",userIds):Promise.resolve({data:[],error:null}),
     ]);
-    for(const result of [profiles,affiliates,rewards])if(result.error)throw new Error(result.error.message);
+    for(const result of [profiles,recruiterAffiliates,recruitedAffiliates])if(result.error)throw new Error(result.error.message);
+    const recruitedAffiliateIds=(recruitedAffiliates.data??[]).map((a:any)=>a.id);
+    const rewardsResult=recruitedAffiliateIds.length
+      ? await (supabaseAdmin as any).from("affiliate_recruitment_rewards")
+          .select("id,recruited_affiliate_id,eligible_commission_amount_kz,percent,reward_amount_kz,status,reward_window_started_at,reward_window_expires_at,created_at,paid_at")
+          .in("recruited_affiliate_id",recruitedAffiliateIds)
+      : {data:[],error:null};
+    if(rewardsResult.error)throw new Error(rewardsResult.error.message);
     const pMap=new Map((profiles.data??[]).map((p:any)=>[p.id,p]));
-    const aMap=new Map((affiliates.data??[]).map((a:any)=>[a.id,a]));
+    const recruiterMap=new Map((recruiterAffiliates.data??[]).map((a:any)=>[a.id,a]));
+    const recruitedMap=new Map((recruitedAffiliates.data??[]).map((a:any)=>[a.user_id,a]));
     const rMap=new Map<string,any[]>();
-    for(const reward of rewards.data??[]){const list=rMap.get(reward.recruited_affiliate_id)??[];list.push(reward);rMap.set(reward.recruited_affiliate_id,list);}
-    return (rows??[]).map((r:any)=>({
-      ...r,
-      referred_profile:pMap.get(r.referred_user_id)??null,
-      recruiter:aMap.get(r.recruiter_affiliate_id)??null,
-      rewards:rMap.get(r.referred_user_id)??[],
-    }));
+    for(const reward of rewardsResult.data??[]){const list=rMap.get(reward.recruited_affiliate_id)??[];list.push(reward);rMap.set(reward.recruited_affiliate_id,list);}
+    return (rows??[]).map((r:any)=>{
+      const recruitedAffiliate=recruitedMap.get(r.referred_user_id) as any;
+      return {
+        ...r,
+        referred_profile:pMap.get(r.referred_user_id)??null,
+        recruiter:recruiterMap.get(r.recruiter_affiliate_id)??null,
+        recruited_affiliate:recruitedAffiliate??null,
+        rewards:recruitedAffiliate?rMap.get(recruitedAffiliate.id)??[]:[],
+      };
+    });
   });
 
 export const reviewAffiliateRecruitmentAttribution = createServerFn({ method: "POST" })
