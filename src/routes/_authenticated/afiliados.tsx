@@ -139,34 +139,44 @@ function AffiliatePage() {
   ].join("\n") : "";
   async function openWithdrawalWhatsApp() {
     if (!whatsapp || !createdPayout) return;
+    const encodedMessage = encodeURIComponent(withdrawalMessage);
+    // Include the complete message in the WhatsApp URL as a reliable fallback
+    // for mobile browsers/webviews where clipboard access is restricted.
+    const whatsappUrl = "https://wa.me/" + whatsapp + "?text=" + encodedMessage;
     let copied = false;
-    // Copy before opening the external chat, while the click gesture is still active.
+
     try {
-      if (navigator.clipboard?.writeText) {
+      if (navigator.clipboard && window.isSecureContext) {
         await navigator.clipboard.writeText(withdrawalMessage);
         copied = true;
       }
-    } catch { /* try the compatibility copy fallback below */ }
+    } catch { /* Clipboard may be denied by browser/app permissions. */ }
+
     if (!copied) {
       try {
         const textarea = document.createElement("textarea");
         textarea.value = withdrawalMessage;
         textarea.setAttribute("readonly", "");
         textarea.style.position = "fixed";
+        textarea.style.top = "0";
+        textarea.style.left = "-10000px";
+        textarea.style.width = "1px";
+        textarea.style.height = "1px";
         textarea.style.opacity = "0";
-        textarea.style.left = "-9999px";
         document.body.appendChild(textarea);
         textarea.focus();
         textarea.select();
+        textarea.setSelectionRange(0, textarea.value.length);
         copied = document.execCommand("copy");
-        document.body.removeChild(textarea);
+        textarea.remove();
       } catch { copied = false; }
     }
-    window.open("https://wa.me/" + whatsapp, "_blank", "noopener,noreferrer");
-    if (copied) toast.success("Mensagem copiada. Cola-a na conversa do Bazar do Bié e prime Enviar.");
-    else toast.error("Não foi possível copiar automaticamente. Copia a mensagem na pré-visualização e cola no WhatsApp.");
-  }
 
+    // The text is prefilled in WhatsApp even if clipboard copying fails.
+    window.location.href = whatsappUrl;
+    if (copied) toast.success("Dados bancários copiados e mensagem preparada no WhatsApp. Confirma e envia a mensagem.");
+    else toast.info("Mensagem e dados bancários preparados no WhatsApp. Se não aparecerem, usa a pré-visualização para copiar.");
+  }
   async function shareProduct(product: any) {
     const url = productLink(product.id);
     const shareText = "Produto no Bazar do Bié: " + product.name + "\n" + url;
