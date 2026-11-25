@@ -220,6 +220,13 @@ CREATE TABLE IF NOT EXISTS public.affiliate_recruitment_rewards (
   created_at timestamptz NOT NULL DEFAULT now(),
   paid_at timestamptz
 );
+
+-- The earlier referral-foundation migration created this ledger without the
+-- payout link; add the column before partial payout allocations reference it.
+ALTER TABLE public.affiliate_recruitment_rewards
+  ADD COLUMN IF NOT EXISTS payout_request_id uuid
+  REFERENCES public.affiliate_payout_requests(id) ON DELETE SET NULL;
+
 CREATE INDEX IF NOT EXISTS affiliate_recruitment_rewards_recruiter_status_idx
   ON public.affiliate_recruitment_rewards(recruiter_affiliate_id,status,created_at DESC);
 ALTER TABLE public.affiliate_recruitment_rewards ENABLE ROW LEVEL SECURITY;
