@@ -115,22 +115,23 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
 
     const pendingRequest = await getPendingAffiliateSubscriptionRequest(supabaseAdmin, context.userId);
     let subscriptionRequestStatus = pendingRequest ? "pending" : "required";
-    let validAffiliate = affiliate;
+    let promotionAllowed = !!affiliate;
     if (affiliate && affiliate.affiliate_type !== "platform") {
       const approvedRequest = await getLatestApprovedAffiliateSubscription(supabaseAdmin, context.userId);
       const requestExpiry = approvedRequest?.subscription?.subscription_expires_at;
       const expiresAt = affiliate.subscription_expires_at || requestExpiry || null;
       if (!expiresAt) {
         subscriptionRequestStatus = pendingRequest ? "pending" : "required";
-        validAffiliate = null;
+        promotionAllowed = false;
       } else if (new Date(expiresAt).getTime() <= Date.now()) {
-        subscriptionRequestStatus = "expired";
-        validAffiliate = null;
+        subscriptionRequestStatus = pendingRequest ? "pending" : "expired";
+        promotionAllowed = false;
       } else if (affiliate.status !== "active") {
         subscriptionRequestStatus = "suspended";
-        validAffiliate = null;
+        promotionAllowed = false;
       } else {
         subscriptionRequestStatus = "active";
+        promotionAllowed = true;
       }
     }
 
@@ -151,9 +152,10 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
     if (siteSettings.error) throw new Error(siteSettings.error.message);
     const whatsapp = String(siteSettings.data?.whatsapp ?? "").replace(/[^0-9]/g, "");
 
-    if (!validAffiliate) {
+    if (!affiliate) {
       return {
-        affiliate: null, profile: profileResult.data, subscriptionRequestStatus, clicks: 0, commissions: [], payouts: [],
+        affiliate: null, profile: profileResult.data, subscriptionRequestStatus,
+        promotionAllowed: false, clicks: 0, commissions: [], payouts: [],
         availableProducts: availableProducts ?? [], recruitmentRewards: [], referrals: [],
         referralStats: { total: 0, approved: 0, active: 0 },
         totals: { earned: 0, pending: 0, available: 0, requested: 0, paid: 0, directSales: 0 },
@@ -162,19 +164,19 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
     }
 
     const [clicksResult, commissionsResult, payoutsResult, rewardsResult, referralsResult] = await Promise.all([
-      (supabaseAdmin as any).from("affiliate_clicks").select("id", { count: "exact", head: true }).eq("affiliate_id", validAffiliate.id),
+      (supabaseAdmin as any).from("affiliate_clicks").select("id", { count: "exact", head: true }).eq("affiliate_id", affiliate.id),
       (supabaseAdmin as any).from("affiliate_commissions")
         .select("id,product_id,sale_id,product_name_snapshot,quantity,base_amount_kz,percent,amount_kz,status,created_at,delivered_at,paid_at,sales(amount)")
-        .eq("affiliate_id", validAffiliate.id).order("created_at", { ascending: false }).limit(500),
+        .eq("affiliate_id", affiliate.id).order("created_at", { ascending: false }).limit(500),
       (supabaseAdmin as any).from("affiliate_payout_requests")
         .select("id,amount_kz,status,note,admin_note,requested_at,reviewed_at,payment_date,payment_reference,payment_observation")
-        .eq("affiliate_id", validAffiliate.id).order("requested_at", { ascending: false }).limit(200),
+        .eq("affiliate_id", affiliate.id).order("requested_at", { ascending: false }).limit(200),
       (supabaseAdmin as any).from("affiliate_recruitment_rewards")
         .select("id,recruited_affiliate_id,source_commission_id,eligible_commission_amount_kz,percent,reward_amount_kz,status,reward_window_started_at,reward_window_expires_at,created_at,paid_at")
-        .eq("recruiter_affiliate_id", validAffiliate.id).order("created_at", { ascending: false }).limit(500),
+        .eq("recruiter_affiliate_id", affiliate.id).order("created_at", { ascending: false }).limit(500),
       (supabaseAdmin as any).from("affiliate_recruitment_attributions")
         .select("id,referred_user_id,status,created_at,referral_code_snapshot,review_note")
-        .eq("recruiter_affiliate_id", validAffiliate.id).order("created_at", { ascending: false }).limit(500),
+        .eq("recruiter_affiliate_id", affiliate.id).order("created_at", { ascending: false }).limit(500),
     ]);
     if (clicksResult.error) throw new Error(clicksResult.error.message);
     if (commissionsResult.error) throw new Error(commissionsResult.error.message);
@@ -256,9 +258,10 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
     const rewardEarned = recruitmentRewards.filter((row: any) => row.status !== "anulada").reduce((sum: number, row: any) => sum + Number(row.reward_amount_kz || 0), 0);
 
     return {
-      affiliate: validAffiliate,
+      affiliate,
       profile: profileResult.data,
       subscriptionRequestStatus,
+      promotionAllowed,
       clicks: clicksResult.count ?? 0,
       commissions,
       payouts: payoutsResult.data ?? [],
