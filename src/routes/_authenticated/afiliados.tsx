@@ -39,7 +39,7 @@ const statusClasses: Record<string,string> = {
 };
 const statusLabels: Record<string,string> = {
   aguarda_entrega: "A aguardar entrega", disponivel: "Disponível", solicitada: "Reservada para levantamento",
-  paga: "Paga", anulada: "Cancelada", aguarda_confirmacao: "A aguardar confirmação",
+  paga: "Paga", anulada: "Cancelada", aguarda_confirmacao: "Em análise administrativa",
   em_analise: "Pendente", em_processamento: "Em processamento", pago: "Pago",
   rejeitado: "Rejeitado", cancelado: "Cancelado",
 };
