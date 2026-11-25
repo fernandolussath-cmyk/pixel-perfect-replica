@@ -966,10 +966,13 @@ export const reviewAffiliateRecruitmentAttribution = createServerFn({ method: "P
     const supabaseAdmin = await getAdminClient();
     await assertAdmin(supabaseAdmin, context.userId);
     const { data: attribution, error } = await (supabaseAdmin as any).from("affiliate_recruitment_attributions")
-      .select("id,referred_user_id,recruiter_affiliate_id")
+      .select("id,referred_user_id,recruiter_affiliate_id,status")
       .eq("id",data.attributionId).maybeSingle();
-    if(error)throw new Error(error.message);
-    if(!attribution)throw new Error("Referência de recrutamento não encontrada.");
+    if (error) throw new Error(error.message);
+    if (!attribution) throw new Error("Referência de recrutamento não encontrada.");
+    if (attribution.status === "rejected") {
+      throw new Error("Esta referência já foi rejeitada e não pode ser reactivada por esta acção.");
+    }
 
     const { data: recruitedAffiliate, error: affiliateError } = await (supabaseAdmin as any)
       .from("affiliates").select("id,recruited_by_affiliate_id")
