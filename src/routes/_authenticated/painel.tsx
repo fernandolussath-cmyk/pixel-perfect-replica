@@ -434,6 +434,7 @@ function SellerDashboard() {
         ] as const).map(([key,label,count])=><button key={key} type="button" role="tab" aria-selected={sellerSection===key} onClick={()=>setSellerSection(key)} className={(sellerSection===key?primary:outline)+" min-h-12 justify-between text-left"}>
           <span>{label}</span>{count!==null&&<span className="rounded-full bg-background/25 px-2 py-0.5 text-xs">{count}</span>}
         </button>)}
+        <Link to="/afiliados" className={outline+" min-h-12 justify-between text-left"}><span>Programa de afiliados</span><span aria-hidden="true">→</span></Link>
       </nav>
 
       {sellerSection==="overview" && <>
