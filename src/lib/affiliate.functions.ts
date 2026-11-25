@@ -304,7 +304,7 @@ export const recordAffiliateClick = createServerFn({ method: "POST" })
 
     if (affiliate && affiliate.affiliate_type !== "platform") {
       const approvedRequest = await getLatestApprovedAffiliateSubscription(supabaseAdmin, affiliate.user_id);
-      const expiresAt = approvedRequest?.subscription?.subscription_expires_at;
+      const expiresAt = affiliate.subscription_expires_at || approvedRequest?.subscription?.subscription_expires_at || null;
       if (!expiresAt || new Date(expiresAt).getTime() <= Date.now()) {
         const { error: suspendError } = await (supabaseAdmin as any)
           .from("affiliates").update({ status: "suspended" }).eq("id", affiliate.id);
