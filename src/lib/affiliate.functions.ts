@@ -351,7 +351,7 @@ export const getAdminAffiliatePayoutRequests = createServerFn({ method: "GET" })
     await assertAdmin(supabaseAdmin, context.userId);
     const { data: rows, error } = await (supabaseAdmin as any)
       .from("affiliate_payout_requests")
-      .select("id,affiliate_id,amount_kz,status,note,admin_note,requested_at,reviewed_at,affiliates(code,user_id)")
+      .select("id,affiliate_id,amount_kz,status,note,admin_note,requested_at,reviewed_at,payment_date,payment_reference,payment_observation,affiliates(code,user_id)")
       .order("requested_at", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
@@ -767,6 +767,11 @@ export const getAdminAffiliateOverview = createServerFn({ method: "GET" })
         if (c.status === "paga") return sum + Number(c.amount_kz);
         return sum + ownCommissionAllocations.filter((a: any) => a.commission_id === c.id && a.status === "paid").reduce((v: number, a: any) => v + Number(a.amount_kz), 0);
       }, 0);
+      const rewardRequested = ownRewardAllocations.filter((a: any) => a.status === "reserved").reduce((sum: number, a: any) => sum + Number(a.amount_kz), 0);
+      const rewardPaid = ownRewards.reduce((sum: number, rw: any) => {
+        if (rw.status === "paga") return sum + Number(rw.reward_amount_kz);
+        return sum + ownRewardAllocations.filter((a: any) => a.recruitment_reward_id === rw.id && a.status === "paid").reduce((v: number, a: any) => v + Number(a.amount_kz), 0);
+      }, 0);
       const pending = ownCommissions.filter((c: any) => c.status === "aguarda_entrega").reduce((sum: number, c: any) => sum + Number(c.amount_kz), 0);
       const payoutPending = ownPayouts.filter((p: any) => ["em_analise", "em_processamento"].includes(p.status)).reduce((sum: number, p: any) => sum + Number(p.amount_kz), 0);
       const profile = profileMap.get(a.user_id) as any;
@@ -779,8 +784,9 @@ export const getAdminAffiliateOverview = createServerFn({ method: "GET" })
         commissions_total: ownCommissions.filter((c: any) => c.status !== "anulada").reduce((sum: number, c: any) => sum + Number(c.amount_kz), 0),
         available_kz: available + rewardAvailable,
         pending_kz: pending,
-        paid_kz: paid + ownRewards.filter((r: any) => r.status === "paga").reduce((sum: number, r: any) => sum + Number(r.reward_amount_kz), 0),
+        paid_kz: paid + rewardPaid,
         payout_pending_kz: payoutPending,
+        requested_kz: requested + rewardRequested,
         recruited_count: recruitRows.filter((r: any) => r.recruiter_affiliate_id === a.id).length,
         reward_total_kz: ownRewards.filter((r: any) => r.status !== "anulada").reduce((sum: number, r: any) => sum + Number(r.reward_amount_kz), 0),
       };
