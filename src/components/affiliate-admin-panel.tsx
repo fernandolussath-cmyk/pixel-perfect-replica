@@ -31,12 +31,13 @@ const badgeClasses: Record<string,string> = {
   cancelado: "bg-slate-500/10 text-slate-600",
   pending: "bg-amber-500/10 text-amber-700",
   approved: "bg-emerald-500/10 text-emerald-700",
+  suspicious: "bg-orange-500/10 text-orange-700",
 };
 const badgeLabels: Record<string,string> = {
   active: "Activo", suspended: "Bloqueado", expired: "Adesão expirada",
   em_analise: "Pendente", em_processamento: "Em processamento",
   pago: "Pago", rejeitado: "Rejeitado", cancelado: "Cancelado",
-  pending: "Pendente", approved: "Aprovado",
+  pending: "Pendente", approved: "Aprovado", suspicious: "Em investigação",
 };
 function StateBadge({ value }: { value:string }) {
   return <span className={"inline-flex rounded-full px-2.5 py-1 text-[10px] font-bold " + (badgeClasses[value] || "bg-secondary text-muted-foreground")}>{badgeLabels[value] || value}</span>;
