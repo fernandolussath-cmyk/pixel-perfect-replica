@@ -333,7 +333,7 @@ export const requestAffiliatePayout = createServerFn({ method: "POST" })
     amountKz: z.number().positive().max(100000000),
     clientRequestKey: z.string().uuid(),
   }).parse(data))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const supabaseAdmin = await getAdminClient();
     const { data: requestId, error } = await (supabaseAdmin as any).rpc("request_affiliate_payout", {
       _user_id: context.userId,
