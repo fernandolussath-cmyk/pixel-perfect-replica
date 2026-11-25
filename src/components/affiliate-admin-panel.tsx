@@ -199,7 +199,7 @@ export function AffiliateAdminPanel() {
       </nav>
       <div className={panel+(adminTab==="overview"?"":" hidden")}><h2 className="font-display text-lg font-black">Resumo</h2><p className="mt-1 text-sm text-muted-foreground">Selecciona uma área para gerir os registos detalhados.</p><div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{[{label:"Afiliados",value:metric?.total??0},{label:"Activos",value:metric?.active??0},{label:"Adesões pendentes",value:metric?.pendingApprovals??0},{label:"Levantamentos pendentes",value:formatKz(metric?.payoutPending??0)}].map((m,i)=><Metric key={i} label={m.label} value={String(m.value)}/>)}</div></div>
 
-      <div className={adminTab==="settings"?"grid grid-cols-2 gap-2 sm:grid-cols-4 hidden":"grid grid-cols-2 gap-2 sm:grid-cols-4"}>
+      <div className="hidden">
         <Metric label="Afiliados" value={String(metric?.total??0)} icon={<Users className="h-4 w-4"/>}/>
         <Metric label="Activos" value={String(metric?.active??0)} icon={<ShieldCheck className="h-4 w-4"/>}/>
         <Metric label="Bloqueados" value={String(metric?.blocked??0)} icon={<Ban className="h-4 w-4"/>}/>
