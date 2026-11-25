@@ -120,14 +120,14 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
       const approvedRequest = await getLatestApprovedAffiliateSubscription(supabaseAdmin, context.userId);
       const requestExpiry = approvedRequest?.subscription?.subscription_expires_at;
       const expiresAt = affiliate.subscription_expires_at || requestExpiry || null;
-      if (!expiresAt) {
+      if (affiliate.status !== "active") {
+        subscriptionRequestStatus = "suspended";
+        promotionAllowed = false;
+      } else if (!expiresAt) {
         subscriptionRequestStatus = pendingRequest ? "pending" : "required";
         promotionAllowed = false;
       } else if (new Date(expiresAt).getTime() <= Date.now()) {
         subscriptionRequestStatus = pendingRequest ? "pending" : "expired";
-        promotionAllowed = false;
-      } else if (affiliate.status !== "active") {
-        subscriptionRequestStatus = "suspended";
         promotionAllowed = false;
       } else {
         subscriptionRequestStatus = "active";
@@ -317,9 +317,8 @@ export const recordAffiliateClick = createServerFn({ method: "POST" })
         return { tracked: false };
       }
       if (new Date(expiresAt).getTime() <= Date.now()) {
-        const { error: suspendError } = await (supabaseAdmin as any)
-          .from("affiliates").update({ status: "suspended" }).eq("id", affiliate.id);
-        if (suspendError) throw new Error(suspendError.message);
+        // Expiry blocks attribution but is not an administrative suspension.
+        // The member can still renew and access historical earnings.
         return { tracked: false };
       }
     }
