@@ -970,48 +970,53 @@ export const reviewAffiliateRecruitmentAttribution = createServerFn({ method: "P
       .eq("id",data.attributionId).maybeSingle();
     if(error)throw new Error(error.message);
     if(!attribution)throw new Error("Referência de recrutamento não encontrada.");
+
+    const { data: recruitedAffiliate, error: affiliateError } = await (supabaseAdmin as any)
+      .from("affiliates").select("id,recruited_by_affiliate_id")
+      .eq("user_id",attribution.referred_user_id).maybeSingle();
+    if(affiliateError)throw new Error(affiliateError.message);
+
+    if(data.decision==="rejected" && recruitedAffiliate){
+      const { data: rewards, error: rewardsReadError } = await (supabaseAdmin as any)
+        .from("affiliate_recruitment_rewards").select("id")
+        .eq("recruited_affiliate_id",recruitedAffiliate.id);
+      if(rewardsReadError)throw new Error(rewardsReadError.message);
+      const rewardIds=(rewards??[]).map((row:any)=>row.id);
+      if(rewardIds.length){
+        const { data: allocations, error: allocationError } = await (supabaseAdmin as any)
+          .from("affiliate_payout_allocations").select("id,status")
+          .in("recruitment_reward_id",rewardIds).in("status",["reserved","paid"]);
+        if(allocationError)throw new Error(allocationError.message);
+        if((allocations??[]).length){
+          throw new Error("Esta referência já gerou recompensas reservadas ou pagas. Resolve primeiro os levantamentos associados; não é seguro rejeitar ou reverter automaticamente.");
+        }
+        const { error: rewardsError } = await (supabaseAdmin as any)
+          .from("affiliate_recruitment_rewards")
+          .update({status:"anulada"})
+          .eq("recruited_affiliate_id",recruitedAffiliate.id)
+          .in("status",["disponivel","aguarda_confirmacao"]);
+        if(rewardsError)throw new Error(rewardsError.message);
+      }
+    }
+
+    if(data.decision==="suspicious" || data.decision==="rejected"){
+      if(recruitedAffiliate?.recruited_by_affiliate_id===attribution.recruiter_affiliate_id){
+        const { error: detachError } = await (supabaseAdmin as any).from("affiliates")
+          .update({recruited_by_affiliate_id:null})
+          .eq("id",recruitedAffiliate.id)
+          .eq("recruited_by_affiliate_id",attribution.recruiter_affiliate_id);
+        if(detachError)throw new Error(detachError.message);
+      }
+    } else if(data.decision==="reviewed" && recruitedAffiliate && !recruitedAffiliate.recruited_by_affiliate_id){
+      const { error: attachError } = await (supabaseAdmin as any).from("affiliates")
+        .update({recruited_by_affiliate_id:attribution.recruiter_affiliate_id,recruitment_locked:true})
+        .eq("id",recruitedAffiliate.id);
+      if(attachError)throw new Error(attachError.message);
+    }
+
     const { error: updateError } = await (supabaseAdmin as any).from("affiliate_recruitment_attributions")
       .update({status:data.decision,review_note:data.note,reviewed_by:context.userId,reviewed_at:new Date().toISOString()})
       .eq("id",data.attributionId);
     if(updateError)throw new Error(updateError.message);
-    if(data.decision==="rejected"){
-      const { data: recruitedAffiliate, error: recruitedAffiliateError } = await (supabaseAdmin as any)
-        .from("affiliates").select("id").eq("user_id",attribution.referred_user_id).maybeSingle();
-      if (recruitedAffiliateError) throw new Error(recruitedAffiliateError.message);
-      if (recruitedAffiliate) {
-        const { data: rewards, error: rewardsReadError } = await (supabaseAdmin as any)
-          .from("affiliate_recruitment_rewards").select("id").eq("recruited_affiliate_id",recruitedAffiliate.id);
-        if (rewardsReadError) throw new Error(rewardsReadError.message);
-        const rewardIds = (rewards ?? []).map((row:any)=>row.id);
-        if (rewardIds.length) {
-          const { data: allocations, error: allocationError } = await (supabaseAdmin as any)
-            .from("affiliate_payout_allocations").select("id,status").in("recruitment_reward_id",rewardIds).in("status",["reserved","paid"]);
-          if (allocationError) throw new Error(allocationError.message);
-          if ((allocations ?? []).length) {
-            throw new Error("Esta referência já gerou recompensas reservadas ou pagas. Resolve primeiro os levantamentos associados; não é seguro reverter automaticamente.");
-          }
-          const { error: rewardsError } = await (supabaseAdmin as any)
-            .from("affiliate_recruitment_rewards")
-            .update({ status: "anulada" })
-            .eq("recruited_affiliate_id", recruitedAffiliate.id)
-            .in("status", ["disponivel", "aguarda_confirmacao"]);
-          if (rewardsError) throw new Error(rewardsError.message);
-        }
-      }
-      const { error: attributionUpdateError } = await (supabaseAdmin as any).from("affiliate_recruitment_attributions")
-        .update({status:"rejected",review_note:data.note,reviewed_by:context.userId,reviewed_at:new Date().toISOString()})
-        .eq("id",data.attributionId);
-      if (attributionUpdateError) throw new Error(attributionUpdateError.message);
-      await (supabaseAdmin as any).from("affiliates").update({recruited_by_affiliate_id:null}).eq("user_id",attribution.referred_user_id).eq("recruited_by_affiliate_id",attribution.recruiter_affiliate_id);
-    } else if(data.decision==="suspicious"){
-      await (supabaseAdmin as any).from("affiliate_recruitment_attributions")
-        .update({status:"suspicious",review_note:data.note,reviewed_by:context.userId,reviewed_at:new Date().toISOString()})
-        .eq("id",data.attributionId);
-    } else {
-      const { data: affiliate } = await (supabaseAdmin as any).from("affiliates").select("id,recruited_by_affiliate_id").eq("user_id",attribution.referred_user_id).maybeSingle();
-      if(affiliate&&!affiliate.recruited_by_affiliate_id){
-        await (supabaseAdmin as any).from("affiliates").update({recruited_by_affiliate_id:attribution.recruiter_affiliate_id,recruitment_locked:true}).eq("id",affiliate.id);
-      }
-    }
     return {ok:true};
   });
