@@ -142,7 +142,7 @@ function AffiliatePage() {
   async function shareProduct(product: any) {
     const url = productLink(product.id);
     const text = "Produto no Bazar do Bié: " + product.name + "\n" + url;
-    if (whatsapp) window.open("https://wa.me/" + whatsapp + "?text=" + encodeURIComponent(text), "_blank", "noopener,noreferrer");
+    window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener,noreferrer");
     else await copyText(url, "Link de promoção copiado.");
   }
 
@@ -170,7 +170,7 @@ function AffiliatePage() {
         </section>
 
         {!affiliate ? (
-          <AffiliateSubscriptionCheckout user={user} subscriptionStatus={data?.subscriptionRequestStatus} />
+          <AffiliateSubscriptionCheckout user={user} subscriptionStatus={data?.subscriptionRequestStatus} whatsapp={whatsapp} />
         ) : (
           <>
             <section className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -228,7 +228,7 @@ function AffiliatePage() {
               <div className={panel}>
                 <div className="flex items-center gap-2"><Gift className="h-5 w-5 text-primary"/><h2 className="font-display text-lg font-black">Convidar afiliados</h2></div>
                 <p className="mt-1 text-sm text-muted-foreground">Convida novos utilizadores. A pessoa convidada precisa de criar conta, pagar a adesão e ser aprovada pela equipa.</p>
-                <div className="mt-3 rounded-xl bg-secondary/60 p-3"><p className="text-[11px] font-semibold text-muted-foreground">O teu link exclusivo de recrutamento</p><p className="mt-1 break-all text-xs font-medium">{recruitmentLink}</p><div className="mt-2 flex flex-wrap gap-2"><button className={outline} onClick={() => void copyText(recruitmentLink,"Link de recrutamento copiado.")}><Copy className="h-4 w-4"/>Copiar link</button>{whatsapp && <a className={primary} href={"https://wa.me/"+whatsapp+"?text="+encodeURIComponent("Junta-te ao Programa de Afiliados do Bazar do Bié através do meu convite: "+recruitmentLink)} target="_blank" rel="noopener noreferrer"><Share2 className="h-4 w-4"/>Partilhar</a>}</div></div>
+                <div className="mt-3 rounded-xl bg-secondary/60 p-3"><p className="text-[11px] font-semibold text-muted-foreground">O teu link exclusivo de recrutamento</p><p className="mt-1 break-all text-xs font-medium">{recruitmentLink}</p><div className="mt-2 flex flex-wrap gap-2"><button className={outline} onClick={() => void copyText(recruitmentLink,"Link de recrutamento copiado.")}><Copy className="h-4 w-4"/>Copiar link</button><a className={primary} href={"https://wa.me/?text="+encodeURIComponent("Junta-te ao Programa de Afiliados do Bazar do Bié através do meu convite: "+recruitmentLink)} target="_blank" rel="noopener noreferrer"><Share2 className="h-4 w-4"/>Partilhar</a></div></div>
                 <div className="mt-3 grid grid-cols-3 gap-2">
                   <MiniMetric label="Convidados" value={String(data?.referralStats?.total ?? 0)}/>
                   <MiniMetric label="Aprovados" value={String(data?.referralStats?.approved ?? 0)}/>
@@ -294,7 +294,7 @@ function AffiliatePage() {
   );
 }
 
-function AffiliateSubscriptionCheckout({ user, subscriptionStatus }: { user: any; subscriptionStatus?: string }) {
+function AffiliateSubscriptionCheckout({ user, subscriptionStatus, whatsapp }: { user: any; subscriptionStatus?: string; whatsapp?: string }) {
   const [selected, setSelected] = useState("1");
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -317,14 +317,14 @@ function AffiliateSubscriptionCheckout({ user, subscriptionStatus }: { user: any
     "Pagamento por referência:", "Entidade: 10116 (EDES)", "Referência: 926892288", "",
     "Segue em anexo o comprovativo de pagamento. Solicito a verificação e activação da minha adesão."
   ].join("\n");
-  const whatsapp = "https://wa.me/244931243054?text=" + encodeURIComponent(message);
+  const whatsappLink = whatsapp ? "https://wa.me/" + whatsapp + "?text=" + encodeURIComponent(message) : "";
   return (
     <section className={panel+" space-y-5"}>
       <div className="grid h-11 w-11 place-items-center rounded-2xl bg-primary/10 text-primary"><Users className="h-6 w-6"/></div>
       <div><h2 className="font-display text-xl font-black">Adere ao Programa de Afiliados</h2><p className="mt-1 text-sm text-muted-foreground">Escolhe o período, paga por referência e envia o comprovativo pelo WhatsApp. A aprovação é manual.</p></div>
       <div className="grid gap-3 sm:grid-cols-2">{plans.map(p=>{const amount=Math.round(base*p.months*(1-p.discount/100));return <button key={p.months} type="button" onClick={()=>setSelected(String(p.months))} className={"rounded-xl border p-4 text-left "+(selected===String(p.months)?"border-primary bg-primary/5":"border-border")}><div className="flex justify-between gap-2"><strong>{p.label}</strong>{p.discount>0&&<span className="rounded-full bg-emerald-500/10 px-2 py-1 text-xs font-bold text-emerald-700">-{p.discount}%</span>}</div><p className="mt-2 text-2xl font-black">{amount.toLocaleString("pt-AO")} Kz</p><p className="text-xs text-muted-foreground">{p.months} {p.months===1?"mês":"meses"}</p></button>})}</div>
       <div className="rounded-xl border border-border p-4 text-sm"><h3 className="font-bold">Pagamento por referência</h3><p className="mt-2 flex justify-between gap-3"><span>Entidade</span><strong>10116 — EDES</strong></p><p className="mt-1 flex justify-between gap-3"><span>Referência</span><strong>926892288</strong></p><p className="mt-1 flex justify-between gap-3"><span>Valor</span><strong>{total.toLocaleString("pt-AO")} Kz</strong></p></div>
-      <a href={whatsapp} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 font-bold text-white"><MessageCircle className="h-4 w-4"/>Enviar comprovativo pelo WhatsApp</a>
+      {whatsappLink ? <a href={whatsappLink} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#25D366] px-4 py-3 font-bold text-white"><MessageCircle className="h-4 w-4"/>Enviar comprovativo pelo WhatsApp</a> : <p className="rounded-xl bg-amber-500/10 p-3 text-xs text-amber-800">O WhatsApp oficial ainda não está configurado nas definições do Bazar.</p>}
       {subscriptionStatus==="pending"&&<p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800">O teu pedido já está registado e aguarda verificação da equipa.</p>}
       {subscriptionStatus==="expired"&&<p className="rounded-xl bg-amber-500/10 p-3 text-sm text-amber-800">A adesão anterior expirou. Escolhe um plano para renovar.</p>}
       {subscriptionStatus==="suspended"&&<p className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">A conta está suspensa. Contacta a administração.</p>}
