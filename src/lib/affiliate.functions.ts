@@ -263,13 +263,10 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
       };
     });
 
-    const now = new Date();
-    const dayParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Luanda", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-    const dayStart = new Date(dayParts + "T00:00:00+01:00").toISOString();
-    const dayPayouts = (payoutsResult.data ?? []).filter((p: any) =>
-      p.requested_at >= dayStart && !["rejeitado", "cancelado"].includes(p.status)
-    );
-    const dailyUsed = dayPayouts.reduce((sum: number, p: any) => sum + Number(p.amount_kz || 0), 0);
+    const { data: dailyUsedValue, error: dailyUsageError } = await (context.supabase as any)
+      .rpc("get_affiliate_daily_payout_usage");
+    if (dailyUsageError) throw new Error(dailyUsageError.message);
+    const dailyUsed = Number(dailyUsedValue ?? 0);
 
     const directPending = commissions.filter((row: any) => row.status === "aguarda_entrega").reduce((sum: number, row: any) => sum + Number(row.amount_kz || 0), 0);
     const rewardPending = recruitmentRewards.filter((row: any) => row.status === "aguarda_confirmacao").reduce((sum: number, row: any) => sum + Number(row.reward_amount_kz || 0), 0);
