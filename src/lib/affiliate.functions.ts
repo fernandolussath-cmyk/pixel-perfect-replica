@@ -263,10 +263,24 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
       };
     });
 
-    const { data: dailyUsedValue, error: dailyUsageError } = await (context.supabase as any)
-      .rpc("get_affiliate_daily_payout_usage");
-    if (dailyUsageError) throw new Error(dailyUsageError.message);
-    const dailyUsed = Number(dailyUsedValue ?? 0);
+    // Calculate daily usage directly through the already-authorized server client.
+    // This avoids making the seller dashboard depend on an additional RPC being
+    // present in PostgREST's schema cache; the payout RPC still enforces limits.
+    const luandaDay = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Africa/Luanda", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(new Date());
+    const dayStart = new Date(luandaDay + "T00:00:00+01:00").toISOString();
+    const dayEnd = new Date(new Date(dayStart).getTime() + 24 * 60 * 60 * 1000).toISOString();
+    const dailyUsageResult = await (supabaseAdmin as any)
+      .from("affiliate_payout_requests")
+      .select("amount_kz,status")
+      .eq("affiliate_id", affiliate.id)
+      .gte("requested_at", dayStart)
+      .lt("requested_at", dayEnd);
+    if (dailyUsageResult.error) throw new Error(dailyUsageResult.error.message);
+    const dailyUsed = (dailyUsageResult.data ?? [])
+      .filter((p: any) => !["rejeitado", "cancelado"].includes(p.status))
+      .reduce((sum: number, p: any) => sum + Number(p.amount_kz ?? 0), 0);
 
     const directPending = commissions.filter((row: any) => row.status === "aguarda_entrega").reduce((sum: number, row: any) => sum + Number(row.amount_kz || 0), 0);
     const rewardPending = recruitmentRewards.filter((row: any) => row.status === "aguarda_confirmacao").reduce((sum: number, row: any) => sum + Number(row.reward_amount_kz || 0), 0);
