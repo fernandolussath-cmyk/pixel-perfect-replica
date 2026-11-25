@@ -276,6 +276,8 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
         directSales: commissions.filter((r: any) => r.status !== "anulada").length,
         directAvailable,
         rewardAvailable,
+        directRequested,
+        rewardRequested,
         directPaid,
         rewardPaid,
       },
@@ -893,9 +895,17 @@ export const reviewAffiliateRecruitmentAttribution = createServerFn({ method: "P
     if(data.decision==="suspicious"||data.decision==="rejected"){
       await (supabaseAdmin as any).from("affiliates").update({recruited_by_affiliate_id:null}).eq("user_id",attribution.referred_user_id).eq("recruited_by_affiliate_id",attribution.recruiter_affiliate_id);
       if(data.decision==="rejected"){
-        await (supabaseAdmin as any).from("affiliate_recruitment_rewards").update({status:"anulada"}).eq("recruited_affiliate_id",await (async()=>{
-          const {data:a}=await (supabaseAdmin as any).from("affiliates").select("id").eq("user_id",attribution.referred_user_id).maybeSingle();return a?.id??"00000000-0000-0000-0000-000000000000";
-        })()).neq("status","paga");
+        const { data: recruitedAffiliate, error: recruitedAffiliateError } = await (supabaseAdmin as any)
+          .from("affiliates").select("id").eq("user_id",attribution.referred_user_id).maybeSingle();
+        if (recruitedAffiliateError) throw new Error(recruitedAffiliateError.message);
+        if (recruitedAffiliate) {
+          const { error: rewardsError } = await (supabaseAdmin as any)
+            .from("affiliate_recruitment_rewards")
+            .update({ status: "anulada" })
+            .eq("recruited_affiliate_id", recruitedAffiliate.id)
+            .in("status", ["disponivel", "aguarda_confirmacao"]);
+          if (rewardsError) throw new Error(rewardsError.message);
+        }
       }
     } else {
       const { data: affiliate } = await (supabaseAdmin as any).from("affiliates").select("id,recruited_by_affiliate_id").eq("user_id",attribution.referred_user_id).maybeSingle();
