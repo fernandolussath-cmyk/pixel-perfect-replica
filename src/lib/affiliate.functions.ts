@@ -337,7 +337,7 @@ export const requestAffiliatePayout = createServerFn({ method: "POST" })
     clientRequestKey: z.string().uuid(),
   }).parse(data))
   .handler(async ({ data, context }) => {
-    const { data: requestId, error } = await context.supabase.rpc("request_affiliate_payout", {
+    const { data: requestId, error } = await (context.supabase as any).rpc("request_affiliate_payout", {
       _amount: data.amountKz,
       _client_request_key: data.clientRequestKey,
     });
@@ -383,7 +383,7 @@ export const reviewAffiliatePayout = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const supabaseAdmin = await getAdminClient();
     await assertAdmin(supabaseAdmin, context.userId);
-    const { error } = await context.supabase.rpc("review_affiliate_payout", {
+    const { error } = await (context.supabase as any).rpc("review_affiliate_payout", {
       _request_id: data.requestId,
       _decision: data.decision,
       _admin_note: data.adminNote,
@@ -676,7 +676,7 @@ export const saveAffiliateProgramSettings = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const supabaseAdmin = await getAdminClient();
     await assertAdmin(supabaseAdmin, context.userId);
-    const { error } = await context.supabase.rpc("save_affiliate_program_settings", {
+    const { error } = await (context.supabase as any).rpc("save_affiliate_program_settings", {
       _minimum: data.minimumPayoutKz,
       _daily_limit: data.dailyPayoutLimitKz,
       _reward_percent: data.referralRewardPercent,
@@ -699,7 +699,7 @@ export const setAffiliateStatus = createServerFn({ method: "POST" })
     if (data.status === "suspended" && !data.reason.trim()) {
       throw new Error("Indica o motivo do bloqueio.");
     }
-    const { error } = await context.supabase.rpc("set_affiliate_status", {
+    const { error } = await (context.supabase as any).rpc("set_affiliate_status", {
       _affiliate_id: data.affiliateId,
       _status: data.status,
       _reason: data.reason,
