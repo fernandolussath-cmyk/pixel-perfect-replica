@@ -24,6 +24,18 @@ CREATE TABLE IF NOT EXISTS public.affiliate_program_settings (
   updated_at timestamptz NOT NULL DEFAULT now(),
   updated_by uuid REFERENCES auth.users(id) ON DELETE SET NULL
 );
+
+-- Earlier incremental migration 20261125120000 may have created this table
+-- without the processing-window fields. Add them idempotently before using them.
+ALTER TABLE public.affiliate_program_settings
+  ADD COLUMN IF NOT EXISTS processing_hours_min integer NOT NULL DEFAULT 24,
+  ADD COLUMN IF NOT EXISTS processing_hours_max integer NOT NULL DEFAULT 72;
+ALTER TABLE public.affiliate_program_settings
+  DROP CONSTRAINT IF EXISTS affiliate_program_settings_processing_window_check;
+ALTER TABLE public.affiliate_program_settings
+  ADD CONSTRAINT affiliate_program_settings_processing_window_check
+  CHECK (processing_hours_min >= 1 AND processing_hours_max >= processing_hours_min);
+
 INSERT INTO public.affiliate_program_settings(id) VALUES(true) ON CONFLICT(id) DO NOTHING;
 ALTER TABLE public.affiliate_program_settings ENABLE ROW LEVEL SECURITY;
 GRANT SELECT ON public.affiliate_program_settings TO authenticated;
@@ -47,6 +59,27 @@ CREATE TABLE IF NOT EXISTS public.affiliate_payout_allocations (
     OR (commission_id IS NULL AND recruitment_reward_id IS NOT NULL)
   )
 );
+
+-- Upgrade allocations created by 20261125120000: the earlier table required
+-- commission_id and could not represent partial reservations of referral rewards.
+ALTER TABLE public.affiliate_payout_allocations
+  ADD COLUMN IF NOT EXISTS recruitment_reward_id uuid;
+ALTER TABLE public.affiliate_payout_allocations
+  ALTER COLUMN commission_id DROP NOT NULL;
+ALTER TABLE public.affiliate_payout_allocations
+  DROP CONSTRAINT IF EXISTS affiliate_payout_allocations_one_source;
+ALTER TABLE public.affiliate_payout_allocations
+  ADD CONSTRAINT affiliate_payout_allocations_one_source CHECK (
+    (commission_id IS NOT NULL AND recruitment_reward_id IS NULL)
+    OR (commission_id IS NULL AND recruitment_reward_id IS NOT NULL)
+  );
+CREATE UNIQUE INDEX IF NOT EXISTS affiliate_payout_allocations_request_commission_uidx
+  ON public.affiliate_payout_allocations(payout_request_id,commission_id)
+  WHERE commission_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS affiliate_payout_allocations_request_reward_uidx
+  ON public.affiliate_payout_allocations(payout_request_id,recruitment_reward_id)
+  WHERE recruitment_reward_id IS NOT NULL;
+
 CREATE INDEX IF NOT EXISTS affiliate_payout_allocations_commission_idx
   ON public.affiliate_payout_allocations(commission_id,status) WHERE commission_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS affiliate_payout_allocations_reward_idx
@@ -410,6 +443,7 @@ BEGIN
   VALUES(v_request_id,NULL,'em_analise','Pedido criado e saldo reservado.',auth.uid());
   RETURN v_request_id;
 END $$;
+REVOKE ALL ON FUNCTION public.request_affiliate_payout(numeric,uuid) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.request_affiliate_payout(numeric,uuid) TO authenticated;
 
 -- Admin-only payout processing. Rejection/cancellation releases allocations; payment
@@ -479,6 +513,9 @@ BEGIN
   INSERT INTO public.affiliate_payout_status_history(payout_request_id,old_status,new_status,note,changed_by)
   VALUES(_request_id,v_old_status,_decision,COALESCE(_admin_note,_payment_observation,''),auth.uid());
 END $$;
+REVOKE ALL ON FUNCTION public.capture_affiliate_recruitment_attribution() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.create_affiliate_recruitment_reward() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.review_affiliate_payout(uuid,text,text,date,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.review_affiliate_payout(uuid,text,text,date,text,text) TO authenticated;
 
 -- Admin-only status change with reason/history. No balances or historical transactions are deleted.
@@ -496,6 +533,7 @@ BEGIN
   INSERT INTO public.affiliate_status_history(affiliate_id,old_status,new_status,reason,changed_by)
   VALUES(_affiliate_id,v_affiliate.status,_status,trim(COALESCE(_reason,'')),auth.uid());
 END $$;
+REVOKE ALL ON FUNCTION public.set_affiliate_status(uuid,text,text) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.set_affiliate_status(uuid,text,text) TO authenticated;
 
 -- Admin-only settings update.
@@ -512,6 +550,7 @@ BEGIN
     referral_reward_percent=_reward_percent,referral_reward_months=_reward_months,updated_at=now(),updated_by=auth.uid()
   WHERE id=true;
 END $$;
+REVOKE ALL ON FUNCTION public.save_affiliate_program_settings(numeric,numeric,numeric,integer) FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.save_affiliate_program_settings(numeric,numeric,numeric,integer) TO authenticated;
 
 NOTIFY pgrst,'reload schema';
