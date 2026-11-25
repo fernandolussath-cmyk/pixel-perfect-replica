@@ -79,8 +79,10 @@ function AffiliatePage() {
     catch { toast.error("Não foi possível copiar. Tenta novamente no navegador."); }
   }
 
-  const directAvailable = Number(data?.totals.directAvailable ?? data?.totals.available ?? 0) -
-    Number(data?.totals.rewardAvailable ?? 0);
+  const directAvailable = Number(
+    data?.totals.directAvailable ??
+    Math.max(0, Number(data?.totals.available ?? 0) - Number(data?.totals.rewardAvailable ?? 0)),
+  );
   const rewardAvailable = Number(data?.totals.rewardAvailable ?? 0);
   const available = Number(data?.totals.available ?? 0);
   const dailyLimit = Number(data?.settings?.daily_payout_limit_kz ?? 25000);
@@ -141,9 +143,16 @@ function AffiliatePage() {
 
   async function shareProduct(product: any) {
     const url = productLink(product.id);
-    const text = "Produto no Bazar do Bié: " + product.name + "\n" + url;
-    window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener,noreferrer");
-    else await copyText(url, "Link de promoção copiado.");
+    const shareText = "Produto no Bazar do Bié: " + product.name + "\n" + url;
+    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: product.name, text: shareText, url });
+        return;
+      } catch (error) {
+        if (error instanceof Error && error.name === "AbortError") return;
+      }
+    }
+    window.open("https://wa.me/?text=" + encodeURIComponent(shareText), "_blank", "noopener,noreferrer");
   }
 
   if (query.isLoading) return <main className="min-h-screen bg-background p-4"><div className="mx-auto max-w-6xl animate-pulse rounded-2xl border border-border bg-card p-8 text-sm text-muted-foreground">A carregar o Programa de Afiliados…</div></main>;
