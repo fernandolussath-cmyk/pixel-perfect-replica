@@ -3,8 +3,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
   CheckCircle2, Clock3, XCircle, Copy, Building2, Link2, Users, Search,
-  Ban, ShieldCheck, RefreshCw, Wallet, TrendingUp, Eye, Settings2,
-  Gift, AlertTriangle, ExternalLink, ChevronDown, Truck, Banknote,
+  Ban, ShieldCheck, RefreshCw, Wallet, TrendingUp, Eye,
+  AlertTriangle, Banknote,
 } from "lucide-react";
 import { toast } from "sonner";
 import { formatDateTime, formatKz } from "@/lib/format";
