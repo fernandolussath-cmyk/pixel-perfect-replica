@@ -142,13 +142,15 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
       referral_reward_percent: 5, referral_reward_months: 6,
       processing_hours_min: 24, processing_hours_max: 72,
     };
+    const profileResult = await supabaseAdmin.from("profiles").select("full_name,phone").eq("id", context.userId).maybeSingle();
+    if (profileResult.error) throw new Error(profileResult.error.message);
     const siteSettings = await (supabaseAdmin as any).from("site_settings").select("whatsapp").eq("id", true).maybeSingle();
     if (siteSettings.error) throw new Error(siteSettings.error.message);
     const whatsapp = String(siteSettings.data?.whatsapp ?? "").replace(/[^0-9]/g, "");
 
     if (!validAffiliate) {
       return {
-        affiliate: null, subscriptionRequestStatus, clicks: 0, commissions: [], payouts: [],
+        affiliate: null, profile: profileResult.data, subscriptionRequestStatus, clicks: 0, commissions: [], payouts: [],
         availableProducts: availableProducts ?? [], recruitmentRewards: [], referrals: [],
         referralStats: { total: 0, approved: 0, active: 0 },
         totals: { earned: 0, pending: 0, available: 0, requested: 0, paid: 0, directSales: 0 },
@@ -252,6 +254,7 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
 
     return {
       affiliate: validAffiliate,
+      profile: profileResult.data,
       subscriptionRequestStatus,
       clicks: clicksResult.count ?? 0,
       commissions,
@@ -715,7 +718,7 @@ export const getAdminAffiliateOverview = createServerFn({ method: "GET" })
     if (affiliatesError) throw new Error(affiliatesError.message);
     const ids = (affiliates ?? []).map((a: any) => a.id);
     const userIds = (affiliates ?? []).map((a: any) => a.user_id).filter(Boolean);
-    const [profilesResult, commissionsResult, clicksResult, payoutsResult, rewardsResult, recruitsResult, allocationsResult] = await Promise.all([
+    const [profilesResult, commissionsResult, clicksResult, payoutsResult, rewardsResult, recruitsResult, allocationsResult, rewardAllocationsResult] = await Promise.all([
       userIds.length ? supabaseAdmin.from("profiles").select("id,full_name,phone").in("id", userIds) : Promise.resolve({ data: [], error: null }),
       ids.length ? (supabaseAdmin as any).from("affiliate_commissions").select("id,affiliate_id,amount_kz,status").in("affiliate_id", ids).limit(20000) : Promise.resolve({ data: [], error: null }),
       ids.length ? (supabaseAdmin as any).from("affiliate_clicks").select("affiliate_id").in("affiliate_id", ids).limit(50000) : Promise.resolve({ data: [], error: null }),
@@ -723,8 +726,9 @@ export const getAdminAffiliateOverview = createServerFn({ method: "GET" })
       ids.length ? (supabaseAdmin as any).from("affiliate_recruitment_rewards").select("id,recruiter_affiliate_id,reward_amount_kz,status").in("recruiter_affiliate_id", ids).limit(20000) : Promise.resolve({ data: [], error: null }),
       ids.length ? (supabaseAdmin as any).from("affiliate_recruitment_attributions").select("recruiter_affiliate_id,referred_user_id,status").in("recruiter_affiliate_id", ids).limit(20000) : Promise.resolve({ data: [], error: null }),
       ids.length ? (supabaseAdmin as any).from("affiliate_payout_allocations").select("commission_id,amount_kz,status").limit(50000) : Promise.resolve({ data: [], error: null }),
+      ids.length ? (supabaseAdmin as any).from("affiliate_payout_allocations").select("recruitment_reward_id,amount_kz,status").limit(50000) : Promise.resolve({ data: [], error: null }),
     ]);
-    for (const result of [profilesResult, commissionsResult, clicksResult, payoutsResult, rewardsResult, recruitsResult, allocationsResult]) {
+    for (const result of [profilesResult, commissionsResult, clicksResult, payoutsResult, rewardsResult, recruitsResult, allocationsResult, rewardAllocationsResult]) {
       if (result.error) throw new Error(result.error.message);
     }
 
@@ -741,6 +745,12 @@ export const getAdminAffiliateOverview = createServerFn({ method: "GET" })
       const ownRewards = rewardRows.filter((r: any) => r.recruiter_affiliate_id === a.id);
       const ownPayouts = payoutRows.filter((r: any) => r.affiliate_id === a.id);
       const ownCommissionAllocations = allocations.filter((r: any) => r.commission_id && ownCommissions.some((c: any) => c.id === r.commission_id));
+      const ownRewardAllocations = (rewardAllocationsResult.data ?? []).filter((r: any) => r.recruitment_reward_id && ownRewards.some((rw: any) => rw.id === r.recruitment_reward_id));
+      const rewardAvailable = ownRewards.reduce((sum: number, rw: any) => {
+        if (!["disponivel", "solicitada"].includes(rw.status)) return sum;
+        const used = ownRewardAllocations.filter((a: any) => a.recruitment_reward_id === rw.id && ["reserved", "paid"].includes(a.status)).reduce((v: number, a: any) => v + Number(a.amount_kz), 0);
+        return sum + Math.max(0, Number(rw.reward_amount_kz) - used);
+      }, 0);
       const available = ownCommissions.reduce((sum: number, c: any) => {
         if (!["disponivel", "solicitada"].includes(c.status)) return sum;
         const used = ownCommissionAllocations.filter((a: any) => a.commission_id === c.id && ["reserved", "paid"].includes(a.status)).reduce((v: number, a: any) => v + Number(a.amount_kz), 0);
@@ -761,7 +771,7 @@ export const getAdminAffiliateOverview = createServerFn({ method: "GET" })
         clicks: clickCounts.get(a.id) ?? 0,
         sales: ownCommissions.filter((c: any) => c.status !== "anulada").length,
         commissions_total: ownCommissions.filter((c: any) => c.status !== "anulada").reduce((sum: number, c: any) => sum + Number(c.amount_kz), 0),
-        available_kz: available + ownRewards.filter((r: any) => r.status === "disponivel").reduce((sum: number, r: any) => sum + Number(r.reward_amount_kz), 0),
+        available_kz: available + rewardAvailable,
         pending_kz: pending,
         paid_kz: paid + ownRewards.filter((r: any) => r.status === "paga").reduce((sum: number, r: any) => sum + Number(r.reward_amount_kz), 0),
         payout_pending_kz: payoutPending,
