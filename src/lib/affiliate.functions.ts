@@ -299,7 +299,7 @@ export const recordAffiliateClick = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const supabaseAdmin = await getAdminClient();
     const [{ data: affiliate, error: affiliateError }, { data: product, error: productError }] = await Promise.all([
-      (supabaseAdmin as any).from("affiliates").select("id,user_id,status,affiliate_type").eq("code", data.affiliateCode).eq("status", "active").maybeSingle(),
+      (supabaseAdmin as any).from("affiliates").select("id,user_id,status,affiliate_type,subscription_expires_at").eq("code", data.affiliateCode).eq("status", "active").maybeSingle(),
       (supabaseAdmin as any).from("products").select("id,affiliate_enabled,affiliate_commission_percent,status").eq("id", data.productId).maybeSingle(),
     ]);
     if (affiliateError) throw new Error(affiliateError.message);
@@ -736,6 +736,20 @@ export const getAdminAffiliateOverview = createServerFn({ method: "GET" })
       if (result.error) throw new Error(result.error.message);
     }
 
+    const { data: approvedSubscriptionRows, error: approvedSubscriptionError } = await (supabaseAdmin as any)
+      .from("notifications")
+      .select("metadata,created_at")
+      .eq("type", AFFILIATE_SUBSCRIPTION_NOTIFICATION_TYPE)
+      .contains("metadata", { status: "approved" })
+      .order("created_at", { ascending: false })
+      .limit(2000);
+    if (approvedSubscriptionError) throw new Error(approvedSubscriptionError.message);
+    const membershipByUser = new Map<string,Record<string,any>>();
+    for (const row of approvedSubscriptionRows ?? []) {
+      const metadata = subscriptionMetadata(row.metadata);
+      const userId = String(metadata.user_id || "");
+      if (userId && !membershipByUser.has(userId)) membershipByUser.set(userId, metadata);
+    }
     const profileMap = new Map((profilesResult.data ?? []).map((p: any) => [p.id, p]));
     const commissionRows = commissionsResult.data ?? [];
     const clickCounts = new Map<string, number>();
@@ -745,6 +759,10 @@ export const getAdminAffiliateOverview = createServerFn({ method: "GET" })
     const recruitRows = recruitsResult.data ?? [];
     const allocations = allocationsResult.data ?? [];
     const affiliatesWithMetrics = (affiliates ?? []).map((a: any) => {
+      const approvedMembership = membershipByUser.get(a.user_id) ?? {};
+      const membershipStartedAt = a.subscription_started_at || approvedMembership.subscription_started_at || null;
+      const membershipExpiresAt = a.subscription_expires_at || approvedMembership.subscription_expires_at || null;
+      const membershipMonths = a.subscription_months || approvedMembership.approved_months || null;
       const ownCommissions = commissionRows.filter((r: any) => r.affiliate_id === a.id);
       const ownRewards = rewardRows.filter((r: any) => r.recruiter_affiliate_id === a.id);
       const ownPayouts = payoutRows.filter((r: any) => r.affiliate_id === a.id);
@@ -777,6 +795,9 @@ export const getAdminAffiliateOverview = createServerFn({ method: "GET" })
         ...a,
         full_name: profile?.full_name || "Afiliado",
         phone: profile?.phone || "",
+        subscription_started_at: membershipStartedAt,
+        subscription_expires_at: membershipExpiresAt,
+        subscription_months: membershipMonths,
         clicks: clickCounts.get(a.id) ?? 0,
         sales: ownCommissions.filter((c: any) => c.status !== "anulada").length,
         commissions_total: ownCommissions.filter((c: any) => c.status !== "anulada").reduce((sum: number, c: any) => sum + Number(c.amount_kz), 0),
@@ -825,6 +846,13 @@ export const getAdminAffiliateDetails = createServerFn({ method: "GET" })
       .eq("id", data.affiliateId).eq("affiliate_type", "user").maybeSingle();
     if (error) throw new Error(error.message);
     if (!affiliate) throw new Error("Afiliado não encontrado.");
+    const approvedMembership = await getLatestApprovedAffiliateSubscription(supabaseAdmin, affiliate.user_id);
+    const affiliateWithMembership = {
+      ...affiliate,
+      subscription_started_at: affiliate.subscription_started_at || approvedMembership?.subscription?.subscription_started_at || null,
+      subscription_expires_at: affiliate.subscription_expires_at || approvedMembership?.subscription?.subscription_expires_at || null,
+      subscription_months: affiliate.subscription_months || approvedMembership?.subscription?.approved_months || null,
+    };
     const [profileResult, commissionsResult, payoutsResult, rewardsResult, referralsResult, historyResult, clicksResult] = await Promise.all([
       supabaseAdmin.from("profiles").select("id,full_name,phone,municipality").eq("id", affiliate.user_id).maybeSingle(),
       (supabaseAdmin as any).from("affiliate_commissions").select("id,product_name_snapshot,quantity,base_amount_kz,percent,amount_kz,status,created_at,delivered_at,paid_at,sales(amount)").eq("affiliate_id",affiliate.id).order("created_at",{ascending:false}).limit(1000),
@@ -845,7 +873,7 @@ export const getAdminAffiliateDetails = createServerFn({ method: "GET" })
     const pMap=new Map((refProfiles.data??[]).map((p:any)=>[p.id,p]));
     const aMap=new Map((refAffiliates.data??[]).map((a:any)=>[a.user_id,a]));
     return {
-      affiliate,profile:profileResult.data,clicks:clicksResult.count??0,
+      affiliate:affiliateWithMembership,profile:profileResult.data,clicks:clicksResult.count??0,
       commissions:commissionsResult.data??[],payouts:payoutsResult.data??[],
       rewards:rewardsResult.data??[],statusHistory:historyResult.data??[],
       referrals:(referralsResult.data??[]).map((r:any)=>({ ...r,profile:pMap.get(r.referred_user_id),affiliate:aMap.get(r.referred_user_id)??null })),
