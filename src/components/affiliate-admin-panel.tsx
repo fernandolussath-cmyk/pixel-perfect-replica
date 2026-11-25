@@ -59,6 +59,7 @@ export function AffiliateAdminPanel() {
   const [paymentObservation,setPaymentObservation] = useState("");
   const [settingsDraft,setSettingsDraft] = useState({minimum:5000,daily:25000,rewardPercent:5,rewardMonths:6});
   const [settingsBusy,setSettingsBusy] = useState(false);
+  const [adminTab,setAdminTab] = useState("overview");
 
   const getRequests = useServerFn(getAdminAffiliatePayoutRequests);
   const getPlatformCampaign = useServerFn(getPlatformAffiliateCampaign);
@@ -190,11 +191,15 @@ export function AffiliateAdminPanel() {
   return (
     <section className="space-y-4 rounded-2xl border border-border bg-card p-3 sm:p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="font-display text-2xl font-black">Gestão de afiliados</h1><p className="mt-1 text-sm text-muted-foreground">Acompanha afiliados, adesões, comissões, levantamentos e recrutamento.</p></div>
+        <div><h1 className="font-display text-2xl font-black">Gestão de afiliados</h1><p className="mt-1 text-sm text-muted-foreground">Selecciona a área que pretendes gerir.</p></div>
         <button className={outline} onClick={()=>void refreshAffiliateData()}><RefreshCw className="h-4 w-4"/>Actualizar dados</button>
       </div>
+      <nav className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-7" aria-label="Secções de afiliados">
+        {([{id:"overview",label:"Resumo"},{id:"affiliates",label:"Afiliados"},{id:"payouts",label:"Levantamentos"},{id:"subscriptions",label:"Adesões"},{id:"recruitment",label:"Recrutamento"},{id:"institutional",label:"Institucional"},{id:"settings",label:"Regras"}] as const).map(t=><button key={t.id} type="button" className={(adminTab===t.id?primary:outline)+" min-h-10"} onClick={()=>setAdminTab(t.id)}>{t.label}</button>)}
+      </nav>
+      <div className={panel+(adminTab==="overview"?"":" hidden")}><h2 className="font-display text-lg font-black">Resumo</h2><p className="mt-1 text-sm text-muted-foreground">Selecciona uma área para gerir os registos detalhados.</p><div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{[{label:"Afiliados",value:metric?.total??0},{label:"Activos",value:metric?.active??0},{label:"Adesões pendentes",value:metric?.pendingApprovals??0},{label:"Levantamentos pendentes",value:formatKz(metric?.payoutPending??0)}].map((m,i)=><Metric key={i} label={m.label} value={String(m.value)}/>)}</div></div>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+      <div className={adminTab==="settings"?"grid grid-cols-2 gap-2 sm:grid-cols-4 hidden":"grid grid-cols-2 gap-2 sm:grid-cols-4"}>
         <Metric label="Afiliados" value={String(metric?.total??0)} icon={<Users className="h-4 w-4"/>}/>
         <Metric label="Activos" value={String(metric?.active??0)} icon={<ShieldCheck className="h-4 w-4"/>}/>
         <Metric label="Bloqueados" value={String(metric?.blocked??0)} icon={<Ban className="h-4 w-4"/>}/>
@@ -205,7 +210,7 @@ export function AffiliateAdminPanel() {
         <Metric label="Pagamentos efectuados" value={formatKz(metric?.paid??0)} icon={<Banknote className="h-4 w-4"/>}/>
       </div>
 
-      <section className={panel}>
+      <section className={panel+(adminTab==="settings"?"":" hidden")}>
         <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-display text-lg font-black">Regras financeiras e recompensas</h2><p className="text-xs text-muted-foreground">Os limites e o modelo inicial de recrutamento podem ser alterados aqui.</p></div><button className={primary} disabled={settingsBusy} onClick={()=>void saveProgramSettings()}><CheckCircle2 className="h-4 w-4"/>Guardar parâmetros</button></div>
         {settings.isLoading?<p className="mt-3 text-sm text-muted-foreground">A carregar parâmetros…</p>:settings.isError?<p className="mt-3 text-sm text-destructive">Não foi possível carregar as regras do programa.</p>:<div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <label className="text-xs font-semibold text-muted-foreground">Mínimo por levantamento (Kz)<input type="number" min="0" value={settingsDraft.minimum} onChange={e=>setSettingsDraft(v=>({...v,minimum:Number(e.target.value)}))} className="mt-1 h-10 w-full rounded-lg border border-border bg-background px-3 text-sm font-bold text-foreground"/></label>
@@ -216,7 +221,7 @@ export function AffiliateAdminPanel() {
         <p className="mt-3 text-xs text-muted-foreground">Prazo divulgado ao afiliado: 24 a 72 horas após a aprovação. A recompensa só incide sobre comissões directas entregues/confirmadas, durante um nível e sem remuneração por inscrição.</p>
       </section>
 
-      <section className={panel}>
+      <section className={panel+(adminTab==="subscriptions"?"":" hidden")}>
         <h2 className="font-display text-lg font-black">Pedidos de adesão</h2>
         <p className="mt-1 text-xs text-muted-foreground">Confirma o comprovativo recebido no WhatsApp. A aprovação cria ou renova a adesão e gera o código de afiliado.</p>
         {subscriptions.isLoading?<p className="mt-3 text-sm text-muted-foreground">A carregar pedidos…</p>:subscriptions.isError?<p className="mt-3 text-sm text-destructive">Não foi possível carregar pedidos de adesão.</p>:(subscriptions.data??[]).length===0?<p className="mt-3 rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">Não existem pedidos de adesão.</p>:<div className="mt-3 space-y-3">{(subscriptions.data??[]).map((r:any)=><article key={r.id} className="rounded-xl border border-border p-3">
@@ -227,7 +232,7 @@ export function AffiliateAdminPanel() {
         </article>)}</div>}
       </section>
 
-      <section className={panel}>
+      <section className={panel+(adminTab==="payouts"?"":" hidden")}>
         <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-display text-lg font-black">Pedidos de levantamento</h2><p className="text-xs text-muted-foreground">O valor já está reservado no saldo. Rejeitar ou cancelar devolve a parte não paga.</p></div><span className="rounded-full bg-amber-500/10 px-2.5 py-1 text-xs font-bold text-amber-700">{pendingPayouts.length} pendente(s)</span></div>
         {payouts.isLoading?<p className="mt-3 text-sm text-muted-foreground">A carregar levantamentos…</p>:payouts.isError?<p className="mt-3 text-sm text-destructive">Não foi possível carregar levantamentos.</p>:!(payouts.data??[]).length?<p className="mt-3 rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">Não existem pedidos de levantamento.</p>:<div className="mt-3 space-y-3">{(payouts.data??[]).map((r:any)=><article key={r.id} className="rounded-xl border border-border p-3">
           <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="font-bold">{r.affiliate_name} · {r.affiliate_code}</p><p className="text-[11px] text-muted-foreground">{r.affiliate_phone||"Sem telefone"} · {formatDateTime(r.requested_at)}</p><p className="mt-1 font-display text-xl font-black text-primary">{formatKz(Number(r.amount_kz))}</p></div><StateBadge value={r.status}/></div>
@@ -245,7 +250,7 @@ export function AffiliateAdminPanel() {
         </article>)}</div>}
       </section>
 
-      <section className={panel}>
+      <section className={panel+(adminTab==="affiliates"?"":" hidden")}>
         <div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-display text-lg font-black">Todos os afiliados</h2><p className="text-xs text-muted-foreground">Pesquisa, filtra e abre a ficha individual do afiliado.</p></div><span className="text-xs font-bold text-muted-foreground">{filteredAffiliates.length} registo(s)</span></div>
         <div className="mt-3 grid gap-2 sm:grid-cols-[1fr_180px]"><label className="relative"><Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Pesquisar por nome, código ou telefone" className="h-10 w-full rounded-xl border border-border bg-background pl-9 pr-3 text-sm outline-none focus:border-primary"/></label><select value={filter} onChange={e=>setFilter(e.target.value)} className="h-10 rounded-xl border border-border bg-background px-3 text-sm"><option value="todos">Todos os estados</option><option value="ativos">Activos</option><option value="bloqueados">Bloqueados</option><option value="expirados">Adesão expirada</option></select></div>
         {overview.isLoading?<p className="mt-3 text-sm text-muted-foreground">A carregar afiliados…</p>:overview.isError?<p className="mt-3 text-sm text-destructive">Não foi possível carregar a lista de afiliados.</p>:filteredAffiliates.length===0?<p className="mt-3 rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">Nenhum afiliado corresponde à pesquisa.</p>:<div className="mt-3 space-y-2">{filteredAffiliates.map((a:any)=><article key={a.id} className="rounded-xl border border-border p-3">
@@ -256,13 +261,13 @@ export function AffiliateAdminPanel() {
         </article>)}</div>}
       </section>
 
-      <section className={panel}>
+      <section className={panel+(adminTab==="recruitment"?"":" hidden")}>
         <div className="flex items-center gap-2"><Users className="h-5 w-5 text-primary"/><h2 className="font-display text-lg font-black">Recrutamento e referências</h2></div>
         <p className="mt-1 text-xs text-muted-foreground">A atribuição é de um nível, fica bloqueada após o registo e não remunera a simples inscrição.</p>
         {recruitment.isLoading?<p className="mt-3 text-sm text-muted-foreground">A carregar referências…</p>:recruitment.isError?<p className="mt-3 text-sm text-destructive">Não foi possível carregar referências.</p>:!(recruitment.data??[]).length?<p className="mt-3 rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground">Ainda não existem referências de recrutamento.</p>:<div className="mt-3 space-y-2">{(recruitment.data??[]).map((r:any)=><article key={r.id} className="rounded-xl border border-border p-3"><div className="flex flex-wrap justify-between gap-2"><div><p className="text-sm font-bold">{r.referred_profile?.full_name||"Utilizador convidado"}</p><p className="text-[11px] text-muted-foreground">Recrutador: {r.recruiter?.code||"—"} · {formatDateTime(r.created_at)}</p></div><StateBadge value={r.status==="captured"?"pending":r.status==="reviewed"?"approved":r.status}/></div>{r.recruited_affiliate&&<p className="mt-1 text-[11px] text-muted-foreground">Afiliado recrutado: <strong>{r.recruited_affiliate.code}</strong> · {r.recruited_affiliate.status}</p>}{(r.rewards??[]).length>0&&<div className="mt-2 rounded-lg bg-secondary/50 p-2"><p className="text-[10px] font-semibold text-muted-foreground">Recompensas geradas</p>{r.rewards.map((reward:any)=><p key={reward.id} className="mt-1 flex flex-wrap justify-between gap-2 text-[11px]"><span>{Number(reward.percent)}% sobre {formatKz(Number(reward.eligible_commission_amount_kz))}</span><strong>{formatKz(Number(reward.reward_amount_kz))} · {reward.status}</strong></p>)}</div>}{r.review_note&&<p className="mt-1 text-xs text-muted-foreground">Nota: {r.review_note}</p>}{r.status!=="rejected"&&<div className="mt-2 flex flex-wrap gap-2"><button className={outline} disabled={busyId===r.id} onClick={()=>void reviewReferral(r.id,"reviewed")}><CheckCircle2 className="h-4 w-4"/>Confirmar referência</button><button className={outline} disabled={busyId===r.id} onClick={()=>void reviewReferral(r.id,"suspicious")}><AlertTriangle className="h-4 w-4"/>Marcar suspeita</button><button className={outline+" text-destructive"} disabled={busyId===r.id} onClick={()=>void reviewReferral(r.id,"rejected")}><XCircle className="h-4 w-4"/>Rejeitar</button></div>}</article>)}</div>}
       </section>
 
-      <section className={panel}>
+      <section className={panel+(adminTab==="institutional"?"":" hidden")}>
         <div className="flex items-center gap-2"><Building2 className="h-5 w-5 text-primary"/><h2 className="font-display text-lg font-black">Afiliado institucional · Bazar do Bié</h2></div>
         <p className="mt-1 text-xs text-muted-foreground">Campanhas oficiais da plataforma, separadas dos resultados dos afiliados individuais.</p>
         {platform.isLoading?<p className="mt-3 text-sm text-muted-foreground">A carregar…</p>:platform.isError?<p className="mt-3 text-sm text-destructive">Não foi possível carregar a campanha institucional. Verifica a existência do código BAZARDO-BIE.</p>:<>
