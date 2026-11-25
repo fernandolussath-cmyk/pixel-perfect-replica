@@ -155,7 +155,7 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
     if (!affiliate) {
       return {
         affiliate: null, profile: profileResult.data, subscriptionRequestStatus,
-        promotionAllowed: false, clicks: 0, commissions: [], payouts: [],
+        promotionAllowed: false, clicks: 0, commissions: [], payouts: [], payoutStatusHistory: [],
         availableProducts: availableProducts ?? [], recruitmentRewards: [], referrals: [],
         referralStats: { total: 0, approved: 0, active: 0 },
         totals: { earned: 0, pending: 0, available: 0, requested: 0, paid: 0, directSales: 0 },
@@ -183,6 +183,15 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
     if (payoutsResult.error) throw new Error(payoutsResult.error.message);
     if (rewardsResult.error) throw new Error(rewardsResult.error.message);
     if (referralsResult.error) throw new Error(referralsResult.error.message);
+
+    const payoutIds = (payoutsResult.data ?? []).map((row: any) => row.id);
+    const payoutStatusHistoryResult = payoutIds.length
+      ? await (supabaseAdmin as any).from("affiliate_payout_status_history")
+          .select("id,payout_request_id,old_status,new_status,note,changed_at,changed_by")
+          .in("payout_request_id", payoutIds)
+          .order("changed_at", { ascending: false })
+      : { data: [], error: null };
+    if (payoutStatusHistoryResult.error) throw new Error(payoutStatusHistoryResult.error.message);
 
     const commissions = commissionsResult.data ?? [];
     const recruitmentRewards = rewardsResult.data ?? [];
@@ -265,6 +274,7 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
       clicks: clicksResult.count ?? 0,
       commissions,
       payouts: payoutsResult.data ?? [],
+      payoutStatusHistory: payoutStatusHistoryResult.data ?? [],
       availableProducts: availableProducts ?? [],
       recruitmentRewards,
       referrals,
@@ -870,6 +880,13 @@ export const getAdminAffiliateDetails = createServerFn({ method: "GET" })
       (supabaseAdmin as any).from("affiliate_clicks").select("id",{count:"exact",head:true}).eq("affiliate_id",affiliate.id),
     ]);
     for (const result of [profileResult,commissionsResult,payoutsResult,rewardsResult,referralsResult,historyResult,clicksResult]) if (result.error) throw new Error(result.error.message);
+    const payoutIds=(payoutsResult.data??[]).map((r:any)=>r.id);
+    const payoutHistoryResult=payoutIds.length
+      ? await (supabaseAdmin as any).from("affiliate_payout_status_history")
+          .select("id,payout_request_id,old_status,new_status,note,changed_at,changed_by")
+          .in("payout_request_id",payoutIds).order("changed_at",{ascending:false})
+      : {data:[],error:null};
+    if(payoutHistoryResult.error)throw new Error(payoutHistoryResult.error.message);
     const referredIds=(referralsResult.data??[]).map((r:any)=>r.referred_user_id);
     const [refProfiles,refAffiliates]=await Promise.all([
       referredIds.length?supabaseAdmin.from("profiles").select("id,full_name").in("id",referredIds):Promise.resolve({data:[],error:null}),
@@ -881,7 +898,7 @@ export const getAdminAffiliateDetails = createServerFn({ method: "GET" })
     const aMap=new Map((refAffiliates.data??[]).map((a:any)=>[a.user_id,a]));
     return {
       affiliate:affiliateWithMembership,profile:profileResult.data,clicks:clicksResult.count??0,
-      commissions:commissionsResult.data??[],payouts:payoutsResult.data??[],
+      commissions:commissionsResult.data??[],payouts:payoutsResult.data??[],payoutStatusHistory:payoutHistoryResult.data??[],
       rewards:rewardsResult.data??[],statusHistory:historyResult.data??[],
       referrals:(referralsResult.data??[]).map((r:any)=>({ ...r,profile:pMap.get(r.referred_user_id),affiliate:aMap.get(r.referred_user_id)??null })),
     };
