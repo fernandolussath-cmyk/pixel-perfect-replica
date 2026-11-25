@@ -1,6 +1,31 @@
 -- Make privileged server-side RPC calls carry the already authenticated user/admin id.
 -- Functions are executable by service_role only; application server functions verify roles first.
 BEGIN;
+
+-- Restore paid membership dates for existing affiliates from already-approved requests.
+-- This does not create payments or alter historical commissions.
+WITH latest_approved AS (
+  SELECT DISTINCT ON (metadata->>'user_id')
+    (metadata->>'user_id')::uuid AS user_id,
+    NULLIF(metadata->>'subscription_started_at','')::timestamptz AS started_at,
+    NULLIF(metadata->>'subscription_expires_at','')::timestamptz AS expires_at,
+    NULLIF(metadata->>'approved_months','')::integer AS months
+  FROM public.notifications
+  WHERE type='affiliate_subscription_request'
+    AND metadata->>'status'='approved'
+    AND NULLIF(metadata->>'user_id','') IS NOT NULL
+    AND NULLIF(metadata->>'subscription_expires_at','') IS NOT NULL
+  ORDER BY metadata->>'user_id',created_at DESC
+)
+UPDATE public.affiliates a
+SET subscription_started_at=COALESCE(a.subscription_started_at,la.started_at),
+    subscription_expires_at=COALESCE(a.subscription_expires_at,la.expires_at),
+    subscription_months=COALESCE(a.subscription_months,la.months)
+FROM latest_approved la
+WHERE a.user_id=la.user_id
+  AND a.affiliate_type='user'
+  AND (a.subscription_expires_at IS NULL OR a.subscription_started_at IS NULL);
+
 DROP FUNCTION IF EXISTS public.request_affiliate_payout(numeric,uuid);
 DROP FUNCTION IF EXISTS public.review_affiliate_payout(uuid,text,text,date,text,text);
 DROP FUNCTION IF EXISTS public.set_affiliate_status(uuid,text,text);
