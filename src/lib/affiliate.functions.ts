@@ -337,9 +337,7 @@ export const requestAffiliatePayout = createServerFn({ method: "POST" })
     clientRequestKey: z.string().uuid(),
   }).parse(data))
   .handler(async ({ data, context }) => {
-    const supabaseAdmin = await getAdminClient();
-    const { data: requestId, error } = await (supabaseAdmin as any).rpc("request_affiliate_payout", {
-      _user_id: context.userId,
+    const { data: requestId, error } = await context.supabase.rpc("request_affiliate_payout", {
       _amount: data.amountKz,
       _client_request_key: data.clientRequestKey,
     });
@@ -385,14 +383,13 @@ export const reviewAffiliatePayout = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const supabaseAdmin = await getAdminClient();
     await assertAdmin(supabaseAdmin, context.userId);
-    const { error } = await (supabaseAdmin as any).rpc("review_affiliate_payout", {
+    const { error } = await context.supabase.rpc("review_affiliate_payout", {
       _request_id: data.requestId,
       _decision: data.decision,
       _admin_note: data.adminNote,
       _payment_date: data.paymentDate || null,
       _payment_reference: data.paymentReference,
       _payment_observation: data.paymentObservation,
-      _admin_id: context.userId,
     });
     if (error) throw new Error(error.message || "Não foi possível actualizar o levantamento.");
     return { ok: true };
@@ -679,12 +676,11 @@ export const saveAffiliateProgramSettings = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const supabaseAdmin = await getAdminClient();
     await assertAdmin(supabaseAdmin, context.userId);
-    const { error } = await (supabaseAdmin as any).rpc("save_affiliate_program_settings", {
+    const { error } = await context.supabase.rpc("save_affiliate_program_settings", {
       _minimum: data.minimumPayoutKz,
       _daily_limit: data.dailyPayoutLimitKz,
       _reward_percent: data.referralRewardPercent,
       _reward_months: data.referralRewardMonths,
-      _admin_id: context.userId,
     });
     if (error) throw new Error(error.message);
     return { ok: true };
@@ -703,11 +699,10 @@ export const setAffiliateStatus = createServerFn({ method: "POST" })
     if (data.status === "suspended" && !data.reason.trim()) {
       throw new Error("Indica o motivo do bloqueio.");
     }
-    const { error } = await (supabaseAdmin as any).rpc("set_affiliate_status", {
+    const { error } = await context.supabase.rpc("set_affiliate_status", {
       _affiliate_id: data.affiliateId,
       _status: data.status,
       _reason: data.reason,
-      _admin_id: context.userId,
     });
     if (error) throw new Error(error.message);
     return { ok: true };
