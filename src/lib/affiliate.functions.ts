@@ -98,14 +98,14 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
     const supabaseAdmin = await getAdminClient();
     const { data: affiliate, error } = await (supabaseAdmin as any)
       .from("affiliates")
-      .select("id,user_id,code,status,created_at,affiliate_type")
+      .select("id,user_id,code,status,created_at,affiliate_type,subscription_started_at,subscription_expires_at,subscription_months,recruited_by_affiliate_id,block_reason")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (error) throw new Error(error.message);
 
     const { data: availableProducts, error: productsError } = await (supabaseAdmin as any)
       .from("products")
-      .select("id,name,price,affiliate_commission_percent")
+      .select("id,name,price,affiliate_commission_percent,product_images(url,position)")
       .eq("status", "aprovado")
       .eq("affiliate_enabled", true)
       .gt("affiliate_commission_percent", 0)
@@ -116,21 +116,12 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
     const pendingRequest = await getPendingAffiliateSubscriptionRequest(supabaseAdmin, context.userId);
     let subscriptionRequestStatus = pendingRequest ? "pending" : "required";
     let validAffiliate = affiliate;
-
     if (affiliate && affiliate.affiliate_type !== "platform") {
       const approvedRequest = await getLatestApprovedAffiliateSubscription(supabaseAdmin, context.userId);
-      const expiresAt = approvedRequest?.subscription?.subscription_expires_at;
-      const membershipIsValid = !!expiresAt && new Date(expiresAt).getTime() > Date.now();
-
-      if (!membershipIsValid) {
-        subscriptionRequestStatus = approvedRequest ? "expired" : (pendingRequest ? "pending" : "required");
-        if (affiliate.status === "active") {
-          const { error: suspendError } = await (supabaseAdmin as any)
-            .from("affiliates")
-            .update({ status: "suspended" })
-            .eq("id", affiliate.id);
-          if (suspendError) throw new Error(suspendError.message);
-        }
+      const requestExpiry = approvedRequest?.subscription?.subscription_expires_at;
+      const expiresAt = affiliate.subscription_expires_at || requestExpiry || null;
+      if (expiresAt && new Date(expiresAt).getTime() <= Date.now()) {
+        subscriptionRequestStatus = "expired";
         validAffiliate = null;
       } else if (affiliate.status !== "active") {
         subscriptionRequestStatus = "suspended";
@@ -140,35 +131,124 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
       }
     }
 
+    const settingsResult = await (supabaseAdmin as any)
+      .from("affiliate_program_settings")
+      .select("minimum_payout_kz,daily_payout_limit_kz,referral_reward_percent,referral_reward_months,processing_hours_min,processing_hours_max")
+      .eq("id", true)
+      .maybeSingle();
+    if (settingsResult.error) throw new Error(settingsResult.error.message);
+    const settings = settingsResult.data ?? {
+      minimum_payout_kz: 5000, daily_payout_limit_kz: 25000,
+      referral_reward_percent: 5, referral_reward_months: 6,
+      processing_hours_min: 24, processing_hours_max: 72,
+    };
+    const siteSettings = await (supabaseAdmin as any).from("site_settings").select("whatsapp").eq("id", true).maybeSingle();
+    if (siteSettings.error) throw new Error(siteSettings.error.message);
+    const whatsapp = String(siteSettings.data?.whatsapp ?? "").replace(/[^0-9]/g, "");
+
     if (!validAffiliate) {
       return {
-        affiliate: null,
-        subscriptionRequestStatus,
-        clicks: 0,
-        commissions: [],
-        payouts: [],
-        availableProducts: availableProducts ?? [],
-        totals: { earned: 0, pending: 0, available: 0, requested: 0, paid: 0 },
+        affiliate: null, subscriptionRequestStatus, clicks: 0, commissions: [], payouts: [],
+        availableProducts: availableProducts ?? [], recruitmentRewards: [], referrals: [],
+        referralStats: { total: 0, approved: 0, active: 0 },
+        totals: { earned: 0, pending: 0, available: 0, requested: 0, paid: 0, directSales: 0 },
+        settings, whatsapp, dailyUsed: 0,
       };
     }
 
-    const [clicksResult, commissionsResult, payoutsResult] = await Promise.all([
+    const [clicksResult, commissionsResult, payoutsResult, rewardsResult, referralsResult] = await Promise.all([
       (supabaseAdmin as any).from("affiliate_clicks").select("id", { count: "exact", head: true }).eq("affiliate_id", validAffiliate.id),
-      (supabaseAdmin as any).from("affiliate_commissions").select("id,product_name_snapshot,quantity,base_amount_kz,percent,amount_kz,status,created_at,delivered_at,paid_at").eq("affiliate_id", validAffiliate.id).order("created_at", { ascending: false }).limit(200),
-      (supabaseAdmin as any).from("affiliate_payout_requests").select("id,amount_kz,status,note,admin_note,requested_at,reviewed_at").eq("affiliate_id", validAffiliate.id).order("requested_at", { ascending: false }).limit(100),
+      (supabaseAdmin as any).from("affiliate_commissions")
+        .select("id,product_id,sale_id,product_name_snapshot,quantity,base_amount_kz,percent,amount_kz,status,created_at,delivered_at,paid_at,sales(amount)")
+        .eq("affiliate_id", validAffiliate.id).order("created_at", { ascending: false }).limit(500),
+      (supabaseAdmin as any).from("affiliate_payout_requests")
+        .select("id,amount_kz,status,note,admin_note,requested_at,reviewed_at,payment_date,payment_reference,payment_observation")
+        .eq("affiliate_id", validAffiliate.id).order("requested_at", { ascending: false }).limit(200),
+      (supabaseAdmin as any).from("affiliate_recruitment_rewards")
+        .select("id,recruited_affiliate_id,source_commission_id,eligible_commission_amount_kz,percent,reward_amount_kz,status,reward_window_started_at,reward_window_expires_at,created_at,paid_at")
+        .eq("recruiter_affiliate_id", validAffiliate.id).order("created_at", { ascending: false }).limit(500),
+      (supabaseAdmin as any).from("affiliate_recruitment_attributions")
+        .select("id,referred_user_id,status,created_at,referral_code_snapshot,review_note")
+        .eq("recruiter_affiliate_id", validAffiliate.id).order("created_at", { ascending: false }).limit(500),
     ]);
     if (clicksResult.error) throw new Error(clicksResult.error.message);
     if (commissionsResult.error) throw new Error(commissionsResult.error.message);
     if (payoutsResult.error) throw new Error(payoutsResult.error.message);
+    if (rewardsResult.error) throw new Error(rewardsResult.error.message);
+    if (referralsResult.error) throw new Error(referralsResult.error.message);
 
     const commissions = commissionsResult.data ?? [];
-    const totals = {
-      earned: commissions.filter((row: any) => row.status !== "anulada").reduce((sum: number, row: any) => sum + Number(row.amount_kz || 0), 0),
-      pending: commissions.filter((row: any) => row.status === "aguarda_entrega").reduce((sum: number, row: any) => sum + Number(row.amount_kz || 0), 0),
-      available: commissions.filter((row: any) => row.status === "disponivel").reduce((sum: number, row: any) => sum + Number(row.amount_kz || 0), 0),
-      requested: commissions.filter((row: any) => row.status === "solicitada").reduce((sum: number, row: any) => sum + Number(row.amount_kz || 0), 0),
-      paid: commissions.filter((row: any) => row.status === "paga").reduce((sum: number, row: any) => sum + Number(row.amount_kz || 0), 0),
-    };
+    const recruitmentRewards = rewardsResult.data ?? [];
+    const commissionIds = commissions.map((row: any) => row.id);
+    const rewardIds = recruitmentRewards.map((row: any) => row.id);
+    const [commissionAllocations, rewardAllocations] = await Promise.all([
+      commissionIds.length
+        ? (supabaseAdmin as any).from("affiliate_payout_allocations").select("commission_id,amount_kz,status").in("commission_id", commissionIds)
+        : Promise.resolve({ data: [], error: null }),
+      rewardIds.length
+        ? (supabaseAdmin as any).from("affiliate_payout_allocations").select("recruitment_reward_id,amount_kz,status").in("recruitment_reward_id", rewardIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (commissionAllocations.error) throw new Error(commissionAllocations.error.message);
+    if (rewardAllocations.error) throw new Error(rewardAllocations.error.message);
+
+    const allocatedFor = (rows: any[], id: string, field: string, status: string) =>
+      rows.filter((r: any) => r[field] === id && r.status === status).reduce((sum: number, r: any) => sum + Number(r.amount_kz || 0), 0);
+    const directAvailable = commissions.reduce((sum: number, row: any) => {
+      if (!["disponivel", "solicitada"].includes(row.status)) return sum;
+      return sum + Math.max(0, Number(row.amount_kz) - allocatedFor(commissionAllocations.data ?? [], row.id, "commission_id", "reserved") - allocatedFor(commissionAllocations.data ?? [], row.id, "commission_id", "paid"));
+    }, 0);
+    const directRequested = (commissionAllocations.data ?? []).filter((r: any) => r.status === "reserved").reduce((sum: number, r: any) => sum + Number(r.amount_kz || 0), 0);
+    const directPaid = commissions.reduce((sum: number, row: any) => {
+      if (row.status === "paga") return sum + Number(row.amount_kz || 0);
+      return sum + allocatedFor(commissionAllocations.data ?? [], row.id, "commission_id", "paid");
+    }, 0);
+    const rewardAvailable = recruitmentRewards.reduce((sum: number, row: any) => {
+      if (!["disponivel", "solicitada"].includes(row.status)) return sum;
+      return sum + Math.max(0, Number(row.reward_amount_kz) - allocatedFor(rewardAllocations.data ?? [], row.id, "recruitment_reward_id", "reserved") - allocatedFor(rewardAllocations.data ?? [], row.id, "recruitment_reward_id", "paid"));
+    }, 0);
+    const rewardRequested = (rewardAllocations.data ?? []).filter((r: any) => r.status === "reserved").reduce((sum: number, r: any) => sum + Number(r.amount_kz || 0), 0);
+    const rewardPaid = recruitmentRewards.reduce((sum: number, row: any) => {
+      if (row.status === "paga") return sum + Number(row.reward_amount_kz || 0);
+      return sum + allocatedFor(rewardAllocations.data ?? [], row.id, "recruitment_reward_id", "paid");
+    }, 0);
+
+    const referredUserIds = [...new Set((referralsResult.data ?? []).map((r: any) => r.referred_user_id).filter(Boolean))];
+    const [profilesResult, recruitedAffiliatesResult] = await Promise.all([
+      referredUserIds.length
+        ? supabaseAdmin.from("profiles").select("id,full_name,phone").in("id", referredUserIds)
+        : Promise.resolve({ data: [], error: null }),
+      referredUserIds.length
+        ? (supabaseAdmin as any).from("affiliates").select("id,user_id,code,status,subscription_started_at,subscription_expires_at").in("user_id", referredUserIds)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (profilesResult.error) throw new Error(profilesResult.error.message);
+    if (recruitedAffiliatesResult.error) throw new Error(recruitedAffiliatesResult.error.message);
+    const profilesById = new Map((profilesResult.data ?? []).map((p: any) => [p.id, p]));
+    const affiliateByUser = new Map((recruitedAffiliatesResult.data ?? []).map((a: any) => [a.user_id, a]));
+    const referrals = (referralsResult.data ?? []).map((r: any) => {
+      const recruited = affiliateByUser.get(r.referred_user_id) as any;
+      const profile = profilesById.get(r.referred_user_id) as any;
+      const active = recruited?.status === "active" && (!recruited.subscription_expires_at || new Date(recruited.subscription_expires_at).getTime() > Date.now());
+      return {
+        ...r, full_name: profile?.full_name || "Utilizador convidado",
+        affiliate_code: recruited?.code || null,
+        affiliate_status: recruited ? (active ? "active" : "suspended") : "registered",
+      };
+    });
+
+    const now = new Date();
+    const dayParts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Luanda", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+    const dayStart = new Date(dayParts + "T00:00:00+01:00").toISOString();
+    const dayPayouts = (payoutsResult.data ?? []).filter((p: any) =>
+      p.requested_at >= dayStart && !["rejeitado", "cancelado"].includes(p.status)
+    );
+    const dailyUsed = dayPayouts.reduce((sum: number, p: any) => sum + Number(p.amount_kz || 0), 0);
+
+    const directPending = commissions.filter((row: any) => row.status === "aguarda_entrega").reduce((sum: number, row: any) => sum + Number(row.amount_kz || 0), 0);
+    const rewardPending = recruitmentRewards.filter((row: any) => row.status === "aguarda_confirmacao").reduce((sum: number, row: any) => sum + Number(row.reward_amount_kz || 0), 0);
+    const directEarned = commissions.filter((row: any) => row.status !== "anulada").reduce((sum: number, row: any) => sum + Number(row.amount_kz || 0), 0);
+    const rewardEarned = recruitmentRewards.filter((row: any) => row.status !== "anulada").reduce((sum: number, row: any) => sum + Number(row.reward_amount_kz || 0), 0);
 
     return {
       affiliate: validAffiliate,
@@ -177,7 +257,28 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
       commissions,
       payouts: payoutsResult.data ?? [],
       availableProducts: availableProducts ?? [],
-      totals,
+      recruitmentRewards,
+      referrals,
+      referralStats: {
+        total: referrals.length,
+        approved: referrals.filter((r: any) => !!r.affiliate_code).length,
+        active: referrals.filter((r: any) => r.affiliate_status === "active").length,
+      },
+      totals: {
+        earned: directEarned + rewardEarned,
+        pending: directPending + rewardPending,
+        available: directAvailable + rewardAvailable,
+        requested: directRequested + rewardRequested,
+        paid: directPaid + rewardPaid,
+        directSales: commissions.filter((r: any) => r.status !== "anulada").length,
+        directAvailable,
+        rewardAvailable,
+        directPaid,
+        rewardPaid,
+      },
+      settings,
+      whatsapp,
+      dailyUsed,
     };
   });
 
@@ -223,11 +324,18 @@ export const recordAffiliateClick = createServerFn({ method: "POST" })
 
 export const requestAffiliatePayout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((data: unknown) => z.object({
+    amountKz: z.number().positive().max(100000000),
+    clientRequestKey: z.string().uuid(),
+  }).parse(data))
+  .handler(async ({ data }) => {
     const supabaseAdmin = await getAdminClient();
-    const { data, error } = await (supabaseAdmin as any).rpc("request_affiliate_payout", { _user_id: context.userId });
+    const { data: requestId, error } = await (supabaseAdmin as any).rpc("request_affiliate_payout", {
+      _amount: data.amountKz,
+      _client_request_key: data.clientRequestKey,
+    });
     if (error) throw new Error(error.message || "Não foi possível solicitar o levantamento.");
-    return { requestId: data as string };
+    return { requestId: requestId as string };
   });
 
 export const getAdminAffiliatePayoutRequests = createServerFn({ method: "GET" })
@@ -259,22 +367,26 @@ export const reviewAffiliatePayout = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({
     requestId: z.string().uuid(),
-    decision: z.enum(["pago", "rejeitado"]),
+    decision: z.enum(["em_processamento", "pago", "rejeitado", "cancelado"]),
     adminNote: z.string().trim().max(500).default(""),
+    paymentDate: z.string().optional(),
+    paymentReference: z.string().trim().max(150).default(""),
+    paymentObservation: z.string().trim().max(500).default(""),
   }).parse(data))
   .handler(async ({ data, context }) => {
     const supabaseAdmin = await getAdminClient();
     await assertAdmin(supabaseAdmin, context.userId);
     const { error } = await (supabaseAdmin as any).rpc("review_affiliate_payout", {
-      _admin_id: context.userId,
       _request_id: data.requestId,
       _decision: data.decision,
       _admin_note: data.adminNote,
+      _payment_date: data.paymentDate || null,
+      _payment_reference: data.paymentReference,
+      _payment_observation: data.paymentObservation,
     });
     if (error) throw new Error(error.message || "Não foi possível actualizar o levantamento.");
     return { ok: true };
   });
-
 
 export const getPlatformAffiliateCampaign = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
@@ -463,6 +575,16 @@ export const reviewAffiliateSubscriptionRequest = createServerFn({ method: "POST
       const expiresAt = new Date(startsAt);
       expiresAt.setMonth(expiresAt.getMonth() + approvedMonths);
 
+      const { data: referralAttribution, error: referralAttributionError } = await (supabaseAdmin as any)
+        .from("affiliate_recruitment_attributions")
+        .select("recruiter_affiliate_id,status")
+        .eq("referred_user_id", userId)
+        .maybeSingle();
+      if (referralAttributionError) throw new Error(referralAttributionError.message);
+      const recruiterId = referralAttribution && referralAttribution.status !== "rejected"
+        ? referralAttribution.recruiter_affiliate_id
+        : null;
+
       const { data: existingAffiliate, error: existingAffiliateError } = await (supabaseAdmin as any)
         .from("affiliates")
         .select("id,user_id,code,status")
@@ -473,14 +595,27 @@ export const reviewAffiliateSubscriptionRequest = createServerFn({ method: "POST
       if (existingAffiliate) {
         const { error: affiliateUpdateError } = await (supabaseAdmin as any)
           .from("affiliates")
-          .update({ status: "active" })
+          .update({
+            status: "active",
+            block_reason: null,
+            subscription_started_at: startDate.toISOString(),
+            subscription_expires_at: expiresAt.toISOString(),
+            subscription_months: approvedMonths,
+            ...(recruiterId ? { recruited_by_affiliate_id: recruiterId, recruited_at: referralAttribution?.created_at ?? reviewedAt, recruitment_locked: true } : {}),
+          })
           .eq("id", existingAffiliate.id);
         if (affiliateUpdateError) throw new Error(affiliateUpdateError.message);
       } else {
         const code = "BIE" + crypto.randomUUID().replace(/-/g, "").slice(0, 10).toUpperCase();
         const { error: affiliateInsertError } = await (supabaseAdmin as any)
           .from("affiliates")
-          .insert({ user_id: userId, code, status: "active" });
+          .insert({
+            user_id: userId, code, status: "active",
+            subscription_started_at: startsAt.toISOString(),
+            subscription_expires_at: expiresAt.toISOString(),
+            subscription_months: approvedMonths,
+            ...(recruiterId ? { recruited_by_affiliate_id: recruiterId, recruited_at: referralAttribution?.created_at ?? reviewedAt, recruitment_locked: true } : {}),
+          });
         if (affiliateInsertError) throw new Error(affiliateInsertError.message);
       }
 
