@@ -38,7 +38,7 @@ CREATE TABLE IF NOT EXISTS public.affiliate_payout_allocations (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   payout_request_id uuid NOT NULL REFERENCES public.affiliate_payout_requests(id) ON DELETE RESTRICT,
   commission_id uuid REFERENCES public.affiliate_commissions(id) ON DELETE RESTRICT,
-  recruitment_reward_id uuid REFERENCES public.affiliate_recruitment_rewards(id) ON DELETE RESTRICT,
+  recruitment_reward_id uuid,
   amount_kz numeric(14,2) NOT NULL CHECK (amount_kz > 0),
   status text NOT NULL DEFAULT 'reserved' CHECK (status IN ('reserved','paid','released')),
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -198,6 +198,12 @@ FOR SELECT TO authenticated USING (
   EXISTS (SELECT 1 FROM public.affiliates a WHERE a.id=recruiter_affiliate_id AND a.user_id=auth.uid())
   OR public.has_role(auth.uid(),'admin')
 );
+
+ALTER TABLE public.affiliate_payout_allocations
+  DROP CONSTRAINT IF EXISTS affiliate_payout_allocations_recruitment_reward_id_fkey;
+ALTER TABLE public.affiliate_payout_allocations
+  ADD CONSTRAINT affiliate_payout_allocations_recruitment_reward_id_fkey
+  FOREIGN KEY (recruitment_reward_id) REFERENCES public.affiliate_recruitment_rewards(id) ON DELETE RESTRICT;
 
 CREATE TABLE IF NOT EXISTS public.affiliate_status_history (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
