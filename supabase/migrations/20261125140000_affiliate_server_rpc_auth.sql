@@ -149,12 +149,12 @@ GRANT EXECUTE ON FUNCTION public.request_affiliate_payout(uuid,numeric,uuid) TO 
 
 CREATE OR REPLACE FUNCTION public.review_affiliate_payout(
   _request_id uuid,
+  _admin_id uuid,
   _decision text,
   _admin_note text DEFAULT '',
   _payment_date date DEFAULT NULL,
   _payment_reference text DEFAULT '',
-  _payment_observation text DEFAULT '',
-  _admin_id uuid
+  _payment_observation text DEFAULT ''
 )
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE
@@ -212,10 +212,10 @@ BEGIN
   INSERT INTO public.affiliate_payout_status_history(payout_request_id,old_status,new_status,note,changed_by)
   VALUES(_request_id,v_old_status,_decision,COALESCE(_admin_note,_payment_observation,''),_admin_id);
 END $$;
-REVOKE ALL ON FUNCTION public.review_affiliate_payout(uuid,text,text,date,text,text,uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.review_affiliate_payout(uuid,uuid,text,text,date,text,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.review_affiliate_payout(uuid,text,text,date,text,text,uuid) TO service_role;
 
-CREATE OR REPLACE FUNCTION public.set_affiliate_status(_affiliate_id uuid,_status text,_reason text DEFAULT '')
+CREATE OR REPLACE FUNCTION public.set_affiliate_status(_affiliate_id uuid,_status text,_admin_id uuid,_reason text DEFAULT '')
 RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$
 DECLARE v_affiliate public.affiliates%ROWTYPE;
 BEGIN
@@ -229,7 +229,7 @@ BEGIN
   INSERT INTO public.affiliate_status_history(affiliate_id,old_status,new_status,reason,changed_by)
   VALUES(_affiliate_id,v_affiliate.status,_status,trim(COALESCE(_reason,'')),_admin_id);
 END $$;
-REVOKE ALL ON FUNCTION public.set_affiliate_status(uuid,text,text,uuid) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.set_affiliate_status(uuid,text,uuid,text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.set_affiliate_status(uuid,text,text,uuid) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.save_affiliate_program_settings(
