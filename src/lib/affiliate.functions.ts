@@ -120,7 +120,10 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
       const approvedRequest = await getLatestApprovedAffiliateSubscription(supabaseAdmin, context.userId);
       const requestExpiry = approvedRequest?.subscription?.subscription_expires_at;
       const expiresAt = affiliate.subscription_expires_at || requestExpiry || null;
-      if (expiresAt && new Date(expiresAt).getTime() <= Date.now()) {
+      if (!expiresAt) {
+        subscriptionRequestStatus = pendingRequest ? "pending" : "required";
+        validAffiliate = null;
+      } else if (new Date(expiresAt).getTime() <= Date.now()) {
         subscriptionRequestStatus = "expired";
         validAffiliate = null;
       } else if (affiliate.status !== "active") {
