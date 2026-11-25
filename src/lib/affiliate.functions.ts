@@ -311,7 +311,12 @@ export const recordAffiliateClick = createServerFn({ method: "POST" })
     if (affiliate && affiliate.affiliate_type !== "platform") {
       const approvedRequest = await getLatestApprovedAffiliateSubscription(supabaseAdmin, affiliate.user_id);
       const expiresAt = affiliate.subscription_expires_at || approvedRequest?.subscription?.subscription_expires_at || null;
-      if (!expiresAt || new Date(expiresAt).getTime() <= Date.now()) {
+      if (!expiresAt) {
+        // Legacy account without a verified paid term: block tracking but preserve
+        // the account and its historic balance so the owner can request renewal.
+        return { tracked: false };
+      }
+      if (new Date(expiresAt).getTime() <= Date.now()) {
         const { error: suspendError } = await (supabaseAdmin as any)
           .from("affiliates").update({ status: "suspended" }).eq("id", affiliate.id);
         if (suspendError) throw new Error(suspendError.message);
@@ -825,7 +830,7 @@ export const getAdminAffiliateOverview = createServerFn({ method: "GET" })
       affiliates: affiliatesWithMetrics,
       metrics: {
         total: affiliatesWithMetrics.length,
-        active: affiliatesWithMetrics.filter((a: any) => a.status === "active" && (!a.subscription_expires_at || new Date(a.subscription_expires_at).getTime() > Date.now())).length,
+        active: affiliatesWithMetrics.filter((a: any) => a.status === "active" && !!a.subscription_expires_at && new Date(a.subscription_expires_at).getTime() > Date.now()).length,
         blocked: affiliatesWithMetrics.filter((a: any) => a.status === "suspended").length,
         pendingApprovals: pendingSubscriptions.count ?? 0,
         commissionsGenerated: allCommissions.filter((c: any) => c.status !== "anulada").reduce((sum: number, c: any) => sum + Number(c.amount_kz), 0)
