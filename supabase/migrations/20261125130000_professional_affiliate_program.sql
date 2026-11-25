@@ -188,7 +188,7 @@ BEGIN
   SELECT * INTO v_recruiter
   FROM public.affiliates
   WHERE upper(code)=v_code AND affiliate_type='user' AND status='active'
-    AND (subscription_expires_at IS NULL OR subscription_expires_at>now())
+    AND subscription_expires_at>now()
   LIMIT 1;
   IF NOT FOUND OR v_recruiter.user_id=NEW.id THEN RETURN NEW; END IF;
 
@@ -309,6 +309,53 @@ DROP TRIGGER IF EXISTS affiliate_recruitment_reward_from_commission ON public.af
 CREATE TRIGGER affiliate_recruitment_reward_from_commission
 AFTER INSERT OR UPDATE OF status ON public.affiliate_commissions
 FOR EACH ROW EXECUTE FUNCTION public.create_affiliate_recruitment_reward();
+
+-- If the administrator confirms a recruitment link after the recruited affiliate
+-- already has eligible delivered sales, create those missing rewards exactly once.
+CREATE OR REPLACE FUNCTION public.backfill_affiliate_recruitment_rewards_on_link()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $
+DECLARE
+  v_settings public.affiliate_program_settings%ROWTYPE;
+  v_window_end timestamptz;
+BEGIN
+  IF NEW.recruited_by_affiliate_id IS NULL OR NEW.subscription_started_at IS NULL THEN
+    RETURN NEW;
+  END IF;
+  IF TG_OP = 'UPDATE' THEN
+    IF NEW.recruited_by_affiliate_id IS NOT DISTINCT FROM OLD.recruited_by_affiliate_id THEN
+      RETURN NEW;
+    END IF;
+  END IF;
+
+  SELECT * INTO v_settings FROM public.affiliate_program_settings WHERE id=true;
+  v_window_end := NEW.subscription_started_at + make_interval(months=>COALESCE(v_settings.referral_reward_months,6));
+
+  INSERT INTO public.affiliate_recruitment_rewards(
+    recruiter_affiliate_id,recruited_affiliate_id,source_commission_id,
+    eligible_commission_amount_kz,percent,reward_amount_kz,status,
+    reward_window_started_at,reward_window_expires_at
+  )
+  SELECT NEW.recruited_by_affiliate_id,NEW.id,c.id,c.amount_kz,
+    COALESCE(v_settings.referral_reward_percent,5),
+    round(c.amount_kz*COALESCE(v_settings.referral_reward_percent,5)/100,2),
+    'disponivel',NEW.subscription_started_at,v_window_end
+  FROM public.affiliate_commissions c
+  WHERE c.affiliate_id=NEW.id
+    AND c.status IN ('disponivel','solicitada','paga')
+    AND c.created_at>=NEW.subscription_started_at
+    AND c.created_at<v_window_end
+  ON CONFLICT(source_commission_id) DO NOTHING;
+
+  RETURN NEW;
+END $;
+DROP TRIGGER IF EXISTS affiliate_recruitment_reward_backfill ON public.affiliates;
+CREATE TRIGGER affiliate_recruitment_reward_backfill
+AFTER INSERT OR UPDATE OF recruited_by_affiliate_id ON public.affiliates
+FOR EACH ROW EXECUTE FUNCTION public.backfill_affiliate_recruitment_rewards_on_link();
+
+REVOKE ALL ON FUNCTION public.backfill_affiliate_recruitment_rewards_on_link() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.capture_affiliate_recruitment_attribution() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.create_affiliate_recruitment_reward() FROM PUBLIC, anon, authenticated;
 
 -- A request reserves direct product commissions and recruitment rewards as separate
 -- ledger entries. The affiliate row lock serializes concurrent requests from the same account.
