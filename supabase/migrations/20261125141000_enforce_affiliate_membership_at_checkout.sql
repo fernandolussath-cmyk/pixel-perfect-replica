@@ -163,8 +163,8 @@ BEGIN
   IF _amount IS NULL OR _amount<=0 THEN RAISE EXCEPTION 'Introduz um valor válido.'; END IF;
 
   SELECT id INTO v_affiliate_id FROM public.affiliates
-  WHERE user_id=auth.uid() AND affiliate_type='user' AND status='active'
-    AND subscription_expires_at>now()
+  -- Historical eligible balances remain withdrawable after expiry or an admin block.
+  WHERE user_id=auth.uid() AND affiliate_type='user'
   FOR UPDATE;
   IF v_affiliate_id IS NULL THEN RAISE EXCEPTION 'A conta de afiliado não está activa ou a adesão expirou.'; END IF;
 
