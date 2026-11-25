@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import {
-  CheckCircle2, Clock3, XCircle, Copy, Building2, Link2, Users, Search,
+  CheckCircle2, Clock3, XCircle, Copy, Building2, Users, Search,
   Ban, ShieldCheck, RefreshCw, Wallet, TrendingUp, Eye,
   AlertTriangle, Banknote,
 } from "lucide-react";
