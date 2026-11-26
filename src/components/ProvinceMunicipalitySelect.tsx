@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
 
 type MunicipalityOption = { id: string; name: string; province: string };
 
@@ -26,9 +28,19 @@ export function ProvinceMunicipalitySelect({
   provinceLabel = "Província",
   municipalityLabel = "Município",
 }: ProvinceMunicipalitySelectProps) {
+  const availability = useQuery({
+    queryKey: ["province-availability"],
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).from("province_availability").select("province,enabled");
+      if (error) throw error;
+      return data ?? [];
+    },
+    staleTime: 60_000,
+  });
+  const disabledProvinces = useMemo(() => new Set((availability.data ?? []).filter((row: any) => !row.enabled).map((row: any) => row.province)), [availability.data]);
   const provinces = useMemo(
-    () => [...new Set(municipalities.map((item) => item.province))].sort((a, b) => a.localeCompare(b, "pt")),
-    [municipalities],
+    () => [...new Set(municipalities.map((item) => item.province))].filter((name) => !disabledProvinces.has(name) || name === province).sort((a, b) => a.localeCompare(b, "pt")),
+    [municipalities, disabledProvinces, province],
   );
   const [province, setProvince] = useState("");
 
@@ -41,7 +53,7 @@ export function ProvinceMunicipalitySelect({
   }, [value, municipalities, province, onProvinceChange]);
 
   const provinceMunicipalities = municipalities
-    .filter((item) => item.province === province)
+    .filter((item) => item.province === province && !disabledProvinces.has(province))
     .sort((a, b) => a.name.localeCompare(b.name, "pt"));
 
   return (
@@ -55,20 +67,23 @@ export function ProvinceMunicipalitySelect({
           value={province}
           onChange={(event) => {
             const next = event.target.value;
+            if (disabledProvinces.has(next)) return;
             setProvince(next);
             onProvinceChange?.(next);
             onChange("");
           }}
         >
           <option value="">Selecionar província</option>
-          {provinces.map((item) => <option key={item} value={item}>{item}</option>)}
+          {availability.isLoading && <option disabled>A verificar disponibilidade…</option>}
+          {availability.isError && <option disabled>Disponibilidade indisponível — tenta novamente</option>}
+          {provinces.map((item) => <option key={item} value={item}>{item}{disabledProvinces.has(item) ? " (indisponível)" : ""}</option>)}
         </select>
       </label>
       <label className="block space-y-1 text-sm font-semibold">
         {municipalityLabel}
         <select
           required={required}
-          disabled={disabled || !province}
+          disabled={disabled || !province || disabledProvinces.has(province)}
           className={className}
           value={value}
           onChange={(event) => onChange(event.target.value)}
