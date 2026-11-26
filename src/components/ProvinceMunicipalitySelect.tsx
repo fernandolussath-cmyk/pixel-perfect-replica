@@ -28,6 +28,7 @@ export function ProvinceMunicipalitySelect({
   provinceLabel = "Província",
   municipalityLabel = "Município",
 }: ProvinceMunicipalitySelectProps) {
+  const [province, setProvince] = useState("");
   const availability = useQuery({
     queryKey: ["province-availability"],
     queryFn: async () => {
@@ -42,7 +43,6 @@ export function ProvinceMunicipalitySelect({
     () => [...new Set(municipalities.map((item) => item.province))].filter((name) => !disabledProvinces.has(name) || name === province).sort((a, b) => a.localeCompare(b, "pt")),
     [municipalities, disabledProvinces, province],
   );
-  const [province, setProvince] = useState("");
 
   useEffect(() => {
     if (!value) return;
