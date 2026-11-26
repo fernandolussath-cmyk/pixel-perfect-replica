@@ -69,7 +69,7 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
 
   return (
     <>
-      <header className={`sticky top-0 z-30 border-b border-border/30 backdrop-blur ${homepageStyle ? "bg-[#ff1744]/95 text-white" : "bg-background/95"}`}>
+      <header className={`sticky top-0 z-30 border-b border-border ${homepageStyle ? "bg-[#ff1744] text-white" : "bg-background"}`}>
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 py-2.5 sm:px-4 sm:py-3">
           <div className="flex items-center gap-2 sm:gap-3">
             <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2">
