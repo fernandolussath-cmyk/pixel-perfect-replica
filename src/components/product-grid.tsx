@@ -19,12 +19,12 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
             key={p.id}
             to="/produto/$id"
             params={{ id: p.id }}
-            className="group min-w-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white text-slate-900 shadow-[0_4px_14px_rgba(15,23,42,0.045)] transition duration-200 hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_10px_24px_rgba(15,23,42,0.09)] dark:border-slate-700 dark:bg-card dark:text-foreground dark:shadow-[0_4px_14px_rgba(0,0,0,0.2)]"
+            className="group min-w-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white text-slate-900 shadow-sm transition-colors duration-150 hover:border-slate-300 dark:border-slate-700 dark:bg-card dark:text-foreground dark:shadow-sm"
           >
             <div className="relative aspect-square overflow-hidden bg-[#f3f5f8] p-2 sm:p-2.5 dark:bg-slate-800">
               <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-xl bg-white dark:bg-slate-900">
                 {url ? (
-                  <img src={url} alt={p.name} loading="lazy" decoding="async" className="h-full w-full object-contain p-1 transition duration-300 group-hover:scale-[1.025]" />
+                  <img src={url} alt={p.name} loading="lazy" decoding="async" className="h-full w-full object-contain p-1 transition duration-150" />
                 ) : (
                   <div className="grid h-full place-items-center text-slate-400"><ImageOff className="h-6 w-6" /></div>
                 )}
