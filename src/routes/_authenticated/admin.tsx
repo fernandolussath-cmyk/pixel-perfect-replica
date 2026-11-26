@@ -15,6 +15,7 @@ import { formatKz, formatDate, formatDateTime } from "@/lib/format";
 import { signedProofUrl, useSignedImageUrls } from "@/lib/images";
 import { ExpressAdminPanel } from "@/components/express-admin";
 import { AffiliateAdminPanel } from "@/components/affiliate-admin-panel";
+import { ProvinceAvailabilityAdmin } from "@/components/province-availability-admin";
 import { MarketplaceExpressDispatchPanel } from "@/components/marketplace-express-dispatch-panel";
 
 export const Route = createFileRoute("/_authenticated/admin")({
@@ -1321,7 +1322,7 @@ function AdminPage() {
             </div>}
           </section>
         </>}
-        {tab==="definicoes" && <><h1 className="font-display text-2xl font-black">Definições da plataforma</h1><p className="text-sm text-muted-foreground">Estes dados aparecem no site e ajudam os vendedores a identificar como pagar as comissões.</p><form onSubmit={saveAdminSettings} className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+        {tab==="definicoes" && <><h1 className="font-display text-2xl font-black">Definições da plataforma</h1><p className="text-sm text-muted-foreground">Estes dados aparecem no site e ajudam os vendedores a identificar como pagar as comissões.</p><ProvinceAvailabilityAdmin />\n        <form onSubmit={saveAdminSettings} className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
           <h2 className="font-bold">Contacto e redes sociais</h2><div className="grid gap-3 sm:grid-cols-2">
           {([["contactEmail","Email de contacto","email"],["adminEmail","Email do administrador","email"],["whatsapp","WhatsApp (com indicativo)","tel"],["instagramUrl","URL do Instagram","url"]] as const).map(([key,label,type])=><label key={key} className="space-y-1 text-sm font-semibold">{label}<input required={key!=="instagramUrl"} type={type} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal" value={settingsForm[key]} onChange={e=>setSettingsForm(v=>({...v,[key]:e.target.value}))}/></label>)}
           <label className="space-y-1 text-sm font-semibold sm:col-span-2">Nota de entrega<textarea required maxLength={300} rows={2} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal" value={settingsForm.deliveryNote} onChange={e=>setSettingsForm(v=>({...v,deliveryNote:e.target.value}))}/></label></div>
