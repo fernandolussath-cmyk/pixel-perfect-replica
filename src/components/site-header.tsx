@@ -71,7 +71,7 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
     <>
       <header className={`sticky top-0 z-30 border-b ${homepageStyle ? "border-border/70 bg-background text-foreground shadow-sm" : "border-border bg-background"}`}>
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 pb-3 pt-2.5 sm:px-4 sm:pb-3.5 sm:pt-3">
-          <div className={`flex items-center gap-2.5 sm:gap-3 ${homepageStyle ? "rounded-2xl bg-gradient-to-r from-[#c9103d] via-[#f41448] to-[#ff3d35] px-2.5 py-2 text-white shadow-sm sm:px-3" : ""}`}>
+          <div className={`flex items-center gap-2.5 sm:gap-3 ${homepageStyle ? "rounded-2xl bg-gradient-to-r from-[#0758c9] via-[#087fd0] to-[#10b99a] px-2.5 py-2 text-white shadow-sm sm:px-3" : ""}`}>
             <Link to="/" className={`flex min-w-0 shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 ${homepageStyle ? "focus-visible:ring-primary/50" : "focus-visible:ring-primary/50"}`}>
               <img
                 src="/bazar-do-bie-logo.svg"
