@@ -6,7 +6,7 @@
 
 /*
  * Bazar do Bié — tema claro de marketplace.
- * Fundo branco, cartões leves, texto azul-escuro e detalhes quentes de comércio.
+ * Fundo branco, cartões leves e identidade azul-teal.
  * Todos os valores de cor vivem aqui como tokens semânticos.
  */
 
@@ -60,26 +60,26 @@
   --card-foreground: oklch(0.25 0.035 255);
   --popover: oklch(1 0 0);
   --popover-foreground: oklch(0.25 0.035 255);
-  --primary: oklch(0.65 0.205 39);
+  --primary: oklch(0.48 0.19 258);
   --primary-foreground: oklch(1 0 0);
   --secondary: oklch(0.965 0.008 255);
   --secondary-foreground: oklch(0.29 0.035 255);
   --muted: oklch(0.965 0.008 255);
   --muted-foreground: oklch(0.52 0.025 255);
-  --accent: oklch(0.95 0.035 82);
-  --accent-foreground: oklch(0.31 0.06 45);
+  --accent: oklch(0.94 0.055 170);
+  --accent-foreground: oklch(0.27 0.08 175);
   --destructive: oklch(0.58 0.22 27);
   --destructive-foreground: oklch(1 0 0);
   --border: oklch(0.91 0.012 255);
   --input: oklch(0.90 0.012 255);
-  --ring: oklch(0.65 0.205 39);
-  --frost: oklch(0.72 0.12 235);
+  --ring: oklch(0.48 0.19 258);
+  --frost: oklch(0.68 0.15 245);
   --amber: oklch(0.72 0.16 70);
   --mint: oklch(0.63 0.15 158);
   --steel: oklch(0.94 0.012 255);
-  --chart-1: oklch(0.65 0.205 39);
-  --chart-2: oklch(0.67 0.15 158);
-  --chart-3: oklch(0.72 0.16 70);
+  --chart-1: oklch(0.48 0.19 258);
+  --chart-2: oklch(0.66 0.16 170);
+  --chart-3: oklch(0.72 0.14 190);
   --chart-4: oklch(0.65 0.15 265);
   --chart-5: oklch(0.58 0.22 27);
 }
@@ -94,26 +94,26 @@
   --card-foreground: oklch(0.94 0.012 255);
   --popover: oklch(0.23 0.028 255);
   --popover-foreground: oklch(0.94 0.012 255);
-  --primary: oklch(0.72 0.17 48);
-  --primary-foreground: oklch(0.16 0.02 255);
+  --primary: oklch(0.72 0.15 245);
+  --primary-foreground: oklch(0.14 0.025 255);
   --secondary: oklch(0.29 0.025 255);
   --secondary-foreground: oklch(0.92 0.012 255);
   --muted: oklch(0.29 0.025 255);
   --muted-foreground: oklch(0.72 0.02 255);
-  --accent: oklch(0.31 0.045 75);
-  --accent-foreground: oklch(0.94 0.025 80);
+  --accent: oklch(0.31 0.055 175);
+  --accent-foreground: oklch(0.94 0.025 175);
   --destructive: oklch(0.65 0.19 25);
   --destructive-foreground: oklch(0.98 0 0);
   --border: oklch(0.34 0.025 255);
   --input: oklch(0.34 0.025 255);
-  --ring: oklch(0.72 0.17 48);
-  --frost: oklch(0.72 0.12 235);
+  --ring: oklch(0.72 0.15 245);
+  --frost: oklch(0.72 0.15 245);
   --amber: oklch(0.78 0.15 70);
   --mint: oklch(0.7 0.14 158);
   --steel: oklch(0.29 0.025 255);
-  --chart-1: oklch(0.72 0.17 48);
-  --chart-2: oklch(0.7 0.14 158);
-  --chart-3: oklch(0.78 0.15 70);
+  --chart-1: oklch(0.72 0.15 245);
+  --chart-2: oklch(0.7 0.14 170);
+  --chart-3: oklch(0.78 0.14 190);
   --chart-4: oklch(0.72 0.15 265);
   --chart-5: oklch(0.65 0.19 25);
 }
