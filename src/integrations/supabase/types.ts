@@ -2188,6 +2188,7 @@ export type Database = {
           delivery_note: string
           id: boolean
           instagram_url: string
+          logo_url: string | null
           updated_at: string
           whatsapp: string
         }
@@ -2197,6 +2198,7 @@ export type Database = {
           delivery_note?: string
           id?: boolean
           instagram_url?: string
+          logo_url?: string | null
           updated_at?: string
           whatsapp?: string
         }
