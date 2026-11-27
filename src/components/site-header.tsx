@@ -18,6 +18,25 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
   const { count: cartCount } = useCart();
   const { isAdmin } = useIsAdmin();
   const { data: siteSettings } = useSiteSettings();
+  const [cachedLogo, setCachedLogo] = useState<string>(() => {
+    if (typeof window === "undefined") return "/bazar-do-bie-logo-recovery.svg";
+    try {
+      return localStorage.getItem("bazar-do-bie-logo-cache") || "/bazar-do-bie-logo-recovery.svg";
+    } catch {
+      return "/bazar-do-bie-logo-recovery.svg";
+    }
+  });
+
+  useEffect(() => {
+    const freshLogo = siteSettings?.logo_url;
+    if (!freshLogo) return;
+    setCachedLogo(freshLogo);
+    try {
+      localStorage.setItem("bazar-do-bie-logo-cache", freshLogo);
+    } catch {
+      // Cache is an optimization; logo loading remains functional without it.
+    }
+  }, [siteSettings?.logo_url]);
 
   const homepageAds = useQuery({
     queryKey: ["homepage-ads-header"],
@@ -76,9 +95,9 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
           <div className={`flex items-center gap-2.5 sm:gap-3 ${homepageStyle ? "rounded-2xl bg-gradient-to-r from-[#0758c9] via-[#087fd0] to-[#10b99a] px-2.5 py-2 text-white shadow-sm sm:px-3" : ""}`}>
             <Link to="/" className={`flex min-w-0 shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 ${homepageStyle ? "focus-visible:ring-primary/50" : "focus-visible:ring-primary/50"}`}>
               <img
-                src={siteSettings?.logo_url || "/bazar-do-bie-logo-recovery.svg"}
+                src={cachedLogo || siteSettings?.logo_url || "/bazar-do-bie-logo-recovery.svg"}
                 alt="Logótipo Bazar do Bié"
-                className="h-12 w-16 shrink-0 object-contain sm:h-14 sm:w-20"
+                className="h-12 w-16 shrink-0 object-contain sm:h-14 sm:w-20" loading="eager" fetchPriority="high" decoding="sync"
               />
               <span className={`hidden font-display text-[17px] font-black leading-tight tracking-tight sm:block ${homepageStyle ? "text-white" : "text-foreground"}`}>
                 Bazar do <span className={homepageStyle ? "text-white/80" : "text-primary"}>Bié</span>
