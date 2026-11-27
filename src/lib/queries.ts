@@ -84,6 +84,8 @@ export function useMunicipalities() {
 export function useSiteSettings() {
   return useQuery({
     queryKey: ["site-settings"],
+    staleTime: 24 * 60 * 60 * 1000,
+    refetchOnWindowFocus: false,
     queryFn: async () => {
       const { data, error } = await supabase.from("site_settings").select("*").maybeSingle();
       if (error) throw error;
