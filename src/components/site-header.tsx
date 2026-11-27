@@ -69,22 +69,23 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
 
   return (
     <>
-      <header className={`sticky top-0 z-30 border-b border-border ${homepageStyle ? "bg-[#ff1744] text-white" : "bg-background"}`}>
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 py-2.5 sm:px-4 sm:py-3">
-          <div className="flex items-center gap-2 sm:gap-3">
-            <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2">
+      <header className={`sticky top-0 z-30 border-b ${homepageStyle ? "border-white/15 bg-gradient-to-r from-[#c9103d] via-[#f41448] to-[#ff3d35] text-white shadow-[0_8px_24px_rgba(180,20,55,0.18)]" : "border-border bg-background"}`}>
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 pb-3 pt-2.5 sm:px-4 sm:pb-3.5 sm:pt-3">
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
               <img
                 src="/bazar-do-bie-logo.svg"
                 alt="Logótipo Bazar do Bié"
-                className="h-11 w-11 shrink-0 rounded-xl object-contain sm:h-14 sm:w-14"
+                className="h-12 w-12 shrink-0 rounded-2xl object-contain shadow-sm sm:h-14 sm:w-14"
               />
-              <span className="hidden font-display text-lg font-black leading-none sm:block">
-                Bazar do <span className="text-primary">Bié</span>
+              <span className={`hidden font-display text-[17px] font-black leading-tight tracking-tight sm:block ${homepageStyle ? "text-white" : "text-foreground"}`}>
+                Bazar do <span className={homepageStyle ? "text-white/80" : "text-primary"}>Bié</span>
+                <span className={`mt-1 block text-[9px] font-semibold uppercase tracking-[0.2em] ${homepageStyle ? "text-white/70" : "text-muted-foreground"}`}>Marketplace & serviços</span>
               </span>
             </Link>
 
             {activeAd && (
-              <div className="relative ml-1 h-10 min-w-0 flex-1 overflow-hidden rounded-lg border border-border bg-card sm:ml-2 sm:h-11 sm:max-w-[180px]">
+              <div className="relative ml-1 h-11 min-w-0 flex-1 overflow-hidden rounded-xl border border-white/25 bg-white/10 shadow-sm sm:ml-2 sm:h-12 sm:max-w-[220px]">
                 <img
                   key={activeAd.id}
                   src={activeAd.imageUrl}
@@ -93,27 +94,27 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
                   decoding="async"
                   className="absolute inset-0 h-full w-full object-cover"
                 />
-                <span className="absolute bottom-0.5 left-1.5 rounded bg-black/55 px-1 text-[7px] font-bold uppercase tracking-wide text-white">Publicidade</span>
+                <span className="absolute left-1.5 top-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.12em] text-white backdrop-blur-sm">Publicidade</span>
               </div>
             )}
 
             <div className="relative ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
-              <Link to="/carrinho" aria-label={`Carrinho${cartCount ? `, ${cartCount} artigos` : ""}`} className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-sm transition hover:border-primary hover:bg-primary/5 sm:h-11 sm:w-11">
-                <ShoppingCart className="h-5 w-5" />
-                {cartCount > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">{cartCount > 99 ? "99+" : cartCount}</span>}
+              <Link to="/carrinho" aria-label={`Carrinho${cartCount ? `, ${cartCount} artigos` : ""}`} className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/30 bg-white text-slate-900 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:h-11 sm:w-11">
+                <ShoppingCart className="h-[19px] w-[19px]" />
+                {cartCount > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-[#f97316] px-1 text-[10px] font-bold text-white shadow-sm">{cartCount > 99 ? "99+" : cartCount}</span>}
               </Link>
               <button
                 type="button"
                 onClick={toggleTheme}
                 aria-label={darkTheme ? "Activar tema claro" : "Activar tema escuro"}
                 title={darkTheme ? "Tema claro" : "Tema escuro"}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-sm transition hover:border-primary hover:bg-primary/5 sm:h-11 sm:w-11"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/30 bg-white text-slate-900 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:h-11 sm:w-11"
               >
-                {darkTheme ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+                {darkTheme ? <Sun className="h-[19px] w-[19px]" /> : <Moon className="h-[19px] w-[19px]" />}
               </button>
               {user && (
-                <Link to="/notificacoes" aria-label="Notificações" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-sm hover:border-primary sm:h-11 sm:w-11">
-                  <Bell className="h-5 w-5" />
+                <Link to="/notificacoes" aria-label="Notificações" className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/30 bg-white text-slate-900 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:h-11 sm:w-11">
+                  <Bell className="h-[19px] w-[19px]" />
                 </Link>
               )}
               <button
@@ -121,9 +122,9 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
                 onClick={() => setMenuOpen((open) => !open)}
                 aria-expanded={menuOpen}
                 aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-card text-foreground shadow-sm transition hover:border-primary hover:bg-primary/5 sm:h-11 sm:w-11"
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/30 bg-white text-slate-900 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:h-11 sm:w-11"
               >
-                {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+                {menuOpen ? <X className="h-[19px] w-[19px]" /> : <Menu className="h-[19px] w-[19px]" />}
               </button>
 
               {menuOpen && (
@@ -135,7 +136,8 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
                   <Link to="/mototaxi" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><CarFront className="h-5 w-5 text-primary" /> Transportes</Link>
                   <Link to="/express" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl bg-primary/5 px-3 py-3 text-sm font-bold text-primary"><Truck className="h-5 w-5" /> Bazar do Bié Express</Link>
                   <Link to={user ? "/alimentacao-restaurante" : "/auth"} onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><Store className="h-5 w-5 text-primary" /> Painel do Restaurante</Link>
-                  <Link to="/pesquisa" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><ShoppingBag className="h-5 w-5 text-primary" /> Produtos</Link>\n                  <Link to="/acompanhar-encomenda" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><Truck className="h-5 w-5 text-primary" /> Acompanhar encomenda</Link>
+                  <Link to="/pesquisa" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><ShoppingBag className="h-5 w-5 text-primary" /> Produtos</Link>
+                  <Link to="/acompanhar-encomenda" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><Truck className="h-5 w-5 text-primary" /> Acompanhar encomenda</Link>
                   {user && <Link to="/afiliados" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><Users className="h-5 w-5 text-primary" /> Programa de afiliados</Link>}
                   {user && <Link to="/mensagens" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl bg-primary/5 px-3 py-3 text-sm font-bold text-primary"><MessageCircle className="h-5 w-5" /> Mensagens</Link>}
                   {user && <Link to="/mototaxi-passageiro" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl bg-primary/5 px-3 py-3 text-sm font-bold text-primary"><UserRound className="h-5 w-5" /> Painel do Passageiro</Link>}
@@ -148,13 +150,13 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
           </div>
 
           {showSearch && (
-            <form onSubmit={onSubmit} className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <form onSubmit={onSubmit} className={`group relative overflow-hidden rounded-2xl ${homepageStyle ? "border border-white/30 bg-white shadow-[0_3px_12px_rgba(90,0,20,0.12)]" : "border border-border bg-card"}`}>
+              <Search className={`pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 ${homepageStyle ? "text-slate-500" : "text-muted-foreground"}`} />
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Procurar produtos, serviços, vendedores, municípios…"
-                className="h-11 w-full rounded-xl border border-border bg-card pl-9 pr-3 text-sm outline-none focus:border-primary"
+                className={`h-11 w-full bg-transparent pl-11 pr-4 text-sm outline-none sm:h-12 ${homepageStyle ? "text-slate-900 placeholder:text-slate-400" : "text-foreground"}`}
                 aria-label="Pesquisar"
               />
             </form>
