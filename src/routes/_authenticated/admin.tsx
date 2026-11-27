@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { FoodAdminPanel } from "@/components/food-admin";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
-import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, deleteComment, ensureConfiguredAdmin } from "@/lib/admin.functions";
+import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, uploadSiteLogo, deleteComment, ensureConfiguredAdmin } from "@/lib/admin.functions";
 import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid, adminRejectMototaxiCommissionPayment, getAdminMototaxiCommissionProofUrl, getAdminMototaxiReports, getAdminTaxiDocumentUrl } from "@/lib/mototaxi.functions";
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
@@ -66,6 +66,7 @@ function AdminPage() {
   const [categoryDescription, setCategoryDescription] = useState("");
   const [categoryBusy, setCategoryBusy] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
+  const [logoUploadBusy, setLogoUploadBusy] = useState(false);
   const [sheetsBusy, setSheetsBusy] = useState(false);
   const [migrationBusy, setMigrationBusy] = useState(false);
   const [homepageAdFiles, setHomepageAdFiles] = useState<File[]>([]);
@@ -263,6 +264,7 @@ function AdminPage() {
   const runDeleteCategory = useServerFn(deleteCategory);
   const runMarkNotifications = useServerFn(markNotificationsRead);
   const runSaveSettings = useServerFn(saveSettings);
+  const runUploadSiteLogo = useServerFn(uploadSiteLogo);
   const runDeleteComment = useServerFn(deleteComment);
   const runInitializeGoogleSheets = useServerFn(initializeGoogleSheets);
   const runSheetsMigration = useServerFn(migrateSupabaseDataToGoogleSheets);
@@ -1322,7 +1324,8 @@ function AdminPage() {
             </div>}
           </section>
         </>}
-        {tab==="definicoes" && <><h1 className="font-display text-2xl font-black">Definições da plataforma</h1><p className="text-sm text-muted-foreground">Estes dados aparecem no site e ajudam os vendedores a identificar como pagar as comissões.</p><ProvinceAvailabilityAdmin />\n        <form onSubmit={saveAdminSettings} className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
+        {tab==="definicoes" && <><h1 className="font-display text-2xl font-black">Definições da plataforma</h1><p className="text-sm text-muted-foreground">Estes dados aparecem no site e ajudam os vendedores a identificar como pagar as comissões.</p><ProvinceAvailabilityAdmin />\n<section className="mb-4 space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5"><div><h2 className="font-bold">Logótipo da plataforma</h2><p className="mt-1 text-sm text-muted-foreground">Carregue o logótipo. A imagem será exibida dentro da área reservada, sem cortes e com proporções preservadas.</p></div><div className="flex min-h-28 items-center justify-center rounded-xl border border-dashed border-border bg-background p-4">{settings.data?.logo_url ? <img src={settings.data.logo_url} alt="Pré-visualização do logótipo" className="max-h-24 max-w-full object-contain" /> : <p className="text-sm text-muted-foreground">Ainda não existe um logótipo personalizado.</p>}</div><label className="block text-sm font-medium">Imagem do logótipo (PNG, JPG ou WebP; máximo 2 MB)<input type="file" accept="image/png,image/jpeg,image/webp" className="mt-2 block w-full text-sm" disabled={logoUploadBusy} onChange={async(e)=>{const file=e.target.files?.[0];if(!file)return;if(!["image/png","image/jpeg","image/webp"].includes(file.type)||file.size>2*1024*1024){toast.error("Escolha PNG, JPG ou WebP até 2 MB.");e.target.value="";return;}setLogoUploadBusy(true);try{const base64=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]||"");reader.onerror=()=>reject(new Error("Falha ao ler a imagem."));reader.readAsDataURL(file);});await runUploadSiteLogo({data:{mimeType:file.type,base64}});await settings.refetch();await qc.invalidateQueries({queryKey:["site-settings"]});toast.success("Logótipo actualizado.");}catch(err){toast.error(err instanceof Error?err.message:"Não foi possível carregar o logótipo.");}finally{setLogoUploadBusy(false);e.target.value="";}}} /></label>{logoUploadBusy&&<p className="text-sm text-muted-foreground">A carregar logótipo…</p>}</section>
+        <form onSubmit={saveAdminSettings} className="space-y-4 rounded-2xl border border-border bg-card p-4 sm:p-5">
           <h2 className="font-bold">Contacto e redes sociais</h2><div className="grid gap-3 sm:grid-cols-2">
           {([["contactEmail","Email de contacto","email"],["adminEmail","Email do administrador","email"],["whatsapp","WhatsApp (com indicativo)","tel"],["instagramUrl","URL do Instagram","url"]] as const).map(([key,label,type])=><label key={key} className="space-y-1 text-sm font-semibold">{label}<input required={key!=="instagramUrl"} type={type} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm font-normal" value={settingsForm[key]} onChange={e=>setSettingsForm(v=>({...v,[key]:e.target.value}))}/></label>)}
           <label className="space-y-1 text-sm font-semibold sm:col-span-2">Nota de entrega<textarea required maxLength={300} rows={2} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm font-normal" value={settingsForm.deliveryNote} onChange={e=>setSettingsForm(v=>({...v,deliveryNote:e.target.value}))}/></label></div>
