@@ -232,6 +232,24 @@ export const deleteCategory = createServerFn({ method: "POST" })
     return { ok: true };
   });
 
+export const uploadSiteLogo = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ mimeType: z.enum(["image/png","image/jpeg","image/webp"]), base64: z.string().min(1).max(3_000_000) }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const bytes = Buffer.from(data.base64, "base64");
+    if (bytes.byteLength > 2 * 1024 * 1024) throw new Error("A imagem excede 2 MB.");
+    const ext = data.mimeType === "image/jpeg" ? "jpg" : data.mimeType.split("/")[1];
+    const path = `logo/${Date.now()}-${crypto.randomUUID()}.${ext}`;
+    const { error: uploadError } = await supabaseAdmin.storage.from("site-brand").upload(path, bytes, { contentType: data.mimeType, cacheControl: "3600", upsert: false });
+    if (uploadError) throw new Error(uploadError.message);
+    const { data: urlData } = supabaseAdmin.storage.from("site-brand").getPublicUrl(path);
+    const { error } = await supabaseAdmin.from("site_settings").update({ logo_url: urlData.publicUrl, updated_at: new Date().toISOString() }).eq("id", true);
+    if (error) throw new Error(error.message);
+    return { logo_url: urlData.publicUrl };
+  });
+
 export const saveSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) =>
