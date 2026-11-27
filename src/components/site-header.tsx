@@ -69,10 +69,10 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
 
   return (
     <>
-      <header className={`sticky top-0 z-30 border-b ${homepageStyle ? "border-white/15 bg-gradient-to-r from-[#c9103d] via-[#f41448] to-[#ff3d35] text-white shadow-[0_8px_24px_rgba(180,20,55,0.18)]" : "border-border bg-background"}`}>
+      <header className={`sticky top-0 z-30 border-b ${homepageStyle ? "border-border/70 bg-background text-foreground shadow-sm" : "border-border bg-background"}`}>
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 pb-3 pt-2.5 sm:px-4 sm:pb-3.5 sm:pt-3">
-          <div className="flex items-center gap-2.5 sm:gap-3">
-            <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70">
+          <div className={`flex items-center gap-2.5 sm:gap-3 ${homepageStyle ? "rounded-2xl bg-gradient-to-r from-[#c9103d] via-[#f41448] to-[#ff3d35] px-2.5 py-2 text-white shadow-sm sm:px-3" : ""}`}>
+            <Link to="/" className={`flex min-w-0 shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 ${homepageStyle ? "focus-visible:ring-primary/50" : "focus-visible:ring-primary/50"}`}>
               <img
                 src="/bazar-do-bie-logo.svg"
                 alt="Logótipo Bazar do Bié"
@@ -83,20 +83,6 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
                 <span className={`mt-1 block text-[9px] font-semibold uppercase tracking-[0.2em] ${homepageStyle ? "text-white/70" : "text-muted-foreground"}`}>Marketplace & serviços</span>
               </span>
             </Link>
-
-            {activeAd && (
-              <div className="relative ml-1 h-11 min-w-0 flex-1 overflow-hidden rounded-xl border border-white/25 bg-white/10 shadow-sm sm:ml-2 sm:h-12 sm:max-w-[220px]">
-                <img
-                  key={activeAd.id}
-                  src={activeAd.imageUrl}
-                  alt="Publicidade"
-                  loading="lazy"
-                  decoding="async"
-                  className="absolute inset-0 h-full w-full object-cover"
-                />
-                <span className="absolute left-1.5 top-1.5 rounded-md bg-black/60 px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-[0.12em] text-white backdrop-blur-sm">Publicidade</span>
-              </div>
-            )}
 
             <div className="relative ml-auto flex shrink-0 items-center gap-1.5 sm:gap-2">
               <Link to="/carrinho" aria-label={`Carrinho${cartCount ? `, ${cartCount} artigos` : ""}`} className="relative inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/30 bg-white text-slate-900 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md sm:h-11 sm:w-11">
@@ -150,16 +136,23 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
           </div>
 
           {showSearch && (
-            <form onSubmit={onSubmit} className={`group relative overflow-hidden rounded-2xl ${homepageStyle ? "border border-white/30 bg-white shadow-[0_3px_12px_rgba(90,0,20,0.12)]" : "border border-border bg-card"}`}>
-              <Search className={`pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 ${homepageStyle ? "text-slate-500" : "text-muted-foreground"}`} />
+            <form onSubmit={onSubmit} className={`group relative overflow-hidden rounded-2xl ${homepageStyle ? "border border-border bg-card shadow-sm" : "border border-border bg-card"}`}>
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-muted-foreground" />
               <input
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
                 placeholder="Procurar produtos, serviços, vendedores, municípios…"
-                className={`h-11 w-full bg-transparent pl-11 pr-4 text-sm outline-none sm:h-12 ${homepageStyle ? "text-slate-900 placeholder:text-slate-400" : "text-foreground"}`}
+                className="h-11 w-full bg-transparent pl-11 pr-4 text-sm text-foreground outline-none placeholder:text-muted-foreground sm:h-12"
                 aria-label="Pesquisar"
               />
             </form>
+          )}
+
+          {homepageStyle && activeAd && (
+            <a href={activeAd.imageUrl} target="_blank" rel="noopener noreferrer" aria-label="Ver publicidade" className="relative block h-[112px] w-full overflow-hidden rounded-2xl border border-border/70 bg-muted shadow-sm sm:h-[150px]">
+              <img key={activeAd.id} src={activeAd.imageUrl} alt="Publicidade" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
+              <span className="absolute left-2 top-2 rounded-md bg-black/65 px-2 py-1 text-[9px] font-bold uppercase tracking-[0.12em] text-white backdrop-blur-sm">Publicidade</span>
+            </a>
           )}
         </div>
       </header>
