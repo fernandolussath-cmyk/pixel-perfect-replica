@@ -41,13 +41,22 @@ function AuthPage() {
   }, []);
 
   async function goHome(userId: string) {
-    const { data: authData } = await supabase.auth.getUser();
-    if (authData.user?.id === userId && authData.user.user_metadata?.["user_category"] === "passageiro") {
+    // A successful login must not be blocked by profile/role queries.
+    // If the backend role lookup fails, route to the seller panel as a safe fallback.
+    let userCategory: string | undefined;
+    try {
+      const { data: authData } = await supabase.auth.getUser();
+      if (authData.user?.id === userId) userCategory = authData.user.user_metadata?.["user_category"];
+    } catch {
+      // Continue to the default panel when profile retrieval is temporarily unavailable.
+    }
+
+    if (userCategory === "passageiro") {
       navigate({ to: "/mototaxi-cadastro", replace: true });
       return;
     }
+
     // Retoma o painel do motoqueiro apenas quando o utilizador veio desse destino.
-    // O fluxo normal de login e de cadastro de vendedores permanece inalterado.
     if (typeof window !== "undefined") {
       try {
         if (window.sessionStorage.getItem("bazar-do-bie:mototaxi-return-path") === "/mototaxi-motorista") {
@@ -56,11 +65,21 @@ function AuthPage() {
           return;
         }
       } catch {
-        // Se o armazenamento da sessão estiver bloqueado, continua com o fluxo normal.
+        // Continua com o fluxo normal se o armazenamento da sessão estiver bloqueado.
       }
     }
-    const { data } = await supabase.from("user_roles").select("role").eq("user_id", userId).eq("role", "admin").maybeSingle();
-    navigate({ to: data ? "/admin" : "/painel", replace: true });
+
+    try {
+      const { data, error } = await supabase.from("user_roles").select("role").eq("user_id", userId).eq("role", "admin").maybeSingle();
+      if (!error && data) {
+        navigate({ to: "/admin", replace: true });
+        return;
+      }
+    } catch {
+      // Role lookup is non-critical: preserve the authenticated session and route.
+    }
+
+    navigate({ to: "/painel", replace: true });
   }
 
   async function onSubmit(e: FormEvent) {
