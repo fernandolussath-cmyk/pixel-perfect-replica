@@ -54,14 +54,45 @@ function Index() {
     queryKey: ["home-marketplace-products"],
     staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase
+      const richQuery = await supabase
         .from("products")
         .select(PRODUCT_SELECT)
         .eq("status", "aprovado")
         .order("created_at", { ascending: false })
         .limit(200);
-      if (error) throw error;
-      return data as unknown as ProductListItem[];
+
+      if (!richQuery.error) return richQuery.data as unknown as ProductListItem[];
+
+      // Older production databases may not yet have the additive product/seller
+      // columns introduced by later migrations (for example sellers.province).
+      // Fall back to the original baseline schema so approved products remain
+      // visible while the database migrations are brought up to date.
+      const schemaMismatchCodes = new Set(["42703", "PGRST204", "PGRST200"]);
+      const isSchemaMismatch =
+        schemaMismatchCodes.has(richQuery.error.code ?? "") ||
+        /column .* does not exist|could not find the .* column|relationship .* not found/i.test(richQuery.error.message ?? "");
+
+      if (!isSchemaMismatch) throw richQuery.error;
+
+      const legacyQuery = await supabase
+        .from("products")
+        .select("id, name, price, condition, location, status, sold_count, created_at, is_demo, product_images(url, position), sellers(id, full_name, store_name, municipality), categories(name, slug)")
+        .eq("status", "aprovado")
+        .order("created_at", { ascending: false })
+        .limit(200);
+
+      if (legacyQuery.error) throw legacyQuery.error;
+
+      return (legacyQuery.data ?? []).map((product) => ({
+        ...product,
+        original_price: null,
+        delivery_fee: 0,
+        delivery_scope: "unconfigured" as const,
+        min_order_quantity: 1,
+        sellers: product.sellers
+          ? { ...product.sellers, province: null }
+          : null,
+      })) as unknown as ProductListItem[];
     },
   });
 
