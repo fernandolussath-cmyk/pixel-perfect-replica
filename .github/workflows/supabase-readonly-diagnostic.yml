@@ -12,23 +12,27 @@ jobs:
   probe:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout full history for config comparison
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-      - name: Test configured Supabase endpoints without reading records
+      - name: Check public DNS and read-only Supabase endpoints
         shell: bash
         run: |
           python3 - <<'PY'
           import json
           import re
+          import socket
+          import subprocess
           import urllib.error
           import urllib.parse
           import urllib.request
           from pathlib import Path
 
-          def parse_env(path):
+          def parse_env(text):
               values = {}
-              for line in Path(path).read_text().splitlines():
+              for line in text.splitlines():
                   line = line.strip()
                   if not line or line.startswith("#") or "=" not in line:
                       continue
@@ -36,17 +40,22 @@ jobs:
                   values[key.strip()] = value.strip().strip('"').strip("'")
               return values
 
-          env = parse_env(".env")
-          client = Path("src/integrations/supabase/client.ts").read_text()
-          fallback_url = re.search(r"\|\|\s*'(https://[a-z0-9]+\.supabase\.co)'", client)
-          fallback_key = re.search(r"\|\|\s*'(sb_publishable_[^']+)'", client)
-          configs = [
-              ("project_env", env.get("SUPABASE_URL", ""), env.get("SUPABASE_PUBLISHABLE_KEY", "")),
-              ("client_fallback", fallback_url.group(1) if fallback_url else "", fallback_key.group(1) if fallback_key else ""),
+          candidates = [
+              ("current_repo_env", parse_env(Path(".env").read_text())),
+              ("previous_valjq_config", parse_env(subprocess.check_output(
+                  ["git", "show", "99fed9e32da0a591652e5a84c82ac7319f31e29b:.env"], text=True
+              ))),
           ]
 
+          for host in ["github.com", "google.com", "supabase.com", "gkvscjsrqhozbvofwsno.supabase.co", "valjqkioxomhdabjnpvt.supabase.co"]:
+              try:
+                  addresses = sorted({item[4][0] for item in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)})
+                  print(f"DNS {host}: OK {','.join(addresses[:3])}")
+              except Exception as error:
+                  print(f"DNS {host}: FAIL {type(error).__name__}: {str(error)[:150]}")
+
           def request(base, path, key, method="GET", count=False):
-              headers = {"apikey": key, "Accept": "application/json"} if key else {"Accept": "application/json"}
+              headers = {"apikey": key, "Accept": "application/json"}
               if count:
                   headers["Prefer"] = "count=exact"
                   headers["Range"] = "0-0"
@@ -55,19 +64,21 @@ jobs:
                   with urllib.request.urlopen(req, timeout=20) as response:
                       return response.status, response.headers.get("Content-Range", ""), ""
               except urllib.error.HTTPError as error:
-                  body = error.read(1200).decode("utf-8", "replace")
+                  body = error.read(1000).decode("utf-8", "replace")
                   try:
                       payload = json.loads(body)
                       detail = str(payload.get("code", "")) + " " + str(payload.get("message", ""))
                   except Exception:
-                      detail = body[:300]
+                      detail = body[:250]
                   return error.code, error.headers.get("Content-Range", ""), detail.replace("\n", " ")
               except Exception as error:
-                  return "NETWORK_ERROR", "", type(error).__name__ + ": " + str(error)[:180]
+                  return "NETWORK_ERROR", "", type(error).__name__ + ": " + str(error)[:150]
 
-          for label, base, key in configs:
+          for label, values in candidates:
+              base = values.get("SUPABASE_URL", "")
+              key = values.get("SUPABASE_PUBLISHABLE_KEY", "")
               if not base or not key:
-                  print(label + ": CONFIG_MISSING")
+                  print(f"\n[{label}] CONFIG_MISSING")
                   continue
               ref = urllib.parse.urlparse(base).hostname.split(".")[0]
               print(f"\n[{label}] project_ref={ref}")
