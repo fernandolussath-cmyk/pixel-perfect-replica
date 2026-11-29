@@ -47,7 +47,13 @@ jobs:
               ))),
           ]
 
-          for host in ["github.com", "google.com", "supabase.com", "gkvscjsrqhozbvofwsno.supabase.co", "valjqkioxomhdabjnpvt.supabase.co"]:
+          refs = [
+              "github.com", "google.com", "supabase.com",
+              "gkvscjsrqhozbvofwsno.supabase.co",
+              "valjqkioxomhdabjnpvt.supabase.co",
+              "smqkgtlfcwfqihqjwupg.supabase.co",
+          ]
+          for host in refs:
               try:
                   addresses = sorted({item[4][0] for item in socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)})
                   print(f"DNS {host}: OK {','.join(addresses[:3])}")
@@ -91,16 +97,11 @@ jobs:
                   status, _, detail = request(base, path, key)
                   print(f"{endpoint}: HTTP {status}" + (f" | {detail}" if detail else ""))
               for table in ["products", "categories", "sellers", "municipalities", "product_images"]:
-                  status, content_range, detail = request(
-                      base, f"/rest/v1/{table}?select=id", key, method="HEAD", count=True
-                  )
+                  status, content_range, detail = request(base, f"/rest/v1/{table}?select=id", key, method="HEAD", count=True)
                   print(f"{table}: HTTP {status}, visible_count={content_range or 'not-returned'}" + (f" | {detail}" if detail else ""))
 
-          for base in [
-              "https://gkvscjsrqhozbvofwsno.supabase.co",
-              "https://valjqkioxomhdabjnpvt.supabase.co",
-          ]:
-              ref = urllib.parse.urlparse(base).hostname.split(".")[0]
+          for ref in ["gkvscjsrqhozbvofwsno", "valjqkioxomhdabjnpvt", "smqkgtlfcwfqihqjwupg"]:
+              base = "https://" + ref + ".supabase.co"
               print(f"\n[no_key_probe] project_ref={ref}")
               for endpoint, path in [("auth_health_no_key", "/auth/v1/health"), ("rest_root_no_key", "/rest/v1/")]:
                   status, _, detail = request(base, path)
