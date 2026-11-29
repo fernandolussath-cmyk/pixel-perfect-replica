@@ -1,0 +1,85 @@
+name: Read-only Supabase diagnostic
+
+on:
+  push:
+    branches:
+      - "diagnostic/supabase-readonly-2026-11-29"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Test configured Supabase endpoints without reading records
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import json
+          import re
+          import urllib.error
+          import urllib.parse
+          import urllib.request
+          from pathlib import Path
+
+          def parse_env(path):
+              values = {}
+              for line in Path(path).read_text().splitlines():
+                  line = line.strip()
+                  if not line or line.startswith("#") or "=" not in line:
+                      continue
+                  key, value = line.split("=", 1)
+                  values[key.strip()] = value.strip().strip('"').strip("'")
+              return values
+
+          env = parse_env(".env")
+          client = Path("src/integrations/supabase/client.ts").read_text()
+          fallback_url = re.search(r"\|\|\s*'(https://[a-z0-9]+\.supabase\.co)'", client)
+          fallback_key = re.search(r"\|\|\s*'(sb_publishable_[^']+)'", client)
+          configs = [
+              ("project_env", env.get("SUPABASE_URL", ""), env.get("SUPABASE_PUBLISHABLE_KEY", "")),
+              ("client_fallback", fallback_url.group(1) if fallback_url else "", fallback_key.group(1) if fallback_key else ""),
+          ]
+
+          def request(base, path, key, method="GET", count=False):
+              headers = {"apikey": key, "Accept": "application/json"} if key else {"Accept": "application/json"}
+              if count:
+                  headers["Prefer"] = "count=exact"
+                  headers["Range"] = "0-0"
+              req = urllib.request.Request(base.rstrip("/") + path, headers=headers, method=method)
+              try:
+                  with urllib.request.urlopen(req, timeout=20) as response:
+                      return response.status, response.headers.get("Content-Range", ""), ""
+              except urllib.error.HTTPError as error:
+                  body = error.read(1200).decode("utf-8", "replace")
+                  try:
+                      payload = json.loads(body)
+                      detail = str(payload.get("code", "")) + " " + str(payload.get("message", ""))
+                  except Exception:
+                      detail = body[:300]
+                  return error.code, error.headers.get("Content-Range", ""), detail.replace("\n", " ")
+              except Exception as error:
+                  return "NETWORK_ERROR", "", type(error).__name__ + ": " + str(error)[:180]
+
+          for label, base, key in configs:
+              if not base or not key:
+                  print(label + ": CONFIG_MISSING")
+                  continue
+              ref = urllib.parse.urlparse(base).hostname.split(".")[0]
+              print(f"\n[{label}] project_ref={ref}")
+              for endpoint, path in [
+                  ("auth_health", "/auth/v1/health"),
+                  ("auth_settings", "/auth/v1/settings"),
+              ]:
+                  status, _, detail = request(base, path, key)
+                  print(f"{endpoint}: HTTP {status}" + (f" | {detail}" if detail else ""))
+              for table in ["products", "categories", "sellers", "municipalities", "product_images"]:
+                  status, content_range, detail = request(
+                      base, f"/rest/v1/{table}?select=id", key, method="HEAD", count=True
+                  )
+                  print(f"{table}: HTTP {status}, visible_count={content_range or 'not-returned'}" + (f" | {detail}" if detail else ""))
+          PY
