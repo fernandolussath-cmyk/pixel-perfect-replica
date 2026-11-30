@@ -28,7 +28,7 @@ function subscriptionMetadata(value: unknown): Record<string, any> {
 
 function affiliatePlan(months: 1 | 3 | 6 | 12) {
   const discounts: Record<number, number> = { 1: 0, 3: 5, 6: 11, 12: 17 };
-  const discountPercent = discounts[months];
+  const discountPercent = discounts[months] ?? 0;
   const amountKz = Math.round(999 * months * (1 - discountPercent / 100));
   return { discountPercent, amountKz };
 }
@@ -229,7 +229,7 @@ export const getAffiliateDashboard = createServerFn({ method: "GET" })
       return sum + allocatedFor(rewardAllocations.data ?? [], row.id, "recruitment_reward_id", "paid");
     }, 0);
 
-    const referredUserIds = [...new Set((referralsResult.data ?? []).map((r: any) => r.referred_user_id).filter(Boolean))];
+    const referredUserIds = [...new Set<string>((referralsResult.data ?? []).map((r: any) => r.referred_user_id).filter((id: unknown): id is string => typeof id === "string" && id.length > 0))];
     const [profilesResult, recruitedAffiliatesResult] = await Promise.all([
       referredUserIds.length
         ? supabaseAdmin.from("profiles").select("id,full_name,phone").in("id", referredUserIds)
@@ -394,7 +394,7 @@ export const getAdminAffiliatePayoutRequests = createServerFn({ method: "GET" })
       .order("requested_at", { ascending: false })
       .limit(200);
     if (error) throw new Error(error.message);
-    const userIds = [...new Set((rows ?? []).map((row: any) => row.affiliates?.user_id).filter(Boolean))];
+    const userIds = [...new Set<string>((rows ?? []).map((row: any) => row.affiliates?.user_id).filter((id: unknown): id is string => typeof id === "string" && id.length > 0))];
     const { data: profiles, error: profilesError } = userIds.length
       ? await supabaseAdmin.from("profiles").select("id,full_name,phone").in("id", userIds)
       : { data: [], error: null };
@@ -552,7 +552,7 @@ export const getAdminAffiliateSubscriptionRequests = createServerFn({ method: "G
       ...row,
       subscription: subscriptionMetadata(row.metadata),
     }));
-    const ids = [...new Set(rows.map((row: any) => row.subscription.user_id).filter(Boolean))];
+    const ids = [...new Set<string>(rows.map((row: any) => row.subscription.user_id).filter((id: unknown): id is string => typeof id === "string" && id.length > 0))];
     const { data: profiles, error: profileError } = ids.length
       ? await supabaseAdmin.from("profiles").select("id,full_name,phone").in("id", ids)
       : { data: [], error: null };
@@ -594,7 +594,7 @@ export const reviewAffiliateSubscriptionRequest = createServerFn({ method: "POST
     if (readError) throw new Error(readError.message);
     if (!request) throw new Error("Este pedido de adesão não existe.");
     const requestMetadata = subscriptionMetadata(request.metadata);
-    if (requestMetadata.status !== "pending") throw new Error("Este pedido já foi revisto.");
+    if (requestMetadata["status"] !== "pending") throw new Error("Este pedido já foi revisto.");
 
     const reviewedAt = new Date().toISOString();
     let updatedMetadata: Record<string, any> = {
@@ -606,9 +606,9 @@ export const reviewAffiliateSubscriptionRequest = createServerFn({ method: "POST
     let nextMessage = request.message || "Pedido de adesão ao programa de afiliados";
 
     if (data.decision === "approved") {
-      const approvedMonths = data.approvedMonths ?? Number(requestMetadata.months);
+      const approvedMonths = data.approvedMonths ?? Number(requestMetadata["months"]);
       const plan = affiliatePlan(approvedMonths as 1 | 3 | 6 | 12);
-      const userId = String(requestMetadata.user_id || "");
+      const userId = String(requestMetadata["user_id"] || "");
       if (!userId) throw new Error("O pedido não contém o identificador do utilizador.");
 
       const previousApproval = await getLatestApprovedAffiliateSubscription(supabaseAdmin, userId);
@@ -675,10 +675,10 @@ export const reviewAffiliateSubscriptionRequest = createServerFn({ method: "POST
         subscription_started_at: startsAt.toISOString(),
         subscription_expires_at: expiresAt.toISOString(),
       };
-      nextMessage = `Adesão de afiliado aprovada: ${requestMetadata.full_name || "Utilizador"} — ${approvedMonths} mês(es).`;
+      nextMessage = `Adesão de afiliado aprovada: ${requestMetadata["full_name"] || "Utilizador"} — ${approvedMonths} mês(es).`;
     } else {
       updatedMetadata = { ...updatedMetadata, status: "rejected" };
-      nextMessage = `Pedido de adesão ao programa de afiliados rejeitado: ${requestMetadata.full_name || "Utilizador"}.`;
+      nextMessage = `Pedido de adesão ao programa de afiliados rejeitado: ${requestMetadata["full_name"] || "Utilizador"}.`;
     }
 
     const { error: updateError } = await (supabaseAdmin as any)
@@ -787,7 +787,7 @@ export const getAdminAffiliateOverview = createServerFn({ method: "GET" })
     const membershipByUser = new Map<string,Record<string,any>>();
     for (const row of approvedSubscriptionRows ?? []) {
       const metadata = subscriptionMetadata(row.metadata);
-      const userId = String(metadata.user_id || "");
+      const userId = String(metadata["user_id"] || "");
       if (userId && !membershipByUser.has(userId)) membershipByUser.set(userId, metadata);
     }
     const profileMap = new Map((profilesResult.data ?? []).map((p: any) => [p.id, p]));
@@ -800,9 +800,9 @@ export const getAdminAffiliateOverview = createServerFn({ method: "GET" })
     const allocations = allocationsResult.data ?? [];
     const affiliatesWithMetrics = (affiliates ?? []).map((a: any) => {
       const approvedMembership = membershipByUser.get(a.user_id) ?? {};
-      const membershipStartedAt = a.subscription_started_at || approvedMembership.subscription_started_at || null;
-      const membershipExpiresAt = a.subscription_expires_at || approvedMembership.subscription_expires_at || null;
-      const membershipMonths = a.subscription_months || approvedMembership.approved_months || null;
+      const membershipStartedAt = a.subscription_started_at || approvedMembership["subscription_started_at"] || null;
+      const membershipExpiresAt = a.subscription_expires_at || approvedMembership["subscription_expires_at"] || null;
+      const membershipMonths = a.subscription_months || approvedMembership["approved_months"] || null;
       const ownCommissions = commissionRows.filter((r: any) => r.affiliate_id === a.id);
       const ownRewards = rewardRows.filter((r: any) => r.recruiter_affiliate_id === a.id);
       const ownPayouts = payoutRows.filter((r: any) => r.affiliate_id === a.id);
@@ -936,8 +936,8 @@ export const getAdminAffiliateRecruitment = createServerFn({ method: "GET" })
       .select("id,referred_user_id,recruiter_affiliate_id,referral_code_snapshot,status,review_note,created_at,reviewed_at,reviewed_by")
       .order("created_at",{ascending:false}).limit(1000);
     if(error)throw new Error(error.message);
-    const userIds=[...new Set((rows??[]).flatMap((r:any)=>[r.referred_user_id]).filter(Boolean))];
-    const affiliateIds=[...new Set((rows??[]).flatMap((r:any)=>[r.recruiter_affiliate_id]).filter(Boolean))];
+    const userIds=[...new Set<string>((rows??[]).flatMap((r:any)=>[r.referred_user_id]).filter((id: unknown): id is string => typeof id === "string" && id.length > 0))];
+    const affiliateIds=[...new Set<string>((rows??[]).flatMap((r:any)=>[r.recruiter_affiliate_id]).filter((id: unknown): id is string => typeof id === "string" && id.length > 0))];
     const [profiles,recruiterAffiliates,recruitedAffiliates]=await Promise.all([
       userIds.length?supabaseAdmin.from("profiles").select("id,full_name,phone").in("id",userIds):Promise.resolve({data:[],error:null}),
       affiliateIds.length?(supabaseAdmin as any).from("affiliates").select("id,user_id,code,status").in("id",affiliateIds):Promise.resolve({data:[],error:null}),

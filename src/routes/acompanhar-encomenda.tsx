@@ -125,7 +125,7 @@ function TrackOrderPage() {
             <div>
               <h3 className="mb-3 font-display font-bold">Histórico da encomenda</h3>
               <ol className="space-y-4">
-                {order.history.map((entry, index) => (
+                {order.history.map((entry: { status: string; createdAt: string }, index: number) => (
                   <li key={index} className="flex gap-3">
                     <span className="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full bg-primary/10 text-primary">
                       {index === order.history.length - 1 ? <CheckCircle2 className="h-4 w-4" /> : <Clock3 className="h-4 w-4" />}

@@ -22,9 +22,10 @@ import { getAffiliateVisitorKey, getProductAffiliateCode, saveAffiliateProductAt
 
 export const Route = createFileRoute("/produto/$id")({
   loader: ({ params }) => getProductSeo({ data: { id: params.id } }).catch(() => null),
-  validateSearch: (search: Record<string, unknown>) => ({
-    ref: typeof search.ref === "string" ? search.ref.trim().slice(0, 24) : undefined,
-  }),
+  validateSearch: (search: Record<string, unknown>): { ref?: string } => {
+    const ref = typeof search["ref"] === "string" ? search["ref"].trim().slice(0, 24) : "";
+    return ref ? { ref } : {};
+  },
   head: ({ params, loaderData }) => {
     const p = loaderData;
     if (!p) return { meta: [{ title: "Produto — Bazar do Bié" }, NOINDEX] };
@@ -192,8 +193,8 @@ function ProductPage() {
     }
     setReserving(true);
     try {
-      const affiliateCode = product.affiliate_enabled ? (affiliateRef || getProductAffiliateCode(id)) : null;
-      if (affiliateRef && product.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef);
+      const affiliateCode = product?.affiliate_enabled ? (affiliateRef || getProductAffiliateCode(id)) : null;
+      if (affiliateRef && product?.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef);
       const result = await runReserve({ data: { productId: id, buyerName, buyerPhone, buyerAddress: buyerFullAddress, buyerMunicipality, buyerProvince, publicLandmarks, paymentMethod, quantity: purchaseQuantity, affiliateCode } });
       setReservationExpiresAt(result.expiresAt);
       setTrackingCode(result.trackingCode || null);

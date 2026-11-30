@@ -144,11 +144,11 @@ async function callTool(name: string, rawArgs: unknown) {
   }
 
   if (name === "search_products") {
-    const query = typeof args.query === "string" ? args.query.trim().replace(/[^\\p{L}\\p{N}\\s_-]/gu, " ").slice(0, 100) : "";
-    const municipality = typeof args.municipality === "string" ? args.municipality.trim().replace(/[%_,.()]/g, " ").slice(0, 100) : "";
-    const category = typeof args.category === "string" ? args.category.trim().replace(/[%_,.()]/g, " ").slice(0, 80) : "";
-    const limit = typeof args.limit === "number" && Number.isInteger(args.limit)
-      ? Math.max(1, Math.min(20, args.limit))
+    const query = typeof args["query"] === "string" ? args["query"].trim().replace(/[^\\p{L}\\p{N}\\s_-]/gu, " ").slice(0, 100) : "";
+    const municipality = typeof args["municipality"] === "string" ? args["municipality"].trim().replace(/[%_,.()]/g, " ").slice(0, 100) : "";
+    const category = typeof args["category"] === "string" ? args["category"].trim().replace(/[%_,.()]/g, " ").slice(0, 80) : "";
+    const limit = typeof args["limit"] === "number" && Number.isInteger(args["limit"])
+      ? Math.max(1, Math.min(20, args["limit"]))
       : 10;
 
     let categoryId: string | null = null;
@@ -229,11 +229,11 @@ async function callTool(name: string, rawArgs: unknown) {
   }
 
   if (name === "get_product") {
-    if (!validUuid(args.product_id)) throw new Error("Indica um identificador UUID válido para o produto.");
+    if (!validUuid(args["product_id"])) throw new Error("Indica um identificador UUID válido para o produto.");
     const { data: product, error } = await db
       .from("products")
       .select("id,seller_id,category_id,name,description,price,quantity,location,delivery_location,condition,status,created_at")
-      .eq("id", args.product_id)
+      .eq("id", args["product_id"])
       .eq("status", "aprovado")
       .eq("is_demo", false)
       .maybeSingle();
@@ -264,11 +264,11 @@ async function callTool(name: string, rawArgs: unknown) {
   }
 
   if (name === "get_seller") {
-    if (!validUuid(args.seller_id)) throw new Error("Indica um identificador UUID válido para o vendedor.");
+    if (!validUuid(args["seller_id"])) throw new Error("Indica um identificador UUID válido para o vendedor.");
     const { data: seller, error } = await db
       .from("sellers")
       .select("id,full_name,store_name,municipality,logo_url,account_status")
-      .eq("id", args.seller_id)
+      .eq("id", args["seller_id"])
       .eq("account_status", "ativa")
       .maybeSingle();
     if (error) throw new Error(error.message);
@@ -317,7 +317,7 @@ async function handleMcp(request: Request): Promise<Response> {
   }
 
   if (body.method === "initialize") {
-    const requested = body.params?.protocolVersion;
+    const requested = body.params?.["protocolVersion"];
     const supported = [MCP_VERSION, "2024-11-05"];
     const protocolVersion = typeof requested === "string" && supported.includes(requested)
       ? requested
@@ -336,10 +336,10 @@ async function handleMcp(request: Request): Promise<Response> {
     return jsonRpc(body.id, { tools: toolDefinitions() });
   }
   if (body.method === "tools/call") {
-    const name = body.params?.name;
+    const name = body.params?.["name"];
     if (typeof name !== "string") return jsonRpcError(body.id, -32602, "Nome da ferramenta em falta.");
     try {
-      return jsonRpc(body.id, await callTool(name, body.params?.arguments));
+      return jsonRpc(body.id, await callTool(name, body.params?.["arguments"]));
     } catch (error) {
       return jsonRpc(body.id, {
         content: [{ type: "text", text: error instanceof Error ? error.message : "Erro interno." }],

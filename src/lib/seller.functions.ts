@@ -60,7 +60,7 @@ export const createChatConversation = createServerFn({ method: "POST" })
     return conversation;
   });
 
-const productInput = z.object({
+const productInputBase = z.object({
   name: z.string().trim().min(2, "Indique o nome do produto").max(120),
   categoryId: z.string().uuid().nullable(),
   description: z.string().trim().max(2000).default(""),
@@ -77,13 +77,19 @@ const productInput = z.object({
   contactPhone: z.string().trim().min(6).max(40),
   condition: z.enum(["novo", "usado"]),
   imagePaths: z.array(z.string().trim().min(1).max(300)).max(8).default([]),
-}).refine((data) => data.originalPrice === null || data.originalPrice > data.price, {
-  message: "O preço antigo deve ser superior ao preço actual.",
-  path: ["originalPrice"],
-}).refine((data) => data.quantity === 0 || data.minOrderQuantity <= data.quantity, {
-  message: "A quantidade mínima não pode ser superior ao stock disponível.",
-  path: ["minOrderQuantity"],
 });
+
+const applyProductRefinements = <T extends z.ZodTypeAny>(schema: T) =>
+  schema.refine((data: any) => data.originalPrice === null || data.originalPrice > data.price, {
+    message: "O preço antigo deve ser superior ao preço actual.",
+    path: ["originalPrice"],
+  }).refine((data: any) => data.quantity === 0 || data.minOrderQuantity <= data.quantity, {
+    message: "A quantidade mínima não pode ser superior ao stock disponível.",
+    path: ["minOrderQuantity"],
+  });
+
+const productInput = applyProductRefinements(productInputBase);
+const updateProductInput = applyProductRefinements(productInputBase.extend({ id: z.string().uuid() }));
 
 async function getSellerContext(supabase: any, userId: string) {
   const { data: seller, error } = await supabase
@@ -183,7 +189,7 @@ export const createProduct = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message || "Não foi possível guardar o produto.");
 
     if (data.imagePaths.length > 0) {
-      const rows = data.imagePaths.map((url, i) => ({ product_id: product.id, url, position: i }));
+      const rows = data.imagePaths.map((url: string, i: number) => ({ product_id: product.id, url, position: i }));
       const { error: imgError } = await supabaseAdmin.from("product_images").insert(rows);
       if (imgError) {
         // Keep the listing and surface the exact image-storage error; don't
@@ -763,7 +769,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
       .in("id", reservationIds);
     if (trackingError) console.error("Não foi possível obter os códigos de acompanhamento:", trackingError.message);
 
-    const trackingCodes = new Map((trackingRows ?? []).map((row: any) => [String(row.id), String(row.tracking_code)]));
+    const trackingCodes = new Map<string, string>((trackingRows ?? []).map((row: any) => [String(row.id), String(row.tracking_code)]));
 
     const sellerIds = [...new Set<string>(reservations.map((row: any) => row.seller_id).filter(Boolean))];
     const { data: sellers } = sellerIds.length
@@ -988,7 +994,7 @@ export const updateReservationTrackingStatus = createServerFn({ method: "POST" }
     }
     const updatePayload: Record<string, unknown> = { status: data.status };
     if (["delivered", "refused"].includes(data.status)) {
-      updatePayload.resolved_at = new Date().toISOString();
+      updatePayload["resolved_at"] = new Date().toISOString();
     }
     const { data: updatedReservation, error: updateError } = await (supabaseAdmin as any)
       .from("product_reservations")
@@ -1139,7 +1145,7 @@ export const submitCommissionPayment = createServerFn({ method: "POST" })
 
 export const updateProduct = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => productInput.extend({ id: z.string().uuid() }).parse(data))
+  .inputValidator((data: unknown) => updateProductInput.parse(data))
   .handler(async ({ data, context }) => {
     const seller = await getSellerContext(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -1172,7 +1178,7 @@ export const updateProduct = createServerFn({ method: "POST" })
     if (data.imagePaths.length > 0) {
       await supabaseAdmin
         .from("product_images")
-        .insert(data.imagePaths.map((url, i) => ({ product_id: data.id, url, position: i })));
+        .insert(data.imagePaths.map((url: string, i: number) => ({ product_id: data.id, url, position: i })));
     }
     await supabaseAdmin.from("notifications").insert({
       type: "produto_para_aprovacao",

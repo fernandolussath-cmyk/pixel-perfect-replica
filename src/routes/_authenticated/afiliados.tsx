@@ -89,7 +89,7 @@ function AffiliatePage() {
   const minimum = Number(data?.settings?.minimum_payout_kz ?? 5000);
   const dailyRemaining = Math.max(0, dailyLimit - Number(data?.dailyUsed ?? 0));
   const maxRequest = Math.min(available, dailyRemaining);
-  const profileName = data?.profile?.full_name || user?.user_metadata?.full_name || user?.user_metadata?.name || user?.email || "Afiliado";
+  const profileName = data?.profile?.full_name || user?.user_metadata?.["full_name"] || user?.user_metadata?.["name"] || user?.email || "Afiliado";
   const whatsapp = String(data?.whatsapp ?? "").replace(/[^0-9]/g, "");
 
   const productLink = (productId: string) =>
@@ -353,7 +353,7 @@ function AffiliatePage() {
   );
 }
 
-function AffiliateSubscriptionCheckout({ user, subscriptionStatus, whatsapp }: { user: any; subscriptionStatus?: string; whatsapp?: string }) {
+function AffiliateSubscriptionCheckout({ user, subscriptionStatus, whatsapp }: { user: any; subscriptionStatus?: string | undefined; whatsapp?: string | undefined }) {
   const [selected, setSelected] = useState("1");
   const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -365,7 +365,7 @@ function AffiliateSubscriptionCheckout({ user, subscriptionStatus, whatsapp }: {
     { months: 6, discount: 11, label: "Semestral" },
     { months: 12, discount: 17, label: "Anual" },
   ];
-  const plan = plans.find(p => String(p.months) === selected) ?? plans[0];
+  const plan = plans.find(p => String(p.months) === selected) ?? plans[0]!;
   const total = Math.round(base * plan.months * (1 - plan.discount / 100));
   const fullName = user?.user_metadata?.full_name || user?.user_metadata?.name || user?.user_metadata?.nome || user?.email || "Nome não identificado";
   const message = [

@@ -55,7 +55,7 @@ function CartPage() {
     const map = new Map<string, CartProduct[]>();
     for (const product of products) map.set(product.seller_id, [...(map.get(product.seller_id) ?? []), product]);
     return [...map.entries()].map(([sellerId, sellerProducts]) => ({
-      sellerId, seller: sellerProducts[0].sellers, products: sellerProducts,
+      sellerId, seller: sellerProducts[0]?.sellers ?? null, products: sellerProducts,
       methods: [...new Set(sellerProducts.flatMap((product) => product.sellers?.payment_methods ?? []))] as PaymentMethod[],
     }));
   }, [products]);
@@ -65,8 +65,10 @@ function CartPage() {
       const next = { ...current };
       let changed = false;
       for (const group of groups) {
-        if (group.methods.length && !group.methods.includes(next[group.sellerId])) {
-          next[group.sellerId] = group.methods[0];
+        const firstMethod = group.methods[0];
+        const currentMethod = next[group.sellerId];
+        if (firstMethod && (!currentMethod || !group.methods.includes(currentMethod))) {
+          next[group.sellerId] = firstMethod;
           changed = true;
         }
       }
