@@ -12,3 +12,4 @@
 - Bazar Seguro lifecycle and eligibility are enforced transactionally by database functions; public verification uses only the narrow token RPC to avoid personal-data leaks.
 - Safety-card tokens use a private cryptographic database key and per-card HMAC, with only token hashes stored on cards; owner-only RPC retrieves the reproducible opaque QR token without plaintext persistence.
 - Safety-card printing is isolated to its CR80 print stylesheet so existing pages and global styles remain unchanged.
+- Shared site branding and homepage sharing metadata import the same immutable asset pointer instead of loading a database logo, so the requested logo is consistent from first render.

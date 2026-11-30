@@ -1,5 +1,10 @@
 # Roadmap
 
+## Logótipo e partilha
+- [x] Inserir o logótipo enviado sem modificar o original, no cabeçalho e rodapé.
+- [x] Actualizar imagem de partilha e ícone do navegador.
+- [x] Verificar apresentação em telemóvel/computador e integridade do original; publicação não solicitada.
+
 ## Bazar Seguro
 - [x] Inspeccionar estados, autenticação e autorização existentes.
 - [x] Criar migração isolada, RPC limitada, emissão automática sem backfill.

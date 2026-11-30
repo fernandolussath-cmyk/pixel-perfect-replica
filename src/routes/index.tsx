@@ -8,6 +8,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { EmptyState, ProductGrid } from "@/components/product-grid";
 import { PRODUCT_SELECT, useCategories, useMunicipalities, type ProductListItem } from "@/lib/queries";
 import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
+import officialLogo from "@/assets/bazar-do-bie-logo-oficial.png.asset.json";
 
 export const Route = createFileRoute("/")({
   head: () => {
@@ -20,8 +21,8 @@ export const Route = createFileRoute("/")({
     ...head,
     meta: [
       ...head.meta,
-      { property: "og:image", content: SITE_URL + "/bazar-do-bie-logo-share.jpg" },
-      { name: "twitter:image", content: SITE_URL + "/bazar-do-bie-logo-share.jpg" },
+      { property: "og:image", content: SITE_URL + officialLogo.url },
+      { name: "twitter:image", content: SITE_URL + officialLogo.url },
     ],
     scripts: [{ type: "application/ld+json", children: JSON.stringify({ "@context": "https://schema.org", "@graph": [
       { "@type": "Organization", "@id": SITE_URL + "/#org", name: SITE_NAME, url: SITE_URL, logo: SITE_URL + "/bazar-do-bie-logo.svg", description: "Plataforma de comércio e serviços digitais em Angola, com base no Bié e expansão operacional gradual. Huambo é o primeiro mercado de expansão; a disponibilidade depende da localidade." },
