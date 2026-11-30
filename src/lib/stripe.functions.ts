@@ -38,7 +38,7 @@ export const createStripeCheckout = createServerFn({ method: "POST" })
     const totalKz = Number(product.price) * data.quantity;
     const unitAmountUsdCents = Math.max(50, Math.round((totalKz / KZ_PER_USD) * 100));
 
-    const origin = process.env["SITE_URL"] || "https://bazardo-bieang.lovable.app";
+    const origin = process.env["SITE_URL"] || "https://bazardobie.shop";
 
     const body = new URLSearchParams({
       mode: "payment",

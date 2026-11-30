@@ -76,7 +76,7 @@ async function withFreshMototaxiSession<T>(operation: () => Promise<T>): Promise
     if (!isMototaxiAuthError(error)) throw error;
     const { data, error: refreshError } = await supabase.auth.refreshSession();
     if (refreshError || !data.session) {
-      throw new Error("A sessão do site público não está ativa ou expirou. Entra novamente em bazardo-bieang.lovable.app e regressa ao Mototáxi.");
+      throw new Error("A sessão do site público não está ativa ou expirou. Entra novamente em bazardobie.shop e regressa ao Mototáxi.");
     }
     try {
       return await operation();

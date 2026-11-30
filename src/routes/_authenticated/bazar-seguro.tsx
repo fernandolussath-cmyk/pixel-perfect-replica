@@ -170,7 +170,8 @@ function SafetyCardScanner() {
     let parsed: URL;
     try { parsed = new URL(raw); } catch { setMessage("Este QR Code não contém um endereço de cartão Bazar Seguro válido."); return; }
     const match = parsed.pathname.match(/^\/bazar-seguro\/verificar\/([a-f0-9]{64})$/);
-    if (parsed.origin !== SITE_URL || parsed.protocol !== "https:" || parsed.search || parsed.hash || !match) {
+    const allowedOrigins = new Set([SITE_URL, "https://www.bazardobie.shop", "https://bazardo-bieang.lovable.app"]);
+    if (!allowedOrigins.has(parsed.origin) || parsed.protocol !== "https:" || parsed.search || parsed.hash || !match) {
       setMessage("QR Code rejeitado: só são aceites cartões oficiais do Bazar do Bié.");
       return;
     }

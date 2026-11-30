@@ -1,7 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { SITE_URL, publicSupabase } from "@/lib/seo";
 
-const STATIC_PATHS = ["/", "/pesquisa", "/servicos", "/mototaxi"];
+const STATIC_PATHS = ["/", "/pesquisa", "/servicos", "/alimentacao", "/express", "/mototaxi"];
+
+const escapeXml = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 
 export const Route = createFileRoute("/sitemap.xml")({
   server: {
@@ -32,7 +35,12 @@ export const Route = createFileRoute("/sitemap.xml")({
         }
         const xml =
           `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n` +
-          urls.map((u) => `  <url><loc>${u.loc}</loc>${u.lastmod ? `<lastmod>${new Date(u.lastmod).toISOString()}</lastmod>` : ""}</url>`).join("\n") +
+          urls
+            .map((u) => {
+              const lastmod = u.lastmod && !Number.isNaN(Date.parse(u.lastmod)) ? `<lastmod>${new Date(u.lastmod).toISOString()}</lastmod>` : "";
+              return `  <url><loc>${escapeXml(u.loc)}</loc>${lastmod}</url>`;
+            })
+            .join("\n") +
           `\n</urlset>\n`;
         return new Response(xml, { headers: { "content-type": "application/xml; charset=utf-8", "cache-control": "public, max-age=3600" } });
       },

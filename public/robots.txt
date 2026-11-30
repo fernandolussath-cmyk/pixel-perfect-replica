@@ -35,4 +35,4 @@ Disallow: /mototaxi-motorista
 Disallow: /mototaxi-passageiro
 Disallow: /api/
 
-Sitemap: https://bazardo-bieang.lovable.app/sitemap.xml
+Sitemap: https://bazardobie.shop/sitemap.xml

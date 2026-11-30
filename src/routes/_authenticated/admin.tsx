@@ -1270,7 +1270,7 @@ function AdminPage() {
                 const recordedPaymentTotal = recordedPayments.reduce((sum: number, item: any) => sum + Number(item.amount_kz ?? 0), 0);
                 const pendingBalance = Math.max(0, rewardRows.filter((item: any) => item.status === "pendente").reduce((sum: number, item: any) => sum + Number(item.partner_reward_kz ?? 0), 0) - recordedPaymentTotal);
                 const expired = new Date(partner.expires_at).getTime() <= Date.now();
-                const referralLink = `${typeof window !== "undefined" ? window.location.origin : "https://bazardo-bieang.lovable.app"}/auth?ref=${encodeURIComponent(String(draft.code || partner.code))}`;
+                const referralLink = `${typeof window !== "undefined" ? window.location.origin : "https://bazardobie.shop"}/auth?ref=${encodeURIComponent(String(draft.code || partner.code))}`;
                 const setDraft = (key: string, value: any) => setPartnerDrafts((previous) => ({ ...previous, [partner.id]: { ...(previous[partner.id] ?? partner), [key]: value } }));
                 return <article key={partner.id} className="space-y-3 rounded-2xl border border-border bg-card p-4">
                   <div className="flex items-center gap-3">

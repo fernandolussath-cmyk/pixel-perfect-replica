@@ -3,7 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import type { Database } from "@/integrations/supabase/types";
 
-export const SITE_URL = "https://bazardo-bieang.lovable.app";
+export const SITE_URL = "https://bazardobie.shop";
 export const SITE_NAME = "Bazar do Bié";
 
 /** Meta + canonical for an indexable public page. */
