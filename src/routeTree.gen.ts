@@ -11,6 +11,7 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
+import { Route as AcompanharEncomendaRouteImport } from './routes/acompanhar-encomenda'
 import { Route as AdminLoginRouteImport } from './routes/admin-login'
 import { Route as AlimentacaoRouteImport } from './routes/alimentacao'
 import { Route as AuthRouteImport } from './routes/auth'
@@ -31,6 +32,7 @@ import { Route as AuthenticatedBazarSeguroRouteImport } from './routes/_authenti
 import { Route as AuthenticatedBazarSeguroAdminRouteImport } from './routes/_authenticated/bazar-seguro-admin'
 import { Route as AuthenticatedMototaxiMotoristaRouteImport } from './routes/_authenticated/mototaxi-motorista'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
+import { Route as ApiMcpRouteImport } from './routes/api/mcp'
 import { Route as PagamentoSucessoRouteImport } from './routes/pagamento.sucesso'
 import { Route as ProdutoIdRouteImport } from './routes/produto.$id'
 import { Route as VendedorIdRouteImport } from './routes/vendedor.$id'
@@ -45,6 +47,11 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AcompanharEncomendaRoute = AcompanharEncomendaRouteImport.update({
+  id: '/acompanhar-encomenda',
+  path: '/acompanhar-encomenda',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
@@ -151,6 +158,11 @@ const AuthenticatedPainelRoute = AuthenticatedPainelRouteImport.update({
   path: '/painel',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const ApiMcpRoute = ApiMcpRouteImport.update({
+  id: '/api/mcp',
+  path: '/api/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PagamentoSucessoRoute = PagamentoSucessoRouteImport.update({
   id: '/pagamento/sucesso',
   path: '/pagamento/sucesso',
@@ -186,6 +198,7 @@ const BazarSeguroVerificarTokenRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/acompanhar-encomenda': typeof AcompanharEncomendaRoute
   '/admin-login': typeof AdminLoginRoute
   '/alimentacao': typeof AlimentacaoRoute
   '/auth': typeof AuthRoute
@@ -206,6 +219,7 @@ export interface FileRoutesByFullPath {
   '/bazar-seguro-admin': typeof AuthenticatedBazarSeguroAdminRoute
   '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRouteWithChildren
   '/painel': typeof AuthenticatedPainelRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
   '/vendedor/$id': typeof VendedorIdRoute
@@ -215,6 +229,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/acompanhar-encomenda': typeof AcompanharEncomendaRoute
   '/admin-login': typeof AdminLoginRoute
   '/alimentacao': typeof AlimentacaoRoute
   '/auth': typeof AuthRoute
@@ -235,6 +250,7 @@ export interface FileRoutesByTo {
   '/bazar-seguro-admin': typeof AuthenticatedBazarSeguroAdminRoute
   '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRouteWithChildren
   '/painel': typeof AuthenticatedPainelRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
   '/vendedor/$id': typeof VendedorIdRoute
@@ -246,6 +262,7 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
+  '/acompanhar-encomenda': typeof AcompanharEncomendaRoute
   '/admin-login': typeof AdminLoginRoute
   '/alimentacao': typeof AlimentacaoRoute
   '/auth': typeof AuthRoute
@@ -266,6 +283,7 @@ export interface FileRoutesById {
   '/_authenticated/bazar-seguro-admin': typeof AuthenticatedBazarSeguroAdminRoute
   '/_authenticated/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRouteWithChildren
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
+  '/api/mcp': typeof ApiMcpRoute
   '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
   '/vendedor/$id': typeof VendedorIdRoute
@@ -277,6 +295,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/acompanhar-encomenda'
     | '/admin-login'
     | '/alimentacao'
     | '/auth'
@@ -291,11 +310,13 @@ export interface FileRouteTypes {
     | '/servicos'
     | '/sitemap.xml'
     | '/admin'
+    | '/afiliados'
     | '/alimentacao-restaurante'
     | '/bazar-seguro'
     | '/bazar-seguro-admin'
     | '/mototaxi-motorista'
     | '/painel'
+    | '/api/mcp'
     | '/pagamento/sucesso'
     | '/produto/$id'
     | '/vendedor/$id'
@@ -305,6 +326,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/acompanhar-encomenda'
     | '/admin-login'
     | '/alimentacao'
     | '/auth'
@@ -319,11 +341,13 @@ export interface FileRouteTypes {
     | '/servicos'
     | '/sitemap.xml'
     | '/admin'
+    | '/afiliados'
     | '/alimentacao-restaurante'
     | '/bazar-seguro'
     | '/bazar-seguro-admin'
     | '/mototaxi-motorista'
     | '/painel'
+    | '/api/mcp'
     | '/pagamento/sucesso'
     | '/produto/$id'
     | '/vendedor/$id'
@@ -334,6 +358,7 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/acompanhar-encomenda'
     | '/admin-login'
     | '/alimentacao'
     | '/auth'
@@ -348,11 +373,13 @@ export interface FileRouteTypes {
     | '/servicos'
     | '/sitemap.xml'
     | '/_authenticated/admin'
+    | '/_authenticated/afiliados'
     | '/_authenticated/alimentacao-restaurante'
     | '/_authenticated/bazar-seguro'
     | '/_authenticated/bazar-seguro-admin'
     | '/_authenticated/mototaxi-motorista'
     | '/_authenticated/painel'
+    | '/api/mcp'
     | '/pagamento/sucesso'
     | '/produto/$id'
     | '/vendedor/$id'
@@ -364,6 +391,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
+  AcompanharEncomendaRoute: typeof AcompanharEncomendaRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AlimentacaoRoute: typeof AlimentacaoRoute
   AuthRoute: typeof AuthRoute
@@ -377,6 +405,7 @@ export interface RootRouteChildren {
   PesquisaRoute: typeof PesquisaRoute
   ServicosRoute: typeof ServicosRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
+  ApiMcpRoute: typeof ApiMcpRoute
   PagamentoSucessoRoute: typeof PagamentoSucessoRoute
   ProdutoIdRoute: typeof ProdutoIdRoute
   VendedorIdRoute: typeof VendedorIdRoute
@@ -398,6 +427,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/acompanhar-encomenda': {
+      id: '/acompanhar-encomenda'
+      path: '/acompanhar-encomenda'
+      fullPath: '/acompanhar-encomenda'
+      preLoaderRoute: typeof AcompanharEncomendaRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin-login': {
@@ -540,6 +576,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPainelRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/api/mcp': {
+      id: '/api/mcp'
+      path: '/api/mcp'
+      fullPath: '/api/mcp'
+      preLoaderRoute: typeof ApiMcpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/pagamento/sucesso': {
       id: '/pagamento/sucesso'
       path: '/pagamento/sucesso'
@@ -628,6 +671,7 @@ const AuthenticatedRouteRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
+  AcompanharEncomendaRoute: AcompanharEncomendaRoute,
   AdminLoginRoute: AdminLoginRoute,
   AlimentacaoRoute: AlimentacaoRoute,
   AuthRoute: AuthRoute,
@@ -641,6 +685,7 @@ const rootRouteChildren: RootRouteChildren = {
   PesquisaRoute: PesquisaRoute,
   ServicosRoute: ServicosRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
+  ApiMcpRoute: ApiMcpRoute,
   PagamentoSucessoRoute: PagamentoSucessoRoute,
   ProdutoIdRoute: ProdutoIdRoute,
   VendedorIdRoute: VendedorIdRoute,
