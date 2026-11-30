@@ -14,6 +14,535 @@ export type Database = {
   }
   public: {
     Tables: {
+      affiliate_clicks: {
+        Row: {
+          affiliate_id: string
+          created_at: string
+          id: string
+          product_id: string
+          visitor_key: string
+        }
+        Insert: {
+          affiliate_id: string
+          created_at?: string
+          id?: string
+          product_id: string
+          visitor_key: string
+        }
+        Update: {
+          affiliate_id?: string
+          created_at?: string
+          id?: string
+          product_id?: string
+          visitor_key?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliate_clicks_affiliate_id_fkey"
+            columns: ["affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "affiliates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affiliate_clicks_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      affiliate_commissions: {
+        Row: {
+          affiliate_id: string
+          amount_kz: number
+          base_amount_kz: number
+          created_at: string
+          delivered_at: string | null
+          id: string
+          paid_at: string | null
+          payout_request_id: string | null
+          percent: number
+          product_id: string
+          product_name_snapshot: string
+          quantity: number
+          reservation_id: string
+          sale_id: string
+          status: string
+        }
+        Insert: {
+          affiliate_id: string
+          amount_kz: number
+          base_amount_kz: number
+          created_at?: string
+          delivered_at?: string | null
+          id?: string
+          paid_at?: string | null
+          payout_request_id?: string | null
+          percent: number
+          product_id: string
+          product_name_snapshot?: string
+          quantity: number
+          reservation_id: string
+          sale_id: string
+          status?: string
+        }
+        Update: {
+          affiliate_id?: string
+          amount_kz?: number
+          base_amount_kz?: number
+          created_at?: string
+          delivered_at?: string | null
+          id?: string
+          paid_at?: string | null
+          payout_request_id?: string | null
+          percent?: number
+          product_id?: string
+          product_name_snapshot?: string
+          quantity?: number
+          reservation_id?: string
+          sale_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliate_commissions_affiliate_id_fkey"
+            columns: ["affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "affiliates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affiliate_commissions_payout_request_id_fkey"
+            columns: ["payout_request_id"]
+            isOneToOne: false
+            referencedRelation: "affiliate_payout_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affiliate_commissions_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affiliate_commissions_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: true
+            referencedRelation: "product_reservations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affiliate_commissions_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: true
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      affiliate_payout_allocations: {
+        Row: {
+          amount_kz: number
+          commission_id: string | null
+          created_at: string
+          id: string
+          payout_request_id: string
+          recruitment_reward_id: string | null
+          status: string
+        }
+        Insert: {
+          amount_kz: number
+          commission_id?: string | null
+          created_at?: string
+          id?: string
+          payout_request_id: string
+          recruitment_reward_id?: string | null
+          status?: string
+        }
+        Update: {
+          amount_kz?: number
+          commission_id?: string | null
+          created_at?: string
+          id?: string
+          payout_request_id?: string
+          recruitment_reward_id?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliate_payout_allocations_commission_id_fkey"
+            columns: ["commission_id"]
+            isOneToOne: false
+            referencedRelation: "affiliate_commissions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affiliate_payout_allocations_payout_request_id_fkey"
+            columns: ["payout_request_id"]
+            isOneToOne: false
+            referencedRelation: "affiliate_payout_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affiliate_payout_allocations_recruitment_reward_id_fkey"
+            columns: ["recruitment_reward_id"]
+            isOneToOne: false
+            referencedRelation: "affiliate_recruitment_rewards"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      affiliate_payout_requests: {
+        Row: {
+          admin_note: string
+          affiliate_id: string
+          amount_kz: number
+          client_request_key: string | null
+          id: string
+          note: string
+          payment_date: string | null
+          payment_observation: string
+          payment_reference: string
+          requested_at: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+        }
+        Insert: {
+          admin_note?: string
+          affiliate_id: string
+          amount_kz: number
+          client_request_key?: string | null
+          id?: string
+          note?: string
+          payment_date?: string | null
+          payment_observation?: string
+          payment_reference?: string
+          requested_at?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+        }
+        Update: {
+          admin_note?: string
+          affiliate_id?: string
+          amount_kz?: number
+          client_request_key?: string | null
+          id?: string
+          note?: string
+          payment_date?: string | null
+          payment_observation?: string
+          payment_reference?: string
+          requested_at?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliate_payout_requests_affiliate_id_fkey"
+            columns: ["affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "affiliates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      affiliate_payout_status_history: {
+        Row: {
+          changed_at: string
+          changed_by: string | null
+          id: string
+          new_status: string
+          note: string
+          old_status: string | null
+          payout_request_id: string
+        }
+        Insert: {
+          changed_at?: string
+          changed_by?: string | null
+          id?: string
+          new_status: string
+          note?: string
+          old_status?: string | null
+          payout_request_id: string
+        }
+        Update: {
+          changed_at?: string
+          changed_by?: string | null
+          id?: string
+          new_status?: string
+          note?: string
+          old_status?: string | null
+          payout_request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliate_payout_status_history_payout_request_id_fkey"
+            columns: ["payout_request_id"]
+            isOneToOne: false
+            referencedRelation: "affiliate_payout_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      affiliate_program_settings: {
+        Row: {
+          daily_payout_limit_kz: number
+          id: boolean
+          minimum_payout_kz: number
+          processing_hours_max: number
+          processing_hours_min: number
+          referral_reward_months: number
+          referral_reward_percent: number
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          daily_payout_limit_kz?: number
+          id?: boolean
+          minimum_payout_kz?: number
+          processing_hours_max?: number
+          processing_hours_min?: number
+          referral_reward_months?: number
+          referral_reward_percent?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          daily_payout_limit_kz?: number
+          id?: boolean
+          minimum_payout_kz?: number
+          processing_hours_max?: number
+          processing_hours_min?: number
+          referral_reward_months?: number
+          referral_reward_percent?: number
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: []
+      }
+      affiliate_recruitment_attributions: {
+        Row: {
+          created_at: string
+          id: string
+          recruiter_affiliate_id: string
+          referral_code_snapshot: string
+          referred_user_id: string
+          review_note: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          recruiter_affiliate_id: string
+          referral_code_snapshot: string
+          referred_user_id: string
+          review_note?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          recruiter_affiliate_id?: string
+          referral_code_snapshot?: string
+          referred_user_id?: string
+          review_note?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliate_recruitment_attributions_recruiter_affiliate_id_fkey"
+            columns: ["recruiter_affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "affiliates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      affiliate_recruitment_rewards: {
+        Row: {
+          created_at: string
+          eligible_commission_amount_kz: number
+          id: string
+          paid_at: string | null
+          payout_request_id: string | null
+          percent: number
+          recruited_affiliate_id: string
+          recruiter_affiliate_id: string
+          reward_amount_kz: number
+          reward_window_expires_at: string
+          reward_window_started_at: string
+          source_commission_id: string
+          status: string
+        }
+        Insert: {
+          created_at?: string
+          eligible_commission_amount_kz: number
+          id?: string
+          paid_at?: string | null
+          payout_request_id?: string | null
+          percent: number
+          recruited_affiliate_id: string
+          recruiter_affiliate_id: string
+          reward_amount_kz: number
+          reward_window_expires_at: string
+          reward_window_started_at: string
+          source_commission_id: string
+          status?: string
+        }
+        Update: {
+          created_at?: string
+          eligible_commission_amount_kz?: number
+          id?: string
+          paid_at?: string | null
+          payout_request_id?: string | null
+          percent?: number
+          recruited_affiliate_id?: string
+          recruiter_affiliate_id?: string
+          reward_amount_kz?: number
+          reward_window_expires_at?: string
+          reward_window_started_at?: string
+          source_commission_id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliate_recruitment_rewards_payout_request_id_fkey"
+            columns: ["payout_request_id"]
+            isOneToOne: false
+            referencedRelation: "affiliate_payout_requests"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affiliate_recruitment_rewards_recruited_affiliate_id_fkey"
+            columns: ["recruited_affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "affiliates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affiliate_recruitment_rewards_recruiter_affiliate_id_fkey"
+            columns: ["recruiter_affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "affiliates"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "affiliate_recruitment_rewards_source_commission_id_fkey"
+            columns: ["source_commission_id"]
+            isOneToOne: true
+            referencedRelation: "affiliate_commissions"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      affiliate_status_history: {
+        Row: {
+          affiliate_id: string
+          changed_at: string
+          changed_by: string | null
+          id: string
+          new_status: string
+          old_status: string | null
+          reason: string
+        }
+        Insert: {
+          affiliate_id: string
+          changed_at?: string
+          changed_by?: string | null
+          id?: string
+          new_status: string
+          old_status?: string | null
+          reason?: string
+        }
+        Update: {
+          affiliate_id?: string
+          changed_at?: string
+          changed_by?: string | null
+          id?: string
+          new_status?: string
+          old_status?: string | null
+          reason?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliate_status_history_affiliate_id_fkey"
+            columns: ["affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "affiliates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      affiliates: {
+        Row: {
+          affiliate_type: string
+          block_reason: string | null
+          code: string
+          created_at: string
+          id: string
+          recruited_at: string | null
+          recruited_by_affiliate_id: string | null
+          recruitment_locked: boolean
+          status: string
+          subscription_expires_at: string | null
+          subscription_months: number | null
+          subscription_started_at: string | null
+          updated_at: string
+          user_id: string | null
+        }
+        Insert: {
+          affiliate_type?: string
+          block_reason?: string | null
+          code: string
+          created_at?: string
+          id?: string
+          recruited_at?: string | null
+          recruited_by_affiliate_id?: string | null
+          recruitment_locked?: boolean
+          status?: string
+          subscription_expires_at?: string | null
+          subscription_months?: number | null
+          subscription_started_at?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          affiliate_type?: string
+          block_reason?: string | null
+          code?: string
+          created_at?: string
+          id?: string
+          recruited_at?: string | null
+          recruited_by_affiliate_id?: string | null
+          recruitment_locked?: boolean
+          status?: string
+          subscription_expires_at?: string | null
+          subscription_months?: number | null
+          subscription_started_at?: string | null
+          updated_at?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "affiliates_recruited_by_affiliate_id_fkey"
+            columns: ["recruited_by_affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "affiliates"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       bank_settings: {
         Row: {
           account_holder: string
@@ -1535,60 +2064,85 @@ export type Database = {
       }
       product_reservations: {
         Row: {
+          affiliate_code_snapshot: string | null
+          affiliate_commission_percent_snapshot: number
+          affiliate_id: string | null
           buyer_address: string
           buyer_name: string
           buyer_phone: string
           created_at: string
-          expires_at: string
-          id: string
-          payment_method: string
-          unit_price_snapshot: number
           delivery_fee_snapshot: number
           delivery_included_snapshot: boolean
+          expires_at: string
+          express_delivery_note: string
+          id: string
+          payment_method: string
           product_id: string
           public_landmarks: string
           requested_quantity: number
           resolved_at: string | null
           seller_id: string
           status: string
+          status_history: Json
+          tracking_code: string
+          unit_price_snapshot: number
         }
         Insert: {
+          affiliate_code_snapshot?: string | null
+          affiliate_commission_percent_snapshot?: number
+          affiliate_id?: string | null
           buyer_address: string
           buyer_name: string
           buyer_phone: string
           created_at?: string
-          expires_at: string
-          id?: string
-          payment_method: string
-          unit_price_snapshot?: number
           delivery_fee_snapshot?: number
           delivery_included_snapshot?: boolean
+          expires_at: string
+          express_delivery_note?: string
+          id?: string
+          payment_method: string
           product_id: string
           public_landmarks?: string
           requested_quantity?: number
           resolved_at?: string | null
           seller_id: string
           status?: string
+          status_history?: Json
+          tracking_code: string
+          unit_price_snapshot?: number
         }
         Update: {
+          affiliate_code_snapshot?: string | null
+          affiliate_commission_percent_snapshot?: number
+          affiliate_id?: string | null
           buyer_address?: string
           buyer_name?: string
           buyer_phone?: string
           created_at?: string
-          expires_at?: string
-          id?: string
-          payment_method?: string
-          unit_price_snapshot?: number
           delivery_fee_snapshot?: number
           delivery_included_snapshot?: boolean
+          expires_at?: string
+          express_delivery_note?: string
+          id?: string
+          payment_method?: string
           product_id?: string
           public_landmarks?: string
           requested_quantity?: number
           resolved_at?: string | null
           seller_id?: string
           status?: string
+          status_history?: Json
+          tracking_code?: string
+          unit_price_snapshot?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "product_reservations_affiliate_id_fkey"
+            columns: ["affiliate_id"]
+            isOneToOne: false
+            referencedRelation: "affiliates"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "product_reservations_product_id_fkey"
             columns: ["product_id"]
@@ -1607,6 +2161,8 @@ export type Database = {
       }
       products: {
         Row: {
+          affiliate_commission_percent: number
+          affiliate_enabled: boolean
           category_id: string | null
           condition: string
           contact_email: string
@@ -1615,8 +2171,6 @@ export type Database = {
           delivery_fee: number
           delivery_location: string
           delivery_scope: string
-          affiliate_enabled: boolean
-          affiliate_commission_percent: number
           description: string
           id: string
           is_demo: boolean
@@ -1633,6 +2187,8 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          affiliate_commission_percent?: number
+          affiliate_enabled?: boolean
           category_id?: string | null
           condition?: string
           contact_email?: string
@@ -1641,8 +2197,6 @@ export type Database = {
           delivery_fee?: number
           delivery_location?: string
           delivery_scope?: string
-          affiliate_enabled?: boolean
-          affiliate_commission_percent?: number
           description?: string
           id?: string
           is_demo?: boolean
@@ -1659,6 +2213,8 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          affiliate_commission_percent?: number
+          affiliate_enabled?: boolean
           category_id?: string | null
           condition?: string
           contact_email?: string
@@ -1729,6 +2285,27 @@ export type Database = {
           municipality?: string
           phone?: string
           province?: string | null
+        }
+        Relationships: []
+      }
+      province_availability: {
+        Row: {
+          enabled: boolean
+          province: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          enabled?: boolean
+          province: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          enabled?: boolean
+          province?: string
+          updated_at?: string
+          updated_by?: string | null
         }
         Relationships: []
       }
@@ -1956,6 +2533,7 @@ export type Database = {
           product_id: string
           public_landmarks: string | null
           quantity: number
+          reservation_id: string | null
           seller_id: string
           sold_at: string
           status: string
@@ -1972,6 +2550,7 @@ export type Database = {
           product_id: string
           public_landmarks?: string | null
           quantity?: number
+          reservation_id?: string | null
           seller_id: string
           sold_at?: string
           status?: string
@@ -1982,11 +2561,13 @@ export type Database = {
           buyer_name?: string | null
           buyer_phone?: string | null
           created_at?: string
+          delivery_fee_amount?: number
           id?: string
           payment_method?: string | null
           product_id?: string
           public_landmarks?: string | null
           quantity?: number
+          reservation_id?: string | null
           seller_id?: string
           sold_at?: string
           status?: string
@@ -1997,6 +2578,13 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: true
+            referencedRelation: "product_reservations"
             referencedColumns: ["id"]
           },
           {
@@ -2208,6 +2796,7 @@ export type Database = {
           delivery_note?: string
           id?: boolean
           instagram_url?: string
+          logo_url?: string | null
           updated_at?: string
           whatsapp?: string
         }
@@ -2312,6 +2901,47 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
+      }
+      whatsapp_buyer_order_notifications: {
+        Row: {
+          consent_at: string
+          created_at: string
+          error_message: string | null
+          id: string
+          message_id: string | null
+          reservation_id: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          consent_at?: string
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          message_id?: string | null
+          reservation_id: string
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          consent_at?: string
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          message_id?: string | null
+          reservation_id?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_buyer_order_notifications_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: true
+            referencedRelation: "product_reservations"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       whatsapp_order_notifications: {
         Row: {
@@ -2445,9 +3075,22 @@ export type Database = {
         Args: { _id: string; _status: string }
         Returns: undefined
       }
+      claim_whatsapp_buyer_notification: {
+        Args: { _reservation_id: string }
+        Returns: boolean
+      }
       claim_whatsapp_order_notification: {
         Args: { _reservation_id: string }
         Returns: boolean
+      }
+      complete_whatsapp_buyer_notification: {
+        Args: {
+          _error_message?: string
+          _message_id?: string
+          _reservation_id: string
+          _status: string
+        }
+        Returns: undefined
       }
       complete_whatsapp_order_notification: {
         Args: {
@@ -2589,6 +3232,12 @@ export type Database = {
           sale_id: string
         }[]
       }
+      request_affiliate_payout:
+        | {
+            Args: { _amount: number; _client_request_key?: string }
+            Returns: string
+          }
+        | { Args: { _user_id: string }; Returns: string }
       reserve_product: {
         Args: {
           _buyer_address: string
@@ -2622,6 +3271,40 @@ export type Database = {
         }
         Returns: Json
       }
+      reserve_product_cart_with_affiliates: {
+        Args: {
+          _buyer_address: string
+          _buyer_municipality: string
+          _buyer_name: string
+          _buyer_phone: string
+          _buyer_province: string
+          _items: Json
+          _public_landmarks: string
+        }
+        Returns: Json
+      }
+      reserve_product_with_affiliate: {
+        Args: {
+          _affiliate_code?: string
+          _buyer_address: string
+          _buyer_municipality: string
+          _buyer_name: string
+          _buyer_phone: string
+          _buyer_province: string
+          _payment_method: string
+          _product_id: string
+          _public_landmarks: string
+          _quantity: number
+        }
+        Returns: {
+          delivery_fee: number
+          delivery_included: boolean
+          expires_at: string
+          remaining_quantity: number
+          reservation_id: string
+          unit_price: number
+        }[]
+      }
       respond_mototaxi_fare_proposal: {
         Args: {
           p_accept: boolean
@@ -2631,6 +3314,27 @@ export type Database = {
         }
         Returns: Json
       }
+      review_affiliate_payout:
+        | {
+            Args: {
+              _admin_id: string
+              _admin_note?: string
+              _decision: string
+              _request_id: string
+            }
+            Returns: undefined
+          }
+        | {
+            Args: {
+              _admin_note?: string
+              _decision: string
+              _payment_date?: string
+              _payment_observation?: string
+              _payment_reference?: string
+              _request_id: string
+            }
+            Returns: undefined
+          }
       review_food_delivery_request: {
         Args: { _id: string; _status: string }
         Returns: undefined
@@ -2654,6 +3358,15 @@ export type Database = {
         Returns: string
       }
       safety_manual_holder: { Args: { _holder: string }; Returns: Json }
+      save_affiliate_program_settings: {
+        Args: {
+          _daily_limit: number
+          _minimum: number
+          _reward_months: number
+          _reward_percent: number
+        }
+        Returns: undefined
+      }
       save_food_restaurant:
         | {
             Args: {
@@ -2686,6 +3399,10 @@ export type Database = {
       save_seller_payment_methods: {
         Args: { _methods: string[]; _seller_id: string }
         Returns: string[]
+      }
+      set_affiliate_status: {
+        Args: { _affiliate_id: string; _reason?: string; _status: string }
+        Returns: undefined
       }
       set_mototaxi_driver_availability: {
         Args: { p_available: boolean; p_user_id: string }
