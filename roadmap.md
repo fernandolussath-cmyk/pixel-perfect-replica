@@ -1,5 +1,9 @@
 # Roadmap
 
+## Botão WhatsApp e rodapé móvel
+- [x] Subir o botão acima da navegação móvel e usar o símbolo oficial do WhatsApp.
+- [x] Garantir crédito do autor visível no telemóvel e verificar o clique em Conta (360, 390 e 767 px; computador 1280 px).
+
 ## Logótipo e partilha
 - [x] Inserir o logótipo enviado sem modificar o original, no cabeçalho e rodapé.
 - [x] Actualizar imagem de partilha e ícone do navegador.

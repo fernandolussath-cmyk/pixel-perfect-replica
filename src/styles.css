@@ -41,6 +41,8 @@
   --color-amber: var(--amber);
   --color-mint: var(--mint);
   --color-steel: var(--steel);
+  --color-whatsapp: var(--whatsapp);
+  --color-whatsapp-foreground: var(--whatsapp-foreground);
   --color-chart-1: var(--chart-1);
   --color-chart-2: var(--chart-2);
   --color-chart-3: var(--chart-3);
@@ -77,6 +79,8 @@
   --amber: oklch(0.72 0.16 70);
   --mint: oklch(0.63 0.15 158);
   --steel: oklch(0.94 0.012 255);
+  --whatsapp: #25d366;
+  --whatsapp-foreground: #ffffff;
   --chart-1: oklch(0.46 0.18 255);
   --chart-2: oklch(0.66 0.16 170);
   --chart-3: oklch(0.72 0.14 190);

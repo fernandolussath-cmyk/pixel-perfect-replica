@@ -13,3 +13,4 @@
 - Safety-card tokens use a private cryptographic database key and per-card HMAC, with only token hashes stored on cards; owner-only RPC retrieves the reproducible opaque QR token without plaintext persistence.
 - Safety-card printing is isolated to its CR80 print stylesheet so existing pages and global styles remain unchanged.
 - Shared site branding and homepage sharing metadata import the same immutable asset pointer instead of loading a database logo, so the requested logo is consistent from first render.
+- Use the shared WhatsApp brand glyph for the floating contact button and footer; mobile contact positioning and footer clearance must reserve space for the fixed bottom navigation to keep account access and attribution unobstructed.

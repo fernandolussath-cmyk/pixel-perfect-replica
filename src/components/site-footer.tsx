@@ -1,7 +1,8 @@
 import { useSiteSettings } from "@/lib/queries";
 import officialLogo from "@/assets/bazar-do-bie-logo-oficial.png.asset.json";
 import { Link } from "@tanstack/react-router";
-import { Facebook, Instagram, MessageCircle, Music2, Sparkles } from "lucide-react";
+import { Facebook, Instagram, Music2 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/whatsapp-icon";
 
 function socialUrl(value?: string | null) {
   if (!value) return "";
@@ -18,7 +19,7 @@ export function SiteFooter() {
   const instagramSearchUrl = "https://www.google.com/search?q=site%3Ainstagram.com+%22Am%C3%A2ndio+Lussati%22";
 
   return (
-    <footer className="mt-12 border-t border-border bg-card">
+    <footer className="mt-12 border-t border-border bg-card pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-0">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[1.4fr_1fr] lg:py-14">
         <div className="space-y-4">
           <Link to="/" className="inline-flex items-center gap-3">
@@ -41,10 +42,10 @@ export function SiteFooter() {
           <div className="flex flex-wrap gap-2">
             {whatsappNumber ? (
               <a href={`https://wa.me/${whatsappNumber}`} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm font-semibold transition hover:border-primary/50 hover:text-primary">
-                <MessageCircle className="h-4 w-4" /> WhatsApp
+                <WhatsAppIcon className="h-4 w-4 shrink-0" /> WhatsApp
               </a>
             ) : (
-              <span className="inline-flex items-center gap-2 rounded-xl border border-border/70 px-3 py-2 text-sm text-muted-foreground"><MessageCircle className="h-4 w-4" /> WhatsApp · configurar</span>
+              <span className="inline-flex items-center gap-2 rounded-xl border border-border/70 px-3 py-2 text-sm text-muted-foreground"><WhatsAppIcon className="h-4 w-4 shrink-0" /> WhatsApp · configurar</span>
             )}
             {instagramUrl ? (
               <a href={instagramUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm font-semibold transition hover:border-primary/50 hover:text-primary">
@@ -66,9 +67,9 @@ export function SiteFooter() {
       </div>
 
       <div className="border-t border-border bg-background">
-        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 sm:px-6 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 sm:px-6 sm:flex-row sm:items-center sm:justify-between md:pr-28">
           <p className="text-xs leading-5 text-muted-foreground">© {new Date().getFullYear()} Bazar do Bié. Todos os direitos reservados.</p>
-          <p className="text-xs text-muted-foreground">Desenvolvido por Amândio Lussati.</p>
+          <p className="text-sm leading-6 text-foreground">Desenvolvido por Amândio Lussati.</p>
         </div>
       </div>
     </footer>
