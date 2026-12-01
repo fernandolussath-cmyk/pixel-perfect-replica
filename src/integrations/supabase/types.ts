@@ -2943,6 +2943,71 @@ export type Database = {
           },
         ]
       }
+      whatsapp_customer_messages: {
+        Row: {
+          buyer_name: string
+          consent_at: string
+          created_at: string
+          delivered_at: string | null
+          error_message: string | null
+          failed_at: string | null
+          id: string
+          message_id: string | null
+          order_code: string
+          provider_errors: Json | null
+          read_at: string | null
+          recipient: string
+          reservation_id: string
+          sent_at: string | null
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          buyer_name: string
+          consent_at: string
+          created_at?: string
+          delivered_at?: string | null
+          error_message?: string | null
+          failed_at?: string | null
+          id?: string
+          message_id?: string | null
+          order_code: string
+          provider_errors?: Json | null
+          read_at?: string | null
+          recipient: string
+          reservation_id: string
+          sent_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Update: {
+          buyer_name?: string
+          consent_at?: string
+          created_at?: string
+          delivered_at?: string | null
+          error_message?: string | null
+          failed_at?: string | null
+          id?: string
+          message_id?: string | null
+          order_code?: string
+          provider_errors?: Json | null
+          read_at?: string | null
+          recipient?: string
+          reservation_id?: string
+          sent_at?: string | null
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_customer_messages_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: true
+            referencedRelation: "product_reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_order_notifications: {
         Row: {
           created_at: string
@@ -2980,6 +3045,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      whatsapp_webhook_events: {
+        Row: {
+          delivery_id: string
+          event: string
+          id: string
+          payload: Json
+          processed_at: string | null
+          processing_error: string | null
+          received_at: string
+          retry_at: string
+        }
+        Insert: {
+          delivery_id: string
+          event: string
+          id?: string
+          payload: Json
+          processed_at?: string | null
+          processing_error?: string | null
+          received_at?: string
+          retry_at?: string
+        }
+        Update: {
+          delivery_id?: string
+          event?: string
+          id?: string
+          payload?: Json
+          processed_at?: string | null
+          processing_error?: string | null
+          received_at?: string
+          retry_at?: string
+        }
+        Relationships: []
       }
     }
     Views: {
@@ -3078,6 +3176,33 @@ export type Database = {
       claim_whatsapp_buyer_notification: {
         Args: { _reservation_id: string }
         Returns: boolean
+      }
+      claim_whatsapp_customer_messages: {
+        Args: { _limit?: number }
+        Returns: {
+          buyer_name: string
+          consent_at: string
+          created_at: string
+          delivered_at: string | null
+          error_message: string | null
+          failed_at: string | null
+          id: string
+          message_id: string | null
+          order_code: string
+          provider_errors: Json | null
+          read_at: string | null
+          recipient: string
+          reservation_id: string
+          sent_at: string | null
+          status: string
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "whatsapp_customer_messages"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       claim_whatsapp_order_notification: {
         Args: { _reservation_id: string }
@@ -3213,6 +3338,14 @@ export type Database = {
           _restaurant_id: string
         }
         Returns: string
+      }
+      process_whatsapp_webhook_event: {
+        Args: { _id: string }
+        Returns: boolean
+      }
+      reconcile_whatsapp_customer_message: {
+        Args: { _message_id: string }
+        Returns: undefined
       }
       register_product_sale: {
         Args: {

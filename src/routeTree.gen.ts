@@ -39,6 +39,7 @@ import { Route as VendedorIdRouteImport } from './routes/vendedor.$id'
 import { Route as AuthenticatedMototaxiMotoristaNovaViagemRouteImport } from './routes/_authenticated/mototaxi-motorista.nova-viagem'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as BazarSeguroVerificarTokenRouteImport } from './routes/bazar-seguro_.verificar.$token'
+import { Route as ApiPublicWhatsappWebhookRouteImport } from './routes/api/public/whatsapp/webhook'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -195,6 +196,12 @@ const BazarSeguroVerificarTokenRoute =
     path: '/bazar-seguro/verificar/$token',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicWhatsappWebhookRoute =
+  ApiPublicWhatsappWebhookRouteImport.update({
+    id: '/api/public/whatsapp/webhook',
+    path: '/api/public/whatsapp/webhook',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -226,6 +233,7 @@ export interface FileRoutesByFullPath {
   '/mototaxi-motorista/nova-viagem': typeof AuthenticatedMototaxiMotoristaNovaViagemRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/bazar-seguro/verificar/$token': typeof BazarSeguroVerificarTokenRoute
+  '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -257,6 +265,7 @@ export interface FileRoutesByTo {
   '/mototaxi-motorista/nova-viagem': typeof AuthenticatedMototaxiMotoristaNovaViagemRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/bazar-seguro/verificar/$token': typeof BazarSeguroVerificarTokenRoute
+  '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -290,6 +299,7 @@ export interface FileRoutesById {
   '/_authenticated/mototaxi-motorista/nova-viagem': typeof AuthenticatedMototaxiMotoristaNovaViagemRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/bazar-seguro_/verificar/$token': typeof BazarSeguroVerificarTokenRoute
+  '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -323,6 +333,7 @@ export interface FileRouteTypes {
     | '/mototaxi-motorista/nova-viagem'
     | '/api/public/stripe-webhook'
     | '/bazar-seguro/verificar/$token'
+    | '/api/public/whatsapp/webhook'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -354,6 +365,7 @@ export interface FileRouteTypes {
     | '/mototaxi-motorista/nova-viagem'
     | '/api/public/stripe-webhook'
     | '/bazar-seguro/verificar/$token'
+    | '/api/public/whatsapp/webhook'
   id:
     | '__root__'
     | '/'
@@ -386,6 +398,7 @@ export interface FileRouteTypes {
     | '/_authenticated/mototaxi-motorista/nova-viagem'
     | '/api/public/stripe-webhook'
     | '/bazar-seguro_/verificar/$token'
+    | '/api/public/whatsapp/webhook'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -411,6 +424,7 @@ export interface RootRouteChildren {
   VendedorIdRoute: typeof VendedorIdRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   BazarSeguroVerificarTokenRoute: typeof BazarSeguroVerificarTokenRoute
+  ApiPublicWhatsappWebhookRoute: typeof ApiPublicWhatsappWebhookRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -625,6 +639,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BazarSeguroVerificarTokenRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/whatsapp/webhook': {
+      id: '/api/public/whatsapp/webhook'
+      path: '/api/public/whatsapp/webhook'
+      fullPath: '/api/public/whatsapp/webhook'
+      preLoaderRoute: typeof ApiPublicWhatsappWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -691,6 +712,7 @@ const rootRouteChildren: RootRouteChildren = {
   VendedorIdRoute: VendedorIdRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   BazarSeguroVerificarTokenRoute: BazarSeguroVerificarTokenRoute,
+  ApiPublicWhatsappWebhookRoute: ApiPublicWhatsappWebhookRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

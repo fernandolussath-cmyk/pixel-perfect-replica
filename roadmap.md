@@ -1,5 +1,11 @@
 # Roadmap
 
+## Confirmação de encomenda por WhatsApp (pedido actual)
+- [ ] Enviar confirmação ao comprador após encomenda, com consentimento, no produto e no carrinho.
+- [ ] Guardar envios e respostas de entrega verificadas, com recuperação de respostas pendentes.
+- [ ] Testar regras e percurso de encomenda; aprovação do modelo WhatsApp e publicação ficam por confirmar.
+- [x] Campanha Facebook/Instagram guardada e em pausa a pedido do utilizador.
+
 ## Segurança: apenas os dois problemas seleccionados
 - [x] Restringir a leitura das definições bancárias a administradores.
 - [x] Restringir fotografias privadas ao dono/admin, preservando fotografias de produtos públicos.
@@ -42,3 +48,4 @@
 - [x] Migração 0011 + supabase/migrations (não aplicada; aguarda execução)
 - [x] Registo admin, emissão/gestão e bloqueio no fluxo de viagem QR
 - [ ] Aplicar migração e testar RPC/RLS na base de dados
+- [ ] Confirmar destino «Incoming messages» da ligação WhatsApp — informação indisponível nas ferramentas; imagem solicitada ao utilizador.

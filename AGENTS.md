@@ -15,3 +15,4 @@
 - Shared site branding and homepage sharing metadata import the same immutable asset pointer instead of loading a database logo, so the requested logo is consistent from first render.
 - Use the shared WhatsApp brand glyph for the floating contact button and footer; mobile contact positioning and footer clearance must reserve space for the fixed bottom navigation to keep account access and attribution unobstructed.
 - Product-photo signing is permitted for owner folders, admins, or images linked to approved/sold products; keep the bucket private so unpublished uploads cannot be accessed by other callers.
+- Buyer WhatsApp confirmations use the linked connector server-side, an opt-in outbox, and a signature-verified transactional webhook inbox; recovery runs on subsequent checkouts/callbacks, and ambiguous sends are not blindly retried to avoid duplicates.

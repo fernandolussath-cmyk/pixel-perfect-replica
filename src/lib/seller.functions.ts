@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
+import { customerConfirmationAllowed } from "./whatsapp-order.rules";
 
 const chatContextInput = z.object({
   contextType: z.enum(["produto", "servico", "mototaxi"]),
@@ -618,6 +619,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
       productId: z.string().uuid(),
       buyerName: z.string().trim().min(2, "Indica o teu nome").max(120),
       buyerPhone: z.string().trim().min(6, "Indica um telefone válido").max(40),
+      buyerWhatsAppConsent: z.boolean().default(false),
       buyerAddress: z.string().trim().min(3, "Indica a morada de entrega").max(240),
       publicLandmarks: z.string().trim().min(3, "Indica pontos de referência públicos").max(240),
       paymentMethod: z.enum(["keche", "iban", "express"]),
@@ -701,7 +703,25 @@ export const reserveProduct = createServerFn({ method: "POST" })
       console.error("Automatic WhatsApp notification failed:", whatsappError);
     }
 
+    let buyerWhatsAppSent = false;
+    if (customerConfirmationAllowed(data.buyerWhatsAppConsent, String(result.reservation_id))) {
+      try {
+        const { sendWhatsAppBuyerConfirmation } = await import("@/lib/whatsapp.server");
+        const confirmation = await sendWhatsAppBuyerConfirmation({
+          consent: data.buyerWhatsAppConsent,
+          recipientPhone: data.buyerPhone, buyerName: data.buyerName,
+          reservationId: String(result.reservation_id), trackingCodes: [trackingCode],
+          itemsSummary: "", totalKz: 0, sellerName: "", buyerAddress: data.buyerAddress,
+        });
+        buyerWhatsAppSent = confirmation.sent;
+      } catch (error) {
+        // A successful order is never rolled back due to a messaging failure.
+        console.error("Buyer WhatsApp confirmation failed:", error instanceof Error ? error.message : "unavailable");
+      }
+    }
+
     return {
+      buyerWhatsAppSent,
       id: result.reservation_id as string,
       trackingCode,
       expiresAt: result.expires_at as string,
@@ -816,11 +836,13 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
       for (const [sellerId, sellerRows] of bySeller) {
         try {
           const first = sellerRows[0];
+          if (!first || !customerConfirmationAllowed(data.buyerWhatsAppConsent, String(first.reservation_id))) continue;
           const seller = (sellers ?? []).find((entry: any) => entry.id === sellerId);
           const itemsSummary = sellerRows.map((row: any) => `${Number(row.quantity || 1)} x ${row.product_name || "Produto"}`).join("; ");
           const totalKz = sellerRows.reduce((sum: number, row: any) => sum + Number(row.unit_price || 0) * Number(row.quantity || 1) + Number(row.delivery_fee || 0), 0);
           const { sendWhatsAppBuyerConfirmation } = await import("@/lib/whatsapp.server");
           const result = await sendWhatsAppBuyerConfirmation({
+            consent: data.buyerWhatsAppConsent,
             recipientPhone: data.buyerPhone,
             buyerName: data.buyerName,
             itemsSummary,

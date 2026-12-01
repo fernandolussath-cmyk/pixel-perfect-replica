@@ -139,6 +139,7 @@ export async function sendWhatsAppOrderNotification(
 }
 
 export type WhatsAppBuyerConfirmation = {
+  consent: boolean;
   recipientPhone: string;
   buyerName: string;
   itemsSummary: string;
@@ -152,93 +153,6 @@ export type WhatsAppBuyerConfirmation = {
 export async function sendWhatsAppBuyerConfirmation(
   data: WhatsAppBuyerConfirmation,
 ): Promise<{ sent: boolean; messageId?: string; reason?: string }> {
-  const accessToken = process.env["WHATSAPP_ACCESS_TOKEN"];
-  const phoneNumberId = process.env["WHATSAPP_PHONE_NUMBER_ID"];
-  const apiVersion = process.env["WHATSAPP_API_VERSION"] || "v27.0";
-  const templateName = process.env["WHATSAPP_BUYER_TEMPLATE_NAME"] || "jaspers_market_order_confirmation_v1";
-  const templateLanguage = process.env["WHATSAPP_BUYER_TEMPLATE_LANGUAGE"] || "en_US";
-
-  const recipient = normalizeWhatsAppNumber(data.recipientPhone);
-  if (!accessToken || !phoneNumberId) {
-    return { sent: false, reason: "WhatsApp Business Cloud API ainda não está configurado no servidor." };
-  }
-  if (!recipient) {
-    return { sent: false, reason: "O comprador não tem um número de WhatsApp válido." };
-  }
-
-  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-  const { data: claimed, error: claimError } = await (supabaseAdmin as any).rpc(
-    "claim_whatsapp_buyer_notification",
-    { _reservation_id: data.reservationId },
-  );
-  if (claimError) throw new Error(claimError.message || "Não foi possível preparar a confirmação WhatsApp do comprador.");
-  if (!claimed) {
-    return { sent: false, reason: "A confirmação WhatsApp deste pedido já foi processada ou está a ser enviada." };
-  }
-
-  // Template jaspers_market_order_confirmation_v1: {{1}} buyer name, {{2}} order number, {{3}} estimated delivery.
-  // The checkout currently has no reliable delivery estimate, so state that it will be confirmed.
-  const parameters = [
-    data.buyerName,
-    data.trackingCodes?.join(", ") || data.reservationId || "—",
-    "To be confirmed",
-  ].map((value) => ({ type: "text", text: text(value) }));
-
-  try {
-    const response = await fetch(
-      `https://graph.facebook.com/${apiVersion}/${phoneNumberId}/messages`,
-      {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          messaging_product: "whatsapp",
-          recipient_type: "individual",
-          to: recipient,
-          type: "template",
-          template: {
-            name: templateName,
-            language: { code: templateLanguage },
-            components: [{ type: "body", parameters }],
-          },
-        }),
-      },
-    );
-
-    const result = (await response.json()) as {
-      messages?: Array<{ id?: string }>;
-      error?: { message?: string; error_data?: { details?: string } };
-    };
-
-    if (!response.ok) {
-      const detail = result.error?.error_data?.details || result.error?.message || `HTTP ${response.status}`;
-      await (supabaseAdmin as any).rpc("complete_whatsapp_buyer_notification", {
-        _reservation_id: data.reservationId,
-        _status: "failed",
-        _message_id: null,
-        _error_message: detail,
-      });
-      throw new Error(`WhatsApp Business (comprador): ${detail}`);
-    }
-
-    const messageId = result.messages?.[0]?.id;
-    await (supabaseAdmin as any).rpc("complete_whatsapp_buyer_notification", {
-      _reservation_id: data.reservationId,
-      _status: "sent",
-      _message_id: messageId || null,
-      _error_message: null,
-    });
-    return { sent: true, ...(messageId ? { messageId } : {}) };
-  } catch (error) {
-    await (supabaseAdmin as any).rpc("complete_whatsapp_buyer_notification", {
-      _reservation_id: data.reservationId,
-      _status: "failed",
-      _message_id: null,
-      _error_message: error instanceof Error ? error.message : "Erro desconhecido ao enviar WhatsApp.",
-    });
-    throw error;
-  }
+  const { queueBuyerConfirmation } = await import("./whatsapp-buyer.server");
+  return queueBuyerConfirmation(data);
 }
-
