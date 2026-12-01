@@ -71,6 +71,13 @@
       "when": 1794669536727,
       "tag": "0009_add_missing_province_columns",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796109440517,
+      "tag": "0010_restrict_bank_settings_and_unpublished_product_photos",
+      "breakpoints": true
     }
   ]
 }
