@@ -1,5 +1,10 @@
 # Roadmap
 
+## Segurança: apenas os dois problemas seleccionados
+- [x] Restringir a leitura das definições bancárias a administradores.
+- [x] Restringir fotografias privadas ao dono/admin, preservando fotografias de produtos públicos.
+- [x] Verificar visitante, conta normal e pré-visualização do dono; actualizar apenas os dois resultados seleccionados. Catálogo público confirmado com fotografia carregada.
+
 ## Botão WhatsApp e rodapé móvel
 - [x] Subir o botão acima da navegação móvel e usar o símbolo oficial do WhatsApp.
 - [x] Garantir crédito do autor visível no telemóvel e verificar o clique em Conta (360, 390 e 767 px; computador 1280 px).
