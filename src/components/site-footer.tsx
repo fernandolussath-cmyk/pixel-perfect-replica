@@ -62,14 +62,25 @@ export function SiteFooter() {
             <a href="https://www.tiktok.com/@amandiolussath19" target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-xl border border-border bg-background px-3 py-2 text-sm font-semibold transition hover:border-primary/50 hover:text-primary"><Music2 className="h-4 w-4" /> TikTok</a>
           </div>
           <Link to="/acompanhar-encomenda" className="inline-flex items-center text-sm font-semibold text-primary hover:underline">Acompanhar encomenda</Link>
-          {data?.contact_email && <a href={`mailto:${data.contact_email}`} className="inline-block text-sm font-medium text-primary hover:underline">{data.contact_email}</a>}
+          <div className="space-y-2 border-t border-border pt-4">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Contacto</p>
+            <a href="mailto:info@bazardobie.shop" className="block text-sm font-medium text-foreground hover:text-primary hover:underline">
+              info@bazardobie.shop
+            </a>
+            <a href="mailto:info@bazardobie.shop" className="inline-flex items-center justify-center rounded-xl border border-border bg-background px-4 py-2 text-sm font-semibold text-foreground transition hover:border-primary/50 hover:text-primary">
+              Enviar email
+            </a>
+          </div>
         </div>
       </div>
 
       <div className="border-t border-border bg-background">
         <div className="mx-auto flex max-w-7xl flex-col gap-2 px-4 py-5 sm:px-6 sm:flex-row sm:items-center sm:justify-between md:pr-28">
           <p className="text-xs leading-5 text-muted-foreground">© {new Date().getFullYear()} Bazar do Bié. Todos os direitos reservados.</p>
-          <p className="text-sm leading-6 text-foreground">Desenvolvido por Amândio Lussati.</p>
+          <div className="flex flex-col gap-1 sm:items-end">
+            <a href="mailto:info@bazardobie.shop" className="text-xs font-medium text-muted-foreground hover:text-primary hover:underline">info@bazardobie.shop</a>
+            <p className="text-sm leading-6 text-foreground">Desenvolvido por Amândio Lussati.</p>
+          </div>
         </div>
       </div>
     </footer>
