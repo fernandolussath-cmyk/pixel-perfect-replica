@@ -21,6 +21,11 @@ describe("buyer order confirmations", () => {
     const body = customerTemplateBody("244931243054", "Teste", "BB-TEST");
     expect(body.type).toBe("template");
     expect(body.template.language.code).toBe("pt_PT");
-    expect(body.template.components[0]?.parameters).toEqual([{ type: "text", text: "Teste" }, { type: "text", text: "BB-TEST" }]);
+    const parameters = body.template.components[0]?.parameters;
+    expect(parameters?.[0]).toEqual({ type: "text", text: "Teste" });
+    expect(parameters?.[1]?.type).toBe("text");
+    expect(parameters?.[1]?.text).toContain("BB-TEST");
+    expect(parameters?.[1]?.text).toContain("https://bazardobie.shop/acompanhar-encomenda");
+    expect(parameters?.[1]?.text).not.toMatch(/[\\n\\r\\t]/);
   });
 });
