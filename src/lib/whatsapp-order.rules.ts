@@ -1,6 +1,8 @@
 export const CUSTOMER_ORDER_TEMPLATE = "bazar_encomenda_registada";
 export const CUSTOMER_ORDER_LANGUAGE = "pt_PT";
 
+const CUSTOMER_WEBSITE_URL = "www.bazardobie.shop";
+
 export function normalizeCustomerWhatsApp(value: string): string {
   const digits = value.replace(/\D/g, "").replace(/^00/, "");
   const result = digits.length === 9 && digits.startsWith("9") ? `244${digits}` : digits;
@@ -12,9 +14,8 @@ export function customerConfirmationAllowed(consent: boolean, reservationId: unk
 }
 
 export function customerTemplateBody(recipient: string, buyerName: string, orderCode: string) {
-  // The approved Meta template already contains the full message structure.
-  // This placeholder is only for the tracking code; sending a paragraph here
-  // duplicates the template's fixed text and breaks its reading order.
+  // The Meta template must contain a third body placeholder ({{3}})
+  // at the end of its text, after the order confirmation.
   const trackingCode = orderCode;
 
   return {
@@ -24,6 +25,7 @@ export function customerTemplateBody(recipient: string, buyerName: string, order
       components: [{ type: "body", parameters: [
         { type: "text", text: buyerName },
         { type: "text", text: trackingCode },
+        { type: "text", text: CUSTOMER_WEBSITE_URL },
       ] }],
     },
   };
