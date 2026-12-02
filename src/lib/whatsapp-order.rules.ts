@@ -12,9 +12,8 @@ export function customerConfirmationAllowed(consent: boolean, reservationId: unk
 }
 
 export function customerTemplateBody(recipient: string, buyerName: string, orderCode: string) {
-  // Keep the currently approved Meta template and its two parameters.
-  // Append the website address to the existing second parameter in one line.
-  const trackingCode = `${orderCode}. Para acompanhar a sua encomenda, acesse: bazardobie.shop`;
+  // Keep the original approved Meta template wording and its two parameters.
+  const trackingCode = orderCode;
 
   return {
     messaging_product: "whatsapp", to: recipient, type: "template",
