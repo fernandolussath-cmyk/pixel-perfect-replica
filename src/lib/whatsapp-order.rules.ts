@@ -1,8 +1,6 @@
 export const CUSTOMER_ORDER_TEMPLATE = "bazar_encomenda_registada";
 export const CUSTOMER_ORDER_LANGUAGE = "pt_PT";
 
-const CUSTOMER_WEBSITE_URL = "www.bazardobie.shop";
-
 export function normalizeCustomerWhatsApp(value: string): string {
   const digits = value.replace(/\D/g, "").replace(/^00/, "");
   const result = digits.length === 9 && digits.startsWith("9") ? `244${digits}` : digits;
@@ -25,7 +23,6 @@ export function customerTemplateBody(recipient: string, buyerName: string, order
       components: [{ type: "body", parameters: [
         { type: "text", text: buyerName },
         { type: "text", text: trackingCode },
-        { type: "text", text: CUSTOMER_WEBSITE_URL },
       ] }],
     },
   };
