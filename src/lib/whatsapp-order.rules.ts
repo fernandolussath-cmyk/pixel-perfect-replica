@@ -1,7 +1,7 @@
 export const CUSTOMER_ORDER_TEMPLATE = "bazar_encomenda_registada";
 export const CUSTOMER_ORDER_LANGUAGE = "pt_PT";
 
-const ORDER_TRACKING_URL = "https://bazardo-bieang.lovable.app/acompanhar-encomenda";
+const ORDER_TRACKING_URL = "https://bazardobie.shop/acompanhar-encomenda";
 
 export function normalizeCustomerWhatsApp(value: string): string {
   const digits = value.replace(/\D/g, "").replace(/^00/, "");
