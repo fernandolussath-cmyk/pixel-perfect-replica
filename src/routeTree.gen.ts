@@ -23,6 +23,7 @@ import { Route as MototaxiCadastroRouteImport } from './routes/mototaxi-cadastro
 import { Route as MototaxiPassageiroRouteImport } from './routes/mototaxi-passageiro'
 import { Route as NotificacoesRouteImport } from './routes/notificacoes'
 import { Route as PesquisaRouteImport } from './routes/pesquisa'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as ServicosRouteImport } from './routes/servicos'
 import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as AuthenticatedAdminRouteImport } from './routes/_authenticated/admin'
@@ -108,6 +109,11 @@ const NotificacoesRoute = NotificacoesRouteImport.update({
 const PesquisaRoute = PesquisaRouteImport.update({
   id: '/pesquisa',
   path: '/pesquisa',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ServicosRoute = ServicosRouteImport.update({
@@ -217,6 +223,7 @@ export interface FileRoutesByFullPath {
   '/mototaxi-passageiro': typeof MototaxiPassageiroRoute
   '/notificacoes': typeof NotificacoesRoute
   '/pesquisa': typeof PesquisaRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/servicos': typeof ServicosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
@@ -249,6 +256,7 @@ export interface FileRoutesByTo {
   '/mototaxi-passageiro': typeof MototaxiPassageiroRoute
   '/notificacoes': typeof NotificacoesRoute
   '/pesquisa': typeof PesquisaRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/servicos': typeof ServicosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/admin': typeof AuthenticatedAdminRoute
@@ -283,6 +291,7 @@ export interface FileRoutesById {
   '/mototaxi-passageiro': typeof MototaxiPassageiroRoute
   '/notificacoes': typeof NotificacoesRoute
   '/pesquisa': typeof PesquisaRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/servicos': typeof ServicosRoute
   '/sitemap.xml': typeof SitemapDotxmlRoute
   '/_authenticated/admin': typeof AuthenticatedAdminRoute
@@ -317,6 +326,7 @@ export interface FileRouteTypes {
     | '/mototaxi-passageiro'
     | '/notificacoes'
     | '/pesquisa'
+    | '/reset-password'
     | '/servicos'
     | '/sitemap.xml'
     | '/admin'
@@ -349,6 +359,7 @@ export interface FileRouteTypes {
     | '/mototaxi-passageiro'
     | '/notificacoes'
     | '/pesquisa'
+    | '/reset-password'
     | '/servicos'
     | '/sitemap.xml'
     | '/admin'
@@ -382,6 +393,7 @@ export interface FileRouteTypes {
     | '/mototaxi-passageiro'
     | '/notificacoes'
     | '/pesquisa'
+    | '/reset-password'
     | '/servicos'
     | '/sitemap.xml'
     | '/_authenticated/admin'
@@ -416,6 +428,7 @@ export interface RootRouteChildren {
   MototaxiPassageiroRoute: typeof MototaxiPassageiroRoute
   NotificacoesRoute: typeof NotificacoesRoute
   PesquisaRoute: typeof PesquisaRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   ServicosRoute: typeof ServicosRoute
   SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   ApiMcpRoute: typeof ApiMcpRoute
@@ -525,6 +538,13 @@ declare module '@tanstack/react-router' {
       path: '/pesquisa'
       fullPath: '/pesquisa'
       preLoaderRoute: typeof PesquisaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/servicos': {
@@ -704,6 +724,7 @@ const rootRouteChildren: RootRouteChildren = {
   MototaxiPassageiroRoute: MototaxiPassageiroRoute,
   NotificacoesRoute: NotificacoesRoute,
   PesquisaRoute: PesquisaRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   ServicosRoute: ServicosRoute,
   SitemapDotxmlRoute: SitemapDotxmlRoute,
   ApiMcpRoute: ApiMcpRoute,

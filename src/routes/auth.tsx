@@ -5,6 +5,8 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useMunicipalities } from "@/lib/queries";
 import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
+import { Button } from "@/components/ui/button";
+import { SellerPasswordRecovery } from "@/components/seller-password-recovery";
 
 export const Route = createFileRoute("/auth")({
   head: () => seoHead({ path: "/auth", title: "Vender em Angola — Criar conta no Bazar do Bié", description: "Bazar do Bié: comércio e serviços digitais em Angola. Cria a tua conta de vendedor. Expansão gradual; localidades disponíveis conforme o cadastro atual." }),
@@ -19,6 +21,7 @@ function AuthPage() {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
+  const [recovering, setRecovering] = useState(false);
   const { data: municipalities } = useMunicipalities();
   const [f, setF] = useState({
     email: "", password: "", confirm_password: "", full_name: "", store_name: "", phone: "", province: "Bié", municipality: "Kuito", address: "", partner_code: "", affiliate_referral_code: "",
@@ -95,7 +98,7 @@ function AuthPage() {
           },
         });
         if (error) throw error;
-        if (data.session) await goHome(data.user!.id);
+        if (data.session && data.user) await goHome(data.user.id);
         else setSent(true);
       }
     } catch (err) {
@@ -111,7 +114,7 @@ function AuthPage() {
         <Link to="/" className="font-display text-xl font-black">
           Bazar do <span className="text-primary">Bié</span>
         </Link>
-        {sent ? (
+        {recovering ? <SellerPasswordRecovery onReturn={() => { setRecovering(false); setMode("login"); setF((current) => ({ ...current, password: "", confirm_password: "" })); }} /> : sent ? (
           <div className="rounded-2xl border border-border bg-card p-5">
             <h1 className="font-display text-xl font-black">Verifique o seu email</h1>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -162,6 +165,7 @@ function AuthPage() {
             )}
             <input required type="email" className={inputCls} placeholder="Email" value={f.email} onChange={up("email")} autoComplete="email" />
             <input required type="password" className={inputCls} placeholder="Palavra-passe" value={f.password} onChange={up("password")} autoComplete={mode === "login" ? "current-password" : "new-password"} />
+            {mode === "login" && <Button type="button" variant="link" disabled={busy} className="h-11 px-0" onClick={() => setRecovering(true)}>Esqueceu a palavra-passe?</Button>}
             {mode === "signup" && <input required type="password" className={inputCls} placeholder="Confirmar palavra-passe" value={f.confirm_password} onChange={up("confirm_password")} autoComplete="new-password" />}
             <button disabled={busy} className="h-11 w-full rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-50">
               {busy ? "Aguarde…" : mode === "login" ? "Entrar" : "Criar conta de vendedor"}

@@ -1,5 +1,10 @@
 # Roadmap
 
+## Seller password recovery (current request; do not publish)
+- [x] Add email recovery OTP, authenticated registered-phone check, and password reset without changing login/signup.
+- [x] Verify 15 rule tests, mobile invalid-code flow, direct-change denial, forged-cookie denial, and compilation; no publication.
+- [ ] Real emailed-code end-to-end check blocked by hosted configuration: recovery template must expose the Auth token, OTP length 6 and expiry 600 seconds. No custom sender domain/templates configured; hosted default body/settings are not exposed by available tools.
+
 ## Confirmação de encomenda por WhatsApp (pedido actual)
 - [ ] Enviar confirmação ao comprador após encomenda, com consentimento, no produto e no carrinho.
 - [ ] Guardar envios e respostas de entrega verificadas, com recuperação de respostas pendentes.
