@@ -23,9 +23,6 @@ describe("buyer order confirmations", () => {
     expect(body.template.language.code).toBe("pt_PT");
     const parameters = body.template.components[0]?.parameters;
     expect(parameters?.[0]).toEqual({ type: "text", text: "Teste" });
-    expect(parameters?.[1]?.type).toBe("text");
-    expect(parameters?.[1]?.text).toContain("BB-TEST");
-    expect(parameters?.[1]?.text).toContain("https://bazardobie.shop/acompanhar-encomenda");
-    expect(parameters?.[1]?.text).not.toMatch(/[\\n\\r\\t]/);
+    expect(parameters?.[1]).toEqual({ type: "text", text: "BB-TEST" });
   });
 });
