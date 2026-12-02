@@ -15,15 +15,11 @@ export function customerConfirmationAllowed(consent: boolean, reservationId: unk
 
 export function customerTemplateBody(recipient: string, buyerName: string, orderCode: string) {
   const trackingDetails = [
-    `Código de acompanhamento: ${orderCode}`,
-    "",
+    `Código de acompanhamento: ${orderCode}.`,
     "O vendedor entrará em contacto consigo para dar seguimento à sua encomenda.",
-    "",
-    "Para acompanhar o estado da encomenda, aceda à ligação abaixo:",
-    ORDER_TRACKING_URL,
-    "",
+    `Para acompanhar a sua encomenda, aceda a: ${ORDER_TRACKING_URL}`,
     "Na página, introduza o código de acompanhamento e o número de telefone utilizado na compra.",
-  ].join("\n");
+  ].join(" ");
 
   return {
     messaging_product: "whatsapp", to: recipient, type: "template",
