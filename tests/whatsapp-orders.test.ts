@@ -24,6 +24,6 @@ describe("buyer order confirmations", () => {
     const parameters = body.template.components[0]?.parameters;
     expect(parameters?.[0]).toEqual({ type: "text", text: "Teste" });
     expect(parameters?.[1]).toEqual({ type: "text", text: "BB-TEST" });
-    expect(parameters?.[2]).toEqual({ type: "text", text: "www.bazardobie.shop" });
+    expect(parameters).toHaveLength(2);
   });
 });
