@@ -14,12 +14,10 @@ export function customerConfirmationAllowed(consent: boolean, reservationId: unk
 }
 
 export function customerTemplateBody(recipient: string, buyerName: string, orderCode: string) {
-  const trackingDetails = [
-    `Código de acompanhamento: ${orderCode}.`,
-    "O vendedor entrará em contacto consigo para dar seguimento à sua encomenda.",
-    `Para acompanhar a sua encomenda, aceda a: ${ORDER_TRACKING_URL}`,
-    "Na página, introduza o código de acompanhamento e o número de telefone utilizado na compra.",
-  ].join(" ");
+  // The approved Meta template already contains the full message structure.
+  // This placeholder is only for the tracking code; sending a paragraph here
+  // duplicates the template's fixed text and breaks its reading order.
+  const trackingCode = orderCode;
 
   return {
     messaging_product: "whatsapp", to: recipient, type: "template",
@@ -27,7 +25,7 @@ export function customerTemplateBody(recipient: string, buyerName: string, order
       name: CUSTOMER_ORDER_TEMPLATE, language: { code: CUSTOMER_ORDER_LANGUAGE },
       components: [{ type: "body", parameters: [
         { type: "text", text: buyerName },
-        { type: "text", text: trackingDetails },
+        { type: "text", text: trackingCode },
       ] }],
     },
   };
