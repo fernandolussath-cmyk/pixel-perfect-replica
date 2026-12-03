@@ -96,7 +96,7 @@ function SellerDashboard() {
     if(error)throw error; return data??[];
   }});
   const sales = useQuery<any[]>({queryKey:["my-sales",seller?.id],enabled:!!seller,queryFn:async()=>{
-    const {data,error}=await (supabase.from("sales") as any).select("id,product_id,buyer_name,buyer_phone,buyer_alternate_phone,buyer_address,public_landmarks,payment_method,amount,quantity,sold_at,status,created_at").eq("seller_id",seller!.id).order("sold_at",{ascending:false}).limit(200);
+    const {data,error}=await (supabase.from("sales") as any).select("id,product_id,variant_id,variant_label_snapshot,buyer_name,buyer_phone,buyer_alternate_phone,buyer_address,public_landmarks,payment_method,amount,quantity,sold_at,status,created_at").eq("seller_id",seller!.id).order("sold_at",{ascending:false}).limit(200);
     if(error)throw error; return data??[];
   }});
   const sellerPayments = useQuery({queryKey:["seller-payment-settings",seller?.id],enabled:!!seller,queryFn:async()=>{const table=await (supabase.from("seller_payment_methods") as any).select("method").eq("seller_id",seller!.id).order("method");if(!table.error&&Array.isArray(table.data))return {payment_methods:table.data.map((row:any)=>row.method)};const {data,error}=await (supabase.from("sellers") as any).select("payment_methods").eq("id",seller!.id).single();if(!error&&Array.isArray(data?.payment_methods))return {payment_methods:data.payment_methods};const legacy=await (supabase.from("sellers") as any).select("payment_details").eq("id",seller!.id).single();if(legacy.error)throw (error??legacy.error);const methods=legacy.data?.payment_details?.methods;return {payment_methods:Array.isArray(methods)?methods:[]};}});
@@ -600,7 +600,7 @@ function SellerDashboard() {
                   <summary className="cursor-pointer list-none p-3 sm:p-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-bold">{(products.data??[]).find(product=>product.id===sale.product_id)?.name??"Produto"}</p>
+                        <p className="font-bold">{(products.data??[]).find(product=>product.id===sale.product_id)?.name??"Produto"}{sale.variant_label_snapshot ? ` — ${sale.variant_label_snapshot}` : ""}</p>
                         <p className="mt-1 text-xs text-muted-foreground">{formatDate(sale.sold_at)} · {sale.quantity??1} unidade(s) · {sale.buyer_name||"Comprador não indicado"}</p>
                       </div>
                       <div className="text-right">
