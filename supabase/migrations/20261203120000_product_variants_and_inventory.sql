@@ -315,6 +315,64 @@ BEGIN
 END;
 $function$;
 
+CREATE OR REPLACE FUNCTION public.register_product_variant_sale(
+  _product_id uuid, _variant_id uuid, _seller_id uuid, _quantity integer, _amount numeric,
+  _buyer_name text, _buyer_phone text, _buyer_address text, _public_landmarks text, _payment_method text
+)
+RETURNS TABLE(sale_id uuid, commission_amount numeric, remaining_quantity integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_product public.products%ROWTYPE;
+  v_variant public.product_variants%ROWTYPE;
+  v_sale_id uuid;
+  v_commission numeric(14,2);
+BEGIN
+  IF _quantity IS NULL OR _quantity < 1 OR _amount IS NULL OR _amount <= 0 THEN
+    RAISE EXCEPTION 'Indica uma quantidade e um valor de venda válidos.';
+  END IF;
+  IF length(trim(COALESCE(_buyer_name,''))) < 2 THEN RAISE EXCEPTION 'Indica o nome do comprador.'; END IF;
+  IF COALESCE(_payment_method,'') NOT IN ('keche','iban','express','outro') THEN RAISE EXCEPTION 'Escolhe uma forma de pagamento válida.'; END IF;
+
+  SELECT * INTO v_product FROM public.products WHERE id=_product_id AND seller_id=_seller_id FOR UPDATE;
+  IF NOT FOUND OR v_product.status <> 'aprovado' THEN RAISE EXCEPTION 'Produto não encontrado ou indisponível.'; END IF;
+  SELECT * INTO v_variant FROM public.product_variants
+    WHERE id=_variant_id AND product_id=v_product.id AND active=true FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'A opção seleccionada não existe ou está inactiva.'; END IF;
+  IF v_variant.quantity < _quantity THEN RAISE EXCEPTION 'Stock insuficiente. Estão disponíveis % unidade(s).',v_variant.quantity; END IF;
+
+  INSERT INTO public.sales(product_id,variant_id,variant_label_snapshot,seller_id,buyer_name,buyer_phone,buyer_address,
+    public_landmarks,payment_method,amount,quantity,sold_at,status)
+  VALUES(v_product.id,v_variant.id,v_variant.label,_seller_id,trim(_buyer_name),
+    NULLIF(trim(COALESCE(_buyer_phone,'')),''),NULLIF(trim(COALESCE(_buyer_address,'')),''),
+    NULLIF(trim(COALESCE(_public_landmarks,'')),''),_payment_method,_amount,_quantity,now(),'registada')
+  RETURNING id INTO v_sale_id;
+
+  v_commission:=round(_amount*0.05,2);
+  INSERT INTO public.commissions(sale_id,seller_id,percent,amount,status)
+  VALUES(v_sale_id,_seller_id,5,v_commission,'pendente');
+
+  UPDATE public.product_variants SET quantity=quantity-_quantity,sold_count=COALESCE(sold_count,0)+_quantity,updated_at=now()
+    WHERE id=v_variant.id RETURNING quantity INTO remaining_quantity;
+  UPDATE public.products SET quantity=(SELECT COALESCE(sum(quantity),0)::integer FROM public.product_variants WHERE product_id=v_product.id AND active),
+    sold_count=COALESCE(sold_count,0)+_quantity,
+    status=CASE WHEN (SELECT COALESCE(sum(quantity),0) FROM public.product_variants WHERE product_id=v_product.id AND active)>0 THEN 'aprovado' ELSE 'vendido' END,
+    updated_at=now() WHERE id=v_product.id;
+
+  INSERT INTO public.notifications(type,message,metadata)
+  VALUES('produto_vendido','Venda registada: '||_quantity||' unidade(s) de '||v_product.name||' — '||v_variant.label,
+    jsonb_build_object('product_id',v_product.id,'variant_id',v_variant.id,'variant_name',v_variant.label,
+      'sale_id',v_sale_id,'seller_id',_seller_id,'buyer_name',trim(_buyer_name),'quantity',_quantity,
+      'amount',_amount,'remaining_quantity',remaining_quantity));
+  INSERT INTO public.notifications(type,message,metadata)
+  VALUES('comissao_pendente','Comissão pendente de '||v_commission||' Kz',
+    jsonb_build_object('sale_id',v_sale_id,'seller_id',_seller_id,'amount',v_commission,'quantity',_quantity));
+
+  sale_id:=v_sale_id; commission_amount:=v_commission; RETURN NEXT;
+END;
+$function$;
+
+GRANT EXECUTE ON FUNCTION public.register_product_variant_sale(uuid,uuid,uuid,integer,numeric,text,text,text,text,text) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.reserve_product_variant_with_contacts(uuid,uuid,text,text,text,text,text,text,integer,text,text,text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reserve_product_cart_variants_with_contacts(jsonb,text,text,text,text,text,text,text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.confirm_product_reservation(uuid,uuid) TO authenticated, service_role;
