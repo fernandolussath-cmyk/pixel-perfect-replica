@@ -1,13 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useSession } from "@/hooks/use-session";
 
-export type CartLine = { productId: string; quantity: number };
+export type CartLine = { productId: string; variantId?: string; quantity: number };
 type CartContextValue = {
   items: CartLine[];
   count: number;
-  addItem: (productId: string, quantity?: number) => void;
-  setQuantity: (productId: string, quantity: number) => void;
-  removeItem: (productId: string) => void;
+  addItem: (productId: string, quantity?: number, variantId?: string) => void;
+  setQuantity: (productId: string, quantity: number, variantId?: string) => void;
+  removeItem: (productId: string, variantId?: string) => void;
   clearCart: () => void;
 };
 
@@ -34,6 +34,7 @@ function readCart(key: string): CartLine[] {
     if (!Array.isArray(parsed)) return [];
     return parsed.filter((item): item is CartLine =>
       item && typeof item.productId === "string" &&
+      (item.variantId === undefined || typeof item.variantId === "string") &&
       Number.isInteger(item.quantity) && item.quantity > 0
     );
   } catch {
