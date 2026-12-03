@@ -365,6 +365,7 @@ DECLARE
   v_variant public.product_variants%ROWTYPE;
   v_sale_id uuid;
   v_commission numeric(14,2);
+  v_pending integer := 0;
 BEGIN
   IF _quantity IS NULL OR _quantity < 1 OR _amount IS NULL OR _amount <= 0 THEN
     RAISE EXCEPTION 'Indica uma quantidade e um valor de venda válidos.';
