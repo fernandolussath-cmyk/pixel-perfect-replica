@@ -53,6 +53,33 @@ CREATE INDEX IF NOT EXISTS product_reservations_variant_active_idx
   ON public.product_reservations(variant_id, status, expires_at)
   WHERE variant_id IS NOT NULL;
 
+CREATE OR REPLACE FUNCTION public.enforce_variant_selection_for_orders()
+RETURNS trigger
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path TO 'public'
+AS $function$
+BEGIN
+  IF NEW.variant_id IS NULL AND EXISTS (
+    SELECT 1 FROM public.product_variants pv
+    WHERE pv.product_id = NEW.product_id AND pv.active = true
+  ) THEN
+    RAISE EXCEPTION 'Este anúncio tem opções. Selecciona uma opção antes de reservar ou registar a venda.';
+  END IF;
+  RETURN NEW;
+END;
+$function$;
+
+DROP TRIGGER IF EXISTS require_variant_for_product_reservations ON public.product_reservations;
+CREATE TRIGGER require_variant_for_product_reservations
+  BEFORE INSERT OR UPDATE OF product_id, variant_id ON public.product_reservations
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_variant_selection_for_orders();
+
+DROP TRIGGER IF EXISTS require_variant_for_sales ON public.sales;
+CREATE TRIGGER require_variant_for_sales
+  BEFORE INSERT OR UPDATE OF product_id, variant_id ON public.sales
+  FOR EACH ROW EXECUTE FUNCTION public.enforce_variant_selection_for_orders();
+
 CREATE OR REPLACE FUNCTION public.reserve_product_variant_with_contacts(
   _product_id uuid,
   _variant_id uuid,
