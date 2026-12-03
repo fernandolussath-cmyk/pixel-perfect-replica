@@ -202,8 +202,9 @@ export const createProduct = createServerFn({ method: "POST" })
       if (variantsError) throw new Error(variantsError.message || "Não foi possível guardar as opções do produto.");
     }
 
-    if (data.imagePaths.length > 0) {
-      const rows = data.imagePaths.map((url: string, i: number) => ({ product_id: product.id, url, position: i }));
+    if (data.imagePaths.length > 0 || data.variants.length > 0) {
+      const listingImages = data.imagePaths.length > 0 ? data.imagePaths : data.variants.slice(0, 1).map((variant) => variant.imageUrl);
+      const rows = listingImages.map((url: string, i: number) => ({ product_id: product.id, url, position: i }));
       const { error: imgError } = await supabaseAdmin.from("product_images").insert(rows);
       if (imgError) {
         // Keep the listing and surface the exact image-storage error; don't
