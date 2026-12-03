@@ -834,7 +834,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
       ...item,
       affiliateCode: await resolveEligibleAffiliateCode(supabaseAdmin, item.affiliateCode),
     })));
-    const { data: reservations, error } = await (supabaseAdmin as any).rpc("reserve_product_cart_variants_with_contacts", {
+    const cartRpcArgs = {
       _items: eligibleCartItems.map((item) => ({
         productId: item.productId,
         variantId: item.variantId ?? null,
@@ -849,7 +849,13 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
       _public_landmarks: data.publicLandmarks,
       _buyer_municipality: data.buyerMunicipality,
       _buyer_province: data.buyerProvince,
-    });
+    };
+    let { data: reservations, error } = await (supabaseAdmin as any).rpc("reserve_product_cart_variants_with_contacts", cartRpcArgs);
+    const missingVariantRpc = error && (error.code === "PGRST202" || error.code === "42883" || /reserve_product_cart_variants_with_contacts|function .* does not exist/i.test(error.message ?? ""));
+    if (missingVariantRpc && !eligibleCartItems.some((item) => item.variantId)) {
+      const legacyItems = eligibleCartItems.map(({ variantId, ...item }) => item);
+      ({ data: reservations, error } = await (supabaseAdmin as any).rpc("reserve_product_cart_with_contacts", { ...cartRpcArgs, _items: legacyItems }));
+    }
     if (error) throw new Error(error.message || "Não foi possível finalizar o carrinho.");
     if (!Array.isArray(reservations) || reservations.length !== data.items.length) {
       throw new Error("O sistema não confirmou todos os pedidos do carrinho.");
