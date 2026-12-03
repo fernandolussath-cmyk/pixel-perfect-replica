@@ -970,7 +970,7 @@ export const trackPublicOrder = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: reservation, error } = await (supabaseAdmin as any)
       .from("product_reservations")
-      .select("id,tracking_code,buyer_phone,status,created_at,product_id,status_history")
+      .select("id,tracking_code,buyer_phone,status,created_at,product_id,variant_label_snapshot,status_history")
       .eq("tracking_code", data.trackingCode)
       .maybeSingle();
     if (error) throw new Error("Não foi possível consultar a encomenda. Tenta novamente.");
@@ -981,7 +981,7 @@ export const trackPublicOrder = createServerFn({ method: "POST" })
       .from("products").select("name").eq("id", reservation.product_id).maybeSingle();
     return {
       trackingCode: reservation.tracking_code as string,
-      productName: product?.name ?? "Produto",
+      productName: `${product?.name ?? "Produto"}${reservation.variant_label_snapshot ? ` — ${reservation.variant_label_snapshot}` : ""}`,
       status: reservation.status as string,
       createdAt: reservation.created_at as string,
       history: (Array.isArray(reservation.status_history) && reservation.status_history.length
