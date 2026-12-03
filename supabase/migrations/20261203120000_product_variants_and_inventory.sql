@@ -175,6 +175,8 @@ DECLARE
   v_results jsonb := '[]'::jsonb;
   v_affiliate text;
   v_variant_id uuid;
+  v_product public.products%ROWTYPE;
+  v_variant_label text;
 BEGIN
   IF jsonb_typeof(_items) <> 'array' OR jsonb_array_length(_items) < 1 OR jsonb_array_length(_items) > 30 THEN
     RAISE EXCEPTION 'O carrinho deve conter entre 1 e 30 produtos.';
@@ -188,6 +190,10 @@ BEGIN
   LOOP
     v_variant_id := NULLIF(v_item->>'variantId','')::uuid;
     v_affiliate := NULLIF(upper(trim(COALESCE(v_item->>'affiliateCode',''))),'');
+    SELECT * INTO v_product FROM public.products WHERE id=(v_item->>'productId')::uuid;
+    IF NOT FOUND THEN RAISE EXCEPTION 'Um dos produtos do carrinho já não existe.'; END IF;
+    v_variant_label := NULL;
+    IF v_variant_id IS NOT NULL THEN SELECT label INTO v_variant_label FROM public.product_variants WHERE id=v_variant_id AND product_id=v_product.id AND active; END IF;
     IF v_variant_id IS NOT NULL THEN
       SELECT * INTO v_row FROM public.reserve_product_variant_with_contacts(
         (v_item->>'productId')::uuid, v_variant_id, _buyer_name, _buyer_phone, _buyer_alternate_phone,
@@ -206,7 +212,10 @@ BEGIN
       'product_id',(v_item->>'productId')::uuid,'variant_id',v_variant_id,
       'unit_price',v_row.unit_price,'delivery_fee',v_row.delivery_fee,
       'delivery_included',v_row.delivery_included,'quantity',(v_item->>'quantity')::integer,
-      'payment_method',v_item->>'paymentMethod'
+      'payment_method',v_item->>'paymentMethod',
+      'product_name',v_product.name || CASE WHEN v_variant_label IS NOT NULL THEN ' — '||v_variant_label ELSE '' END,
+      'seller_id',v_product.seller_id,
+      'contact_phone',v_product.contact_phone
     ));
   END LOOP;
   RETURN v_results;
