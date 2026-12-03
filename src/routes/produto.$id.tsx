@@ -252,6 +252,31 @@ function ProductPage() {
               {product.categories?.name ?? "Sem categoria"} · {product.condition === "novo" ? "Novo" : "Usado"}
             </p>
             <h1 className="mt-1 font-display text-2xl font-black">{product.name}</h1>
+            {variants.length > 0 && (
+              <section className="mt-4 space-y-2 rounded-xl border border-border p-3">
+                <h2 className="text-sm font-bold">Escolhe uma opção</h2>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {variants.map((variant: any) => {
+                    const imageUrl = urls?.[variant.image_url];
+                    const available = Number(variant.quantity) > 0;
+                    const activeOption = selectedVariantId === variant.id;
+                    return (
+                      <button key={variant.id} type="button" disabled={!available}
+                        onClick={() => { setSelectedVariantId(variant.id); setPurchaseQuantity(Math.min(Math.max(minimumOrderQuantity, 1), Number(variant.quantity))); }}
+                        aria-pressed={activeOption}
+                        className={`overflow-hidden rounded-xl border text-left transition ${activeOption ? "border-primary ring-2 ring-primary/20" : "border-border"} disabled:cursor-not-allowed disabled:opacity-50`}>
+                        <div className="aspect-square bg-secondary">{imageUrl && <img src={imageUrl} alt={variant.label} className="h-full w-full object-cover" />}</div>
+                        <div className="space-y-1 p-2">
+                          <p className="line-clamp-2 text-xs font-bold">{variant.label}</p>
+                          <p className="text-sm font-black text-primary">{formatKz(Number(variant.price))}</p>
+                          <p className="text-[10px] text-muted-foreground">{available ? `${variant.quantity} disponível(is)` : "Esgotado"}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
             <div className="mt-2 space-y-1">
               {discountPercentage>0&&<div className="flex items-center gap-2"><span className="text-sm text-muted-foreground line-through">{formatKz(product.original_price!)}</span><span className="rounded-full bg-rose-500/10 px-2 py-1 text-xs font-bold text-rose-700 dark:text-rose-300">{discountPercentage}% de desconto</span></div>}
               <p className="font-display text-3xl font-black text-primary">{formatKz(selectedPrice)} <span className="text-sm font-medium text-muted-foreground">por unidade</span></p>
