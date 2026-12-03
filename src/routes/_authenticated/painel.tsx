@@ -75,7 +75,7 @@ function SellerDashboard() {
   const [images,setImages]=useState<File[]>([]); const [variantMode,setVariantMode]=useState(false); const [variantDrafts,setVariantDrafts]=useState<Array<{label:string;price:string;quantity:string;file:File|null}>>([]); const [busy,setBusy]=useState(false);
   const [paymentMethods,setPaymentMethods]=useState<string[]>([]); const [savingPaymentMethods,setSavingPaymentMethods]=useState(false);
   const [paymentFor,setPaymentFor]=useState(""); const [paymentAmount,setPaymentAmount]=useState(""); const [paymentMethod,setPaymentMethod]=useState("Pagamento por referência"); const [paymentRef,setPaymentRef]=useState("926892288"); const [paymentDate,setPaymentDate]=useState(new Date().toISOString().slice(0,10)); const [proof,setProof]=useState<File|null>(null);
-  const [saleProduct,setSaleProduct]=useState<{id:string;name:string;price:number;quantity:number}|null>(null);
+  const [saleProduct,setSaleProduct]=useState<any|null>(null);\n  const [saleVariantId,setSaleVariantId]=useState("");
   const [saleQuantity,setSaleQuantity]=useState("1");
   const [saleBuyerName,setSaleBuyerName]=useState("");
   const [saleBuyerPhone,setSaleBuyerPhone]=useState("");
@@ -92,7 +92,7 @@ function SellerDashboard() {
   const notificationSoundEnabledRef=useRef(false);
 
   const products = useQuery({queryKey:["my-products",seller?.id],enabled:!!seller,queryFn:async()=>{
-    const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,sold_count,created_at,rejection_reason,affiliate_enabled,affiliate_commission_percent,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
+    const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,sold_count,created_at,rejection_reason,affiliate_enabled,affiliate_commission_percent,product_images(url,position),product_variants(id,label,price,quantity)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
     if(error)throw error; return data??[];
   }});
   const sales = useQuery<any[]>({queryKey:["my-sales",seller?.id],enabled:!!seller,queryFn:async()=>{
@@ -349,15 +349,17 @@ function SellerDashboard() {
     }
   }
 
-  function sold(product:{id:string;name:string;price:number;quantity:number}) {
+  function sold(product:any) {
     setSaleProduct(product);
+    const firstVariant = (product.product_variants ?? []).find((variant:any) => Number(variant.quantity) > 0);
+    setSaleVariantId(firstVariant?.id ?? "");
     setSaleQuantity("1");
     setSaleBuyerName("");
     setSaleBuyerPhone("");
     setSaleBuyerAddress("");
     setSaleLandmarks("");
     setSalePaymentMethod("express");
-    setSaleAmount(String(product.price));
+    setSaleAmount(String(firstVariant?.price ?? product.price));
   }
 
   async function onSoldSubmit(event:FormEvent<HTMLFormElement>) {
@@ -652,12 +654,13 @@ function SellerDashboard() {
       {saleProduct&&<div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="sale-dialog-title">
         <form onSubmit={onSoldSubmit} className="my-auto w-full max-w-2xl space-y-4 rounded-2xl border border-border bg-card p-4 shadow-2xl sm:p-6">
           <div className="flex items-start justify-between gap-3">
-            <div><p className="text-xs font-bold uppercase tracking-wider text-primary">Registo de venda</p><h2 id="sale-dialog-title" className="mt-1 font-display text-xl font-black sm:text-2xl">{saleProduct.name}</h2><p className="mt-1 text-sm text-muted-foreground">Stock disponível: {saleProduct.quantity} unidade(s) · Preço anunciado: {formatKz(saleProduct.price)} por unidade</p></div>
+            <div><p className="text-xs font-bold uppercase tracking-wider text-primary">Registo de venda</p><h2 id="sale-dialog-title" className="mt-1 font-display text-xl font-black sm:text-2xl">{saleProduct.name}</h2><p className="mt-1 text-sm text-muted-foreground">Stock disponível: {Number((saleProduct.product_variants??[]).find((variant:any)=>variant.id===saleVariantId)?.quantity??saleProduct.quantity)} unidade(s) · Preço: {formatKz(Number((saleProduct.product_variants??[]).find((variant:any)=>variant.id===saleVariantId)?.price??saleProduct.price))} por unidade</p></div>
             <button type="button" onClick={()=>setSaleProduct(null)} className={outline} aria-label="Fechar formulário">Fechar</button>
           </div>
+          {(saleProduct.product_variants??[]).length>0&&<label className="block space-y-1 text-sm font-semibold">Opção vendida<select required className={input} value={saleVariantId} onChange={e=>{const next=e.target.value;setSaleVariantId(next);const variant=saleProduct.product_variants.find((entry:any)=>entry.id===next);if(variant)setSaleAmount(String(Math.round(Number(variant.price)*Number(saleQuantity||1)*100)/100));}}><option value="" disabled>Seleccionar opção</option>{saleProduct.product_variants.map((variant:any)=><option key={variant.id} value={variant.id} disabled={Number(variant.quantity)<=0}>{variant.label} · {formatKz(Number(variant.price))} · Stock: {variant.quantity}</option>)}</select></label>}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-sm font-semibold">Quantidade vendida
-              <input required autoFocus type="number" min="1" max={saleProduct.quantity} step="1" className={input} value={saleQuantity} onChange={e=>{const next=e.target.value;setSaleQuantity(next);const q=Number(next);if(Number.isInteger(q)&&q>0)setSaleAmount(String(Math.round(saleProduct.price*q*100)/100));}} />
+              <input required autoFocus type="number" min="1" max={Number((saleProduct.product_variants??[]).find((variant:any)=>variant.id===saleVariantId)?.quantity??saleProduct.quantity)} step="1" className={input} value={saleQuantity} onChange={e=>{const next=e.target.value;setSaleQuantity(next);const q=Number(next);if(Number.isInteger(q)&&q>0)setSaleAmount(String(Math.round(Number((saleProduct.product_variants??[]).find((variant:any)=>variant.id===saleVariantId)?.price??saleProduct.price)*q*100)/100));}} />
               <span className="block text-xs font-normal text-muted-foreground">Só serão descontadas estas unidades.</span>
             </label>
             <label className="space-y-1 text-sm font-semibold">Valor total recebido (Kz)
