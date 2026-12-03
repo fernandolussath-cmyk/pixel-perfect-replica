@@ -75,7 +75,8 @@ function SellerDashboard() {
   const [images,setImages]=useState<File[]>([]); const [variantMode,setVariantMode]=useState(false); const [variantDrafts,setVariantDrafts]=useState<Array<{label:string;price:string;quantity:string;file:File|null}>>([]); const [busy,setBusy]=useState(false);
   const [paymentMethods,setPaymentMethods]=useState<string[]>([]); const [savingPaymentMethods,setSavingPaymentMethods]=useState(false);
   const [paymentFor,setPaymentFor]=useState(""); const [paymentAmount,setPaymentAmount]=useState(""); const [paymentMethod,setPaymentMethod]=useState("Pagamento por referência"); const [paymentRef,setPaymentRef]=useState("926892288"); const [paymentDate,setPaymentDate]=useState(new Date().toISOString().slice(0,10)); const [proof,setProof]=useState<File|null>(null);
-  const [saleProduct,setSaleProduct]=useState<any|null>(null);\n  const [saleVariantId,setSaleVariantId]=useState("");
+  const [saleProduct,setSaleProduct]=useState<any|null>(null);
+  const [saleVariantId,setSaleVariantId]=useState("");
   const [saleQuantity,setSaleQuantity]=useState("1");
   const [saleBuyerName,setSaleBuyerName]=useState("");
   const [saleBuyerPhone,setSaleBuyerPhone]=useState("");
@@ -477,7 +478,8 @@ function SellerDashboard() {
       </>}
       {sellerSection==="publish" && <>
       <section id="publicar-produto" className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><PackagePlus className="h-5 w-5 text-primary"/> Formulário de produto</h2><p className="mt-1 text-sm text-muted-foreground">Os produtos novos ficam pendentes até serem aprovados pelo administrador. Produtos normais aceitam até 8 imagens; publicações com opções aceitam até 10 opções com fotografia, preço e stock independentes.</p><p className="mt-2 flex items-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-xs font-semibold text-sky-800 dark:text-sky-200"><Truck className="h-4 w-4 shrink-0"/> As encomendas deste Marketplace são entregues através do Bazar do Bié Express.</p>
-        <form onSubmit={onCreate} className="mt-4 grid gap-3 sm:grid-cols-2">\n          <label className="flex items-center gap-2 rounded-xl border border-primary/25 bg-primary/5 p-3 text-sm font-semibold sm:col-span-2"><input type="checkbox" checked={variantMode} onChange={(e)=>{setVariantMode(e.target.checked);setImages([]);}} className="h-4 w-4 accent-primary"/> Esta publicação terá várias opções (até 10)</label>
+        <form onSubmit={onCreate} className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="flex items-center gap-2 rounded-xl border border-primary/25 bg-primary/5 p-3 text-sm font-semibold sm:col-span-2"><input type="checkbox" checked={variantMode} onChange={(e)=>{setVariantMode(e.target.checked);setImages([]);}} className="h-4 w-4 accent-primary"/> Esta publicação terá várias opções (até 10)</label>
           <label className="space-y-1 text-sm font-semibold">Nome do produto<input required minLength={2} maxLength={120} className={input} value={name} onChange={e=>setName(e.target.value)} placeholder="Ex.: Telefone Samsung"/></label>
           <label className="space-y-1 text-sm font-semibold">Categoria<select className={input} value={categoryId} onChange={e=>setCategoryId(e.target.value)}><option value="">Selecionar categoria</option>{(categories??[]).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
           {!variantMode && <label className="space-y-1 text-sm font-semibold">Preço actual (Kz)<input required type="number" min="0" step="1" className={input} value={price} onChange={e=>setPrice(e.target.value)} /></label>}
