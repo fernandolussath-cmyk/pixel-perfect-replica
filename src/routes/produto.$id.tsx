@@ -92,13 +92,18 @@ function ProductPage() {
     if (methods.length && !methods.includes(paymentMethod)) {
       setPaymentMethod(methods[0] as "keche"|"iban"|"express");
     }
-    const minimum = Math.max(1, Number(product?.min_order_quantity ?? 1));
-    if (product?.quantity && purchaseQuantity > product.quantity) {
-      setPurchaseQuantity(product.quantity);
-    } else if (product && product.quantity >= minimum && purchaseQuantity < minimum) {
-      setPurchaseQuantity(minimum);
+    const availableVariants = (product as any)?.variants ?? [];
+    if (availableVariants.length && !availableVariants.some((variant: any) => variant.id === selectedVariantId)) {
+      const firstAvailable = availableVariants.find((variant: any) => Number(variant.quantity) > 0) ?? availableVariants[0];
+      if (firstAvailable) setSelectedVariantId(firstAvailable.id);
     }
-  }, [product?.sellers?.payment_methods, product?.quantity, product?.min_order_quantity, paymentMethod, purchaseQuantity]);
+    const minimum = Math.max(1, Number(product?.min_order_quantity ?? 1));
+    const stock = Number(availableVariants.length
+      ? (availableVariants.find((variant: any) => variant.id === selectedVariantId)?.quantity ?? 0)
+      : (product?.quantity ?? 0));
+    if (stock > 0 && purchaseQuantity > stock) setPurchaseQuantity(stock);
+    else if (stock >= minimum && purchaseQuantity < minimum) setPurchaseQuantity(minimum);
+  }, [product?.sellers?.payment_methods, product?.quantity, product?.min_order_quantity, (product as any)?.variants, selectedVariantId, paymentMethod, purchaseQuantity]);
   const deliveryCovered = product ? isProductDeliveryCovered(product, buyerMunicipality, buyerProvince) : false;
   const destinationDeliveryFee = deliveryCovered ? Number(product?.delivery_fee ?? 0) : 0;
   const discountPercentage = product ? productDiscountPercent(product.original_price, Number(product.price)) : 0;
