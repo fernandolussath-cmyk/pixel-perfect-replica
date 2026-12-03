@@ -347,6 +347,36 @@ export const markProductSold = createServerFn({ method: "POST" })
     const seller = await getSellerContext(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
 
+    if (data.variantId) {
+      const { data: variantResult, error: variantError } = await (supabaseAdmin as any).rpc("register_product_variant_sale", {
+        _product_id: data.productId,
+        _variant_id: data.variantId,
+        _seller_id: seller.id,
+        _quantity: data.quantity,
+        _amount: data.amount,
+        _buyer_name: data.buyerName,
+        _buyer_phone: data.buyerPhone,
+        _buyer_address: data.buyerAddress,
+        _public_landmarks: data.publicLandmarks,
+        _payment_method: data.paymentMethod,
+      });
+      if (variantError) throw new Error(variantError.message || "Não foi possível registar a venda desta opção.");
+      const variantRow = Array.isArray(variantResult) ? variantResult[0] : variantResult;
+      if (!variantRow?.sale_id) throw new Error("A venda da opção não foi confirmada pelo sistema.");
+      return {
+        saleId: variantRow.sale_id as string,
+        commissionAmount: Number(variantRow.commission_amount),
+        remainingQuantity: Number(variantRow.remaining_quantity ?? 0),
+      };
+    }
+
+    const { data: existingVariants, error: variantsError } = await (supabaseAdmin as any)
+      .from("product_variants").select("id").eq("product_id", data.productId).eq("active", true).limit(1);
+    if (!variantsError && existingVariants?.length) {
+      throw new Error("Este anúncio tem várias opções. Selecciona a opção vendida antes de registar a venda.");
+    }
+    if (variantsError && !["42P01", "PGRST205"].includes(variantsError.code)) throw new Error(variantsError.message);
+
     const rpcArgs = {
       _product_id: data.productId,
       _seller_id: seller.id,
