@@ -366,10 +366,13 @@ function SellerDashboard() {
   async function onSoldSubmit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if(!saleProduct)return;
+    const selectedVariant=(saleProduct.product_variants??[]).find((variant:any)=>variant.id===saleVariantId);
+    const availableStock=Number(selectedVariant?.quantity??saleProduct.quantity);
     const soldQuantity=Number(saleQuantity);
     const amount=Number(saleAmount);
-    if(!Number.isInteger(soldQuantity)||soldQuantity<1||soldQuantity>saleProduct.quantity){
-      toast.error(`Indica uma quantidade entre 1 e ${saleProduct.quantity}.`);
+    if((saleProduct.product_variants??[]).length>0&&!selectedVariant){toast.error("Selecciona a opção vendida.");return;}
+    if(!Number.isInteger(soldQuantity)||soldQuantity<1||soldQuantity>availableStock){
+      toast.error(`Indica uma quantidade entre 1 e ${availableStock}.`);
       return;
     }
     if(!Number.isFinite(amount)||amount<=0){
@@ -380,6 +383,7 @@ function SellerDashboard() {
     try {
       const result=await runSold({data:{
         productId:saleProduct.id,
+        variantId:selectedVariant?.id??null,
         quantity:soldQuantity,
         amount,
         buyerName:saleBuyerName.trim(),
