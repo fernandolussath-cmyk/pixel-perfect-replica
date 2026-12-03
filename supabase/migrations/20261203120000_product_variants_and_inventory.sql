@@ -341,7 +341,12 @@ BEGIN
   SELECT * INTO v_variant FROM public.product_variants
     WHERE id=_variant_id AND product_id=v_product.id AND active=true FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'A opção seleccionada não existe ou está inactiva.'; END IF;
-  IF v_variant.quantity < _quantity THEN RAISE EXCEPTION 'Stock insuficiente. Estão disponíveis % unidade(s).',v_variant.quantity; END IF;
+  SELECT COALESCE(sum(requested_quantity),0)::integer INTO v_pending
+    FROM public.product_reservations
+    WHERE variant_id=v_variant.id AND status='active' AND expires_at>now();
+  IF v_variant.quantity-v_pending < _quantity THEN
+    RAISE EXCEPTION 'Stock disponível para venda directa: % unidade(s). Existem pedidos reservados.',GREATEST(v_variant.quantity-v_pending,0);
+  END IF;
 
   INSERT INTO public.sales(product_id,variant_id,variant_label_snapshot,seller_id,buyer_name,buyer_phone,buyer_address,
     public_landmarks,payment_method,amount,quantity,sold_at,status)
