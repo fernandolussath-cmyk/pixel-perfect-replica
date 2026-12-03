@@ -93,8 +93,14 @@ function SellerDashboard() {
   const notificationSoundEnabledRef=useRef(false);
 
   const products = useQuery({queryKey:["my-products",seller?.id],enabled:!!seller,queryFn:async()=>{
-    const {data,error}=await (supabase as any).from("products").select("id,name,price,status,quantity,sold_count,created_at,rejection_reason,affiliate_enabled,affiliate_commission_percent,product_images(url,position),product_variants(id,label,price,quantity)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
-    if(error)throw error; return data??[];
+    const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,sold_count,created_at,rejection_reason,affiliate_enabled,affiliate_commission_percent,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
+    if(error)throw error;
+    const productIds=(data??[]).map((product:any)=>product.id);
+    const variantsResult=productIds.length?await (supabase as any).from("product_variants").select("id,product_id,label,price,quantity").in("product_id",productIds):{data:[],error:null};
+    if(variantsResult.error&&!["42P01","PGRST205"].includes(variantsResult.error.code))throw variantsResult.error;
+    const variantsByProduct=new Map<string,any[]>();
+    for(const variant of variantsResult.data??[])variantsByProduct.set(variant.product_id,[...(variantsByProduct.get(variant.product_id)??[]),variant]);
+    return (data??[]).map((product:any)=>({...product,product_variants:variantsByProduct.get(product.id)??[]}));
   }});
   const sales = useQuery<any[]>({queryKey:["my-sales",seller?.id],enabled:!!seller,queryFn:async()=>{
     const {data,error}=await (supabase.from("sales") as any).select("id,product_id,variant_id,variant_label_snapshot,buyer_name,buyer_phone,buyer_alternate_phone,buyer_address,public_landmarks,payment_method,amount,quantity,sold_at,status,created_at").eq("seller_id",seller!.id).order("sold_at",{ascending:false}).limit(200);
