@@ -66,8 +66,15 @@ function ProductPage() {
       .catch(() => undefined);
   }, [affiliateRef, id, product?.affiliate_enabled, runRecordAffiliateClick]);
   const images = [...(product?.product_images ?? [])].sort((a, b) => a.position - b.position).map((i) => i.url);
-  const { data: urls } = useSignedImageUrls(images);
+  const variants = (product as any)?.variants ?? [];
+  const variantImagePaths = variants.map((variant: any) => variant.image_url);
+  const { data: urls } = useSignedImageUrls([...images, ...variantImagePaths]);
   const [active, setActive] = useState(0);
+  const [selectedVariantId, setSelectedVariantId] = useState("");
+  const selectedVariant = variants.find((variant: any) => variant.id === selectedVariantId) ?? null;
+  const selectedPrice = Number(selectedVariant?.price ?? product?.price ?? 0);
+  const selectedStock = Number(selectedVariant?.quantity ?? product?.quantity ?? 0);
+  const selectedImagePath = selectedVariant?.image_url ?? images[active];
   const { addItem } = useCart();
   const [buyerName, setBuyerName] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
