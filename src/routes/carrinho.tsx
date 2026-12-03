@@ -83,12 +83,14 @@ function CartPage() {
     if (!product) return sum;
     const covered = isProductDeliveryCovered(product, buyerMunicipality, buyerProvince);
     const deliveryFee = covered ? Number(product.delivery_fee || 0) : 0;
-    const variant = item.variantId ? ((product as any).variants ?? []).find((entry: any) => entry.id === item.variantId) : null;\n    return sum + Number(variant?.price ?? product.price) * item.quantity + deliveryFee;
+    const variant = item.variantId ? ((product as any).variants ?? []).find((entry: any) => entry.id === item.variantId) : null;
+    return sum + Number(variant?.price ?? product.price) * item.quantity + deliveryFee;
   }, 0);
   const unavailableCount = items.filter((item) => !productById.has(item.productId)).length;
   const invalidStock = items.some((item) => {
     const product = productById.get(item.productId);
-    const variant = product && item.variantId ? ((product as any).variants ?? []).find((entry: any) => entry.id === item.variantId) : null;\n    return !product || product.status !== "aprovado" || (item.variantId ? (!variant || item.quantity > Number(variant.quantity || 0)) : item.quantity > Number(product.quantity || 0));
+    const variant = product && item.variantId ? ((product as any).variants ?? []).find((entry: any) => entry.id === item.variantId) : null;
+    return !product || product.status !== "aprovado" || (item.variantId ? (!variant || item.quantity > Number(variant.quantity || 0)) : item.quantity > Number(product.quantity || 0));
   });
   const invalidMinimum = items.some((item) => {
     const product = productById.get(item.productId);
