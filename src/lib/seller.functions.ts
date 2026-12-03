@@ -904,7 +904,7 @@ export const getSellerPendingProductReservations = createServerFn({ method: "GET
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: reservations, error } = await (supabaseAdmin as any)
       .from("product_reservations")
-      .select("id,tracking_code,product_id,buyer_name,buyer_phone,buyer_alternate_phone,buyer_address,public_landmarks,payment_method,requested_quantity,unit_price_snapshot,delivery_fee_snapshot,delivery_included_snapshot,created_at,expires_at,status")
+      .select("id,tracking_code,product_id,variant_id,variant_label_snapshot,buyer_name,buyer_phone,buyer_alternate_phone,buyer_address,public_landmarks,payment_method,requested_quantity,unit_price_snapshot,delivery_fee_snapshot,delivery_included_snapshot,created_at,expires_at,status")
       .eq("seller_id", seller.id)
       .eq("status", "active")
       .gt("expires_at", new Date().toISOString())
@@ -997,7 +997,7 @@ export const getSellerTrackedProductReservations = createServerFn({ method: "GET
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await (supabaseAdmin as any)
       .from("product_reservations")
-      .select("id,tracking_code,product_id,buyer_name,requested_quantity,created_at,status")
+      .select("id,tracking_code,product_id,variant_id,variant_label_snapshot,buyer_name,requested_quantity,created_at,status")
       .eq("seller_id", seller.id)
       .in("status", ["confirmed", "preparing", "shipped"])
       .order("created_at", { ascending: false })
@@ -1009,7 +1009,7 @@ export const getSellerTrackedProductReservations = createServerFn({ method: "GET
       .from("products").select("id,name").in("id", productIds);
     if (productsError) throw new Error(productsError.message);
     const names = new Map((products ?? []).map((row: any) => [row.id, row.name]));
-    return (rows ?? []).map((row: any) => ({ ...row, product_name: names.get(row.product_id) ?? "Produto" }));
+    return (rows ?? []).map((row: any) => ({ ...row, product_name: `${names.get(row.product_id) ?? "Produto"}${row.variant_label_snapshot ? ` — ${row.variant_label_snapshot}` : ""}` }));
   });
 
 export const updateReservationTrackingStatus = createServerFn({ method: "POST" })
