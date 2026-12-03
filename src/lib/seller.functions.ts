@@ -79,13 +79,16 @@ const productInputBase = z.object({
   contactPhone: z.string().trim().min(6).max(40),
   condition: z.enum(["novo", "usado"]),
   imagePaths: z.array(z.string().trim().min(1).max(300)).max(8).default([]),
+  variants: z.array(z.object({ label: z.string().trim().min(1).max(120), imageUrl: z.string().trim().min(1).max(300), price: z.number().nonnegative().max(1_000_000_000), quantity: z.number().int().min(0).max(100000) })).max(10).default([]),
 });
 
 const applyProductRefinements = <T extends z.ZodTypeAny>(schema: T) =>
   schema.refine((data: any) => data.originalPrice === null || data.originalPrice > data.price, {
     message: "O preço antigo deve ser superior ao preço actual.",
     path: ["originalPrice"],
-  }).refine((data: any) => data.quantity === 0 || data.minOrderQuantity <= data.quantity, {
+  }).refine((data: any) => data.variants.length === 0 || data.variants.length >= 2, { message: "Adiciona pelo menos duas opções ou utiliza uma publicação normal.", path: ["variants"] })
+  .refine((data: any) => data.variants.length === 0 || data.variants.reduce((sum: number, v: any) => sum + v.quantity, 0) === data.quantity, { message: "O stock geral deve corresponder à soma do stock das opções.", path: ["quantity"] })
+  .refine((data: any) => data.quantity === 0 || data.minOrderQuantity <= data.quantity, {
     message: "A quantidade mínima não pode ser superior ao stock disponível.",
     path: ["minOrderQuantity"],
   });
@@ -189,6 +192,15 @@ export const createProduct = createServerFn({ method: "POST" })
       .select("id")
       .single();
     if (error) throw new Error(error.message || "Não foi possível guardar o produto.");
+
+    if (data.variants.length > 0) {
+      const variantRows = data.variants.map((variant, position) => ({
+        product_id: product.id, label: variant.label, image_url: variant.imageUrl,
+        price: variant.price, quantity: variant.quantity, position,
+      }));
+      const { error: variantsError } = await (supabaseAdmin as any).from("product_variants").insert(variantRows);
+      if (variantsError) throw new Error(variantsError.message || "Não foi possível guardar as opções do produto.");
+    }
 
     if (data.imagePaths.length > 0) {
       const rows = data.imagePaths.map((url: string, i: number) => ({ product_id: product.id, url, position: i }));
@@ -516,16 +528,18 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message || "Não foi possível carregar o produto.");
     if (!product) return null;
 
-    const [imagesResult, sellerResult, categoryResult] = await Promise.all([
+    const [imagesResult, sellerResult, categoryResult, variantsResult] = await Promise.all([
       supabaseAdmin.from("product_images").select("url, position").eq("product_id", product.id).order("position"),
       supabaseAdmin.from("sellers").select("id, full_name, store_name, municipality, province, phone").eq("id", product.seller_id).maybeSingle(),
       product.category_id
         ? supabaseAdmin.from("categories").select("name, slug").eq("id", product.category_id).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
+      (supabaseAdmin as any).from("product_variants").select("id,label,image_url,price,quantity,sold_count,position").eq("product_id", product.id).eq("active", true).order("position"),
     ]);
     if (imagesResult.error) throw new Error(imagesResult.error.message);
     if (sellerResult.error) throw new Error(sellerResult.error.message);
     if (categoryResult.error) throw new Error(categoryResult.error.message);
+    if (variantsResult.error && variantsResult.error.code !== "42P01" && variantsResult.error.code !== "PGRST205") throw new Error(variantsResult.error.message);
 
     // Payment settings are optional marketplace metadata. Never let a missing
     // payment table/column prevent the product details page from loading.
@@ -569,6 +583,7 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
     return {
       ...product,
       product_images: imagesResult.data ?? [],
+      variants: variantsResult.data ?? [],
       sellers: sellerResult.data ? {
         id: sellerResult.data.id,
         full_name: sellerResult.data.full_name,
