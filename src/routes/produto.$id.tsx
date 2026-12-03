@@ -258,7 +258,7 @@ function ProductPage() {
           )}
           {product.status === "aprovado" && (
             <p className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-sm">
-              <span className="font-bold">Disponível agora:</span> {product.quantity} unidade(s)
+              <span className="font-bold">Disponível agora:</span> {selectedStock} unidade(s)
             </p>
           )}
           <div>
