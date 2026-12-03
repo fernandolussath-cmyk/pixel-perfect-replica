@@ -175,14 +175,14 @@ export const createProduct = createServerFn({ method: "POST" })
         category_id: data.categoryId,
         name: data.name,
         description: data.description,
-        price: data.price,
+        price: data.variants.length ? Math.min(...data.variants.map((variant) => variant.price)) : data.price,
         original_price: data.originalPrice,
         delivery_fee: data.deliveryFee,
         delivery_scope: data.deliveryScope,
         affiliate_enabled: data.affiliateEnabled,
         affiliate_commission_percent: data.affiliateEnabled ? data.affiliateCommissionPercent : 0,
         min_order_quantity: data.minOrderQuantity,
-        quantity: data.quantity,
+        quantity: data.variants.length ? data.variants.reduce((sum, variant) => sum + variant.quantity, 0) : data.quantity,
         location: data.location,
         delivery_location: data.deliveryLocation,
         contact_phone: data.contactPhone,
@@ -649,7 +649,8 @@ export const reserveProduct = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const eligibleAffiliateCode = await resolveEligibleAffiliateCode(supabaseAdmin, data.affiliateCode);
-    const { data: reservation, error } = await (supabaseAdmin as any).rpc("reserve_product_with_contacts", {
+    const rpcName = data.variantId ? "reserve_product_variant_with_contacts" : "reserve_product_with_contacts";
+    const rpcArgs = {
       _product_id: data.productId,
       _buyer_name: data.buyerName,
       _buyer_phone: data.buyerPhone,
@@ -661,7 +662,9 @@ export const reserveProduct = createServerFn({ method: "POST" })
       _buyer_municipality: data.buyerMunicipality,
       _buyer_province: data.buyerProvince,
       _affiliate_code: eligibleAffiliateCode,
-    });
+      ...(data.variantId ? { _variant_id: data.variantId } : {}),
+    };
+    const { data: reservation, error } = await (supabaseAdmin as any).rpc(rpcName, rpcArgs);
     if (error) {
       if (error.message?.includes("já não está disponível")) {
         throw new Error("Este produto já não está disponível. Atualiza a página para ver o estado atual.");
@@ -675,7 +678,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
 
     const { data: trackingRow, error: trackingError } = await supabaseAdmin
       .from("product_reservations")
-      .select("tracking_code,unit_price_snapshot,delivery_fee_snapshot,delivery_included_snapshot")
+      .select("tracking_code,unit_price_snapshot,delivery_fee_snapshot,delivery_included_snapshot,variant_label_snapshot")
       .eq("id", String(result.reservation_id))
       .maybeSingle();
     if (trackingError) console.error("Não foi possível obter o código de acompanhamento:", trackingError.message);
@@ -701,7 +704,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
       const recipientPhone = product?.contact_phone || seller?.phone || "";
       const whatsappResult = await sendWhatsAppOrderNotification({
         recipientPhone,
-        productName: product?.name || "Produto",
+        productName: product?.name ? `${product.name}${trackingRow?.variant_label_snapshot ? ` — ${trackingRow.variant_label_snapshot}` : ""}` : "Produto",
         buyerName: data.buyerName,
         buyerPhone: data.buyerPhone,
         quantity: data.quantity,
@@ -782,7 +785,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
       ...item,
       affiliateCode: await resolveEligibleAffiliateCode(supabaseAdmin, item.affiliateCode),
     })));
-    const { data: reservations, error } = await (supabaseAdmin as any).rpc("reserve_product_cart_with_contacts", {
+    const { data: reservations, error } = await (supabaseAdmin as any).rpc("reserve_product_cart_variants_with_contacts", {
       _items: eligibleCartItems.map((item) => ({
         productId: item.productId,
         quantity: item.quantity,
