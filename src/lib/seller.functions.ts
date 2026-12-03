@@ -199,7 +199,7 @@ export const createProduct = createServerFn({ method: "POST" })
         price: variant.price, quantity: variant.quantity, position,
       }));
       const { error: variantsError } = await (supabaseAdmin as any).from("product_variants").insert(variantRows);
-      if (variantsError) throw new Error(variantsError.message || "Não foi possível guardar as opções do produto.");
+      if (variantsError) {\n        await supabaseAdmin.from("products").delete().eq("id", product.id).eq("seller_id", seller.id);\n        throw new Error(variantsError.message || "Não foi possível guardar as opções do produto.");\n      }
     }
 
     if (data.imagePaths.length > 0 || data.variants.length > 0) {
