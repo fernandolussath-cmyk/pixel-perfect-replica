@@ -1,3 +1,4 @@
+import { buyerContactSchema } from "@/lib/buyer-contact";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -31,6 +32,7 @@ function CartPage() {
   const checkout = useServerFn(reserveCartProducts);
   const [buyerName, setBuyerName] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
+  const [buyerAlternatePhone, setBuyerAlternatePhone] = useState("");
   const [buyerStreet, setBuyerStreet] = useState("");
   const [buyerProvince, setBuyerProvince] = useState("Bié");
   const [buyerMunicipality, setBuyerMunicipality] = useState("Kuito");
@@ -119,11 +121,16 @@ function CartPage() {
       toast.error("Não foi possível validar os métodos de pagamento do carrinho.");
       return;
     }
+    const contacts = buyerContactSchema.safeParse({ buyerPhone, buyerAlternatePhone });
+    if (!contacts.success) {
+      toast.error(contacts.error.issues[0]?.message || "Indica telefones válidos.");
+      return;
+    }
     setSubmitting(true);
     try {
       const result = await checkout({ data: {
         items: checkoutItems,
-        buyerName, buyerPhone,
+        buyerName, ...contacts.data,
         buyerAddress: [buyerStreet.trim(), buyerMunicipality, buyerProvince].filter(Boolean).join(", "),
         buyerMunicipality,
         buyerProvince,
@@ -237,7 +244,8 @@ function CartPage() {
             <form onSubmit={onCheckout} className="space-y-3 rounded-2xl border border-border bg-card p-4">
               <h2 className="font-display text-lg font-black">Dados para a encomenda</h2>
               <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={buyerName} onChange={(event) => setBuyerName(event.target.value)} placeholder="O teu nome" className="h-11 w-full rounded-xl border border-border bg-background px-3" /></label>
-              <label className="block space-y-1 text-sm font-semibold">Telefone / WhatsApp<input required minLength={6} maxLength={40} value={buyerPhone} onChange={(event) => setBuyerPhone(event.target.value)} placeholder="+244 923 000 000" className="h-11 w-full rounded-xl border border-border bg-background px-3" /></label>
+              <label className="block space-y-1 text-sm font-semibold">WhatsApp / telefone principal<input type="tel" autoComplete="tel" required minLength={6} maxLength={40} value={buyerPhone} onChange={(event) => setBuyerPhone(event.target.value)} placeholder="+244 923 000 000" className="h-11 w-full rounded-xl border border-border bg-background px-3" /></label>
+              <label className="block space-y-1 text-sm font-semibold">Telefone alternativo (opcional)<input type="tel" maxLength={40} value={buyerAlternatePhone} onChange={(event) => setBuyerAlternatePhone(event.target.value)} placeholder="+244 923 000 000" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /><span className="block text-xs font-normal text-muted-foreground">Pode ser o mesmo número ou outro número onde possamos contactar-te.</span></label>
               <label className="block space-y-1 text-sm font-semibold">Morada de entrega<input required minLength={3} maxLength={150} value={buyerStreet} onChange={(event) => setBuyerStreet(event.target.value)} placeholder="Bairro, rua e número da casa" className="h-11 w-full rounded-xl border border-border bg-background px-3" /></label>
               <ProvinceMunicipalitySelect municipalities={municipalities ?? []} value={buyerMunicipality} onChange={setBuyerMunicipality} onProvinceChange={setBuyerProvince} className="h-11 w-full rounded-xl border border-border bg-background px-3" provinceLabel="Província de entrega" municipalityLabel="Município de entrega" />
               <label className="block space-y-1 text-sm font-semibold">Pontos de referência públicos<textarea required minLength={3} maxLength={240} value={landmarks} onChange={(event) => setLandmarks(event.target.value)} placeholder="Ex.: perto do hospital, mercado ou jardim municipal" className="w-full rounded-xl border border-border bg-background px-3 py-2" /></label>

@@ -1,3 +1,4 @@
+import { buyerContactSchema } from "@/lib/buyer-contact";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { seoHead, SITE_URL, NOINDEX, getProductSeo } from "@/lib/seo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -70,6 +71,7 @@ function ProductPage() {
   const { addItem } = useCart();
   const [buyerName, setBuyerName] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
+  const [buyerAlternatePhone, setBuyerAlternatePhone] = useState("");
   const [buyerWhatsAppConsent, setBuyerWhatsAppConsent] = useState(false);
   const [buyerAddress, setBuyerAddress] = useState("");
   const [buyerProvince, setBuyerProvince] = useState("Bié");
@@ -192,11 +194,16 @@ function ProductPage() {
       toast.error("Confirma que pretendes comprar antes de reservar.");
       return;
     }
+    const contacts = buyerContactSchema.safeParse({ buyerPhone, buyerAlternatePhone });
+    if (!contacts.success) {
+      toast.error(contacts.error.issues[0]?.message || "Indica telefones válidos.");
+      return;
+    }
     setReserving(true);
     try {
       const affiliateCode = product?.affiliate_enabled ? (affiliateRef || getProductAffiliateCode(id)) : null;
       if (affiliateRef && product?.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef);
-      const result = await runReserve({ data: { productId: id, buyerName, buyerPhone, buyerWhatsAppConsent, buyerAddress: buyerFullAddress, buyerMunicipality, buyerProvince, publicLandmarks, paymentMethod, quantity: purchaseQuantity, affiliateCode } });
+      const result = await runReserve({ data: { productId: id, buyerName, ...contacts.data, buyerWhatsAppConsent, buyerAddress: buyerFullAddress, buyerMunicipality, buyerProvince, publicLandmarks, paymentMethod, quantity: purchaseQuantity, affiliateCode } });
       setReservationExpiresAt(result.expiresAt);
       setTrackingCode(result.trackingCode || null);
       setPurchaseSuccess(true);
@@ -284,7 +291,8 @@ function ProductPage() {
                 <div className="mt-2 flex justify-between gap-3 border-t border-border pt-2 font-bold"><span>Total estimado{!deliveryCovered ? " (sem entrega)" : ""}</span><span>{formatKz(orderTotal)}</span></div>
               </div>
               <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={buyerName} onChange={e=>setBuyerName(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="O teu nome" /></label>
-              <label className="block space-y-1 text-sm font-semibold">Telefone / WhatsApp para contacto<input required minLength={6} maxLength={40} value={buyerPhone} onChange={e=>setBuyerPhone(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="+244 923 000 000" /></label>
+              <label className="block space-y-1 text-sm font-semibold">WhatsApp / telefone principal<input type="tel" autoComplete="tel" required minLength={6} maxLength={40} value={buyerPhone} onChange={e=>setBuyerPhone(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="+244 923 000 000" /></label>
+              <label className="block space-y-1 text-sm font-semibold">Telefone alternativo (opcional)<input type="tel" maxLength={40} value={buyerAlternatePhone} onChange={(event) => setBuyerAlternatePhone(event.target.value)} placeholder="+244 923 000 000" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /><span className="block text-xs font-normal text-muted-foreground">Pode ser o mesmo número ou outro número onde possamos contactar-te.</span></label>
               <label className="flex items-start gap-3 rounded-xl border border-border p-3 text-sm font-medium">
                 <input type="checkbox" checked={buyerWhatsAppConsent} onChange={event => setBuyerWhatsAppConsent(event.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
                 <span>Quero receber pelo WhatsApp a confirmação desta encomenda do Bazar do Bié.</span>

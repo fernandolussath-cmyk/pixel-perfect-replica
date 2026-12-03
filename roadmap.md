@@ -1,5 +1,10 @@
 # Roadmap
 
+## Buyer checkout contact phones (current request; do not publish)
+- [x] Add optional alternate phone to product/cart checkout with shared Angola validation and primary-only WhatsApp.
+- [x] Persist contacts transactionally and display alternate in seller/admin order and sale details.
+- [x] Verify 13 rule/regression tests, rollback-only database persistence tests, mobile checkout validation and signed-in admin readback; temporary fixture removed, compilation OK, no publication.
+
 ## Seller password recovery (current request; do not publish)
 - [x] Add email recovery OTP, authenticated registered-phone check, and password reset without changing login/signup.
 - [x] Verify 15 rule tests, mobile invalid-code flow, direct-change denial, forged-cookie denial, and compilation; no publication.

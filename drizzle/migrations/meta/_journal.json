@@ -92,6 +92,13 @@
       "when": 1796113827777,
       "tag": "0012_whatsapp_status_replay_safety",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796279306798,
+      "tag": "0013_buyer_order_alternate_phone",
+      "breakpoints": true
     }
   ]
 }

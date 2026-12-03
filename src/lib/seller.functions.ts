@@ -2,6 +2,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { customerConfirmationAllowed } from "./whatsapp-order.rules";
+import { buyerPrimaryPhoneSchema, buyerAlternatePhoneSchema } from "./buyer-contact";
 
 const chatContextInput = z.object({
   contextType: z.enum(["produto", "servico", "mototaxi"]),
@@ -618,7 +619,8 @@ export const reserveProduct = createServerFn({ method: "POST" })
     z.object({
       productId: z.string().uuid(),
       buyerName: z.string().trim().min(2, "Indica o teu nome").max(120),
-      buyerPhone: z.string().trim().min(6, "Indica um telefone válido").max(40),
+      buyerPhone: buyerPrimaryPhoneSchema,
+      buyerAlternatePhone: buyerAlternatePhoneSchema,
       buyerWhatsAppConsent: z.boolean().default(false),
       buyerAddress: z.string().trim().min(3, "Indica a morada de entrega").max(240),
       publicLandmarks: z.string().trim().min(3, "Indica pontos de referência públicos").max(240),
@@ -632,10 +634,11 @@ export const reserveProduct = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const eligibleAffiliateCode = await resolveEligibleAffiliateCode(supabaseAdmin, data.affiliateCode);
-    const { data: reservation, error } = await (supabaseAdmin as any).rpc("reserve_product_with_affiliate", {
+    const { data: reservation, error } = await (supabaseAdmin as any).rpc("reserve_product_with_contacts", {
       _product_id: data.productId,
       _buyer_name: data.buyerName,
       _buyer_phone: data.buyerPhone,
+      _buyer_alternate_phone: data.buyerAlternatePhone,
       _buyer_address: data.buyerAddress,
       _public_landmarks: data.publicLandmarks,
       _payment_method: data.paymentMethod,
@@ -742,7 +745,8 @@ const cartCheckoutInput = z.object({
     affiliateCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{6,24}$/).nullable().optional(),
   })).min(1).max(30),
   buyerName: z.string().trim().min(2, "Indica o teu nome").max(120),
-  buyerPhone: z.string().trim().min(6, "Indica um telefone válido").max(40),
+  buyerPhone: buyerPrimaryPhoneSchema,
+  buyerAlternatePhone: buyerAlternatePhoneSchema,
   buyerAddress: z.string().trim().min(3, "Indica a morada de entrega").max(240),
   buyerMunicipality: z.string().trim().min(2).max(120),
   buyerProvince: z.string().trim().min(2).max(80),
@@ -763,7 +767,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
       ...item,
       affiliateCode: await resolveEligibleAffiliateCode(supabaseAdmin, item.affiliateCode),
     })));
-    const { data: reservations, error } = await (supabaseAdmin as any).rpc("reserve_product_cart_with_affiliates", {
+    const { data: reservations, error } = await (supabaseAdmin as any).rpc("reserve_product_cart_with_contacts", {
       _items: eligibleCartItems.map((item) => ({
         productId: item.productId,
         quantity: item.quantity,
@@ -772,6 +776,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
       })),
       _buyer_name: data.buyerName,
       _buyer_phone: data.buyerPhone,
+      _buyer_alternate_phone: data.buyerAlternatePhone,
       _buyer_address: data.buyerAddress,
       _public_landmarks: data.publicLandmarks,
       _buyer_municipality: data.buyerMunicipality,
@@ -881,7 +886,7 @@ export const getSellerPendingProductReservations = createServerFn({ method: "GET
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: reservations, error } = await (supabaseAdmin as any)
       .from("product_reservations")
-      .select("id,tracking_code,product_id,buyer_name,buyer_phone,buyer_address,public_landmarks,payment_method,requested_quantity,unit_price_snapshot,delivery_fee_snapshot,delivery_included_snapshot,created_at,expires_at,status")
+      .select("id,tracking_code,product_id,buyer_name,buyer_phone,buyer_alternate_phone,buyer_address,public_landmarks,payment_method,requested_quantity,unit_price_snapshot,delivery_fee_snapshot,delivery_included_snapshot,created_at,expires_at,status")
       .eq("seller_id", seller.id)
       .eq("status", "active")
       .gt("expires_at", new Date().toISOString())
@@ -948,8 +953,7 @@ export const trackPublicOrder = createServerFn({ method: "POST" })
       .eq("tracking_code", data.trackingCode)
       .maybeSingle();
     if (error) throw new Error("Não foi possível consultar a encomenda. Tenta novamente.");
-    const normalizePhone = (value: string) => value.replace(/\D/g, "");
-    if (!reservation || normalizePhone(reservation.buyer_phone) !== normalizePhone(data.buyerPhone)) {
+    if (!reservation || normalizeAngolaTrackingPhone(reservation.buyer_phone) !== normalizeAngolaTrackingPhone(data.buyerPhone)) {
       throw new Error("Não encontrámos uma encomenda com esse código e telefone.");
     }
     const { data: product } = await supabaseAdmin

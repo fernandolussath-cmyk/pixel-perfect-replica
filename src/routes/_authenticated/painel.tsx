@@ -1,3 +1,4 @@
+import { BuyerContactDetails } from "@/components/buyer-contact-details";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -95,7 +96,7 @@ function SellerDashboard() {
     if(error)throw error; return data??[];
   }});
   const sales = useQuery<any[]>({queryKey:["my-sales",seller?.id],enabled:!!seller,queryFn:async()=>{
-    const {data,error}=await (supabase.from("sales") as any).select("id,product_id,buyer_name,buyer_phone,buyer_address,public_landmarks,payment_method,amount,quantity,sold_at,status,created_at").eq("seller_id",seller!.id).order("sold_at",{ascending:false}).limit(200);
+    const {data,error}=await (supabase.from("sales") as any).select("id,product_id,buyer_name,buyer_phone,buyer_alternate_phone,buyer_address,public_landmarks,payment_method,amount,quantity,sold_at,status,created_at").eq("seller_id",seller!.id).order("sold_at",{ascending:false}).limit(200);
     if(error)throw error; return data??[];
   }});
   const sellerPayments = useQuery({queryKey:["seller-payment-settings",seller?.id],enabled:!!seller,queryFn:async()=>{const table=await (supabase.from("seller_payment_methods") as any).select("method").eq("seller_id",seller!.id).order("method");if(!table.error&&Array.isArray(table.data))return {payment_methods:table.data.map((row:any)=>row.method)};const {data,error}=await (supabase.from("sellers") as any).select("payment_methods").eq("id",seller!.id).single();if(!error&&Array.isArray(data?.payment_methods))return {payment_methods:data.payment_methods};const legacy=await (supabase.from("sellers") as any).select("payment_details").eq("id",seller!.id).single();if(legacy.error)throw (error??legacy.error);const methods=legacy.data?.payment_details?.methods;return {payment_methods:Array.isArray(methods)?methods:[]};}});
@@ -515,7 +516,7 @@ function SellerDashboard() {
             <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="font-bold">{request.product?.name??"Produto"}</h3><p className="text-sm text-muted-foreground">{formatDate(request.created_at)}</p></div><span className="shrink-0 rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-700">A aguardar</span></div>
             <div className="grid gap-2 rounded-lg bg-secondary/50 p-3 text-sm sm:grid-cols-2">
               <p><span className="text-muted-foreground">Comprador: </span><strong>{request.buyer_name}</strong></p>
-              <p><span className="text-muted-foreground">Telefone: </span>{request.buyer_phone}</p>
+              <BuyerContactDetails contact={request} />
               <p><span className="text-muted-foreground">Quantidade: </span><strong>{request.requested_quantity}</strong></p>
               <p><span className="text-muted-foreground">Total estimado: </span><strong>{formatKz(Number(request.unit_price_snapshot??request.product?.price??0)*Number(request.requested_quantity??1)+Number(request.delivery_fee_snapshot??0))}</strong></p><p><span className="text-muted-foreground">Entrega: </span>{request.delivery_included_snapshot ? (Number(request.delivery_fee_snapshot ?? 0) > 0 ? `Taxa de ${formatKz(Number(request.delivery_fee_snapshot))}, cobrada uma vez` : "Grátis na área definida") : "A negociar com o comprador"}</p>
               <p className="sm:col-span-2"><span className="text-muted-foreground">Morada/localização: </span>{request.buyer_address||"Não indicada"}</p>
@@ -603,7 +604,7 @@ function SellerDashboard() {
                     <p><span className="text-muted-foreground">Data:</span> {formatDate(sale.sold_at)}</p>
                     <p><span className="text-muted-foreground">Pagamento:</span> {sale.payment_method==="keche"?"CASH":sale.payment_method==="iban"?"Transferência bancária":sale.payment_method==="express"?"Multicaixa Express":sale.payment_method||"Não indicado"}</p>
                     <p><span className="text-muted-foreground">Comprador:</span> {sale.buyer_name||"Não indicado"}</p>
-                    <p><span className="text-muted-foreground">Telefone:</span> {sale.buyer_phone||"Não indicado"}</p>
+                    <BuyerContactDetails contact={sale} />
                     <p className="sm:col-span-2"><span className="text-muted-foreground">Morada/localização:</span> {sale.buyer_address||"Não indicada"}</p>
                     {sale.public_landmarks&&<p className="sm:col-span-2"><span className="text-muted-foreground">Pontos de referência:</span> {sale.public_landmarks}</p>}
                     <p><span className="text-muted-foreground">Valor total:</span> <strong>{formatKz(sale.amount)}</strong></p>

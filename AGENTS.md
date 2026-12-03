@@ -17,3 +17,4 @@
 - Product-photo signing is permitted for owner folders, admins, or images linked to approved/sold products; keep the bucket private so unpublished uploads cannot be accessed by other callers.
 - Buyer WhatsApp confirmations use the linked connector server-side, an opt-in outbox, and a signature-verified transactional webhook inbox; recovery runs on subsequent checkouts/callbacks, and ambiguous sends are not blindly retried to avoid duplicates.
 - Seller recovery verifies Auth recovery OTP and owner-scoped registered phones server-side; keep its session in a short-lived encrypted HttpOnly cookie, never expose a recovery bearer before phone verification or use editable user metadata as authorization.
+- Buyer checkout contact schemas reuse Angola normalization; service-only transactional wrappers save the optional alternate with reservations and a sale trigger carries it forward, while WhatsApp keeps using only the primary number to prevent duplicate sends.

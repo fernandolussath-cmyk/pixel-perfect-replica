@@ -1,3 +1,4 @@
+import { BuyerContactDetails } from "@/components/buyer-contact-details";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -87,7 +88,7 @@ function AdminPage() {
   const purchases = useQuery({ queryKey: ["admin-purchases"], enabled: isAdmin, queryFn: async () => {
     const { data, error } = await (supabase as any)
       .from("product_reservations")
-      .select("id,product_id,seller_id,buyer_name,buyer_phone,buyer_address,public_landmarks,payment_method,requested_quantity,status,created_at,expires_at,products(name,price),sellers(full_name,store_name,phone)")
+      .select("id,product_id,seller_id,buyer_name,buyer_phone,buyer_alternate_phone,buyer_address,public_landmarks,payment_method,requested_quantity,status,created_at,expires_at,products(name,price),sellers(full_name,store_name,phone)")
       .order("created_at", { ascending: false })
       .limit(200);
     if (error) throw error;
@@ -930,7 +931,7 @@ function AdminPage() {
                     </div>
                   </div>
                   <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                    <div><p className="text-xs font-semibold text-muted-foreground">Comprador</p><p className="mt-1 text-sm font-semibold">{purchase.buyer_name}</p><p className="text-xs text-muted-foreground">{purchase.buyer_phone}</p></div>
+                    <div><p className="text-xs font-semibold text-muted-foreground">Comprador</p><p className="mt-1 text-sm font-semibold">{purchase.buyer_name}</p><BuyerContactDetails contact={purchase} /></div>
                     <div><p className="text-xs font-semibold text-muted-foreground">Morada</p><p className="mt-1 text-sm">{purchase.buyer_address}</p>{purchase.public_landmarks && <p className="mt-1 text-xs text-muted-foreground">Ref.: {purchase.public_landmarks}</p>}</div>
                     <div><p className="text-xs font-semibold text-muted-foreground">Pagamento</p><p className="mt-1 text-sm font-semibold">{paymentLabel}</p></div>
                     <div><p className="text-xs font-semibold text-muted-foreground">Prazo da reserva</p><p className="mt-1 text-sm">{purchase.expires_at ? formatDate(purchase.expires_at) : "—"}</p></div>

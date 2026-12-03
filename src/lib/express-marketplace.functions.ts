@@ -20,7 +20,7 @@ export const getAdminMarketplaceExpressOrders = createServerFn({ method: "GET" }
     await assertExpressAdmin(supabaseAdmin, context.userId);
     const { data, error } = await (supabaseAdmin as any)
       .from("product_reservations")
-      .select("id,tracking_code,product_id,seller_id,buyer_name,buyer_phone,buyer_address,public_landmarks,requested_quantity,status,created_at,unit_price_snapshot,delivery_fee_snapshot,products(name),sellers(full_name,store_name,phone)")
+      .select("id,tracking_code,product_id,seller_id,buyer_name,buyer_phone,buyer_alternate_phone,buyer_address,public_landmarks,requested_quantity,status,created_at,unit_price_snapshot,delivery_fee_snapshot,products(name),sellers(full_name,store_name,phone)")
       .in("status", ["confirmed", "preparing", "shipped"])
       .order("created_at", { ascending: false })
       .limit(300);

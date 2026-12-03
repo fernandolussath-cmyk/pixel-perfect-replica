@@ -1,3 +1,4 @@
+import { BuyerContactDetails } from "@/components/buyer-contact-details";
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { CheckCircle2, Package, Truck } from "lucide-react";
@@ -28,7 +29,7 @@ export function SellerExpressPanel({ seller }: { seller: { id:string; full_name:
   const [busy,setBusy]=useState(false);
 
   const sales=useQuery({queryKey:["seller-express-sales",seller.id],queryFn:async()=>{
-    const {data,error}=await (supabase.from("sales") as any).select("id,product_id,buyer_name,buyer_phone,buyer_address,public_landmarks,amount,quantity,sold_at,status,products(name)").eq("seller_id",seller.id).order("sold_at",{ascending:false}).limit(200);
+    const {data,error}=await (supabase.from("sales") as any).select("id,product_id,buyer_name,buyer_phone,buyer_alternate_phone,buyer_address,public_landmarks,amount,quantity,sold_at,status,products(name)").eq("seller_id",seller.id).order("sold_at",{ascending:false}).limit(200);
     if(error)throw error; return data??[];
   }});
   const deliveries=useQuery({queryKey:["seller-express-deliveries",seller.id],queryFn:async()=>{
@@ -81,7 +82,7 @@ export function SellerExpressPanel({ seller }: { seller: { id:string; full_name:
       <div className="flex items-center gap-2"><Package className="h-5 w-5 text-primary"/><h3 className="font-display font-black">Vendas prontas para entrega</h3></div>
       <div className="mt-3 space-y-3">
         {eligible.map((sale:any)=><div key={sale.id} className="rounded-xl border border-border bg-background p-4">
-          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-bold">{sale.products?.name||"Produto"}</p><p className="mt-1 text-xs text-muted-foreground">Pedido/venda {sale.id} · {sale.quantity} unidade(s) · {formatKz(sale.amount)}</p><p className="mt-1 text-sm">{sale.buyer_name} · {sale.buyer_phone||"Sem telefone"} · {sale.buyer_address||"Sem morada"}</p></div><button onClick={()=>open(sale)} className="inline-flex items-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground"><Truck className="h-4 w-4"/> Solicitar entrega</button></div>
+          <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="font-bold">{sale.products?.name||"Produto"}</p><p className="mt-1 text-xs text-muted-foreground">Pedido/venda {sale.id} · {sale.quantity} unidade(s) · {formatKz(sale.amount)}</p><p className="mt-1 text-sm">{sale.buyer_name} · {sale.buyer_address||"Sem morada"}</p><BuyerContactDetails contact={sale} /></div><button onClick={()=>open(sale)} className="inline-flex items-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground"><Truck className="h-4 w-4"/> Solicitar entrega</button></div>
           {openSale===sale.id&&<div className="mt-4 grid gap-3 border-t border-border pt-4 sm:grid-cols-2">
             <label className="space-y-1 text-sm font-semibold sm:col-span-2">Local onde a encomenda será recolhida<input value={pickupAddress} onChange={e=>setPickupAddress(e.target.value)} className={input}/></label>
             <label className="space-y-1 text-sm font-semibold">Ponto de referência<input value={pickupReference} onChange={e=>setPickupReference(e.target.value)} className={input}/></label>

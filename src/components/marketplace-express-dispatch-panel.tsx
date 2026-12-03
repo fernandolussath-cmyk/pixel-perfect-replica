@@ -1,3 +1,4 @@
+import { BuyerContactDetails } from "@/components/buyer-contact-details";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useState } from "react";
@@ -64,7 +65,7 @@ export function MarketplaceExpressDispatchPanel() {
               </div>
               <div className="grid gap-2 rounded-xl bg-secondary/50 p-3 text-sm sm:grid-cols-2">
                 <p><span className="text-muted-foreground">Comprador: </span><strong>{row.buyer_name}</strong></p>
-                <p><span className="text-muted-foreground">Telefone: </span>{row.buyer_phone}</p>
+                <BuyerContactDetails contact={row} />
                 <p><span className="text-muted-foreground">Quantidade: </span>{row.requested_quantity}</p>
                 <p><span className="text-muted-foreground">Total: </span>{formatKz(Number(row.unit_price_snapshot || 0) * Number(row.requested_quantity || 1) + Number(row.delivery_fee_snapshot || 0))}</p>
                 <p className="sm:col-span-2"><span className="text-muted-foreground">Destino: </span>{row.buyer_address}</p>
