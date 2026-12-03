@@ -334,6 +334,7 @@ export const markProductSold = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z.object({
       productId: z.string().uuid(),
+      variantId: z.string().uuid().nullable().optional(),
       quantity: z.number().int().min(1).max(100000),
       amount: z.number().positive().max(1_000_000_000),
       buyerName: z.string().trim().min(2, "Indica o nome do comprador").max(120),
