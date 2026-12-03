@@ -758,6 +758,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
 const cartCheckoutInput = z.object({
   items: z.array(z.object({
     productId: z.string().uuid(),
+    variantId: z.string().uuid().nullable().optional(),
     quantity: z.number().int().min(1).max(100000),
     paymentMethod: z.enum(["keche", "iban", "express"]),
     affiliateCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{6,24}$/).nullable().optional(),
@@ -776,9 +777,9 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => cartCheckoutInput.parse(data))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const uniqueProductIds = new Set(data.items.map((item) => item.productId));
-    if (uniqueProductIds.size !== data.items.length) {
-      throw new Error("O carrinho contém produtos duplicados. Actualiza-o e tenta novamente.");
+    const uniqueLineKeys = new Set(data.items.map((item) => `${item.productId}:${item.variantId ?? ""}`));
+    if (uniqueLineKeys.size !== data.items.length) {
+      throw new Error("O carrinho contém opções duplicadas. Actualiza-o e tenta novamente.");
     }
 
     const eligibleCartItems = await Promise.all(data.items.map(async (item) => ({
@@ -788,6 +789,7 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
     const { data: reservations, error } = await (supabaseAdmin as any).rpc("reserve_product_cart_variants_with_contacts", {
       _items: eligibleCartItems.map((item) => ({
         productId: item.productId,
+        variantId: item.variantId ?? null,
         quantity: item.quantity,
         paymentMethod: item.paymentMethod,
         affiliateCode: item.affiliateCode,
