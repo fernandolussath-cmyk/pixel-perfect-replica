@@ -89,8 +89,11 @@ function CartPage() {
   const unavailableCount = items.filter((item) => !productById.has(item.productId)).length;
   const invalidStock = items.some((item) => {
     const product = productById.get(item.productId);
-    const variant = product && item.variantId ? ((product as any).variants ?? []).find((entry: any) => entry.id === item.variantId) : null;
-    return !product || product.status !== "aprovado" || (item.variantId ? (!variant || item.quantity > Number(variant.quantity || 0)) : item.quantity > Number(product.quantity || 0));
+    const productVariants = (product as any)?.variants ?? [];
+    const variant = item.variantId ? productVariants.find((entry: any) => entry.id === item.variantId) : null;
+    const hasVariants = productVariants.length > 0;
+    return !product || product.status !== "aprovado" ||
+      (hasVariants ? (!variant || item.quantity > Number(variant.quantity || 0)) : item.quantity > Number(product.quantity || 0));
   });
   const invalidMinimum = items.some((item) => {
     const product = productById.get(item.productId);
