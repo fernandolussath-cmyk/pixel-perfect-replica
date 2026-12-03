@@ -202,9 +202,17 @@ BEGIN
       );
     ELSE
       SELECT * INTO v_row FROM public.reserve_product_with_contacts(
-        (v_item->>'productId')::uuid, _buyer_name, _buyer_phone, _buyer_alternate_phone,
-        _buyer_address, _public_landmarks, v_item->>'paymentMethod', (v_item->>'quantity')::integer,
-        _buyer_municipality, _buyer_province, v_affiliate
+        _product_id => (v_item->>'productId')::uuid,
+        _buyer_name => _buyer_name,
+        _buyer_phone => _buyer_phone,
+        _buyer_address => _buyer_address,
+        _public_landmarks => _public_landmarks,
+        _payment_method => v_item->>'paymentMethod',
+        _quantity => (v_item->>'quantity')::integer,
+        _buyer_municipality => _buyer_municipality,
+        _buyer_province => _buyer_province,
+        _affiliate_code => v_affiliate,
+        _buyer_alternate_phone => _buyer_alternate_phone
       );
     END IF;
     v_results := v_results || jsonb_build_array(jsonb_build_object(
