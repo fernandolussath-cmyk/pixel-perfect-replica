@@ -210,7 +210,9 @@ function ProductPage() {
     try {
       const affiliateCode = product?.affiliate_enabled ? (affiliateRef || getProductAffiliateCode(id)) : null;
       if (affiliateRef && product?.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef);
-      if (variants.length && !selectedVariant) throw new Error("Selecciona uma opção antes de continuar.");\n      if (purchaseQuantity > selectedStock) throw new Error("A quantidade excede o stock desta opção.");\n      const result = await runReserve({ data: { productId: id, variantId: selectedVariant?.id ?? null, buyerName, ...contacts.data, buyerWhatsAppConsent, buyerAddress: buyerFullAddress, buyerMunicipality, buyerProvince, publicLandmarks, paymentMethod, quantity: purchaseQuantity, affiliateCode } });
+      if (variants.length && !selectedVariant) throw new Error("Selecciona uma opção antes de continuar.");
+      if (purchaseQuantity > selectedStock) throw new Error("A quantidade excede o stock desta opção.");
+      const result = await runReserve({ data: { productId: id, variantId: selectedVariant?.id ?? null, buyerName, ...contacts.data, buyerWhatsAppConsent, buyerAddress: buyerFullAddress, buyerMunicipality, buyerProvince, publicLandmarks, paymentMethod, quantity: purchaseQuantity, affiliateCode } });
       setReservationExpiresAt(result.expiresAt);
       setTrackingCode(result.trackingCode || null);
       setPurchaseSuccess(true);
