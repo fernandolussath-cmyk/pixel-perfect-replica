@@ -742,7 +742,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
 
       if (product?.seller_id) {
         const { pushEvents } = await import("@/lib/push.server");
-        await pushEvents.newOrderToSeller(product.seller_id, product.name || "Produto", data.quantity);
+        await pushEvents.newOrderToSeller(product.seller_id, `${product.name || "Produto"}${trackingRow?.variant_label_snapshot ? ` — ${trackingRow.variant_label_snapshot}` : ""}`, data.quantity);
       }
       const { data: seller } = product?.seller_id
         ? await supabaseAdmin.from("sellers").select("phone").eq("id", product.seller_id).maybeSingle()
