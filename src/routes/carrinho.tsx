@@ -203,7 +203,8 @@ function CartPage() {
                     <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{imageUrl ? <img src={imageUrl} alt={product.name} className="h-full w-full object-contain" /> : <div className="grid h-full place-items-center text-xs text-muted-foreground">Sem foto</div>}</div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-bold">{product.name}</p>
-                      {selectedVariant && <p className="mt-1 text-xs font-semibold text-primary">Opção: {selectedVariant.label}</p>}\n                      {selectedVariant && <p className="mt-1 text-xs font-semibold text-primary">Opção: {selectedVariant.label}</p>}
+                      {selectedVariant && <p className="mt-1 text-xs font-semibold text-primary">Opção: {selectedVariant.label}</p>}
+                      {selectedVariant && <p className="mt-1 text-xs font-semibold text-primary">Opção: {selectedVariant.label}</p>}
                       <p className="mt-1 text-xs text-muted-foreground">{product.sellers?.store_name || product.sellers?.full_name || "Vendedor"}</p>
                       {discount>0&&<p className="mt-1 text-xs"><span className="text-muted-foreground line-through">{formatKz(Number(product.original_price))}</span> <span className="font-bold text-rose-600">{discount}% desconto</span></p>}
                       <p className="mt-1 font-display text-lg font-black text-primary">{formatKz(lineTotal)}</p>
