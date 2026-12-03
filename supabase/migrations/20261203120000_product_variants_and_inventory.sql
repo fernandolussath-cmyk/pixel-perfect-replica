@@ -125,7 +125,7 @@ BEGIN
     buyer_address, public_landmarks, payment_method, requested_quantity, status, expires_at,
     unit_price_snapshot, delivery_fee_snapshot, delivery_included_snapshot
   ) VALUES (
-    v_product.id, v_variant.id, v_variant.label, v_product.seller_id, trim(_buyer_name), trim(_buyer_phone),
+    v_product.id, v_variant.id, v_variant.label, v_product.seller_id, trim(_buyer_name), public.normalize_buyer_contact_phone(_buyer_phone, true),
     public.normalize_buyer_contact_phone(_buyer_alternate_phone), trim(_buyer_address), trim(_public_landmarks),
     trim(_payment_method), _quantity, 'active', now() + interval '24 hours',
     v_variant.price, v_delivery_fee, v_delivery_included
