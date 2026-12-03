@@ -78,23 +78,23 @@ export function CartProvider({ children }: { children: ReactNode }) {
     }
   }, [items, ready, storageKey]);
 
-  const addItem = useCallback((productId: string, quantity = 1) => {
+  const addItem = useCallback((productId: string, quantity = 1, variantId?: string) => {
     setItems((current) => {
-      const existing = current.find((item) => item.productId === productId);
-      if (existing) return current.map((item) => item.productId === productId
+      const existing = current.find((item) => item.productId === productId && item.variantId === variantId);
+      if (existing) return current.map((item) => item.productId === productId && item.variantId === variantId
         ? { ...item, quantity: item.quantity + quantity }
         : item);
-      return [...current, { productId, quantity }];
+      return [...current, { productId, ...(variantId ? { variantId } : {}), quantity }];
     });
   }, []);
 
-  const setQuantity = useCallback((productId: string, quantity: number) => {
+  const setQuantity = useCallback((productId: string, quantity: number, variantId?: string) => {
     if (!Number.isInteger(quantity) || quantity < 1) return;
-    setItems((current) => current.map((item) => item.productId === productId ? { ...item, quantity } : item));
+    setItems((current) => current.map((item) => item.productId === productId && item.variantId === variantId ? { ...item, quantity } : item));
   }, []);
 
-  const removeItem = useCallback((productId: string) => {
-    setItems((current) => current.filter((item) => item.productId !== productId));
+  const removeItem = useCallback((productId: string, variantId?: string) => {
+    setItems((current) => current.filter((item) => !(item.productId === productId && item.variantId === variantId)));
   }, []);
 
   const clearCart = useCallback(() => setItems([]), []);
