@@ -138,7 +138,16 @@ BEGIN
     FROM public.affiliates a
     WHERE upper(a.code) = v_code AND a.status = 'active'
       AND v_product.affiliate_enabled = true AND v_product.affiliate_commission_percent > 0
-      AND (a.affiliate_type = 'platform' OR a.subscription_expires_at > now())
+      AND (
+        a.affiliate_type = 'platform'
+        OR a.subscription_expires_at > now()
+        OR EXISTS (
+          SELECT 1 FROM public.notifications n
+          WHERE n.type = 'affiliate_subscription_request'
+            AND n.metadata @> jsonb_build_object('user_id', a.user_id, 'status', 'approved')
+            AND COALESCE(NULLIF(n.metadata->>'subscription_expires_at','')::timestamptz, '-infinity'::timestamptz) > now()
+        )
+      )
     LIMIT 1;
     IF v_affiliate_id IS NOT NULL THEN
       UPDATE public.product_reservations SET affiliate_id = v_affiliate_id,
