@@ -572,6 +572,19 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
     if (sellerResult.error) throw new Error(sellerResult.error.message);
     if (categoryResult.error) throw new Error(categoryResult.error.message);
     if (variantsResult.error && variantsResult.error.code !== "42P01" && variantsResult.error.code !== "PGRST205") throw new Error(variantsResult.error.message);
+    const { data: activeVariantReservations, error: activeVariantReservationsError } = await (supabaseAdmin as any)
+      .from("product_reservations")
+      .select("variant_id,requested_quantity")
+      .eq("product_id", product.id)
+      .eq("status", "active")
+      .gt("expires_at", new Date().toISOString())
+      .not("variant_id", "is", null);
+    if (activeVariantReservationsError) throw new Error(activeVariantReservationsError.message);
+    const pendingByVariant = new Map<string, number>();
+    for (const reservation of activeVariantReservations ?? []) {
+      const variantId = String(reservation.variant_id);
+      pendingByVariant.set(variantId, (pendingByVariant.get(variantId) ?? 0) + Number(reservation.requested_quantity ?? 0));
+    }
 
     // Payment settings are optional marketplace metadata. Never let a missing
     // payment table/column prevent the product details page from loading.
@@ -615,7 +628,7 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
     return {
       ...product,
       product_images: imagesResult.data ?? [],
-      variants: variantsResult.data ?? [],
+      variants: (variantsResult.data ?? []).map((variant: any) => ({ ...variant, quantity: Math.max(0, Number(variant.quantity) - (pendingByVariant.get(String(variant.id)) ?? 0)) })),
       sellers: sellerResult.data ? {
         id: sellerResult.data.id,
         full_name: sellerResult.data.full_name,
