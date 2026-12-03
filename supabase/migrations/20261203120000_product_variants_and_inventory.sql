@@ -19,7 +19,7 @@ CREATE TABLE IF NOT EXISTS public.product_variants (
 CREATE INDEX IF NOT EXISTS product_variants_product_active_idx
   ON public.product_variants(product_id, active, position);
 
-ALTER TABLE public.product_variants ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.product_variants ENABLE ROW LEVEL SECURITY;\nGRANT SELECT ON public.product_variants TO anon, authenticated;\nGRANT INSERT, UPDATE, DELETE ON public.product_variants TO authenticated;
 DROP POLICY IF EXISTS "Public can read approved product variants" ON public.product_variants;
 CREATE POLICY "Public can read approved product variants"
   ON public.product_variants FOR SELECT TO anon, authenticated
