@@ -288,7 +288,7 @@ function SellerDashboard() {
         toast.error("Indica a taxa de entrega. Se a entrega for gratuita, escreve 0 Kz.");
         return;
       }
-      if(originalPrice.trim() && Number(originalPrice)<=Number(price)){
+      if(!variantMode && originalPrice.trim() && Number(originalPrice)<=Number(price)){
         toast.error("O preço antigo deve ser superior ao preço actual.");
         return;
       }
@@ -296,7 +296,7 @@ function SellerDashboard() {
         toast.error("Indica uma comissão de afiliado superior a 0% e até 100%.");
         return;
       }
-      if(Number(quantity)>0 && Number(minOrderQuantity)>Number(quantity)){
+      if(!variantMode && Number(quantity)>0 && Number(minOrderQuantity)>Number(quantity)){
         toast.error("A quantidade mínima não pode ser superior ao stock disponível.");
         return;
       }
