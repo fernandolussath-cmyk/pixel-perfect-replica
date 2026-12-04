@@ -51,7 +51,7 @@ function CartPage() {
   });
   const products = (productsQuery.data ?? []).filter((product): product is CartProduct => Boolean(product));
   const productById = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
-  const imagePaths = products.flatMap((product) => product.product_images.map((image) => image.url));
+  const imagePaths = products.flatMap((product) => [...product.product_images.map((image) => image.url), ...((product as any).variants ?? []).map((variant: any) => variant.image_url)]);
   const { data: imageUrls } = useSignedImageUrls(imagePaths);
   const groups = useMemo(() => {
     const map = new Map<string, CartProduct[]>();
@@ -83,12 +83,17 @@ function CartPage() {
     if (!product) return sum;
     const covered = isProductDeliveryCovered(product, buyerMunicipality, buyerProvince);
     const deliveryFee = covered ? Number(product.delivery_fee || 0) : 0;
-    return sum + Number(product.price) * item.quantity + deliveryFee;
+    const variant = item.variantId ? ((product as any).variants ?? []).find((entry: any) => entry.id === item.variantId) : null;
+    return sum + Number(variant?.price ?? product.price) * item.quantity + deliveryFee;
   }, 0);
   const unavailableCount = items.filter((item) => !productById.has(item.productId)).length;
   const invalidStock = items.some((item) => {
     const product = productById.get(item.productId);
-    return !product || product.status !== "aprovado" || item.quantity > Number(product.quantity || 0);
+    const productVariants = (product as any)?.variants ?? [];
+    const variant = item.variantId ? productVariants.find((entry: any) => entry.id === item.variantId) : null;
+    const hasVariants = productVariants.length > 0;
+    return !product || product.status !== "aprovado" ||
+      (hasVariants ? (!variant || item.quantity > Number(variant.quantity || 0)) : item.quantity > Number(product.quantity || 0));
   });
   const invalidMinimum = items.some((item) => {
     const product = productById.get(item.productId);
@@ -114,7 +119,7 @@ function CartPage() {
       const product = productById.get(item.productId);
       const paymentMethod = product ? paymentMethods[product.seller_id] : undefined;
       return product && paymentMethod
-        ? [{ productId: item.productId, quantity: item.quantity, paymentMethod, affiliateCode: getProductAffiliateCode(item.productId) }]
+        ? [{ productId: item.productId, variantId: item.variantId ?? null, quantity: item.quantity, paymentMethod, affiliateCode: getProductAffiliateCode(item.productId) }]
         : [];
     });
     if (checkoutItems.length !== items.length) {
@@ -186,23 +191,27 @@ function CartPage() {
               <div className="space-y-3">
                 {items.map((item) => {
                   const product = productById.get(item.productId);
-                  if (!product) return <section key={item.productId} className="rounded-2xl border border-destructive/30 bg-card p-4"><p className="font-semibold">Produto indisponível</p><p className="mt-1 text-sm text-muted-foreground">Este produto já não está disponível ou foi removido.</p><button type="button" onClick={() => removeItem(item.productId)} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-destructive"><Trash2 className="h-4 w-4" /> Remover</button></section>;
-                  const imagePath = [...product.product_images].sort((a,b) => a.position-b.position)[0]?.url;
+                  if (!product) return <section key={`${item.productId}:${item.variantId ?? ""}`} className="rounded-2xl border border-destructive/30 bg-card p-4"><p className="font-semibold">Produto indisponível</p><p className="mt-1 text-sm text-muted-foreground">Este produto já não está disponível ou foi removido.</p><button type="button" onClick={() => removeItem(item.productId, item.variantId)} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-destructive"><Trash2 className="h-4 w-4" /> Remover</button></section>;
+                  const selectedVariant = item.variantId ? ((product as any).variants ?? []).find((entry: any) => entry.id === item.variantId) : null;
+                  const imagePath = selectedVariant?.image_url ?? [...product.product_images].sort((a,b) => a.position-b.position)[0]?.url;
                   const imageUrl = imagePath ? imageUrls?.[imagePath] : null;
-                  const stock = Number(product.quantity || 0);
+                  const stock = Number(selectedVariant?.quantity ?? product.quantity ?? 0);
+                  const unitPrice = Number(selectedVariant?.price ?? product.price);
                   const minimum = Math.max(1, Number(product.min_order_quantity || 1));
                   const covered = isProductDeliveryCovered(product, buyerMunicipality, buyerProvince);
                   const deliveryFee = covered ? Number(product.delivery_fee || 0) : 0;
-                  const lineTotal = Number(product.price) * item.quantity + deliveryFee;
-                  const discount = productDiscountPercent(product.original_price, Number(product.price));
-                  return <section key={item.productId} className="flex gap-3 rounded-2xl border border-border bg-card p-3 sm:p-4">
+                  const lineTotal = unitPrice * item.quantity + deliveryFee;
+                  const discount = selectedVariant ? 0 : productDiscountPercent(product.original_price, Number(product.price));
+                  return <section key={`${item.productId}:${item.variantId ?? ""}`} className="flex gap-3 rounded-2xl border border-border bg-card p-3 sm:p-4">
                     <div className="h-24 w-24 shrink-0 overflow-hidden rounded-xl bg-secondary">{imageUrl ? <img src={imageUrl} alt={product.name} className="h-full w-full object-contain" /> : <div className="grid h-full place-items-center text-xs text-muted-foreground">Sem foto</div>}</div>
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-bold">{product.name}</p>
+                      {selectedVariant && <p className="mt-1 text-xs font-semibold text-primary">Opção: {selectedVariant.label}</p>}
+                      {selectedVariant && <p className="mt-1 text-xs font-semibold text-primary">Opção: {selectedVariant.label}</p>}
                       <p className="mt-1 text-xs text-muted-foreground">{product.sellers?.store_name || product.sellers?.full_name || "Vendedor"}</p>
                       {discount>0&&<p className="mt-1 text-xs"><span className="text-muted-foreground line-through">{formatKz(Number(product.original_price))}</span> <span className="font-bold text-rose-600">{discount}% desconto</span></p>}
                       <p className="mt-1 font-display text-lg font-black text-primary">{formatKz(lineTotal)}</p>
-                      <p className="text-xs text-muted-foreground">{formatKz(Number(product.price))} por unidade · Disponíveis: {stock}</p>
+                      <p className="text-xs text-muted-foreground">{formatKz(unitPrice)} por unidade · Disponíveis: {stock}</p>
                       {covered ? (
                         <p className="mt-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                           {deliveryFee > 0 ? `Taxa de entrega: ${formatKz(deliveryFee)}, cobrada uma vez por encomenda.` : "Entrega gratuita na área definida pelo vendedor."}
@@ -216,11 +225,11 @@ function CartPage() {
                       {item.quantity < minimum && <p className="mt-1 text-xs font-semibold text-destructive">A quantidade mínima deste produto é {minimum}.</p>}
                       <div className="mt-2 flex items-center justify-between gap-2">
                         <div className="inline-flex items-center gap-2 rounded-lg border border-border px-2 py-1">
-                          <button type="button" aria-label="Diminuir quantidade" disabled={item.quantity <= minimum} onClick={() => setQuantity(item.productId, item.quantity - 1)} className="disabled:opacity-40"><Minus className="h-4 w-4" /></button>
+                          <button type="button" aria-label="Diminuir quantidade" disabled={item.quantity <= minimum} onClick={() => setQuantity(item.productId, item.quantity - 1, item.variantId)} className="disabled:opacity-40"><Minus className="h-4 w-4" /></button>
                           <span className="min-w-5 text-center text-sm font-bold">{item.quantity}</span>
-                          <button type="button" aria-label="Aumentar quantidade" disabled={item.quantity >= 100000} onClick={() => setQuantity(item.productId, item.quantity + 1)}><Plus className="h-4 w-4" /></button>
+                          <button type="button" aria-label="Aumentar quantidade" disabled={item.quantity >= 100000} onClick={() => setQuantity(item.productId, item.quantity + 1, item.variantId)}><Plus className="h-4 w-4" /></button>
                         </div>
-                        <button type="button" onClick={() => removeItem(item.productId)} className="inline-flex items-center gap-1 text-xs font-semibold text-destructive"><Trash2 className="h-4 w-4" /> Remover</button>
+                        <button type="button" onClick={() => removeItem(item.productId, item.variantId)} className="inline-flex items-center gap-1 text-xs font-semibold text-destructive"><Trash2 className="h-4 w-4" /> Remover</button>
                       </div>
                     </div>
                   </section>;

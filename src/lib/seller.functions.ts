@@ -79,13 +79,16 @@ const productInputBase = z.object({
   contactPhone: z.string().trim().min(6).max(40),
   condition: z.enum(["novo", "usado"]),
   imagePaths: z.array(z.string().trim().min(1).max(300)).max(8).default([]),
+  variants: z.array(z.object({ label: z.string().trim().min(1).max(120), imageUrl: z.string().trim().min(1).max(300), price: z.number().nonnegative().max(1_000_000_000), quantity: z.number().int().min(0).max(100000) })).max(10).default([]),
 });
 
 const applyProductRefinements = <T extends z.ZodTypeAny>(schema: T) =>
   schema.refine((data: any) => data.originalPrice === null || data.originalPrice > data.price, {
     message: "O preço antigo deve ser superior ao preço actual.",
     path: ["originalPrice"],
-  }).refine((data: any) => data.quantity === 0 || data.minOrderQuantity <= data.quantity, {
+  }).refine((data: any) => data.variants.length === 0 || data.variants.length >= 2, { message: "Adiciona pelo menos duas opções ou utiliza uma publicação normal.", path: ["variants"] })
+  .refine((data: any) => data.variants.length === 0 || data.variants.reduce((sum: number, v: any) => sum + v.quantity, 0) === data.quantity, { message: "O stock geral deve corresponder à soma do stock das opções.", path: ["quantity"] })
+  .refine((data: any) => data.quantity === 0 || data.minOrderQuantity <= data.quantity, {
     message: "A quantidade mínima não pode ser superior ao stock disponível.",
     path: ["minOrderQuantity"],
   });
@@ -172,14 +175,14 @@ export const createProduct = createServerFn({ method: "POST" })
         category_id: data.categoryId,
         name: data.name,
         description: data.description,
-        price: data.price,
+        price: data.variants.length ? Math.min(...data.variants.map((variant) => variant.price)) : data.price,
         original_price: data.originalPrice,
         delivery_fee: data.deliveryFee,
         delivery_scope: data.deliveryScope,
         affiliate_enabled: data.affiliateEnabled,
         affiliate_commission_percent: data.affiliateEnabled ? data.affiliateCommissionPercent : 0,
         min_order_quantity: data.minOrderQuantity,
-        quantity: data.quantity,
+        quantity: data.variants.length ? data.variants.reduce((sum, variant) => sum + variant.quantity, 0) : data.quantity,
         location: data.location,
         delivery_location: data.deliveryLocation,
         contact_phone: data.contactPhone,
@@ -190,8 +193,21 @@ export const createProduct = createServerFn({ method: "POST" })
       .single();
     if (error) throw new Error(error.message || "Não foi possível guardar o produto.");
 
-    if (data.imagePaths.length > 0) {
-      const rows = data.imagePaths.map((url: string, i: number) => ({ product_id: product.id, url, position: i }));
+    if (data.variants.length > 0) {
+      const variantRows = data.variants.map((variant, position) => ({
+        product_id: product.id, label: variant.label, image_url: variant.imageUrl,
+        price: variant.price, quantity: variant.quantity, position,
+      }));
+      const { error: variantsError } = await (supabaseAdmin as any).from("product_variants").insert(variantRows);
+      if (variantsError) {
+        await supabaseAdmin.from("products").delete().eq("id", product.id).eq("seller_id", seller.id);
+        throw new Error(variantsError.message || "Não foi possível guardar as opções do produto.");
+      }
+    }
+
+    if (data.imagePaths.length > 0 || data.variants.length > 0) {
+      const listingImages = data.imagePaths.length > 0 ? data.imagePaths : data.variants.slice(0, 1).map((variant) => variant.imageUrl);
+      const rows = listingImages.map((url: string, i: number) => ({ product_id: product.id, url, position: i }));
       const { error: imgError } = await supabaseAdmin.from("product_images").insert(rows);
       if (imgError) {
         // Keep the listing and surface the exact image-storage error; don't
@@ -321,6 +337,7 @@ export const markProductSold = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
     z.object({
       productId: z.string().uuid(),
+      variantId: z.string().uuid().nullable().optional(),
       quantity: z.number().int().min(1).max(100000),
       amount: z.number().positive().max(1_000_000_000),
       buyerName: z.string().trim().min(2, "Indica o nome do comprador").max(120),
@@ -333,6 +350,36 @@ export const markProductSold = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     const seller = await getSellerContext(context.supabase, context.userId);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+
+    if (data.variantId) {
+      const { data: variantResult, error: variantError } = await (supabaseAdmin as any).rpc("register_product_variant_sale", {
+        _product_id: data.productId,
+        _variant_id: data.variantId,
+        _seller_id: seller.id,
+        _quantity: data.quantity,
+        _amount: data.amount,
+        _buyer_name: data.buyerName,
+        _buyer_phone: data.buyerPhone,
+        _buyer_address: data.buyerAddress,
+        _public_landmarks: data.publicLandmarks,
+        _payment_method: data.paymentMethod,
+      });
+      if (variantError) throw new Error(variantError.message || "Não foi possível registar a venda desta opção.");
+      const variantRow = Array.isArray(variantResult) ? variantResult[0] : variantResult;
+      if (!variantRow?.sale_id) throw new Error("A venda da opção não foi confirmada pelo sistema.");
+      return {
+        saleId: variantRow.sale_id as string,
+        commissionAmount: Number(variantRow.commission_amount),
+        remainingQuantity: Number(variantRow.remaining_quantity ?? 0),
+      };
+    }
+
+    const { data: existingVariants, error: variantsError } = await (supabaseAdmin as any)
+      .from("product_variants").select("id").eq("product_id", data.productId).eq("active", true).limit(1);
+    if (!variantsError && existingVariants?.length) {
+      throw new Error("Este anúncio tem várias opções. Selecciona a opção vendida antes de registar a venda.");
+    }
+    if (variantsError && !["42P01", "PGRST205"].includes(variantsError.code)) throw new Error(variantsError.message);
 
     const rpcArgs = {
       _product_id: data.productId,
@@ -516,16 +563,31 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
     if (error) throw new Error(error.message || "Não foi possível carregar o produto.");
     if (!product) return null;
 
-    const [imagesResult, sellerResult, categoryResult] = await Promise.all([
+    const [imagesResult, sellerResult, categoryResult, variantsResult] = await Promise.all([
       supabaseAdmin.from("product_images").select("url, position").eq("product_id", product.id).order("position"),
       supabaseAdmin.from("sellers").select("id, full_name, store_name, municipality, province, phone").eq("id", product.seller_id).maybeSingle(),
       product.category_id
         ? supabaseAdmin.from("categories").select("name, slug").eq("id", product.category_id).maybeSingle()
         : Promise.resolve({ data: null, error: null }),
+      (supabaseAdmin as any).from("product_variants").select("id,label,image_url,price,quantity,sold_count,position").eq("product_id", product.id).eq("active", true).order("position"),
     ]);
     if (imagesResult.error) throw new Error(imagesResult.error.message);
     if (sellerResult.error) throw new Error(sellerResult.error.message);
     if (categoryResult.error) throw new Error(categoryResult.error.message);
+    if (variantsResult.error && variantsResult.error.code !== "42P01" && variantsResult.error.code !== "PGRST205") throw new Error(variantsResult.error.message);
+    const { data: activeVariantReservations, error: activeVariantReservationsError } = await (supabaseAdmin as any)
+      .from("product_reservations")
+      .select("variant_id,requested_quantity")
+      .eq("product_id", product.id)
+      .eq("status", "active")
+      .gt("expires_at", new Date().toISOString())
+      .not("variant_id", "is", null);
+    if (activeVariantReservationsError && !["42P01", "42703", "PGRST205", "PGRST204"].includes(activeVariantReservationsError.code)) throw new Error(activeVariantReservationsError.message);
+    const pendingByVariant = new Map<string, number>();
+    for (const reservation of activeVariantReservationsError ? [] : activeVariantReservations ?? []) {
+      const variantId = String(reservation.variant_id);
+      pendingByVariant.set(variantId, (pendingByVariant.get(variantId) ?? 0) + Number(reservation.requested_quantity ?? 0));
+    }
 
     // Payment settings are optional marketplace metadata. Never let a missing
     // payment table/column prevent the product details page from loading.
@@ -569,6 +631,7 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
     return {
       ...product,
       product_images: imagesResult.data ?? [],
+      variants: (variantsResult.data ?? []).map((variant: any) => ({ ...variant, quantity: Math.max(0, Number(variant.quantity) - (pendingByVariant.get(String(variant.id)) ?? 0)) })),
       sellers: sellerResult.data ? {
         id: sellerResult.data.id,
         full_name: sellerResult.data.full_name,
@@ -634,7 +697,8 @@ export const reserveProduct = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const eligibleAffiliateCode = await resolveEligibleAffiliateCode(supabaseAdmin, data.affiliateCode);
-    const { data: reservation, error } = await (supabaseAdmin as any).rpc("reserve_product_with_contacts", {
+    const rpcName = data.variantId ? "reserve_product_variant_with_contacts" : "reserve_product_with_contacts";
+    const rpcArgs = {
       _product_id: data.productId,
       _buyer_name: data.buyerName,
       _buyer_phone: data.buyerPhone,
@@ -646,7 +710,9 @@ export const reserveProduct = createServerFn({ method: "POST" })
       _buyer_municipality: data.buyerMunicipality,
       _buyer_province: data.buyerProvince,
       _affiliate_code: eligibleAffiliateCode,
-    });
+      ...(data.variantId ? { _variant_id: data.variantId } : {}),
+    };
+    const { data: reservation, error } = await (supabaseAdmin as any).rpc(rpcName, rpcArgs);
     if (error) {
       if (error.message?.includes("já não está disponível")) {
         throw new Error("Este produto já não está disponível. Atualiza a página para ver o estado atual.");
@@ -660,7 +726,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
 
     const { data: trackingRow, error: trackingError } = await supabaseAdmin
       .from("product_reservations")
-      .select("tracking_code,unit_price_snapshot,delivery_fee_snapshot,delivery_included_snapshot")
+      .select("tracking_code,unit_price_snapshot,delivery_fee_snapshot,delivery_included_snapshot,variant_label_snapshot")
       .eq("id", String(result.reservation_id))
       .maybeSingle();
     if (trackingError) console.error("Não foi possível obter o código de acompanhamento:", trackingError.message);
@@ -676,7 +742,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
 
       if (product?.seller_id) {
         const { pushEvents } = await import("@/lib/push.server");
-        await pushEvents.newOrderToSeller(product.seller_id, product.name || "Produto", data.quantity);
+        await pushEvents.newOrderToSeller(product.seller_id, `${product.name || "Produto"}${trackingRow?.variant_label_snapshot ? ` — ${trackingRow.variant_label_snapshot}` : ""}`, data.quantity);
       }
       const { data: seller } = product?.seller_id
         ? await supabaseAdmin.from("sellers").select("phone").eq("id", product.seller_id).maybeSingle()
@@ -686,7 +752,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
       const recipientPhone = product?.contact_phone || seller?.phone || "";
       const whatsappResult = await sendWhatsAppOrderNotification({
         recipientPhone,
-        productName: product?.name || "Produto",
+        productName: product?.name ? `${product.name}${trackingRow?.variant_label_snapshot ? ` — ${trackingRow.variant_label_snapshot}` : ""}` : "Produto",
         buyerName: data.buyerName,
         buyerPhone: data.buyerPhone,
         quantity: data.quantity,
@@ -740,6 +806,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
 const cartCheckoutInput = z.object({
   items: z.array(z.object({
     productId: z.string().uuid(),
+    variantId: z.string().uuid().nullable().optional(),
     quantity: z.number().int().min(1).max(100000),
     paymentMethod: z.enum(["keche", "iban", "express"]),
     affiliateCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{6,24}$/).nullable().optional(),
@@ -758,18 +825,19 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => cartCheckoutInput.parse(data))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const uniqueProductIds = new Set(data.items.map((item) => item.productId));
-    if (uniqueProductIds.size !== data.items.length) {
-      throw new Error("O carrinho contém produtos duplicados. Actualiza-o e tenta novamente.");
+    const uniqueLineKeys = new Set(data.items.map((item) => `${item.productId}:${item.variantId ?? ""}`));
+    if (uniqueLineKeys.size !== data.items.length) {
+      throw new Error("O carrinho contém opções duplicadas. Actualiza-o e tenta novamente.");
     }
 
     const eligibleCartItems = await Promise.all(data.items.map(async (item) => ({
       ...item,
       affiliateCode: await resolveEligibleAffiliateCode(supabaseAdmin, item.affiliateCode),
     })));
-    const { data: reservations, error } = await (supabaseAdmin as any).rpc("reserve_product_cart_with_contacts", {
+    const cartRpcArgs = {
       _items: eligibleCartItems.map((item) => ({
         productId: item.productId,
+        variantId: item.variantId ?? null,
         quantity: item.quantity,
         paymentMethod: item.paymentMethod,
         affiliateCode: item.affiliateCode,
@@ -781,7 +849,13 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
       _public_landmarks: data.publicLandmarks,
       _buyer_municipality: data.buyerMunicipality,
       _buyer_province: data.buyerProvince,
-    });
+    };
+    let { data: reservations, error } = await (supabaseAdmin as any).rpc("reserve_product_cart_variants_with_contacts", cartRpcArgs);
+    const missingVariantRpc = error && (error.code === "PGRST202" || error.code === "42883" || /reserve_product_cart_variants_with_contacts|function .* does not exist/i.test(error.message ?? ""));
+    if (missingVariantRpc && !eligibleCartItems.some((item) => item.variantId)) {
+      const legacyItems = eligibleCartItems.map(({ variantId, ...item }) => item);
+      ({ data: reservations, error } = await (supabaseAdmin as any).rpc("reserve_product_cart_with_contacts", { ...cartRpcArgs, _items: legacyItems }));
+    }
     if (error) throw new Error(error.message || "Não foi possível finalizar o carrinho.");
     if (!Array.isArray(reservations) || reservations.length !== data.items.length) {
       throw new Error("O sistema não confirmou todos os pedidos do carrinho.");
@@ -886,7 +960,7 @@ export const getSellerPendingProductReservations = createServerFn({ method: "GET
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: reservations, error } = await (supabaseAdmin as any)
       .from("product_reservations")
-      .select("id,tracking_code,product_id,buyer_name,buyer_phone,buyer_alternate_phone,buyer_address,public_landmarks,payment_method,requested_quantity,unit_price_snapshot,delivery_fee_snapshot,delivery_included_snapshot,created_at,expires_at,status")
+      .select("id,tracking_code,product_id,variant_id,variant_label_snapshot,buyer_name,buyer_phone,buyer_alternate_phone,buyer_address,public_landmarks,payment_method,requested_quantity,unit_price_snapshot,delivery_fee_snapshot,delivery_included_snapshot,created_at,expires_at,status")
       .eq("seller_id", seller.id)
       .eq("status", "active")
       .gt("expires_at", new Date().toISOString())
@@ -949,7 +1023,7 @@ export const trackPublicOrder = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: reservation, error } = await (supabaseAdmin as any)
       .from("product_reservations")
-      .select("id,tracking_code,buyer_phone,status,created_at,product_id,status_history")
+      .select("id,tracking_code,buyer_phone,status,created_at,product_id,variant_label_snapshot,status_history")
       .eq("tracking_code", data.trackingCode)
       .maybeSingle();
     if (error) throw new Error("Não foi possível consultar a encomenda. Tenta novamente.");
@@ -960,7 +1034,7 @@ export const trackPublicOrder = createServerFn({ method: "POST" })
       .from("products").select("name").eq("id", reservation.product_id).maybeSingle();
     return {
       trackingCode: reservation.tracking_code as string,
-      productName: product?.name ?? "Produto",
+      productName: `${product?.name ?? "Produto"}${reservation.variant_label_snapshot ? ` — ${reservation.variant_label_snapshot}` : ""}`,
       status: reservation.status as string,
       createdAt: reservation.created_at as string,
       history: (Array.isArray(reservation.status_history) && reservation.status_history.length
@@ -979,7 +1053,7 @@ export const getSellerTrackedProductReservations = createServerFn({ method: "GET
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: rows, error } = await (supabaseAdmin as any)
       .from("product_reservations")
-      .select("id,tracking_code,product_id,buyer_name,requested_quantity,created_at,status")
+      .select("id,tracking_code,product_id,variant_id,variant_label_snapshot,buyer_name,requested_quantity,created_at,status")
       .eq("seller_id", seller.id)
       .in("status", ["confirmed", "preparing", "shipped"])
       .order("created_at", { ascending: false })
@@ -991,7 +1065,7 @@ export const getSellerTrackedProductReservations = createServerFn({ method: "GET
       .from("products").select("id,name").in("id", productIds);
     if (productsError) throw new Error(productsError.message);
     const names = new Map((products ?? []).map((row: any) => [row.id, row.name]));
-    return (rows ?? []).map((row: any) => ({ ...row, product_name: names.get(row.product_id) ?? "Produto" }));
+    return (rows ?? []).map((row: any) => ({ ...row, product_name: `${names.get(row.product_id) ?? "Produto"}${row.variant_label_snapshot ? ` — ${row.variant_label_snapshot}` : ""}` }));
   });
 
 export const updateReservationTrackingStatus = createServerFn({ method: "POST" })

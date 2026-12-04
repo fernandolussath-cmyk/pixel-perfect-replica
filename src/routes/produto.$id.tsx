@@ -66,8 +66,15 @@ function ProductPage() {
       .catch(() => undefined);
   }, [affiliateRef, id, product?.affiliate_enabled, runRecordAffiliateClick]);
   const images = [...(product?.product_images ?? [])].sort((a, b) => a.position - b.position).map((i) => i.url);
-  const { data: urls } = useSignedImageUrls(images);
+  const variants = (product as any)?.variants ?? [];
+  const variantImagePaths = variants.map((variant: any) => variant.image_url);
+  const { data: urls } = useSignedImageUrls([...images, ...variantImagePaths]);
   const [active, setActive] = useState(0);
+  const [selectedVariantId, setSelectedVariantId] = useState("");
+  const selectedVariant = variants.find((variant: any) => variant.id === selectedVariantId) ?? null;
+  const selectedPrice = Number(selectedVariant?.price ?? product?.price ?? 0);
+  const selectedStock = Number(selectedVariant?.quantity ?? product?.quantity ?? 0);
+  const selectedImagePath = selectedVariant?.image_url ?? images[active];
   const { addItem } = useCart();
   const [buyerName, setBuyerName] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
@@ -85,13 +92,18 @@ function ProductPage() {
     if (methods.length && !methods.includes(paymentMethod)) {
       setPaymentMethod(methods[0] as "keche"|"iban"|"express");
     }
-    const minimum = Math.max(1, Number(product?.min_order_quantity ?? 1));
-    if (product?.quantity && purchaseQuantity > product.quantity) {
-      setPurchaseQuantity(product.quantity);
-    } else if (product && product.quantity >= minimum && purchaseQuantity < minimum) {
-      setPurchaseQuantity(minimum);
+    const availableVariants = (product as any)?.variants ?? [];
+    if (availableVariants.length && !availableVariants.some((variant: any) => variant.id === selectedVariantId)) {
+      const firstAvailable = availableVariants.find((variant: any) => Number(variant.quantity) > 0) ?? availableVariants[0];
+      if (firstAvailable) setSelectedVariantId(firstAvailable.id);
     }
-  }, [product?.sellers?.payment_methods, product?.quantity, product?.min_order_quantity, paymentMethod, purchaseQuantity]);
+    const minimum = Math.max(1, Number(product?.min_order_quantity ?? 1));
+    const stock = Number(availableVariants.length
+      ? (availableVariants.find((variant: any) => variant.id === selectedVariantId)?.quantity ?? 0)
+      : (product?.quantity ?? 0));
+    if (stock > 0 && purchaseQuantity > stock) setPurchaseQuantity(stock);
+    else if (stock >= minimum && purchaseQuantity < minimum) setPurchaseQuantity(minimum);
+  }, [product?.sellers?.payment_methods, product?.quantity, product?.min_order_quantity, (product as any)?.variants, selectedVariantId, paymentMethod, purchaseQuantity]);
   const deliveryCovered = product ? isProductDeliveryCovered(product, buyerMunicipality, buyerProvince) : false;
   const destinationDeliveryFee = deliveryCovered ? Number(product?.delivery_fee ?? 0) : 0;
   const discountPercentage = product ? productDiscountPercent(product.original_price, Number(product.price)) : 0;
@@ -159,17 +171,17 @@ function ProductPage() {
   if (!product) return <Shell><EmptyState>Produto não encontrado ou ainda não aprovado.</EmptyState></Shell>;
 
   const phone = product.contact_phone || product.sellers?.phone || "";
-  const msg = `Olá! Vi o seu produto "${product.name}" (${formatKz(product.price)}) no Bazar do Bié. Ainda está disponível?`;
-  const mainUrl = images[active] ? urls?.[images[active]] : null;
+  const msg = `Olá! Vi o seu produto "${product.name}${selectedVariant ? ` — ${selectedVariant.label}` : ""}" (${formatKz(selectedPrice)}) no Bazar do Bié. Ainda está disponível?`;
+  const mainUrl = selectedImagePath ? urls?.[selectedImagePath] : null;
   const paymentMethodLabel = paymentMethod === "keche" ? "CASH" : paymentMethod === "iban" ? "Transferência bancária" : "Multicaixa Express";
   const buyerFullAddress = [buyerAddress.trim(), buyerMunicipality, buyerProvince].filter(Boolean).join(", ");
-  const orderTotal = product.price * purchaseQuantity + destinationDeliveryFee;
+  const orderTotal = selectedPrice * purchaseQuantity + destinationDeliveryFee;
   const reservedMessage = [
     "Olá! Recebeste um novo pedido de compra através do Bazar do Bié.",
     "",
-    `Produto: ${product.name}`,
+    `Produto: ${product.name}${selectedVariant ? ` — ${selectedVariant.label}` : ""}`,
     `Quantidade pretendida: ${purchaseQuantity} unidade(s)`,
-    `Preço unitário do produto: ${formatKz(product.price)}`,
+    `Preço unitário do produto: ${formatKz(selectedPrice)}`,
     `Entrega: ${deliveryCovered ? (destinationDeliveryFee > 0 ? "incluída no total da encomenda" : "gratuita na área definida") : "a negociar com o vendedor"}`,
     `Taxa de entrega: ${deliveryCovered ? (destinationDeliveryFee > 0 ? `${formatKz(destinationDeliveryFee)} (cobrada uma única vez por encomenda)` : "0 Kz") : "a definir directamente com o vendedor"}`,
     `Total estimado: ${formatKz(orderTotal)}`,
@@ -203,7 +215,9 @@ function ProductPage() {
     try {
       const affiliateCode = product?.affiliate_enabled ? (affiliateRef || getProductAffiliateCode(id)) : null;
       if (affiliateRef && product?.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef);
-      const result = await runReserve({ data: { productId: id, buyerName, ...contacts.data, buyerWhatsAppConsent, buyerAddress: buyerFullAddress, buyerMunicipality, buyerProvince, publicLandmarks, paymentMethod, quantity: purchaseQuantity, affiliateCode } });
+      if (variants.length && !selectedVariant) throw new Error("Selecciona uma opção antes de continuar.");
+      if (purchaseQuantity > selectedStock) throw new Error("A quantidade excede o stock desta opção.");
+      const result = await runReserve({ data: { productId: id, variantId: selectedVariant?.id ?? null, buyerName, ...contacts.data, buyerWhatsAppConsent, buyerAddress: buyerFullAddress, buyerMunicipality, buyerProvince, publicLandmarks, paymentMethod, quantity: purchaseQuantity, affiliateCode } });
       setReservationExpiresAt(result.expiresAt);
       setTrackingCode(result.trackingCode || null);
       setPurchaseSuccess(true);
@@ -217,8 +231,8 @@ function ProductPage() {
 
   return (
     <Shell>
-      <div className="grid gap-5 md:grid-cols-2">
-        <div className="space-y-2">
+      <div className="grid w-full min-w-0 grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="min-w-0 space-y-2">
           <div className="aspect-square overflow-hidden rounded-2xl border border-border bg-muted">
             {mainUrl && <img src={mainUrl} alt={product.name} className="h-full w-full object-cover" />}
           </div>
@@ -244,7 +258,7 @@ function ProductPage() {
           )}
           {product.status === "aprovado" && (
             <p className="flex items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-sm">
-              <span className="font-bold">Disponível agora:</span> {product.quantity} unidade(s)
+              <span className="font-bold">Disponível agora:</span> {selectedStock} unidade(s)
             </p>
           )}
           <div>
@@ -252,9 +266,34 @@ function ProductPage() {
               {product.categories?.name ?? "Sem categoria"} · {product.condition === "novo" ? "Novo" : "Usado"}
             </p>
             <h1 className="mt-1 font-display text-2xl font-black">{product.name}</h1>
+            {variants.length > 0 && (
+              <section className="mt-4 space-y-2 rounded-xl border border-border p-3">
+                <h2 className="text-sm font-bold">Escolhe uma opção</h2>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {variants.map((variant: any) => {
+                    const imageUrl = urls?.[variant.image_url];
+                    const available = Number(variant.quantity) > 0;
+                    const activeOption = selectedVariantId === variant.id;
+                    return (
+                      <button key={variant.id} type="button" disabled={!available}
+                        onClick={() => { setSelectedVariantId(variant.id); setPurchaseQuantity(Math.min(Math.max(minimumOrderQuantity, 1), Number(variant.quantity))); }}
+                        aria-pressed={activeOption}
+                        className={`overflow-hidden rounded-xl border text-left transition ${activeOption ? "border-primary ring-2 ring-primary/20" : "border-border"} disabled:cursor-not-allowed disabled:opacity-50`}>
+                        <div className="aspect-square bg-secondary">{imageUrl && <img src={imageUrl} alt={variant.label} className="h-full w-full object-cover" />}</div>
+                        <div className="space-y-1 p-2">
+                          <p className="line-clamp-2 text-xs font-bold">{variant.label}</p>
+                          <p className="text-sm font-black text-primary">{formatKz(Number(variant.price))}</p>
+                          <p className="text-[10px] text-muted-foreground">{available ? `${variant.quantity} disponível(is)` : "Esgotado"}</p>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
             <div className="mt-2 space-y-1">
               {discountPercentage>0&&<div className="flex items-center gap-2"><span className="text-sm text-muted-foreground line-through">{formatKz(product.original_price!)}</span><span className="rounded-full bg-rose-500/10 px-2 py-1 text-xs font-bold text-rose-700 dark:text-rose-300">{discountPercentage}% de desconto</span></div>}
-              <p className="font-display text-3xl font-black text-primary">{formatKz(product.price)} <span className="text-sm font-medium text-muted-foreground">por unidade</span></p>
+              <p className="font-display text-3xl font-black text-primary">{formatKz(selectedPrice)} <span className="text-sm font-medium text-muted-foreground">por unidade</span></p>
               <p className="flex items-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-sm font-semibold text-sky-800 dark:text-sky-200"><Truck className="h-4 w-4 shrink-0"/>Entrega coordenada pelo Bazar do Bié Express</p>
               {deliveryCovered ? (
                 <p className="rounded-xl bg-emerald-500/10 p-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
@@ -275,7 +314,7 @@ function ProductPage() {
             </div>
           )}
           {product.status === "aprovado" && (
-            <button type="button" disabled={product.quantity < minimumOrderQuantity} onClick={() => { if (affiliateRef && product.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef); addItem(id, purchaseQuantity); toast.success(`${product.name} adicionado ao carrinho.`); }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary/5 px-4 py-3 text-sm font-bold text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="button" disabled={(variants.length > 0 && !selectedVariant) || selectedStock < minimumOrderQuantity} onClick={() => { if (affiliateRef && product.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef); addItem(id, purchaseQuantity, selectedVariant?.id); toast.success(`${product.name}${selectedVariant ? ` — ${selectedVariant.label}` : ""} adicionado ao carrinho.`); }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary/5 px-4 py-3 text-sm font-bold text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50">
               <ShoppingCart className="h-4 w-4" /> Adicionar ao carrinho
             </button>
           )}
@@ -283,10 +322,10 @@ function ProductPage() {
             <form onSubmit={onReserve} className="space-y-3 rounded-2xl border border-primary/30 bg-card p-4">
               <div><h2 className="font-display text-lg font-black">Queres comprar este produto?</h2><p className="mt-1 text-sm text-muted-foreground">O vendedor confirma a disponibilidade e prepara o produto. A passagem e a entrega ao comprador são acompanhadas pelo Bazar do Bié Express. O pagamento é feito no acto da entrega, de acordo com o método indicado.</p></div>
               <div className="rounded-xl border border-border bg-secondary/40 p-3"><p className="text-sm font-bold">Métodos de pagamento aceites pelo vendedor</p>{(product.sellers?.payment_methods??[]).length ? <div className="mt-2 flex flex-wrap gap-2">{(product.sellers?.payment_methods??[]).map((method:string)=><span key={method} className="rounded-full border border-primary/25 bg-primary/5 px-3 py-1 text-xs font-semibold">{method==="keche"?"CASH":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</span>)}</div> : <p className="mt-1 text-sm text-muted-foreground">O vendedor ainda não indicou os métodos de pagamento aceites.</p>}</div>
-              <label className="block space-y-1 text-sm font-semibold">Quantidade pretendida<input required type="number" min={minimumOrderQuantity} max={product.quantity} step="1" value={purchaseQuantity} onChange={e=>setPurchaseQuantity(Math.max(minimumOrderQuantity, Math.min(product.quantity, Number(e.target.value)||minimumOrderQuantity)))} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /><span className="block text-xs font-normal text-muted-foreground">Mínimo: {minimumOrderQuantity} · Disponíveis: {product.quantity} unidade(s).</span></label>
+              <label className="block space-y-1 text-sm font-semibold">Quantidade pretendida<input required type="number" min={minimumOrderQuantity} max={selectedStock} step="1" value={purchaseQuantity} onChange={e=>setPurchaseQuantity(Math.max(minimumOrderQuantity, Math.min(selectedStock, Number(e.target.value)||minimumOrderQuantity)))} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /><span className="block text-xs font-normal text-muted-foreground">Mínimo: {minimumOrderQuantity} · Disponíveis: {selectedStock} unidade(s).</span></label>
               <div className="rounded-xl border border-border bg-secondary/40 p-3 text-sm">
                 <p className="font-bold">Resumo da encomenda</p>
-                <div className="mt-2 flex justify-between gap-3"><span>Produtos ({purchaseQuantity} × {formatKz(Number(product.price))})</span><span>{formatKz(Number(product.price) * purchaseQuantity)}</span></div>
+                <div className="mt-2 flex justify-between gap-3"><span>Produtos ({purchaseQuantity} × {formatKz(selectedPrice)})</span><span>{formatKz(selectedPrice * purchaseQuantity)}</span></div>
                 <div className="mt-1 flex justify-between gap-3"><span>Entrega</span><span>{deliveryCovered ? (destinationDeliveryFee > 0 ? `${formatKz(destinationDeliveryFee)} (uma vez)` : "Grátis") : "A negociar com o vendedor"}</span></div>
                 <div className="mt-2 flex justify-between gap-3 border-t border-border pt-2 font-bold"><span>Total estimado{!deliveryCovered ? " (sem entrega)" : ""}</span><span>{formatKz(orderTotal)}</span></div>
               </div>
@@ -301,7 +340,7 @@ function ProductPage() {
               <label className="block space-y-1 text-sm font-semibold">Pontos de referência públicos<textarea required minLength={3} maxLength={240} value={publicLandmarks} onChange={e=>setPublicLandmarks(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" placeholder="Ex.: perto do hospital, mercado ou jardim municipal" /></label>
               <label className="block space-y-1 text-sm font-semibold">Forma de pagamento<select required value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as "keche"|"iban"|"express")} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">{(product.sellers?.payment_methods??[]).map((method:string)=><option key={method} value={method}>{method==="keche"?"CASH":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</option>)}</select></label>
               <label className="flex items-start gap-2 text-sm"><input required type="checkbox" checked={acceptPurchase} onChange={e=>setAcceptPurchase(e.target.checked)} className="mt-1" /><span>Confirmo que quero comprar este produto, aceito combinar o pagamento diretamente com o vendedor usando um dos métodos indicados e compreendo que a entrega deve ocorrer em até 24 horas. Não farei pagamentos através da plataforma.</span></label>
-              <button disabled={reserving || !(product.sellers?.payment_methods??[]).length || product.quantity < minimumOrderQuantity} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{reserving ? "A confirmar compra…" : `Comprar ${purchaseQuantity} unidade(s)`}</button>
+              <button disabled={reserving || !(product.sellers?.payment_methods??[]).length || selectedStock < minimumOrderQuantity || (variants.length > 0 && !selectedVariant)} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{reserving ? "A confirmar compra…" : `Comprar ${purchaseQuantity} unidade(s)`}</button>
             </form>
           )}
           {phone && ["aprovado", "reservado"].includes(product.status) && (
@@ -413,7 +452,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-5">{children}</main>
+      <main className="mx-auto w-full min-w-0 max-w-6xl space-y-8 overflow-x-clip px-3 py-5 sm:px-4">{children}</main>
       <SiteFooter />
     </div>
   );

@@ -73,10 +73,11 @@ function SellerDashboard() {
   const [deliveryLocation,setDeliveryLocation]=useState("");
   const discountPercentage=Number(originalPrice)>Number(price)&&Number(originalPrice)>0?Math.round(((Number(originalPrice)-Number(price))/Number(originalPrice))*100):0;
   const [phone,setPhone]=useState(seller?.phone ?? ""); const [condition,setCondition]=useState<"novo"|"usado">("novo");
-  const [images,setImages]=useState<File[]>([]); const [busy,setBusy]=useState(false);
+  const [images,setImages]=useState<File[]>([]); const [variantMode,setVariantMode]=useState(false); const [variantDrafts,setVariantDrafts]=useState<Array<{label:string;price:string;quantity:string;file:File|null}>>([]); const [busy,setBusy]=useState(false);
   const [paymentMethods,setPaymentMethods]=useState<string[]>([]); const [savingPaymentMethods,setSavingPaymentMethods]=useState(false);
   const [paymentFor,setPaymentFor]=useState(""); const [paymentAmount,setPaymentAmount]=useState(""); const [paymentMethod,setPaymentMethod]=useState("Pagamento por referência"); const [paymentRef,setPaymentRef]=useState("926892288"); const [paymentDate,setPaymentDate]=useState(new Date().toISOString().slice(0,10)); const [proof,setProof]=useState<File|null>(null);
-  const [saleProduct,setSaleProduct]=useState<{id:string;name:string;price:number;quantity:number}|null>(null);
+  const [saleProduct,setSaleProduct]=useState<any|null>(null);
+  const [saleVariantId,setSaleVariantId]=useState("");
   const [saleQuantity,setSaleQuantity]=useState("1");
   const [saleBuyerName,setSaleBuyerName]=useState("");
   const [saleBuyerPhone,setSaleBuyerPhone]=useState("");
@@ -94,10 +95,16 @@ function SellerDashboard() {
 
   const products = useQuery({queryKey:["my-products",seller?.id],enabled:!!seller,queryFn:async()=>{
     const {data,error}=await supabase.from("products").select("id,name,price,status,quantity,sold_count,created_at,rejection_reason,affiliate_enabled,affiliate_commission_percent,product_images(url,position)").eq("seller_id",seller!.id).order("created_at",{ascending:false});
-    if(error)throw error; return data??[];
+    if(error)throw error;
+    const productIds=(data??[]).map((product:any)=>product.id);
+    const variantsResult=productIds.length?await (supabase as any).from("product_variants").select("id,product_id,label,price,quantity").in("product_id",productIds):{data:[],error:null};
+    if(variantsResult.error&&!["42P01","PGRST205"].includes(variantsResult.error.code))throw variantsResult.error;
+    const variantsByProduct=new Map<string,any[]>();
+    for(const variant of variantsResult.data??[])variantsByProduct.set(variant.product_id,[...(variantsByProduct.get(variant.product_id)??[]),variant]);
+    return (data??[]).map((product:any)=>({...product,product_variants:variantsByProduct.get(product.id)??[]}));
   }});
   const sales = useQuery<any[]>({queryKey:["my-sales",seller?.id],enabled:!!seller,queryFn:async()=>{
-    const {data,error}=await (supabase.from("sales") as any).select("id,product_id,buyer_name,buyer_phone,buyer_alternate_phone,buyer_address,public_landmarks,payment_method,amount,quantity,sold_at,status,created_at").eq("seller_id",seller!.id).order("sold_at",{ascending:false}).limit(200);
+    const {data,error}=await (supabase.from("sales") as any).select("id,product_id,variant_id,variant_label_snapshot,buyer_name,buyer_phone,buyer_alternate_phone,buyer_address,public_landmarks,payment_method,amount,quantity,sold_at,status,created_at").eq("seller_id",seller!.id).order("sold_at",{ascending:false}).limit(200);
     if(error)throw error; return data??[];
   }});
   const sellerPayments = useQuery({queryKey:["seller-payment-settings",seller?.id],enabled:!!seller,queryFn:async()=>{const table=await (supabase.from("seller_payment_methods") as any).select("method").eq("seller_id",seller!.id).order("method");if(!table.error&&Array.isArray(table.data))return {payment_methods:table.data.map((row:any)=>row.method)};const {data,error}=await (supabase.from("sellers") as any).select("payment_methods").eq("id",seller!.id).single();if(!error&&Array.isArray(data?.payment_methods))return {payment_methods:data.payment_methods};const legacy=await (supabase.from("sellers") as any).select("payment_details").eq("id",seller!.id).single();if(legacy.error)throw (error??legacy.error);const methods=legacy.data?.payment_details?.methods;return {payment_methods:Array.isArray(methods)?methods:[]};}});
@@ -289,7 +296,7 @@ function SellerDashboard() {
         toast.error("Indica a taxa de entrega. Se a entrega for gratuita, escreve 0 Kz.");
         return;
       }
-      if(originalPrice.trim() && Number(originalPrice)<=Number(price)){
+      if(!variantMode && originalPrice.trim() && Number(originalPrice)<=Number(price)){
         toast.error("O preço antigo deve ser superior ao preço actual.");
         return;
       }
@@ -297,15 +304,25 @@ function SellerDashboard() {
         toast.error("Indica uma comissão de afiliado superior a 0% e até 100%.");
         return;
       }
-      if(Number(quantity)>0 && Number(minOrderQuantity)>Number(quantity)){
+      if(!variantMode && Number(quantity)>0 && Number(minOrderQuantity)>Number(quantity)){
         toast.error("A quantidade mínima não pode ser superior ao stock disponível.");
         return;
       }
+      if (variantMode && (variantDrafts.length < 2 || variantDrafts.length > 10 || variantDrafts.some((v) => !v.label.trim() || !v.file || !v.price.trim() || !v.quantity.trim() || Number(v.price) < 0 || !Number.isInteger(Number(v.quantity)) || Number(v.quantity) < 0))) {
+        toast.error("Adiciona entre 2 e 10 opções, cada uma com nome, fotografia, preço e stock válido.");
+        return;
+      }
       const paths:string[]=[];
-      for(const file of images) paths.push(await uploadProductImage(user.id,file));
-      await runCreate({data:{name,categoryId:categoryId||null,description,price:Number(price),originalPrice:originalPrice.trim()?Number(originalPrice):null,deliveryFee:Number(deliveryFee),deliveryScope,affiliateEnabled,affiliateCommissionPercent:affiliateEnabled?Number(affiliatePercent):0,minOrderQuantity:Number(minOrderQuantity),quantity:Number(quantity),location:`${location}, ${province}`,deliveryLocation,contactPhone:phone,condition,imagePaths:paths}});
+      if (!variantMode) for(const file of images) paths.push(await uploadProductImage(user.id,file));
+      const variants = variantMode ? await Promise.all(variantDrafts.map(async (variant) => ({
+        label: variant.label.trim(), imageUrl: await uploadProductImage(user.id, variant.file!),
+        price: Number(variant.price), quantity: Number(variant.quantity),
+      }))) : [];
+      const listingPrice = variantMode ? Math.min(...variants.map((variant) => variant.price)) : Number(price);
+      const listingQuantity = variantMode ? variants.reduce((sum, variant) => sum + variant.quantity, 0) : Number(quantity);
+      await runCreate({data:{name,categoryId:categoryId||null,description,price:listingPrice,originalPrice:variantMode?null:(originalPrice.trim()?Number(originalPrice):null),deliveryFee:Number(deliveryFee),deliveryScope,affiliateEnabled,affiliateCommissionPercent:affiliateEnabled?Number(affiliatePercent):0,minOrderQuantity:Number(minOrderQuantity),quantity:listingQuantity,location:`${location}, ${province}`,deliveryLocation,contactPhone:phone,condition,imagePaths:paths,variants}});
       toast.success("Produto enviado para aprovação.");
-      setName("");setDescription("");setCategoryId("");setPrice("");setOriginalPrice("");setDeliveryFee("");setDeliveryScope("municipality");setAffiliateEnabled(false);setAffiliatePercent("10");setMinOrderQuantity("1");setQuantity("1");setDeliveryLocation("");setImages([]);
+      setName("");setDescription("");setCategoryId("");setPrice("");setOriginalPrice("");setDeliveryFee("");setDeliveryScope("municipality");setAffiliateEnabled(false);setAffiliatePercent("10");setMinOrderQuantity("1");setQuantity("1");setDeliveryLocation("");setImages([]);setVariantMode(false);setVariantDrafts([]);
       await products.refetch();
     } catch(err) { toast.error(err instanceof Error?err.message:"Não foi possível publicar o produto."); }
     finally {setBusy(false);}
@@ -340,24 +357,29 @@ function SellerDashboard() {
     }
   }
 
-  function sold(product:{id:string;name:string;price:number;quantity:number}) {
+  function sold(product:any) {
     setSaleProduct(product);
+    const firstVariant = (product.product_variants ?? []).find((variant:any) => Number(variant.quantity) > 0);
+    setSaleVariantId(firstVariant?.id ?? "");
     setSaleQuantity("1");
     setSaleBuyerName("");
     setSaleBuyerPhone("");
     setSaleBuyerAddress("");
     setSaleLandmarks("");
     setSalePaymentMethod("express");
-    setSaleAmount(String(product.price));
+    setSaleAmount(String(firstVariant?.price ?? product.price));
   }
 
   async function onSoldSubmit(event:FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if(!saleProduct)return;
+    const selectedVariant=(saleProduct.product_variants??[]).find((variant:any)=>variant.id===saleVariantId);
+    const availableStock=Number(selectedVariant?.quantity??saleProduct.quantity);
     const soldQuantity=Number(saleQuantity);
     const amount=Number(saleAmount);
-    if(!Number.isInteger(soldQuantity)||soldQuantity<1||soldQuantity>saleProduct.quantity){
-      toast.error(`Indica uma quantidade entre 1 e ${saleProduct.quantity}.`);
+    if((saleProduct.product_variants??[]).length>0&&!selectedVariant){toast.error("Selecciona a opção vendida.");return;}
+    if(!Number.isInteger(soldQuantity)||soldQuantity<1||soldQuantity>availableStock){
+      toast.error(`Indica uma quantidade entre 1 e ${availableStock}.`);
       return;
     }
     if(!Number.isFinite(amount)||amount<=0){
@@ -368,6 +390,7 @@ function SellerDashboard() {
     try {
       const result=await runSold({data:{
         productId:saleProduct.id,
+        variantId:selectedVariant?.id??null,
         quantity:soldQuantity,
         amount,
         buyerName:saleBuyerName.trim(),
@@ -465,14 +488,15 @@ function SellerDashboard() {
 
       </>}
       {sellerSection==="publish" && <>
-      <section id="publicar-produto" className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><PackagePlus className="h-5 w-5 text-primary"/> Formulário de produto</h2><p className="mt-1 text-sm text-muted-foreground">Os produtos novos ficam pendentes até serem aprovados pelo administrador. Até 8 imagens, máximo 5 MB cada.</p><p className="mt-2 flex items-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-xs font-semibold text-sky-800 dark:text-sky-200"><Truck className="h-4 w-4 shrink-0"/> As encomendas deste Marketplace são entregues através do Bazar do Bié Express.</p>
+      <section id="publicar-produto" className="rounded-2xl border border-border bg-card p-4 sm:p-5"><h2 className="flex items-center gap-2 font-display text-lg font-bold"><PackagePlus className="h-5 w-5 text-primary"/> Formulário de produto</h2><p className="mt-1 text-sm text-muted-foreground">Os produtos novos ficam pendentes até serem aprovados pelo administrador. Produtos normais aceitam até 8 imagens; publicações com opções aceitam até 10 opções com fotografia, preço e stock independentes.</p><p className="mt-2 flex items-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-xs font-semibold text-sky-800 dark:text-sky-200"><Truck className="h-4 w-4 shrink-0"/> As encomendas deste Marketplace são entregues através do Bazar do Bié Express.</p>
         <form onSubmit={onCreate} className="mt-4 grid gap-3 sm:grid-cols-2">
+          <label className="flex items-center gap-2 rounded-xl border border-primary/25 bg-primary/5 p-3 text-sm font-semibold sm:col-span-2"><input type="checkbox" checked={variantMode} onChange={(e)=>{setVariantMode(e.target.checked);setImages([]);}} className="h-4 w-4 accent-primary"/> Esta publicação terá várias opções (até 10)</label>
           <label className="space-y-1 text-sm font-semibold">Nome do produto<input required minLength={2} maxLength={120} className={input} value={name} onChange={e=>setName(e.target.value)} placeholder="Ex.: Telefone Samsung"/></label>
           <label className="space-y-1 text-sm font-semibold">Categoria<select className={input} value={categoryId} onChange={e=>setCategoryId(e.target.value)}><option value="">Selecionar categoria</option>{(categories??[]).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-          <label className="space-y-1 text-sm font-semibold">Preço actual (Kz)<input required type="number" min="0" step="1" className={input} value={price} onChange={e=>setPrice(e.target.value)} /></label>
-          <label className="space-y-1 text-sm font-semibold">Preço antigo (opcional)<input type="number" min="0" step="1" className={input} value={originalPrice} onChange={e=>setOriginalPrice(e.target.value)} placeholder="Ex.: 100000" /></label>
-          {discountPercentage>0&&<p className="rounded-lg bg-rose-500/10 px-3 py-2 text-sm font-bold text-rose-700 dark:text-rose-300 sm:col-span-2">Desconto calculado automaticamente: {discountPercentage}%</p>}
-          <label className="space-y-1 text-sm font-semibold">Quantidade em stock<input required type="number" min="0" step="1" className={input} value={quantity} onChange={e=>setQuantity(e.target.value)} /></label>
+          {!variantMode && <label className="space-y-1 text-sm font-semibold">Preço actual (Kz)<input required type="number" min="0" step="1" className={input} value={price} onChange={e=>setPrice(e.target.value)} /></label>}
+          {!variantMode && <label className="space-y-1 text-sm font-semibold">Preço antigo (opcional)<input type="number" min="0" step="1" className={input} value={originalPrice} onChange={e=>setOriginalPrice(e.target.value)} placeholder="Ex.: 100000" /></label>}
+          {!variantMode && discountPercentage>0&&<p className="rounded-lg bg-rose-500/10 px-3 py-2 text-sm font-bold text-rose-700 dark:text-rose-300 sm:col-span-2">Desconto calculado automaticamente: {discountPercentage}%</p>}
+          {!variantMode && <label className="space-y-1 text-sm font-semibold">Quantidade em stock<input required type="number" min="0" step="1" className={input} value={quantity} onChange={e=>setQuantity(e.target.value)} /></label>}
           <label className="space-y-1 text-sm font-semibold">Quantidade mínima por pedido<input required type="number" min="1" max="100000" step="1" className={input} value={minOrderQuantity} onChange={e=>setMinOrderQuantity(e.target.value)} /><span className="block text-xs font-normal text-muted-foreground">O comprador terá de encomendar pelo menos esta quantidade.</span></label>
           <label className="space-y-1 text-sm font-semibold">Valor da entrega (Kz)<input required type="number" min="0" step="1" className={input} value={deliveryFee} onChange={e=>setDeliveryFee(e.target.value)} /><span className="block text-xs font-normal text-muted-foreground">Esta taxa é cobrada uma única vez por encomenda, independentemente da quantidade de unidades.</span></label>
           <label className="space-y-1 text-sm font-semibold">Área de cobertura da entrega<select required className={input} value={deliveryScope} onChange={e=>setDeliveryScope(e.target.value as "municipality"|"province")}><option value="municipality">Apenas no meu município ({seller?.municipality || location})</option><option value="province">Em todos os municípios da minha província ({seller?.province || province})</option></select><span className="block text-xs font-normal text-muted-foreground">O Bazar Express coordena a entrega dentro da área seleccionada. Fora dela, a disponibilidade e o custo devem ser confirmados.</span></label>
@@ -485,10 +509,10 @@ function SellerDashboard() {
             <p className="text-xs leading-5 text-muted-foreground">Podes manter a promoção desligada. Quando activada, os afiliados verão este produto e a comissão que definiste.</p>
           </div>
           <label className="space-y-1 text-sm font-semibold">Condição<select className={input} value={condition} onChange={e=>setCondition(e.target.value as "novo"|"usado")}><option value="novo">Novo</option><option value="usado">Usado</option></select></label>
-          <label className="space-y-1 text-sm font-semibold">Fotografias (até 8)<input type="file" accept="image/jpeg,image/png,image/webp" multiple className={input+" pt-2"} onChange={e=>{const files=Array.from(e.target.files??[]);if(files.length>8){toast.error("Podes selecionar no máximo 8 imagens.");e.target.value="";setImages([]);return;}setImages(files);}} /></label>
+          {!variantMode ? <label className="space-y-1 text-sm font-semibold">Fotografias (até 8)<input type="file" accept="image/jpeg,image/png,image/webp" multiple className={input+" pt-2"} onChange={e=>{const files=Array.from(e.target.files??[]);if(files.length>8){toast.error("Podes selecionar no máximo 8 imagens.");e.target.value="";setImages([]);return;}setImages(files);}} /></label> : <section className="space-y-3 rounded-xl border border-primary/25 bg-primary/5 p-3 sm:col-span-2"><div><h3 className="font-bold">Opções desta publicação</h3><p className="text-xs text-muted-foreground">Cada opção precisa de nome, uma fotografia, preço e stock próprios. Até 10 opções.</p></div>{variantDrafts.map((variant,index)=><article key={index} className="grid gap-2 rounded-xl border border-border bg-card p-3 sm:grid-cols-2"><div className="flex items-center justify-between sm:col-span-2"><strong className="text-sm">Opção {index+1}</strong><button type="button" className="text-xs font-semibold text-destructive" onClick={()=>setVariantDrafts(current=>current.filter((_,i)=>i!==index))}>Remover</button></div><label className="space-y-1 text-sm font-semibold">Nome / título<input required maxLength={120} className={input} value={variant.label} onChange={e=>setVariantDrafts(current=>current.map((v,i)=>i===index?{...v,label:e.target.value}:v))} placeholder="Ex.: iPhone 12 / Título do livro"/></label><label className="space-y-1 text-sm font-semibold">Preço (Kz)<input required type="number" min="0" step="1" className={input} value={variant.price} onChange={e=>setVariantDrafts(current=>current.map((v,i)=>i===index?{...v,price:e.target.value}:v))}/></label><label className="space-y-1 text-sm font-semibold">Stock disponível<input required type="number" min="0" step="1" className={input} value={variant.quantity} onChange={e=>setVariantDrafts(current=>current.map((v,i)=>i===index?{...v,quantity:e.target.value}:v))}/></label><label className="space-y-1 text-sm font-semibold">Fotografia da opção<input required type="file" accept="image/jpeg,image/png,image/webp" className={input+" pt-2"} onChange={e=>{const file=e.target.files?.[0]??null;if(file&&file.size>5*1024*1024){toast.error("Cada imagem deve ter no máximo 5 MB.");e.target.value="";return;}setVariantDrafts(current=>current.map((v,i)=>i===index?{...v,file}:v));}}/><span className="block text-xs font-normal text-muted-foreground">{variant.file?.name??"Nenhuma imagem selecionada"}</span></label></article>)}<button type="button" disabled={variantDrafts.length>=10} className={outline} onClick={()=>setVariantDrafts(current=>[...current,{label:"",price:"",quantity:"",file:null}])}>Adicionar opção ({variantDrafts.length}/10)</button>{variantDrafts.length===0&&<button type="button" className={primary} onClick={()=>setVariantDrafts([{label:"",price:"",quantity:"",file:null},{label:"",price:"",quantity:"",file:null}])}>Criar primeiras opções</button>}<p className="text-xs text-muted-foreground">O stock total da publicação será calculado pela soma das opções. O stock de cada opção será controlado separadamente.</p></section>}
           <label className="space-y-1 text-sm font-semibold sm:col-span-2">Descrição<textarea maxLength={2000} rows={3} className={input+" h-auto py-2"} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Detalhes do produto, estado, acessórios…"/></label>
           <p className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs leading-5 text-muted-foreground sm:col-span-2">Pagamento no acto da entrega. Dentro da área seleccionada, a taxa de entrega é acrescentada uma única vez ao total da encomenda, e não por unidade. Fora dessa área, a entrega não está incluída no total e será negociada directamente com o comprador.</p>
-          {images.length>0&&<p className="text-xs text-muted-foreground sm:col-span-2">{images.length} imagem(ns) selecionada(s).</p>}
+          {!variantMode && images.length>0&&<p className="text-xs text-muted-foreground sm:col-span-2">{images.length} imagem(ns) selecionada(s).</p>}
           <div className="sm:col-span-2"><button disabled={busy||!seller.can_publish} className={primary}><Upload className="h-4 w-4"/>{busy?"A processar…":"Enviar para aprovação"}</button></div>
         </form>
       </section>
@@ -591,7 +615,7 @@ function SellerDashboard() {
                   <summary className="cursor-pointer list-none p-3 sm:p-4">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="min-w-0">
-                        <p className="font-bold">{(products.data??[]).find(product=>product.id===sale.product_id)?.name??"Produto"}</p>
+                        <p className="font-bold">{(products.data??[]).find(product=>product.id===sale.product_id)?.name??"Produto"}{sale.variant_label_snapshot ? ` — ${sale.variant_label_snapshot}` : ""}</p>
                         <p className="mt-1 text-xs text-muted-foreground">{formatDate(sale.sold_at)} · {sale.quantity??1} unidade(s) · {sale.buyer_name||"Comprador não indicado"}</p>
                       </div>
                       <div className="text-right">
@@ -643,12 +667,13 @@ function SellerDashboard() {
       {saleProduct&&<div className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-black/60 p-3 sm:p-6" role="dialog" aria-modal="true" aria-labelledby="sale-dialog-title">
         <form onSubmit={onSoldSubmit} className="my-auto w-full max-w-2xl space-y-4 rounded-2xl border border-border bg-card p-4 shadow-2xl sm:p-6">
           <div className="flex items-start justify-between gap-3">
-            <div><p className="text-xs font-bold uppercase tracking-wider text-primary">Registo de venda</p><h2 id="sale-dialog-title" className="mt-1 font-display text-xl font-black sm:text-2xl">{saleProduct.name}</h2><p className="mt-1 text-sm text-muted-foreground">Stock disponível: {saleProduct.quantity} unidade(s) · Preço anunciado: {formatKz(saleProduct.price)} por unidade</p></div>
+            <div><p className="text-xs font-bold uppercase tracking-wider text-primary">Registo de venda</p><h2 id="sale-dialog-title" className="mt-1 font-display text-xl font-black sm:text-2xl">{saleProduct.name}</h2><p className="mt-1 text-sm text-muted-foreground">Stock disponível: {Number((saleProduct.product_variants??[]).find((variant:any)=>variant.id===saleVariantId)?.quantity??saleProduct.quantity)} unidade(s) · Preço: {formatKz(Number((saleProduct.product_variants??[]).find((variant:any)=>variant.id===saleVariantId)?.price??saleProduct.price))} por unidade</p></div>
             <button type="button" onClick={()=>setSaleProduct(null)} className={outline} aria-label="Fechar formulário">Fechar</button>
           </div>
+          {(saleProduct.product_variants??[]).length>0&&<label className="block space-y-1 text-sm font-semibold">Opção vendida<select required className={input} value={saleVariantId} onChange={e=>{const next=e.target.value;setSaleVariantId(next);const variant=saleProduct.product_variants.find((entry:any)=>entry.id===next);if(variant)setSaleAmount(String(Math.round(Number(variant.price)*Number(saleQuantity||1)*100)/100));}}><option value="" disabled>Seleccionar opção</option>{saleProduct.product_variants.map((variant:any)=><option key={variant.id} value={variant.id} disabled={Number(variant.quantity)<=0}>{variant.label} · {formatKz(Number(variant.price))} · Stock: {variant.quantity}</option>)}</select></label>}
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-sm font-semibold">Quantidade vendida
-              <input required autoFocus type="number" min="1" max={saleProduct.quantity} step="1" className={input} value={saleQuantity} onChange={e=>{const next=e.target.value;setSaleQuantity(next);const q=Number(next);if(Number.isInteger(q)&&q>0)setSaleAmount(String(Math.round(saleProduct.price*q*100)/100));}} />
+              <input required autoFocus type="number" min="1" max={Number((saleProduct.product_variants??[]).find((variant:any)=>variant.id===saleVariantId)?.quantity??saleProduct.quantity)} step="1" className={input} value={saleQuantity} onChange={e=>{const next=e.target.value;setSaleQuantity(next);const q=Number(next);if(Number.isInteger(q)&&q>0)setSaleAmount(String(Math.round(Number((saleProduct.product_variants??[]).find((variant:any)=>variant.id===saleVariantId)?.price??saleProduct.price)*q*100)/100));}} />
               <span className="block text-xs font-normal text-muted-foreground">Só serão descontadas estas unidades.</span>
             </label>
             <label className="space-y-1 text-sm font-semibold">Valor total recebido (Kz)
