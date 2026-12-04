@@ -439,5 +439,6 @@ GRANT EXECUTE ON FUNCTION public.reserve_product_variant_with_contacts(uuid,uuid
 GRANT EXECUTE ON FUNCTION public.reserve_product_cart_variants_with_contacts(jsonb,text,text,text,text,text,text,text) TO anon, authenticated;
 REVOKE ALL ON FUNCTION public.confirm_product_reservation(uuid,uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.confirm_product_reservation(uuid,uuid) TO service_role;
+COMMENT ON FUNCTION public.reserve_product_cart_variants_with_contacts(jsonb,text,text,text,text,text,text,text) IS 'bazar-product-variants-inventory-v1';
 NOTIFY pgrst, 'reload schema';
 COMMIT;
