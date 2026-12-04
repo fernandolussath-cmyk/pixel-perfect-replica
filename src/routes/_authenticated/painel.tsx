@@ -291,6 +291,7 @@ function SellerDashboard() {
   async function onCreate(e:FormEvent) {
     e.preventDefault(); if(!user)return;
     setBusy(true);
+    let submissionStage: "validation" | "image-upload" | "product-submit" = "validation";
     try {
       if(!deliveryFee.trim() || !Number.isFinite(Number(deliveryFee)) || Number(deliveryFee)<0){
         toast.error("Indica a taxa de entrega. Se a entrega for gratuita, escreve 0 Kz.");
@@ -312,19 +313,50 @@ function SellerDashboard() {
         toast.error("Adiciona entre 2 e 10 opções, cada uma com nome, fotografia, preço e stock válido.");
         return;
       }
+      submissionStage = "image-upload";
       const paths:string[]=[];
-      if (!variantMode) for(const file of images) paths.push(await uploadProductImage(user.id,file));
-      const variants = variantMode ? await Promise.all(variantDrafts.map(async (variant) => ({
-        label: variant.label.trim(), imageUrl: await uploadProductImage(user.id, variant.file!),
-        price: Number(variant.price), quantity: Number(variant.quantity),
-      }))) : [];
+      // Upload one image at a time. Sending up to 10 variant images in parallel
+      // can overload mobile connections and surface an opaque "Failed to fetch".
+      for (const file of images) {
+        try {
+          paths.push(await uploadProductImage(user.id,file));
+        } catch (error) {
+          throw new Error(`Falha ao carregar a fotografia "${file.name}": ${error instanceof Error ? error.message : "erro de ligação"}`);
+        }
+      }
+      const variants: Array<{label:string;imageUrl:string;price:number;quantity:number}> = [];
+      if (variantMode) {
+        for (const variant of variantDrafts) {
+          try {
+            const imageUrl = await uploadProductImage(user.id,variant.file!);
+            variants.push({
+              label: variant.label.trim(), imageUrl,
+              price: Number(variant.price), quantity: Number(variant.quantity),
+            });
+          } catch (error) {
+            throw new Error(`Falha ao carregar a fotografia da opção "${variant.label.trim()}": ${error instanceof Error ? error.message : "erro de ligação"}`);
+          }
+        }
+      }
       const listingPrice = variantMode ? Math.min(...variants.map((variant) => variant.price)) : Number(price);
       const listingQuantity = variantMode ? variants.reduce((sum, variant) => sum + variant.quantity, 0) : Number(quantity);
+      submissionStage = "product-submit";
       await runCreate({data:{name,categoryId:categoryId||null,description,price:listingPrice,originalPrice:variantMode?null:(originalPrice.trim()?Number(originalPrice):null),deliveryFee:Number(deliveryFee),deliveryScope,affiliateEnabled,affiliateCommissionPercent:affiliateEnabled?Number(affiliatePercent):0,minOrderQuantity:Number(minOrderQuantity),quantity:listingQuantity,location:`${location}, ${province}`,deliveryLocation,contactPhone:phone,condition,imagePaths:paths,variants}});
       toast.success("Produto enviado para aprovação.");
       setName("");setDescription("");setCategoryId("");setPrice("");setOriginalPrice("");setDeliveryFee("");setDeliveryScope("municipality");setAffiliateEnabled(false);setAffiliatePercent("10");setMinOrderQuantity("1");setQuantity("1");setDeliveryLocation("");setImages([]);setVariantMode(false);setVariantDrafts([]);
       await products.refetch();
-    } catch(err) { toast.error(err instanceof Error?err.message:"Não foi possível publicar o produto."); }
+    } catch(err) {
+      const message = err instanceof Error ? err.message : "erro desconhecido";
+      if (message.toLowerCase().includes("failed to fetch")) {
+        toast.error(submissionStage === "image-upload"
+          ? "A ligação ao armazenamento de fotografias falhou. Verifica a internet e tenta novamente; nenhuma publicação foi confirmada."
+          : submissionStage === "product-submit"
+            ? "As fotografias foram carregadas, mas a ligação ao servidor de publicação falhou. Atualiza o painel antes de repetir para confirmar que o produto não foi registado."
+            : "Falha de ligação. Verifica a internet e tenta novamente.");
+      } else {
+        toast.error(message || "Não foi possível publicar o produto.");
+      }
+    }
     finally {setBusy(false);}
   }
   async function updateDelivery(e:FormEvent<HTMLFormElement>, productId:string) {
