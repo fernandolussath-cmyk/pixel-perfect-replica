@@ -1,3 +1,4 @@
+import officialLogo from "@/assets/bazar-do-bie-logo-oficial.png.asset.json";
 import { QRCodeSVG } from "qrcode.react";
 import { ShieldCheck } from "lucide-react";
 import type { OwnerSafetyCard, PublicSafetyCard } from "@/lib/safety-card.schemas";
@@ -22,7 +23,7 @@ export function SafetyCard({
       aria-label={`Cartão de ${card.name}`}
     >
       <div className="flex items-center gap-2 border-b border-border pb-2">
-        <img src="/bazar-do-bie-logo.svg" alt="Bazar do Bié" className="h-8 w-8 object-contain" />
+        <img src={officialLogo.url} alt="Bazar do Bié" className="h-8 w-8 object-contain" />
         <div className="min-w-0 flex-1">
           <p className="safety-card-title">Bazar Seguro</p>
           <p className="text-muted-foreground">Bazar do Bié · Identificação digital</p>
