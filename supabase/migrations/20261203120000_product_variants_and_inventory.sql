@@ -302,7 +302,7 @@ BEGIN
   v_delivery_fee := COALESCE(v_reservation.delivery_fee_snapshot,0);
   v_goods_amount := round(v_unit_price*v_reservation.requested_quantity,2);
   v_amount := round(v_goods_amount+v_delivery_fee,2);
-  v_commission := round(v_goods_amount*0.055,2);
+  v_commission := round(v_goods_amount*0.05,2);
 
   IF v_reservation.variant_id IS NOT NULL THEN
     IF v_variant.quantity < v_reservation.requested_quantity THEN RAISE EXCEPTION 'Stock insuficiente para confirmar a opção. Disponível: % unidade(s).',v_variant.quantity; END IF;
@@ -328,7 +328,7 @@ BEGIN
     v_reservation.payment_method,v_amount,v_delivery_fee,v_reservation.requested_quantity,now(),'registada')
   RETURNING id INTO v_sale_id;
 
-  INSERT INTO public.commissions(sale_id,seller_id,percent,amount,status) VALUES(v_sale_id,_seller_id,5.5,v_commission,'pendente');
+  INSERT INTO public.commissions(sale_id,seller_id,percent,amount,status) VALUES(v_sale_id,_seller_id,5,v_commission,'pendente');
 
   IF v_reservation.affiliate_id IS NOT NULL AND v_reservation.affiliate_commission_percent_snapshot>0 THEN
     v_affiliate_amount:=round(v_goods_amount*v_reservation.affiliate_commission_percent_snapshot/100,2);
