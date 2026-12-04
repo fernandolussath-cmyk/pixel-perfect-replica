@@ -143,3 +143,19 @@ jobs:
         run: bun install --frozen-lockfile
       - name: Build application
         run: bun run build
+      - name: Apply product variants and independent inventory migration
+        env:
+          LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
+        run: |
+          if [ -z "$LOVABLE_DB_MIGRATION_URL" ]; then
+            echo "::warning::LOVABLE_DB_MIGRATION_URL is not configured; product variants remain unavailable until the migration is applied."
+            exit 0
+          fi
+          set -euo pipefail
+          marker="$(psql "$LOVABLE_DB_MIGRATION_URL" -X -Atqc "SELECT COALESCE(obj_description('public.reserve_product_cart_variants_with_contacts(jsonb,text,text,text,text,text,text,text)'::regprocedure, 'pg_proc'), '')" 2>/dev/null || true)"
+          if [ "$marker" != "bazar-product-variants-inventory-v1" ]; then
+            echo "Applying product variants and independent inventory migration"
+            psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261203120000_product_variants_and_inventory.sql
+          else
+            echo "Product variants migration already applied."
+          fi
