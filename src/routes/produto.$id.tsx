@@ -231,8 +231,8 @@ function ProductPage() {
 
   return (
     <Shell>
-      <div className="grid gap-5 md:grid-cols-2">
-        <div className="space-y-2">
+      <div className="grid w-full min-w-0 grid-cols-1 gap-5 md:grid-cols-2">
+        <div className="min-w-0 space-y-2">
           <div className="aspect-square overflow-hidden rounded-2xl border border-border bg-muted">
             {mainUrl && <img src={mainUrl} alt={product.name} className="h-full w-full object-cover" />}
           </div>
@@ -452,7 +452,7 @@ function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
-      <main className="mx-auto max-w-6xl space-y-8 px-4 py-5">{children}</main>
+      <main className="mx-auto w-full min-w-0 max-w-6xl space-y-8 overflow-x-clip px-3 py-5 sm:px-4">{children}</main>
       <SiteFooter />
     </div>
   );
