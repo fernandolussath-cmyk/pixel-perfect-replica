@@ -68,14 +68,32 @@ export async function uploadProductImage(userId: string, file: File): Promise<st
   if (file.size > 5 * 1024 * 1024) {
     throw new Error("A imagem é demasiado grande (máximo 5 MB).");
   }
-  const ext = file.name.split(".").pop()?.toLowerCase() ?? "jpg";
-  const path = `${userId}/${crypto.randomUUID()}.${ext}`;
-  const { error } = await supabase.storage.from(BUCKET).upload(path, file, {
-    contentType: file.type,
-    upsert: false,
-  });
-  if (error) throw error;
-  return path;
+
+  const { data, error: sessionError } = await supabase.auth.getSession();
+  const session = data.session;
+  if (sessionError || !session?.access_token || session.user.id !== userId) {
+    throw new Error("A sessão expirou. Inicia sessão novamente antes de carregar as fotografias.");
+  }
+
+  const form = new FormData();
+  form.append("file", file, file.name);
+  let response: Response;
+  try {
+    response = await fetch("/api/private/product-image", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${session.access_token}` },
+      body: form,
+      credentials: "same-origin",
+    });
+  } catch {
+    throw new Error("Não foi possível contactar o serviço de carregamento de fotografias. Verifica a ligação e tenta novamente.");
+  }
+
+  const result = await response.json().catch(() => ({})) as { path?: string; error?: string };
+  if (!response.ok || !result.path) {
+    throw new Error(result.error || `Falha ao carregar a fotografia (HTTP ${response.status}).`);
+  }
+  return result.path;
 }
 
 export async function uploadPaymentProof(userId: string, file: File): Promise<string> {
