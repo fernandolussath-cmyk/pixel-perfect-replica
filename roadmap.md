@@ -1,5 +1,10 @@
 # Roadmap
 
+## Opções de produto e apresentação móvel
+- [ ] Permitir até 10 opções por publicação, com preço seleccionado guardado na encomenda e carrinho.
+- [ ] Usar o logótipo oficial intacto nos painéis e corrigir a largura da página de produto no telemóvel.
+- [ ] Testar regras, encomendas e apresentação móvel; guardar sem publicar.
+
 ## Instalação no telemóvel (PWA)
 - [x] Adicionar manifesto e ícones com o logótipo oficial intacto, sem cache offline nem alterações às notificações.
 - [x] Verificar manifesto aceite pelo navegador sem erros, ícones acessíveis e apresentação móvel; compilação OK. Publicação necessária para instalar no domínio público; instalação física em Android/iPhone ainda não verificada.

@@ -2129,6 +2129,8 @@ export type Database = {
           status_history: NonNullable<Json>
           tracking_code: string
           unit_price_snapshot: number
+          variant_id: string | null
+          variant_name_snapshot: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2155,6 +2157,8 @@ export type Database = {
           status_history?: NonNullable<Json>
           tracking_code: string
           unit_price_snapshot?: number
+          variant_id?: string | null
+          variant_name_snapshot?: string | null
         }
         Update: {
           affiliate_code_snapshot?: string | null
@@ -2180,6 +2184,8 @@ export type Database = {
           status_history?: NonNullable<Json>
           tracking_code?: string
           unit_price_snapshot?: number
+          variant_id?: string | null
+          variant_name_snapshot?: string | null
         }
         Relationships: [
           {
@@ -2231,6 +2237,7 @@ export type Database = {
           sold_count: number
           status: string
           updated_at: string
+          variants: NonNullable<Json>
         }
         ComputedFields: never
         Insert: {
@@ -2258,6 +2265,7 @@ export type Database = {
           sold_count?: number
           status?: string
           updated_at?: string
+          variants?: NonNullable<Json>
         }
         Update: {
           affiliate_commission_percent?: number
@@ -2284,6 +2292,7 @@ export type Database = {
           sold_count?: number
           status?: string
           updated_at?: string
+          variants?: NonNullable<Json>
         }
         Relationships: [
           {
@@ -2592,6 +2601,8 @@ export type Database = {
           seller_id: string
           sold_at: string
           status: string
+          variant_id: string | null
+          variant_name_snapshot: string | null
         }
         ComputedFields: never
         Insert: {
@@ -2611,6 +2622,8 @@ export type Database = {
           seller_id: string
           sold_at?: string
           status?: string
+          variant_id?: string | null
+          variant_name_snapshot?: string | null
         }
         Update: {
           amount?: number
@@ -2629,6 +2642,8 @@ export type Database = {
           seller_id?: string
           sold_at?: string
           status?: string
+          variant_id?: string | null
+          variant_name_snapshot?: string | null
         }
         Relationships: [
           {
@@ -3505,6 +3520,19 @@ export type Database = {
         }
         Returns: Json
       }
+      reserve_product_cart_with_options: {
+        Args: {
+          _buyer_address: string
+          _buyer_alternate_phone?: string
+          _buyer_municipality: string
+          _buyer_name: string
+          _buyer_phone: string
+          _buyer_province: string
+          _items: Json
+          _public_landmarks: string
+        }
+        Returns: Json
+      }
       reserve_product_with_affiliate: {
         Args: {
           _affiliate_code?: string
@@ -3540,6 +3568,30 @@ export type Database = {
           _product_id: string
           _public_landmarks: string
           _quantity: number
+        }
+        Returns: {
+          delivery_fee: number
+          delivery_included: boolean
+          expires_at: string
+          remaining_quantity: number
+          reservation_id: string
+          unit_price: number
+        }[]
+      }
+      reserve_product_with_option: {
+        Args: {
+          _affiliate_code?: string
+          _buyer_address: string
+          _buyer_alternate_phone?: string
+          _buyer_municipality: string
+          _buyer_name: string
+          _buyer_phone: string
+          _buyer_province: string
+          _payment_method: string
+          _product_id: string
+          _public_landmarks: string
+          _quantity: number
+          _variant_id?: string
         }
         Returns: {
           delivery_fee: number
@@ -3653,6 +3705,7 @@ export type Database = {
         Args: { p_available: boolean; p_user_id: string }
         Returns: Json
       }
+      valid_product_variants: { Args: { _variants: Json }; Returns: boolean }
       verify_safety_card: { Args: { _token: string }; Returns: Json }
     }
     Enums: {
