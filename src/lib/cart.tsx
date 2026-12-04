@@ -80,12 +80,12 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
   const addItem = useCallback((productId: string, quantity = 1, variantId?: string) => {
     setItems((current) => {
-      const existing = current.find((item) => item.productId === productId);
-      if (existing) return current.map((item) => item.productId === productId
-        ? (item.variantId === variantId
+      const existingIndex = current.findIndex((item) => item.productId === productId && item.variantId === variantId);
+      if (existingIndex >= 0) {
+        return current.map((item, index) => index === existingIndex
           ? { ...item, quantity: item.quantity + quantity }
-          : { productId, ...(variantId ? { variantId } : {}), quantity })
-        : item);
+          : item);
+      }
       return [...current, { productId, ...(variantId ? { variantId } : {}), quantity }];
     });
   }, []);
