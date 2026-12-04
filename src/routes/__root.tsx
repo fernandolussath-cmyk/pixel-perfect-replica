@@ -13,6 +13,7 @@ import { Toaster } from "@/components/ui/sonner";
 import type { ErrorComponentProps } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { CartProvider } from "@/lib/cart";
+import { PWAInstallPrompt } from "@/components/pwa-install-prompt";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -156,6 +157,7 @@ function RootComponent() {
       <CartProvider>
         {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
         <Outlet />
+        <PWAInstallPrompt />
         <FloatingWhatsApp />
         <Toaster position="top-center" richColors />
       </CartProvider>
