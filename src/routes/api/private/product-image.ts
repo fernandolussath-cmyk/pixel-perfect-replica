@@ -53,7 +53,7 @@ export const Route = createFileRoute("/api/private/product-image")({
             console.error("[product-image-upload] seller lookup failed:", sellerError.message);
             return json({ error: "Não foi possível validar a conta do vendedor." }, 500);
           }
-          if (!seller || !seller.can_publish || seller.account_status !== "active") {
+          if (!seller || !seller.can_publish || seller.account_status !== "ativa") {
             return json({ error: "A tua conta não está autorizada a publicar produtos." }, 403);
           }
 
