@@ -1,5 +1,9 @@
 # Roadmap
 
+## Instalação no telemóvel (PWA)
+- [x] Adicionar manifesto e ícones com o logótipo oficial intacto, sem cache offline nem alterações às notificações.
+- [x] Verificar manifesto aceite pelo navegador sem erros, ícones acessíveis e apresentação móvel; compilação OK. Publicação necessária para instalar no domínio público; instalação física em Android/iPhone ainda não verificada.
+
 ## Buyer checkout contact phones (current request; do not publish)
 - [x] Add optional alternate phone to product/cart checkout with shared Angola validation and primary-only WhatsApp.
 - [x] Persist contacts transactionally and display alternate in seller/admin order and sale details.

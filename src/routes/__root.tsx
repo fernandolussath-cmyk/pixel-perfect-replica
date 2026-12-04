@@ -80,6 +80,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "theme-color", content: "oklch(0.46 0.18 255)" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
+      { name: "apple-mobile-web-app-title", content: "Bazar do Bié" },
       { title: "Bazar do Bié — Comércio e serviços digitais em Angola" },
       { name: "description", content: "Comércio e serviços digitais em Angola, com base no Bié e expansão gradual para Huambo. Disponibilidade conforme a localidade." },
       { name: "author", content: "Amândio Lusati" },
@@ -94,6 +97,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     links: [
       { rel: "stylesheet", href: appCss },
       { rel: "icon", href: "/favicon.png", type: "image/png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/pwa-icon-180.png", sizes: "180x180" },
     ],
   }),
   shellComponent: RootShell,
