@@ -49,6 +49,22 @@ ALTER TABLE public.product_reservations
 ALTER TABLE public.sales
   ADD COLUMN IF NOT EXISTS variant_id uuid REFERENCES public.product_variants(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS variant_label_snapshot text;
+
+-- The previous JSONB-options migration may already have created variant_id
+-- without a foreign key. Add the integrity constraints in either case.
+DO $migration$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'product_reservations_variant_id_fkey' AND conrelid = 'public.product_reservations'::regclass) THEN
+    ALTER TABLE public.product_reservations ADD CONSTRAINT product_reservations_variant_id_fkey
+      FOREIGN KEY (variant_id) REFERENCES public.product_variants(id) ON DELETE SET NULL;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sales_variant_id_fkey' AND conrelid = 'public.sales'::regclass) THEN
+    ALTER TABLE public.sales ADD CONSTRAINT sales_variant_id_fkey
+      FOREIGN KEY (variant_id) REFERENCES public.product_variants(id) ON DELETE SET NULL;
+  END IF;
+END;
+$migration$;
+
 CREATE INDEX IF NOT EXISTS product_reservations_variant_active_idx
   ON public.product_reservations(variant_id, status, expires_at)
   WHERE variant_id IS NOT NULL;
@@ -417,9 +433,11 @@ BEGIN
 END;
 $function$;
 
-GRANT EXECUTE ON FUNCTION public.register_product_variant_sale(uuid,uuid,uuid,integer,numeric,text,text,text,text,text) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.register_product_variant_sale(uuid,uuid,uuid,integer,numeric,text,text,text,text,text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.register_product_variant_sale(uuid,uuid,uuid,integer,numeric,text,text,text,text,text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.reserve_product_variant_with_contacts(uuid,uuid,text,text,text,text,text,text,integer,text,text,text) TO anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.reserve_product_cart_variants_with_contacts(jsonb,text,text,text,text,text,text,text) TO anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.confirm_product_reservation(uuid,uuid) TO authenticated, service_role;
+REVOKE ALL ON FUNCTION public.confirm_product_reservation(uuid,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.confirm_product_reservation(uuid,uuid) TO service_role;
 NOTIFY pgrst, 'reload schema';
 COMMIT;
