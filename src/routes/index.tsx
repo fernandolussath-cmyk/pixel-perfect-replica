@@ -96,12 +96,34 @@ function Index() {
             <h1 className="font-display text-xl font-black tracking-tight sm:text-2xl">Todos os produtos</h1>
           </div>
 
-          <div className="grid min-w-0 grid-cols-2 items-start gap-2">
-            <select value={selectedCategory} onChange={(event) => setSelectedCategory(event.target.value)} className="h-10 min-w-0 w-full rounded-xl border border-border bg-card px-3 text-sm text-foreground outline-none focus:border-primary">
-              <option value="">Todas as categorias</option>
-              {categories?.map((category) => <option key={category.id} value={category.slug}>{category.name}</option>)}
-            </select>
+          <div className="space-y-3">
+            <div
+              role="group"
+              aria-label="Categorias de produtos"
+              className="-mx-1 flex min-w-0 snap-x snap-mandatory gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            >
+              <button
+                type="button"
+                aria-pressed={!selectedCategory}
+                onClick={() => setSelectedCategory("")}
+                className={`min-h-10 shrink-0 snap-start rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${!selectedCategory ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card text-foreground hover:border-primary/50"}`}
+              >
+                Todas
+              </button>
+              {categories?.map((category) => (
+                <button
+                  key={category.id}
+                  type="button"
+                  aria-pressed={selectedCategory === category.slug}
+                  onClick={() => setSelectedCategory(category.slug)}
+                  className={`min-h-10 shrink-0 snap-start rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${selectedCategory === category.slug ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card text-foreground hover:border-primary/50"}`}
+                >
+                  {category.name}
+                </button>
+              ))}
+            </div>
 
+            <div className="grid min-w-0 grid-cols-2 items-start gap-2">
             <div className="min-w-0">
               <ProvinceMunicipalitySelect
                 municipalities={municipalities ?? []}
@@ -128,6 +150,7 @@ function Index() {
             >
               Limpar filtros
             </button>
+            </div>
           </div>
         </section>
 
