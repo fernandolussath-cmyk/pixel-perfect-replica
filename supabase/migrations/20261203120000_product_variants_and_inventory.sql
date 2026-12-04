@@ -221,8 +221,9 @@ BEGIN
   END IF;
   IF EXISTS (
     SELECT 1 FROM jsonb_array_elements(_items) x
-    GROUP BY x->>'productId' HAVING count(*) > 1
-  ) THEN RAISE EXCEPTION 'O carrinho contém o mesmo produto mais de uma vez.'; END IF;
+    GROUP BY x->>'productId', COALESCE(NULLIF(x->>'variantId',''), 'legacy')
+    HAVING count(*) > 1
+  ) THEN RAISE EXCEPTION 'O carrinho contém a mesma opção mais de uma vez.'; END IF;
 
   FOR v_item IN SELECT value FROM jsonb_array_elements(_items) ORDER BY value->>'productId', COALESCE(value->>'variantId','')
   LOOP
