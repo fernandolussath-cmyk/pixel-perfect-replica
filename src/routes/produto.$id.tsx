@@ -171,7 +171,7 @@ function ProductPage() {
   if (!product) return <Shell><EmptyState>Produto não encontrado ou ainda não aprovado.</EmptyState></Shell>;
 
   const phone = product.contact_phone || product.sellers?.phone || "";
-  const msg = `Olá! Vi o seu produto "${product.name}" (${formatKz(product.price)}) no Bazar do Bié. Ainda está disponível?`;
+  const msg = `Olá! Vi o seu produto "${product.name}${selectedVariant ? ` — ${selectedVariant.label}` : ""}" (${formatKz(selectedPrice)}) no Bazar do Bié. Ainda está disponível?`;
   const mainUrl = selectedImagePath ? urls?.[selectedImagePath] : null;
   const paymentMethodLabel = paymentMethod === "keche" ? "CASH" : paymentMethod === "iban" ? "Transferência bancária" : "Multicaixa Express";
   const buyerFullAddress = [buyerAddress.trim(), buyerMunicipality, buyerProvince].filter(Boolean).join(", ");
