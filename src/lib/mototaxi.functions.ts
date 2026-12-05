@@ -1163,6 +1163,54 @@ export const listMyMototaxiReports = createServerFn({ method: "GET" })
   });
 
 
+
+export const listMyMototaxiHistory = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({
+    page: z.number().int().min(0).max(100000),
+    pageSize: z.number().int().min(10).max(50),
+    status: z.enum([
+      "todas",
+      "concluida",
+      "cancelado",
+      "recusado",
+      "expirado",
+      "ativas",
+      "pendente",
+      "aguarda_proposta",
+      "proposta_enviada",
+    ]),
+  }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { data: driver, error: driverError } = await context.supabase
+      .from("mototaxi_drivers")
+      .select("id")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (driverError) throw new Error(driverError.message);
+    if (!driver) return { rides: [], total: 0, page: data.page, pageSize: data.pageSize };
+
+    const from = data.page * data.pageSize;
+    const to = from + data.pageSize - 1;
+    let query: any = context.supabase
+      .from("mototaxi_ride_requests")
+      .select("id,passenger_name,passenger_phone,pickup_description,destination_description,estimated_distance_m,fare_estimate_kz,payment_method,commission_rate_pct,commission_amount_kz,commission_status,trip_events,status,created_at,accepted_at,arrived_at,started_at,completed_at", { count: "exact" })
+      .eq("driver_id", driver.id)
+      .order("created_at", { ascending: false })
+      .range(from, to);
+
+    if (data.status === "ativas") {
+      query = query.in("status", ["aceite", "a_caminho", "chegou_passageiro", "em_viagem"]);
+    } else if (data.status !== "todas") {
+      query = query.eq("status", data.status);
+    }
+
+    const { data: rides, error, count } = await query;
+    if (error) throw new Error("Não foi possível carregar o histórico de viagens: " + error.message);
+    return { rides: rides ?? [], total: count ?? 0, page: data.page, pageSize: data.pageSize };
+  });
+
+
 export const submitMototaxiCommissionPayment = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({
