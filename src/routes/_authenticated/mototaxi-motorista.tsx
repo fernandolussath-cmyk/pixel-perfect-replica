@@ -508,14 +508,6 @@ function MototaxiDriverPage() {
 
 
 
-      <section className="flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <p className="font-bold">Recebe pedidos de viagem mesmo com o site fechado</p>
-          <p className="mt-1 text-sm text-muted-foreground">Ativa as notificações deste dispositivo para seres avisado assim que chegar uma solicitação.</p>
-        </div>
-        <Link to="/notificacoes" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">Ativar notificações</Link>
-      </section>
-
       {profileQuery.isLoading && <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />}
 
       {profileQuery.isError && (
@@ -968,6 +960,13 @@ function MototaxiDriverPage() {
 
           {driverSection === "tools" && (
             <div className="space-y-4">
+              <section className="flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <p className="font-bold">Recebe pedidos de viagem mesmo com o site fechado</p>
+                  <p className="mt-1 text-sm text-muted-foreground">Ativa as notificações deste dispositivo para seres avisado assim que chegar uma solicitação.</p>
+                </div>
+                <Link to="/notificacoes" className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">Ativar notificações</Link>
+              </section>
               {approved && <DriverQrRideRegistration />}
               <Link to="/bazar-seguro" className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 transition hover:bg-primary/10">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><ShieldCheck className="h-5 w-5" /></span>
