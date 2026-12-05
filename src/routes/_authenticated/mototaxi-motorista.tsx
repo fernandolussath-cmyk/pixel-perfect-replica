@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Bike, CarFront, Camera, CameraOff, ScanLine, UserRound, CheckCircle2, FileUp, Loader2, MapPin, Phone, ShieldCheck, Star, Wallet } from "lucide-react";
+import { Bike, CarFront, Camera, CameraOff, ScanLine, UserRound, CheckCircle2, FileUp, Loader2, MapPin, Phone, ShieldCheck, Star, Wallet, ClipboardList, MessageCircle, History } from "lucide-react";
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -23,6 +23,7 @@ import {
   listMyMototaxiReports,
   submitMototaxiCommissionPayment,
   createDriverInitiatedRideRequest,
+  listMyMototaxiHistory,
 } from "@/lib/mototaxi.functions";
 import { verifySafetyCard } from "@/lib/safety-card.functions";
 
@@ -39,6 +40,9 @@ export const Route = createFileRoute("/_authenticated/mototaxi-motorista")({
   }),
   component: MototaxiDriverPage,
 });
+
+type DriverSection = "requests" | "messages" | "profile" | "history" | "payments" | "tools";
+type DriverHistoryFilter = "todas" | "concluida" | "cancelado" | "recusado" | "expirado" | "ativas" | "pendente" | "aguarda_proposta" | "proposta_enviada";
 
 type DriverProfile = {
   id: string;
@@ -74,28 +78,6 @@ const APPROVAL_LABEL: Record<string, string> = {
   rejeitado: "Rejeitado — contacta o administrador",
   suspenso: "Suspenso — contacta o administrador",
 };
-
-function mototaxiReportDayKey(value: string | null | undefined) {
-  if (!value) return "sem-data";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "sem-data";
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    timeZone: "Africa/Luanda", year: "numeric", month: "2-digit", day: "2-digit",
-  }).formatToParts(date);
-  const part = (type: string) => parts.find((item) => item.type === type)?.value ?? "";
-  return `${part("year")}-${part("month")}-${part("day")}`;
-}
-
-function mototaxiReportDayLabel(key: string) {
-  if (key === "sem-data") return "Data não registada";
-  const [year = 1970, month = 1, day = 1] = key.split("-").map(Number);
-  const label = new Intl.DateTimeFormat("pt-AO", {
-    timeZone: "Africa/Luanda", weekday: "long", day: "numeric", month: "long", year: "numeric",
-  }).format(new Date(Date.UTC(year, month - 1, day, 12)));
-  return label.charAt(0).toLocaleUpperCase("pt-AO") + label.slice(1);
-}
-
-
 
 type DriverQrScanResult = {
   status: string;
@@ -268,6 +250,7 @@ function MototaxiDriverPage() {
   const runLocation = useServerFn(updateDriverLocation);
   const runListRequests = useServerFn(listDriverRequests);
   const runListMyMototaxiReports = useServerFn(listMyMototaxiReports);
+  const runListMyMototaxiHistory = useServerFn(listMyMototaxiHistory);
   const runSubmitMototaxiCommissionPayment = useServerFn(submitMototaxiCommissionPayment);
   const runRespond = useServerFn(respondToRideRequest);
   const runProposeFare = useServerFn(proposeMototaxiFare);
@@ -299,6 +282,9 @@ function MototaxiDriverPage() {
   const [commissionProof, setCommissionProof] = useState<File | null>(null);
   const [commissionPaymentBusy, setCommissionPaymentBusy] = useState(false);
   const [fareDrafts, setFareDrafts] = useState<Record<string, string>>({});
+  const [driverSection, setDriverSection] = useState<DriverSection>("requests");
+  const [historyFilter, setHistoryFilter] = useState<DriverHistoryFilter>("todas");
+  const [historyPage, setHistoryPage] = useState(0);
 
   const profileQuery = useQuery({
     queryKey: ["mototaxi-profile", user?.id],
@@ -323,6 +309,14 @@ function MototaxiDriverPage() {
     queryFn: async () => await runListMyMototaxiReports(),
   });
 
+  const driverHistory = useQuery({
+    queryKey: ["mototaxi-driver-history", user?.id, historyFilter, historyPage],
+    enabled: !!profile && approved && driverSection === "history",
+    queryFn: async () => await runListMyMototaxiHistory({
+      data: { page: historyPage, pageSize: 20, status: historyFilter },
+    }),
+  });
+
   // Enquanto disponível, atualiza a localização a cada 15 segundos.
   useEffect(() => {
     if (!approved || !available) return;
@@ -341,6 +335,17 @@ function MototaxiDriverPage() {
   }, [approved, available, runLocation]);
 
   const activeRide = (requests.data ?? []).some((r: any) => ["aceite", "a_caminho", "chegou_passageiro", "em_viagem"].includes(r.status));
+  const pendingDriverRequestCount = (requests.data ?? []).filter((r: any) => ["pendente", "aguarda_proposta"].includes(r.status)).length;
+  const driverNavigation: Array<{ key: DriverSection; label: string; count?: number }> = [
+    { key: "requests", label: "Pedidos de viagem", count: pendingDriverRequestCount },
+    { key: "messages", label: "Mensagens" },
+    { key: "profile", label: "Meu perfil" },
+    ...(approved ? [
+      { key: "history" as const, label: "Viagens feitas" },
+      { key: "payments" as const, label: "Pagamentos" },
+    ] : []),
+    { key: "tools", label: "Cartão e QR" },
+  ];
 
   async function submitProfile(e: FormEvent) {
     e.preventDefault();
@@ -412,6 +417,7 @@ function MototaxiDriverPage() {
     try {
       await runRespond({ data: { requestId, accept } });
       await qc.invalidateQueries({ queryKey: ["mototaxi-driver-requests"] });
+      await qc.invalidateQueries({ queryKey: ["mototaxi-driver-history", user?.id] });
       await qc.invalidateQueries({ queryKey: ["mototaxi-profile", user?.id] });
       toast.success(accept ? "Pedido aceite! Os novos pedidos ficam bloqueados durante esta viagem." : "Pedido recusado.");
     } catch (err) {
@@ -442,6 +448,7 @@ function MototaxiDriverPage() {
       await qc.invalidateQueries({ queryKey: ["mototaxi-driver-requests"] });
       await qc.invalidateQueries({ queryKey: ["mototaxi-profile", user?.id] });
       await qc.invalidateQueries({ queryKey: ["mototaxi-driver-reports", user?.id] });
+      await qc.invalidateQueries({ queryKey: ["mototaxi-driver-history", user?.id] });
       toast.success(({ a_caminho: "Estado registado: a caminho do passageiro.", chegou_passageiro: "Chegada ao passageiro registada.", em_viagem: "Início da viagem registado.", concluida: "Viagem concluída e registada." } as Record<string,string>)[nextStatus]);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível atualizar a viagem.");
@@ -493,24 +500,13 @@ function MototaxiDriverPage() {
 
   return (
     <Shell>
-      <ChatInbox />
       <div className="flex items-center gap-2">
         <CarFront className="h-6 w-6 text-primary" />
         <h1 className="font-display text-2xl font-black">Painel de Motorista — Bazar do Bié Transportes</h1>
         <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">Angola</span>
       </div>
 
-      <DriverQrRideRegistration />
 
-      <Link to="/bazar-seguro" className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 transition hover:bg-primary/10">
-        <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><ShieldCheck className="h-5 w-5" /></span>
-        <span className="min-w-0 flex-1">
-          <span className="block font-bold">O meu cartão Bazar Seguro</span>
-          <span className="mt-1 block text-xs text-muted-foreground">Consulta, verifica ou imprime o teu cartão. A emissão exige BI verificado e aprovação administrativa.</span>
-        </span>
-        <span className="mr-2 text-xs font-bold text-primary">Ler QR</span>
-          <span aria-hidden="true" className="text-primary">›</span>
-      </Link>
 
       <section className="flex flex-col gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
@@ -599,8 +595,67 @@ function MototaxiDriverPage() {
         </form>
       )}
 
+
+      {profile && approved && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-primary/25 bg-primary/5 p-4">
+          <div className="min-w-0">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Estado do motorista</p>
+            <p className="mt-1 flex items-center gap-2 font-bold">
+              <span className={`h-2.5 w-2.5 rounded-full ${activeRide ? "bg-blue-500" : available ? "bg-emerald-500" : "bg-muted-foreground"}`} />
+              {activeRide ? "Em viagem" : available ? "Disponível para pedidos" : "Indisponível"}
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">{activeRide ? "Conclui a viagem ativa para voltar a receber solicitações." : available ? "O painel verifica novos pedidos automaticamente." : "Fica disponível para começares a receber pedidos de viagem."}</p>
+          </div>
+          {!activeRide && (
+            <button type="button" onClick={() => void toggleAvailability(!available)} className={`min-h-11 rounded-xl px-4 py-2 text-sm font-bold ${available ? "border border-border bg-background text-foreground" : "bg-emerald-600 text-white"}`}>
+              {available ? "Ficar indisponível" : "Ficar disponível"}
+            </button>
+          )}
+        </section>
+      )}
+
       {profile && !editingProfile && (
-        <div className="space-y-4">
+        <nav className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6" role="tablist" aria-label="Secções do painel do motorista">
+          {driverNavigation.map(({ key, label, count }) => (
+            <button
+              key={key}
+              type="button"
+              role="tab"
+              aria-selected={driverSection === key}
+              onClick={() => setDriverSection(key)}
+              className={`flex min-h-12 items-center justify-between gap-2 rounded-xl border px-3 py-2 text-left text-sm font-bold transition ${driverSection === key ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:border-primary/40"}`}
+            >
+              <span className="flex min-w-0 items-center gap-2">
+                {key === "requests" ? <ClipboardList className="h-4 w-4 shrink-0" /> : key === "messages" ? <MessageCircle className="h-4 w-4 shrink-0" /> : key === "profile" ? <UserRound className="h-4 w-4 shrink-0" /> : key === "history" ? <History className="h-4 w-4 shrink-0" /> : key === "payments" ? <Wallet className="h-4 w-4 shrink-0" /> : <ShieldCheck className="h-4 w-4 shrink-0" />}
+                <span className="truncate">{label}</span>
+              </span>
+              {key === "requests" && pendingDriverRequestCount > 0 && (
+                <span className="relative inline-flex h-3 w-3 shrink-0" aria-label={`${pendingDriverRequestCount} pedidos por responder`}>
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
+                  <span className="relative inline-flex h-3 w-3 rounded-full bg-emerald-500 ring-2 ring-white/80" />
+                </span>
+              )}
+              {count !== undefined && count > 0 && (
+                <span className="rounded-full bg-background/25 px-2 py-0.5 text-xs tabular-nums">{count}</span>
+              )}
+            </button>
+          ))}
+        </nav>
+      )}
+
+      {profile && !approved && driverSection === "requests" && (
+        <section className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm">
+          <p className="font-bold">A recepção de pedidos ainda não está activa.</p>
+          <p className="mt-1 text-muted-foreground">{APPROVAL_LABEL[profile.approval_status] ?? "O teu perfil ainda não foi aprovado."} Depois da aprovação, activa o estado disponível para receber viagens.</p>
+          <button type="button" onClick={() => setDriverSection("profile")} className="mt-3 min-h-10 rounded-lg border border-border px-3 py-2 text-xs font-bold">Ver o meu perfil</button>
+        </section>
+      )}
+
+      {profile && !editingProfile && (
+        <>
+          {driverSection === "messages" && <ChatInbox />}
+
+          {driverSection === "profile" && (
           <div className="rounded-2xl border border-border bg-card p-4">
             <div className="flex flex-wrap items-center gap-2">
               <p className="font-bold">{profile.full_name}</p>
@@ -647,25 +702,11 @@ function MototaxiDriverPage() {
             >
               Editar dados, fotografias e pagamentos
             </button>
-            {approved && activeRide && (
-              <p className="mt-3 rounded-xl border border-primary/30 bg-primary/10 p-3 text-sm font-semibold">Tens uma viagem ativa. Não receberás novos pedidos até concluíres a viagem.</p>
-            )}
-            {approved && !activeRide && (
-              <button
-                onClick={() => toggleAvailability(!available)}
-                className={`mt-3 inline-flex min-h-12 w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold ${available ? "border border-border text-foreground" : "bg-emerald-600 text-white"}`}
-              >
-                {available ? "Ficar indisponível" : "Ficar disponível para pedidos"}
-              </button>
-            )}
-            {available && (
-              <p className="mt-2 flex items-center gap-1 text-xs text-muted-foreground">
-                <MapPin className="h-3.5 w-3.5" /> Localização a ser atualizada automaticamente enquanto estiveres disponível.
-              </p>
-            )}
           </div>
 
-          {approved && (available || activeRide) && (
+          )}
+
+          {approved && driverSection === "requests" && (
             <div className="space-y-3">
               <h2 className="font-display text-lg font-black">Pedidos de viagem</h2>
               {requests.isLoading && <Loader2 className="h-6 w-6 animate-spin text-primary" />}
@@ -739,11 +780,12 @@ function MototaxiDriverPage() {
             </div>
           )}
 
-          {approved && (
+
+          {approved && driverSection === "payments" && (
             <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
               <div>
-                <h2 className="font-display text-xl font-black">O meu relatório de viagens</h2>
-                <p className="mt-1 text-sm text-muted-foreground">Acompanha as tuas viagens, formas de pagamento e comissões regularizadas ou ainda por regularizar.</p>
+                <h2 className="font-display text-xl font-black">Comissões e pagamentos</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Consulta os valores das viagens concluídas e acompanha as comissões por regularizar, em análise ou já confirmadas.</p>
               </div>
               {driverReports.isLoading ? <Loader2 className="h-6 w-6 animate-spin text-primary" /> : driverReports.error ? (
                 <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">Não foi possível carregar o teu relatório. <button className="font-bold underline" onClick={() => void driverReports.refetch()}>Tentar novamente</button></div>
@@ -804,62 +846,141 @@ function MototaxiDriverPage() {
                     </div>
                   </section>
 
-                  <div className="space-y-3">
-                    {(() => {
-                      const completedRides = (driverReports.data?.rides ?? []).filter((r: any) => r.status === "concluida");
-                      const byDay = new Map<string, any[]>();
-                      for (const ride of completedRides) {
-                        const day = mototaxiReportDayKey(ride.completed_at || ride.created_at);
-                        byDay.set(day, [...(byDay.get(day) ?? []), ride]);
-                      }
-                      const days = [...byDay.entries()].sort(([a], [b]) => b.localeCompare(a));
-                      return days.map(([day, dayRides]) => {
-                        const dayFare = dayRides.reduce((sum: number, r: any) => sum + Number(r.fare_estimate_kz ?? 0), 0);
-                        const dayCommission = dayRides.reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? 0), 0);
-                        const dayPending = dayRides.filter((r: any) => !["pago", "isento", "em_analise"].includes(r.commission_status)).reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? 0), 0);
-                        const dayReview = dayRides.filter((r: any) => r.commission_status === "em_analise").reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? 0), 0);
-                        const dayPaid = dayRides.filter((r: any) => r.commission_status === "pago").reduce((sum: number, r: any) => sum + Number(r.commission_amount_kz ?? 0), 0);
-                        return <details key={day} className="overflow-hidden rounded-2xl border border-border bg-card">
-                          <summary className="cursor-pointer list-none p-4 marker:hidden">
-                            <div className="flex flex-wrap items-start justify-between gap-3">
-                              <div className="min-w-0">
-                                <p className="font-display font-black">{mototaxiReportDayLabel(day)}</p>
-                                <p className="mt-1 text-sm text-muted-foreground">{dayRides.length} viagem(ns) concluída(s) · Valor das viagens: <strong>{dayFare.toLocaleString("pt-AO")} Kz</strong></p>
-                              </div>
-                              <div className="text-left sm:text-right">
-                                <p className="font-bold">Comissões: {dayCommission.toLocaleString("pt-AO")} Kz</p>
-                                <p className="mt-1 text-xs text-muted-foreground">Por regularizar: {dayPending.toLocaleString("pt-AO")} Kz · Em análise: {dayReview.toLocaleString("pt-AO")} Kz · Pagas: {dayPaid.toLocaleString("pt-AO")} Kz</p>
-                                <p className="mt-2 text-xs font-bold text-primary">Seleciona para ver as viagens ▾</p>
-                              </div>
-                            </div>
-                          </summary>
-                          <div className="space-y-3 border-t border-border p-3">
-                            {dayRides.map((r: any) => {
-                              const events = Array.isArray(r.trip_events) ? r.trip_events : [];
-                              return <article key={r.id} className="rounded-xl border border-border p-3">
-                                <div className="flex flex-wrap items-start justify-between gap-2">
-                                  <div><p className="font-bold">{r.pickup_description || "Origem GPS"} → {r.destination_description || "Destino"}</p><p className="text-xs text-muted-foreground">Passageiro: {r.passenger_name} · {r.payment_method || "Pagamento não registado"}</p></div>
-                                  <span className={`rounded-full px-2 py-1 text-xs font-bold {r.commission_status === "pago" ? "bg-emerald-500/15 text-emerald-600" : r.commission_status === "isento" ? "bg-secondary text-muted-foreground" : r.commission_status === "em_analise" ? "bg-blue-500/15 text-blue-600" : "bg-amber-500/15 text-amber-600"}`}>{r.commission_status === "pago" ? "Pago" : r.commission_status === "isento" ? "Isento" : r.commission_status === "em_analise" ? "Em análise" : "Por regularizar"}</span>
-                                </div>
-                                <p className="mt-2 text-sm"><b>Viagem:</b> {Number(r.fare_estimate_kz ?? 0).toLocaleString("pt-AO")} Kz · <b>Taxa:</b> {Number(r.commission_rate_pct ?? 0).toLocaleString("pt-AO")}% · <b>Comissão:</b> {Number(r.commission_amount_kz ?? 0).toLocaleString("pt-AO")} Kz</p>
-                                <p className="mt-1 text-xs text-muted-foreground">Solicitada: {r.created_at ? new Date(r.created_at).toLocaleString("pt-AO", { timeZone: "Africa/Luanda" }) : "—"} · Chegada: {r.arrived_at ? new Date(r.arrived_at).toLocaleString("pt-AO", { timeZone: "Africa/Luanda" }) : "—"} · Concluída: {r.completed_at ? new Date(r.completed_at).toLocaleString("pt-AO", { timeZone: "Africa/Luanda" }) : "—"}</p>
-                                {events.length > 0 && <div className="mt-2 space-y-1 rounded-lg bg-secondary/40 p-2">{events.map((ev: any, i: number) => <p key={i} className="text-xs text-muted-foreground">• {ev.label ?? ev.status} — {ev.at ? new Date(ev.at).toLocaleString("pt-AO", { timeZone: "Africa/Luanda" }) : "Hora não registada"}</p>)}</div>}
-                                {r.commission_status === "pago" && r.commission_paid_at && <p className="mt-2 text-xs font-semibold text-emerald-600">Comissão confirmada em {new Date(r.commission_paid_at).toLocaleString("pt-AO", { timeZone: "Africa/Luanda" })}{r.commission_payment_reference ? ` · Ref.: {r.commission_payment_reference}` : ""}</p>}
-                                {r.commission_status === "em_analise" && <p className="mt-2 rounded-lg bg-blue-500/10 p-2 text-xs text-blue-700">Comprovativo enviado{r.commission_payment_date ? ` em {new Date(r.commission_payment_date + "T12:00:00").toLocaleDateString("pt-AO", { timeZone: "Africa/Luanda" })}` : ""}. Aguarda a verificação do administrador.</p>}
-
-                              </article>;
-                            })}
-                          </div>
-                        </details>;
-                      });
-                    })()}
-                    {(driverReports.data?.rides ?? []).filter((r: any) => r.status === "concluida").length === 0 && <p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">Ainda não tens viagens concluídas.</p>}
-                  </div>
                 </>
               )}
             </section>
           )}
-        </div>
+
+          {approved && driverSection === "history" && (
+            <section className="space-y-4 rounded-2xl border border-border bg-card p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-display text-xl font-black">Histórico de viagens</h2>
+                  <p className="mt-1 text-sm text-muted-foreground">Consulta viagens concluídas, canceladas, recusadas, expiradas e em andamento.</p>
+                </div>
+                <span className="rounded-full bg-secondary px-3 py-1 text-xs font-bold">{driverHistory.data?.total ?? 0} registo(s)</span>
+              </div>
+
+              <div className="flex flex-wrap gap-2" role="group" aria-label="Filtrar histórico de viagens">
+                {([
+                  ["todas", "Todas"],
+                  ["concluida", "Concluídas"],
+                  ["cancelado", "Canceladas"],
+                  ["recusado", "Recusadas"],
+                  ["expirado", "Expiradas"],
+                  ["ativas", "Em curso"],
+                  ["pendente", "Pendentes"],
+                  ["aguarda_proposta", "Aguardam preço"],
+                  ["proposta_enviada", "Preço enviado"],
+                ] as Array<[DriverHistoryFilter, string]>).map(([value, label]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => { setHistoryFilter(value); setHistoryPage(0); }}
+                    aria-pressed={historyFilter === value}
+                    className={`min-h-10 rounded-full border px-3 py-2 text-xs font-bold ${historyFilter === value ? "border-primary bg-primary text-primary-foreground" : "border-border bg-background text-foreground"}`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+
+              {driverHistory.isLoading ? (
+                <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin text-primary" /> A carregar viagens…</div>
+              ) : driverHistory.isError ? (
+                <div className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
+                  <p className="font-semibold">Não foi possível carregar o histórico.</p>
+                  <p className="text-muted-foreground">{driverHistory.error instanceof Error ? driverHistory.error.message : "Verifica a ligação e tenta novamente."}</p>
+                  <button type="button" onClick={() => void driverHistory.refetch()} className="font-bold underline">Tentar novamente</button>
+                </div>
+              ) : !driverHistory.data?.rides.length ? (
+                <p className="rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Não existem viagens nesta categoria.</p>
+              ) : (
+                <div className="space-y-3">
+                  {driverHistory.data.rides.map((ride: any) => {
+                    const statusLabels: Record<string, string> = {
+                      pendente: "Pendente",
+                      aguarda_proposta: "A aguardar preço",
+                      proposta_enviada: "Preço enviado",
+                      aceite: "Aceite",
+                      a_caminho: "A caminho",
+                      chegou_passageiro: "No ponto de encontro",
+                      em_viagem: "Em andamento",
+                      concluida: "Concluída",
+                      cancelado: "Cancelada",
+                      recusado: "Recusada",
+                      expirado: "Expirada",
+                    };
+                    const statusClass = ride.status === "concluida"
+                      ? "bg-emerald-500/15 text-emerald-700"
+                      : ["cancelado", "recusado", "expirado"].includes(ride.status)
+                        ? "bg-destructive/10 text-destructive"
+                        : ["aceite", "a_caminho", "chegou_passageiro", "em_viagem"].includes(ride.status)
+                          ? "bg-primary/10 text-primary"
+                          : "bg-amber-500/15 text-amber-700";
+                    const events = Array.isArray(ride.trip_events) ? ride.trip_events : [];
+                    return (
+                      <article key={ride.id} className="space-y-3 rounded-xl border border-border p-3 sm:p-4">
+                        <div className="flex flex-wrap items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="font-bold">{ride.pickup_description || "Origem não indicada"} <span className="text-primary">→</span> {ride.destination_description || "Destino não indicado"}</p>
+                            <p className="mt-1 text-sm text-muted-foreground">Passageiro: {ride.passenger_name || "Não indicado"} · {ride.payment_method || "Pagamento não registado"}</p>
+                          </div>
+                          <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-bold ${statusClass}`}>{statusLabels[ride.status] ?? ride.status}</span>
+                        </div>
+                        <div className="grid gap-2 rounded-lg bg-secondary/50 p-3 text-sm sm:grid-cols-2">
+                          <p><span className="text-muted-foreground">Valor: </span><strong>{Number(ride.fare_estimate_kz ?? 0).toLocaleString("pt-AO")} Kz</strong></p>
+                          <p><span className="text-muted-foreground">Registada: </span>{ride.created_at ? new Date(ride.created_at).toLocaleString("pt-AO", { timeZone: "Africa/Luanda" }) : "—"}</p>
+                          {ride.completed_at && <p><span className="text-muted-foreground">Concluída: </span>{new Date(ride.completed_at).toLocaleString("pt-AO", { timeZone: "Africa/Luanda" })}</p>}
+                          {ride.commission_amount_kz != null && <p><span className="text-muted-foreground">Comissão: </span>{Number(ride.commission_amount_kz).toLocaleString("pt-AO")} Kz</p>}
+                        </div>
+                        {events.length > 0 && (
+                          <details className="rounded-lg bg-secondary/40 p-3">
+                            <summary className="cursor-pointer text-sm font-semibold">Ver sequência da viagem ({events.length})</summary>
+                            <div className="mt-2 space-y-2 border-l-2 border-border pl-3">
+                              {events.map((event: any, index: number) => (
+                                <p key={index} className="text-xs text-muted-foreground">
+                                  {event.label ?? event.status} · {event.at ? new Date(event.at).toLocaleString("pt-AO", { timeZone: "Africa/Luanda" }) : "Hora não registada"}
+                                </p>
+                              ))}
+                            </div>
+                          </details>
+                        )}
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+
+              {driverHistory.data && driverHistory.data.total > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3">
+                  <p className="text-xs text-muted-foreground">
+                    A mostrar {historyPage * 20 + 1}–{Math.min((historyPage + 1) * 20, driverHistory.data.total)} de {driverHistory.data.total} viagens
+                  </p>
+                  <div className="flex gap-2">
+                    <button type="button" disabled={historyPage === 0 || driverHistory.isFetching} onClick={() => setHistoryPage(page => Math.max(0, page - 1))} className="min-h-10 rounded-lg border border-border px-3 py-2 text-sm font-semibold disabled:opacity-40">Anterior</button>
+                    <button type="button" disabled={(historyPage + 1) * 20 >= driverHistory.data.total || driverHistory.isFetching} onClick={() => setHistoryPage(page => page + 1)} className="min-h-10 rounded-lg border border-border px-3 py-2 text-sm font-semibold disabled:opacity-40">Seguinte</button>
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {driverSection === "tools" && (
+            <div className="space-y-4">
+              {approved && <DriverQrRideRegistration />}
+              <Link to="/bazar-seguro" className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 transition hover:bg-primary/10">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><ShieldCheck className="h-5 w-5" /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block font-bold">O meu cartão Bazar Seguro</span>
+                  <span className="mt-1 block text-xs text-muted-foreground">Consulta, verifica ou imprime o teu cartão. A emissão exige BI verificado e aprovação administrativa.</span>
+                </span>
+                <span className="mr-2 text-xs font-bold text-primary">Abrir</span>
+                <span aria-hidden="true" className="text-primary">›</span>
+              </Link>
+            </div>
+          )}
+        </>
       )}
     </Shell>
   );
