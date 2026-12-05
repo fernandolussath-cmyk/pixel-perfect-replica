@@ -304,7 +304,7 @@ function MototaxiDriverPage() {
 
   const driverReports = useQuery({
     queryKey: ["mototaxi-driver-reports", user?.id],
-    enabled: !!profile && approved,
+    enabled: !!profile && approved && driverSection === "payments",
     refetchInterval: 15000,
     queryFn: async () => await runListMyMototaxiReports(),
   });
