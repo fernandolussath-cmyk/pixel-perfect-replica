@@ -20,6 +20,7 @@ import { recordAffiliateClick } from "@/lib/affiliate.functions";
 import { ChatLauncher } from "@/components/chat";
 import { useCart } from "@/lib/cart";
 import { getAffiliateVisitorKey, getProductAffiliateCode, saveAffiliateProductAttribution } from "@/lib/affiliate-attribution";
+import { recordAnonymousEvent } from "@/lib/anonymous-recommendations";
 
 export const Route = createFileRoute("/produto/$id")({
   loader: ({ params }) => getProductSeo({ data: { id: params.id } }).catch(() => null),
@@ -55,6 +56,15 @@ function ProductPage() {
     queryKey: ["product", id],
     queryFn: async () => runGetProductDetail({ data: { productId: id } }),
   });
+  useEffect(() => {
+    if (!product?.id) return;
+    void recordAnonymousEvent({
+      event_type: "product_view",
+      product_id: product.id,
+      category_slug: (product as any)?.categories?.slug ?? null,
+    });
+  }, [product?.id]);
+
   useEffect(() => {
     if (!affiliateRef || !product?.affiliate_enabled) return;
     const visitorKey = getAffiliateVisitorKey();
