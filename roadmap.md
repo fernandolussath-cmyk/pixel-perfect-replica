@@ -1,5 +1,10 @@
 # Roadmap
 
+## Envio de fotografias de produtos (pedido actual)
+- [x] Corrigir envio autenticado, redireccionamentos e canal alternativo seguro, sem modificar fotografias.
+- [x] Corrigir erros de compilação existentes nas opções; publicação com duas opções testada nos dois canais e lida como pendente no painel.
+- [x] Guardar alterações sem publicar automaticamente; confirmação no telemóvel do proprietário depende da publicação.
+
 ## Opções de produto e apresentação móvel
 - [ ] Permitir até 10 opções por publicação, com preço seleccionado guardado na encomenda e carrinho.
 - [ ] Usar o logótipo oficial intacto nos painéis e corrigir a largura da página de produto no telemóvel.

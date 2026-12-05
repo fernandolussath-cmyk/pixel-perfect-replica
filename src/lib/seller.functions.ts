@@ -3,6 +3,7 @@ import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { z } from "zod";
 import { customerConfirmationAllowed } from "./whatsapp-order.rules";
 import { buyerPrimaryPhoneSchema, buyerAlternatePhoneSchema } from "./buyer-contact";
+import { buyerOrderLineInput } from "./buyer-order-input";
 
 const chatContextInput = z.object({
   contextType: z.enum(["produto", "servico", "mototaxi"]),
@@ -82,19 +83,15 @@ const productInputBase = z.object({
   variants: z.array(z.object({ label: z.string().trim().min(1).max(120), imageUrl: z.string().trim().min(1).max(300), price: z.number().nonnegative().max(1_000_000_000), quantity: z.number().int().min(0).max(100000) })).max(10).default([]),
 });
 
-const applyProductRefinements = <T extends z.ZodTypeAny>(schema: T) =>
-  schema.refine((data: any) => data.originalPrice === null || data.originalPrice > data.price, {
-    message: "O preço antigo deve ser superior ao preço actual.",
-    path: ["originalPrice"],
-  }).refine((data: any) => data.variants.length === 0 || data.variants.length >= 2, { message: "Adiciona pelo menos duas opções ou utiliza uma publicação normal.", path: ["variants"] })
-  .refine((data: any) => data.variants.length === 0 || data.variants.reduce((sum: number, v: any) => sum + v.quantity, 0) === data.quantity, { message: "O stock geral deve corresponder à soma do stock das opções.", path: ["quantity"] })
-  .refine((data: any) => data.quantity === 0 || data.minOrderQuantity <= data.quantity, {
-    message: "A quantidade mínima não pode ser superior ao stock disponível.",
-    path: ["minOrderQuantity"],
-  });
+function productRefinements(data: z.infer<typeof productInputBase>, ctx: z.RefinementCtx) {
+  if (data.originalPrice !== null && data.originalPrice <= data.price) ctx.addIssue({ code: "custom", message: "O preço antigo deve ser superior ao preço actual.", path: ["originalPrice"] });
+  if (data.variants.length === 1) ctx.addIssue({ code: "custom", message: "Adiciona pelo menos duas opções ou utiliza uma publicação normal.", path: ["variants"] });
+  if (data.variants.length && data.variants.reduce((sum, v) => sum + v.quantity, 0) !== data.quantity) ctx.addIssue({ code: "custom", message: "O stock geral deve corresponder à soma do stock das opções.", path: ["quantity"] });
+  if (data.quantity !== 0 && data.minOrderQuantity > data.quantity) ctx.addIssue({ code: "custom", message: "A quantidade mínima não pode ser superior ao stock disponível.", path: ["minOrderQuantity"] });
+}
 
-const productInput = applyProductRefinements(productInputBase);
-const updateProductInput = applyProductRefinements(productInputBase.extend({ id: z.string().uuid() }));
+const productInput = productInputBase.superRefine(productRefinements);
+const updateProductInput = productInputBase.extend({ id: z.string().uuid() }).superRefine(productRefinements);
 
 async function getSellerContext(supabase: any, userId: string) {
   const { data: seller, error } = await supabase
@@ -679,19 +676,15 @@ async function resolveEligibleAffiliateCode(supabaseAdmin: any, rawCode: string 
 
 export const reserveProduct = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) =>
-    z.object({
-      productId: z.string().uuid(),
+    buyerOrderLineInput.extend({
       buyerName: z.string().trim().min(2, "Indica o teu nome").max(120),
       buyerPhone: buyerPrimaryPhoneSchema,
       buyerAlternatePhone: buyerAlternatePhoneSchema,
       buyerWhatsAppConsent: z.boolean().default(false),
       buyerAddress: z.string().trim().min(3, "Indica a morada de entrega").max(240),
       publicLandmarks: z.string().trim().min(3, "Indica pontos de referência públicos").max(240),
-      paymentMethod: z.enum(["keche", "iban", "express"]),
-      quantity: z.number().int().min(1).max(100000),
       buyerMunicipality: z.string().trim().min(2).max(120),
       buyerProvince: z.string().trim().min(2).max(80),
-      affiliateCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{6,24}$/).nullable().optional(),
     }).parse(data),
   )
   .handler(async ({ data }) => {
@@ -804,13 +797,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
 
 
 const cartCheckoutInput = z.object({
-  items: z.array(z.object({
-    productId: z.string().uuid(),
-    variantId: z.string().uuid().nullable().optional(),
-    quantity: z.number().int().min(1).max(100000),
-    paymentMethod: z.enum(["keche", "iban", "express"]),
-    affiliateCode: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{6,24}$/).nullable().optional(),
-  })).min(1).max(30),
+  items: z.array(buyerOrderLineInput).min(1).max(30),
   buyerName: z.string().trim().min(2, "Indica o teu nome").max(120),
   buyerPhone: buyerPrimaryPhoneSchema,
   buyerAlternatePhone: buyerAlternatePhoneSchema,

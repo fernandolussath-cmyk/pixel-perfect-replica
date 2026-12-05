@@ -15,6 +15,8 @@
 - Shared site branding and homepage sharing metadata import the same immutable asset pointer instead of loading a database logo, so the requested logo is consistent from first render.
 - Use the shared WhatsApp brand glyph for the floating contact button and footer; mobile contact positioning and footer clearance must reserve space for the fixed bottom navigation to keep account access and attribution unobstructed.
 - Product-photo signing is permitted for owner folders, admins, or images linked to approved/sold products; keep the bucket private so unpublished uploads cannot be accessed by other callers.
+- Product-photo transport uses bearer-verified uploads with an RLS-scoped Storage fallback only for transport/service failures; share one owner object path across channels to avoid duplicate files after interrupted responses.
+- Direct and cart checkout reuse one product-option line validator so the selected option cannot be stripped in one purchase path.
 - Buyer WhatsApp confirmations use the linked connector server-side, an opt-in outbox, and a signature-verified transactional webhook inbox; recovery runs on subsequent checkouts/callbacks, and ambiguous sends are not blindly retried to avoid duplicates.
 - Seller recovery verifies Auth recovery OTP and owner-scoped registered phones server-side; keep its session in a short-lived encrypted HttpOnly cookie, never expose a recovery bearer before phone verification or use editable user metadata as authorization.
 - Buyer checkout contact schemas reuse Angola normalization; service-only transactional wrappers save the optional alternate with reservations and a sale trigger carries it forward, while WhatsApp keeps using only the primary number to prevent duplicate sends.

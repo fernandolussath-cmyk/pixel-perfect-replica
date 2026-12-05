@@ -17,7 +17,15 @@ import { ChatInbox } from "@/components/chat";
 import { SellerExpressPanel } from "@/components/seller-express-panel";
 
 export const Route = createFileRoute("/_authenticated/painel")({
-  head: () => ({ meta: [{ title: "Painel do vendedor — Bazar do Bié" }, { name: "robots", content: "noindex" }] }),
+  head: () => ({ meta: [
+    { title: "Painel do vendedor — Bazar do Bié" },
+    { name: "description", content: "Área privada do vendedor para gerir produtos e pedidos no Bazar do Bié." },
+    { property: "og:title", content: "Painel do vendedor — Bazar do Bié" },
+    { property: "og:description", content: "Área privada do vendedor para gerir produtos e pedidos no Bazar do Bié." },
+    { property: "og:type", content: "website" },
+    { name: "twitter:card", content: "summary" },
+    { name: "robots", content: "noindex" },
+  ] }),
   component: SellerDashboard,
 });
 
@@ -117,7 +125,7 @@ function SellerDashboard() {
     const {data,error}=await supabase.from("commission_payments").select("id,amount,status,method,reference,paid_on,admin_note,created_at,commission_id").eq("seller_id",seller!.id).order("created_at",{ascending:false});
     if(error)throw error; return data??[];
   }});
-  const imagePaths=(products.data??[]).flatMap(p=>p.product_images.map(i=>i.url));
+  const imagePaths=(products.data??[]).flatMap(p=>p.product_images.map((i:{url:string})=>i.url));
   const {data:imageUrls}=useSignedImageUrls(imagePaths);
   const runCreate=useServerFn(createProduct); const runSold=useServerFn(markProductSold); const runPayment=useServerFn(submitCommissionPayment); const runUpdateDelivery=useServerFn(updateProductDeliveryDetails); const runSavePaymentSettings=useServerFn(saveSellerPaymentSettingsFn);
   const runGetPendingReservations=useServerFn(getSellerPendingProductReservations);
@@ -328,7 +336,8 @@ function SellerDashboard() {
       if (variantMode) {
         for (const variant of variantDrafts) {
           try {
-            const imageUrl = await uploadProductImage(user.id,variant.file!);
+            if (!variant.file) throw new Error("Selecciona a fotografia desta opção.");
+            const imageUrl = await uploadProductImage(user.id,variant.file);
             variants.push({
               label: variant.label.trim(), imageUrl,
               price: Number(variant.price), quantity: Number(variant.quantity),
