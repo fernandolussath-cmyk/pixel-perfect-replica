@@ -65,7 +65,13 @@ function Index() {
     setVisitorEvents(getLocalAnonymousEvents());
     let active = true;
     void getServerAnonymousEvents().then((events) => {
-      if (active && events.length) setVisitorEvents((current) => [...current, ...events].slice(-200));
+      if (!active || !events.length) return;
+      const merged = [...getLocalAnonymousEvents(), ...events];
+      const unique = new Map(merged.map((event) => [
+        [event.event_type, event.product_id ?? "", event.category_slug ?? "", event.created_at].join("|"),
+        event,
+      ]));
+      setVisitorEvents([...unique.values()].slice(-200));
     });
     return () => { active = false; };
   }, []);
@@ -97,6 +103,10 @@ function Index() {
     const matchesCondition = !condition || product.condition === condition;
     return matchesCategory && matchesLocation && matchesCondition;
   });
+
+  const recommendedProducts = visitorEvents.length > 0
+    ? rankProductsForVisitor(visibleProducts, visitorEvents).slice(0, 8)
+    : [];
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
@@ -164,6 +174,16 @@ function Index() {
             </div>
           </div>
         </section>
+
+        {recommendedProducts.length > 0 && !products.isLoading && (
+          <section aria-labelledby="personalized-recommendations" className="space-y-3 rounded-2xl border border-border bg-card/40 p-3 sm:p-4">
+            <div>
+              <h2 id="personalized-recommendations" className="font-display text-lg font-bold">Recomendados para si</h2>
+              <p className="text-xs text-muted-foreground">Sugestões baseadas na sua actividade no Bazar do Bié neste dispositivo.</p>
+            </div>
+            <ProductGrid products={recommendedProducts} />
+          </section>
+        )}
 
         <section className="space-y-3">
           {products.isLoading ? (
