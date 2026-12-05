@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { seoHead, SITE_URL, SITE_NAME } from "@/lib/seo";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -9,6 +9,7 @@ import { EmptyState, ProductGrid } from "@/components/product-grid";
 import { PRODUCT_SELECT, useCategories, useMunicipalities, type ProductListItem } from "@/lib/queries";
 import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 import officialLogo from "@/assets/bazar-do-bie-logo-oficial.png.asset.json";
+import { getLocalAnonymousEvents, getServerAnonymousEvents, rankProductsForVisitor, recordAnonymousEvent, type AnonymousEvent } from "@/lib/anonymous-recommendations";
 
 export const Route = createFileRoute("/")({
   head: () => {
@@ -58,6 +59,22 @@ function Index() {
   const [selectedProvince, setSelectedProvince] = useState("");
   const [selectedMunicipality, setSelectedMunicipality] = useState("");
   const [condition, setCondition] = useState("");
+  const [visitorEvents, setVisitorEvents] = useState<AnonymousEvent[]>([]);
+
+  useEffect(() => {
+    setVisitorEvents(getLocalAnonymousEvents());
+    let active = true;
+    void getServerAnonymousEvents().then((events) => {
+      if (!active || !events.length) return;
+      const merged = [...getLocalAnonymousEvents(), ...events];
+      const unique = new Map(merged.map((event) => [
+        [event.event_type, event.product_id ?? "", event.category_slug ?? "", event.created_at].join("|"),
+        event,
+      ]));
+      setVisitorEvents([...unique.values()].slice(-200));
+    });
+    return () => { active = false; };
+  }, []);
 
   const products = useQuery({
     queryKey: ["home-marketplace-products"],
@@ -87,6 +104,10 @@ function Index() {
     return matchesCategory && matchesLocation && matchesCondition;
   });
 
+  const recommendedProducts = visitorEvents.length > 0
+    ? rankProductsForVisitor(visibleProducts, visitorEvents).slice(0, 8)
+    : [];
+
   return (
     <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
       <SiteHeader homepageStyle />
@@ -115,7 +136,7 @@ function Index() {
                   key={category.id}
                   type="button"
                   aria-pressed={selectedCategory === category.slug}
-                  onClick={() => setSelectedCategory(category.slug)}
+                  onClick={() => { setSelectedCategory(category.slug); void recordAnonymousEvent({ event_type: "category_select", product_id: null, category_slug: category.slug }); setVisitorEvents(getLocalAnonymousEvents()); }}
                   className={`min-h-10 shrink-0 snap-start rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${selectedCategory === category.slug ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card text-foreground hover:border-primary/50"}`}
                 >
                   {category.name}
@@ -153,6 +174,16 @@ function Index() {
             </div>
           </div>
         </section>
+
+        {recommendedProducts.length > 0 && !products.isLoading && (
+          <section aria-labelledby="personalized-recommendations" className="space-y-3 rounded-2xl border border-border bg-card/40 p-3 sm:p-4">
+            <div>
+              <h2 id="personalized-recommendations" className="font-display text-lg font-bold">Recomendados para si</h2>
+              <p className="text-xs text-muted-foreground">Sugestões baseadas na sua actividade no Bazar do Bié neste dispositivo.</p>
+            </div>
+            <ProductGrid products={recommendedProducts} />
+          </section>
+        )}
 
         <section className="space-y-3">
           {products.isLoading ? (

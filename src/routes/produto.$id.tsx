@@ -20,6 +20,7 @@ import { recordAffiliateClick } from "@/lib/affiliate.functions";
 import { ChatLauncher } from "@/components/chat";
 import { useCart } from "@/lib/cart";
 import { getAffiliateVisitorKey, getProductAffiliateCode, saveAffiliateProductAttribution } from "@/lib/affiliate-attribution";
+import { recordAnonymousEvent } from "@/lib/anonymous-recommendations";
 
 export const Route = createFileRoute("/produto/$id")({
   loader: ({ params }) => getProductSeo({ data: { id: params.id } }).catch(() => null),
@@ -55,6 +56,15 @@ function ProductPage() {
     queryKey: ["product", id],
     queryFn: async () => runGetProductDetail({ data: { productId: id } }),
   });
+  useEffect(() => {
+    if (!product?.id) return;
+    void recordAnonymousEvent({
+      event_type: "product_view",
+      product_id: product.id,
+      category_slug: (product as any)?.categories?.slug ?? null,
+    });
+  }, [product?.id]);
+
   useEffect(() => {
     if (!affiliateRef || !product?.affiliate_enabled) return;
     const visitorKey = getAffiliateVisitorKey();
@@ -314,7 +324,7 @@ function ProductPage() {
             </div>
           )}
           {product.status === "aprovado" && (
-            <button type="button" disabled={(variants.length > 0 && !selectedVariant) || selectedStock < minimumOrderQuantity} onClick={() => { if (affiliateRef && product.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef); addItem(id, purchaseQuantity, selectedVariant?.id); toast.success(`${product.name}${selectedVariant ? ` — ${selectedVariant.label}` : ""} adicionado ao carrinho.`); }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary/5 px-4 py-3 text-sm font-bold text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50">
+            <button type="button" disabled={(variants.length > 0 && !selectedVariant) || selectedStock < minimumOrderQuantity} onClick={() => { if (affiliateRef && product.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef); addItem(id, purchaseQuantity, selectedVariant?.id); void recordAnonymousEvent({ event_type: "cart_add", product_id: id, category_slug: (product as any)?.categories?.slug ?? null }); toast.success(`${product.name}${selectedVariant ? ` — ${selectedVariant.label}` : ""} adicionado ao carrinho.`); }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary/5 px-4 py-3 text-sm font-bold text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50">
               <ShoppingCart className="h-4 w-4" /> Adicionar ao carrinho
             </button>
           )}
