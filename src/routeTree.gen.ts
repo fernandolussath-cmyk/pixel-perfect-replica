@@ -703,13 +703,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicRecommendationEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/api/public/recommendation-events': {
-      id: '/api/public/recommendation-events'
-      path: '/api/public/recommendation-events'
-      fullPath: '/api/public/recommendation-events'
-      preLoaderRoute: typeof ApiPublicRecommendationEventsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/api/public/stripe-webhook': {
       id: '/api/public/stripe-webhook'
       path: '/api/public/stripe-webhook'
