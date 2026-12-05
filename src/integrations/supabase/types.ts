@@ -2130,6 +2130,7 @@ export type Database = {
           tracking_code: string
           unit_price_snapshot: number
           variant_id: string | null
+          variant_label_snapshot: string | null
           variant_name_snapshot: string | null
         }
         ComputedFields: never
@@ -2158,6 +2159,7 @@ export type Database = {
           tracking_code: string
           unit_price_snapshot?: number
           variant_id?: string | null
+          variant_label_snapshot?: string | null
           variant_name_snapshot?: string | null
         }
         Update: {
@@ -2185,6 +2187,7 @@ export type Database = {
           tracking_code?: string
           unit_price_snapshot?: number
           variant_id?: string | null
+          variant_label_snapshot?: string | null
           variant_name_snapshot?: string | null
         }
         Relationships: [
@@ -2207,6 +2210,64 @@ export type Database = {
             columns: ["seller_id"]
             isOneToOne: false
             referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_reservations_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_variants: {
+        Row: {
+          active: boolean
+          created_at: string
+          id: string
+          image_url: string
+          label: string
+          position: number
+          price: number
+          product_id: string
+          quantity: number
+          sold_count: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          image_url: string
+          label: string
+          position?: number
+          price: number
+          product_id: string
+          quantity?: number
+          sold_count?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          id?: string
+          image_url?: string
+          label?: string
+          position?: number
+          price?: number
+          product_id?: string
+          quantity?: number
+          sold_count?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_variants_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "products"
             referencedColumns: ["id"]
           },
         ]
@@ -2602,6 +2663,7 @@ export type Database = {
           sold_at: string
           status: string
           variant_id: string | null
+          variant_label_snapshot: string | null
           variant_name_snapshot: string | null
         }
         ComputedFields: never
@@ -2623,6 +2685,7 @@ export type Database = {
           sold_at?: string
           status?: string
           variant_id?: string | null
+          variant_label_snapshot?: string | null
           variant_name_snapshot?: string | null
         }
         Update: {
@@ -2643,6 +2706,7 @@ export type Database = {
           sold_at?: string
           status?: string
           variant_id?: string | null
+          variant_label_snapshot?: string | null
           variant_name_snapshot?: string | null
         }
         Relationships: [
@@ -2665,6 +2729,13 @@ export type Database = {
             columns: ["seller_id"]
             isOneToOne: false
             referencedRelation: "sellers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_variant_id_fkey"
+            columns: ["variant_id"]
+            isOneToOne: false
+            referencedRelation: "product_variants"
             referencedColumns: ["id"]
           },
         ]
@@ -3456,6 +3527,25 @@ export type Database = {
           sale_id: string
         }[]
       }
+      register_product_variant_sale: {
+        Args: {
+          _amount: number
+          _buyer_address: string
+          _buyer_name: string
+          _buyer_phone: string
+          _payment_method: string
+          _product_id: string
+          _public_landmarks: string
+          _quantity: number
+          _seller_id: string
+          _variant_id: string
+        }
+        Returns: {
+          commission_amount: number
+          remaining_quantity: number
+          sale_id: string
+        }[]
+      }
       request_affiliate_payout:
         | {
             Args: { _amount: number; _client_request_key?: string }
@@ -3486,6 +3576,19 @@ export type Database = {
       reserve_product_cart: {
         Args: {
           _buyer_address: string
+          _buyer_municipality: string
+          _buyer_name: string
+          _buyer_phone: string
+          _buyer_province: string
+          _items: Json
+          _public_landmarks: string
+        }
+        Returns: Json
+      }
+      reserve_product_cart_variants_with_contacts: {
+        Args: {
+          _buyer_address: string
+          _buyer_alternate_phone: string
           _buyer_municipality: string
           _buyer_name: string
           _buyer_phone: string
@@ -3532,6 +3635,30 @@ export type Database = {
           _public_landmarks: string
         }
         Returns: Json
+      }
+      reserve_product_variant_with_contacts: {
+        Args: {
+          _affiliate_code?: string
+          _buyer_address: string
+          _buyer_alternate_phone: string
+          _buyer_municipality: string
+          _buyer_name: string
+          _buyer_phone: string
+          _buyer_province: string
+          _payment_method: string
+          _product_id: string
+          _public_landmarks: string
+          _quantity: number
+          _variant_id: string
+        }
+        Returns: {
+          delivery_fee: number
+          delivery_included: boolean
+          expires_at: string
+          remaining_quantity: number
+          reservation_id: string
+          unit_price: number
+        }[]
       }
       reserve_product_with_affiliate: {
         Args: {
