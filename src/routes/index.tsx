@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { seoHead, SITE_URL, SITE_NAME } from "@/lib/seo";
 import { useQuery } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
@@ -9,6 +9,7 @@ import { EmptyState, ProductGrid } from "@/components/product-grid";
 import { PRODUCT_SELECT, useCategories, useMunicipalities, type ProductListItem } from "@/lib/queries";
 import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 import officialLogo from "@/assets/bazar-do-bie-logo-oficial.png.asset.json";
+import { getLocalAnonymousEvents, getServerAnonymousEvents, rankProductsForVisitor, recordAnonymousEvent, type AnonymousEvent } from "@/lib/anonymous-recommendations";
 
 export const Route = createFileRoute("/")({
   head: () => {
@@ -58,6 +59,16 @@ function Index() {
   const [selectedProvince, setSelectedProvince] = useState("");
   const [selectedMunicipality, setSelectedMunicipality] = useState("");
   const [condition, setCondition] = useState("");
+  const [visitorEvents, setVisitorEvents] = useState<AnonymousEvent[]>([]);
+
+  useEffect(() => {
+    setVisitorEvents(getLocalAnonymousEvents());
+    let active = true;
+    void getServerAnonymousEvents().then((events) => {
+      if (active && events.length) setVisitorEvents((current) => [...current, ...events].slice(-200));
+    });
+    return () => { active = false; };
+  }, []);
 
   const products = useQuery({
     queryKey: ["home-marketplace-products"],
@@ -115,7 +126,7 @@ function Index() {
                   key={category.id}
                   type="button"
                   aria-pressed={selectedCategory === category.slug}
-                  onClick={() => setSelectedCategory(category.slug)}
+                  onClick={() => { setSelectedCategory(category.slug); void recordAnonymousEvent({ event_type: "category_select", product_id: null, category_slug: category.slug }); setVisitorEvents(getLocalAnonymousEvents()); }}
                   className={`min-h-10 shrink-0 snap-start rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${selectedCategory === category.slug ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card text-foreground hover:border-primary/50"}`}
                 >
                   {category.name}
