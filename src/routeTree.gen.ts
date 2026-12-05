@@ -294,6 +294,7 @@ export interface FileRoutesByTo {
   '/mototaxi-motorista/nova-viagem': typeof AuthenticatedMototaxiMotoristaNovaViagemRoute
   '/api/private/product-image': typeof ApiPrivateProductImageRoute
   '/api/public/product-image': typeof ApiPublicProductImageRoute
+  '/api/public/recommendation-events': typeof ApiPublicRecommendationEventsRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/bazar-seguro/verificar/$token': typeof BazarSeguroVerificarTokenRoute
   '/api/public/whatsapp/webhook': typeof ApiPublicWhatsappWebhookRoute
@@ -404,6 +405,7 @@ export interface FileRouteTypes {
     | '/mototaxi-motorista/nova-viagem'
     | '/api/private/product-image'
     | '/api/public/product-image'
+    | '/api/public/recommendation-events'
     | '/api/public/stripe-webhook'
     | '/bazar-seguro/verificar/$token'
     | '/api/public/whatsapp/webhook'
@@ -692,6 +694,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/product-image'
       fullPath: '/api/public/product-image'
       preLoaderRoute: typeof ApiPublicProductImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/recommendation-events': {
+      id: '/api/public/recommendation-events'
+      path: '/api/public/recommendation-events'
+      fullPath: '/api/public/recommendation-events'
+      preLoaderRoute: typeof ApiPublicRecommendationEventsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/recommendation-events': {
