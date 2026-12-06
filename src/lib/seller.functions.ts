@@ -104,6 +104,71 @@ async function getSellerContext(supabase: any, userId: string) {
   return seller;
 }
 
+const sellerActivationInput = z.object({
+  fullName: z.string().trim().min(3).max(120),
+  storeName: z.string().trim().min(2).max(120),
+  phone: z.string().trim().min(6).max(40),
+  province: z.string().trim().min(2).max(80),
+  municipality: z.string().trim().min(2).max(80),
+  address: z.string().trim().min(2).max(200),
+});
+
+export const activateMySellerProfile = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => sellerActivationInput.parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: existing, error: readError } = await supabaseAdmin
+      .from("sellers")
+      .select("id,account_status,store_name")
+      .eq("user_id", context.userId)
+      .maybeSingle();
+    if (readError) throw new Error(readError.message);
+    if (existing && existing.account_status !== "ativa") {
+      throw new Error("O perfil comercial está bloqueado ou suspenso. Contacta a administração.");
+    }
+
+    let sellerId = existing?.id;
+    let created = false;
+    if (existing) {
+      const { error } = await supabaseAdmin.from("sellers").update({
+        full_name: data.fullName,
+        store_name: existing.store_name?.trim() ? existing.store_name : data.storeName,
+        phone: data.phone,
+        province: data.province,
+        municipality: data.municipality,
+        address: data.address,
+      }).eq("id", existing.id).eq("user_id", context.userId);
+      if (error) throw new Error(error.message || "Não foi possível actualizar o perfil comercial.");
+    } else {
+      const { data: inserted, error } = await supabaseAdmin.from("sellers").insert({
+        user_id: context.userId,
+        full_name: data.fullName,
+        store_name: data.storeName,
+        phone: data.phone,
+        province: data.province,
+        municipality: data.municipality,
+        address: data.address,
+        account_status: "ativa",
+        can_publish: true,
+      }).select("id").single();
+      if (error || !inserted) throw new Error(error?.message || "Não foi possível activar o perfil comercial.");
+      sellerId = inserted.id;
+      created = true;
+    }
+
+    const { error: roleError } = await supabaseAdmin.from("user_roles").upsert(
+      { user_id: context.userId, role: "seller" },
+      { onConflict: "user_id,role" },
+    );
+    if (roleError) {
+      if (created && sellerId) await supabaseAdmin.from("sellers").delete().eq("id", sellerId).eq("user_id", context.userId);
+      throw new Error(roleError.message || "Não foi possível concluir a activação do perfil comercial.");
+    }
+
+    return { id: sellerId, ok: true };
+  });
+
 export const getChatInbox = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
