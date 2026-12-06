@@ -740,6 +740,7 @@ async function resolveEligibleAffiliateCode(supabaseAdmin: any, rawCode: string 
 }
 
 export const reserveProduct = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
     buyerOrderLineInput.extend({
       buyerName: z.string().trim().min(2, "Indica o teu nome").max(120),
@@ -752,7 +753,7 @@ export const reserveProduct = createServerFn({ method: "POST" })
       buyerProvince: z.string().trim().min(2).max(80),
     }).parse(data),
   )
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const eligibleAffiliateCode = await resolveEligibleAffiliateCode(supabaseAdmin, data.affiliateCode);
     const rpcName = data.variantId ? "reserve_product_variant_with_contacts" : "reserve_product_with_contacts";
@@ -780,6 +781,17 @@ export const reserveProduct = createServerFn({ method: "POST" })
     const result = Array.isArray(reservation) ? reservation[0] : reservation;
     if (!result?.reservation_id || !result?.expires_at) {
       throw new Error("A reserva não foi confirmada pelo sistema.");
+    }
+
+    const { data: linkedReservation, error: linkError } = await (supabaseAdmin as any)
+      .from("product_reservations")
+      .update({ buyer_user_id: context.userId })
+      .eq("id", String(result.reservation_id))
+      .is("buyer_user_id", null)
+      .select("id")
+      .maybeSingle();
+    if (linkError || !linkedReservation) {
+      throw new Error("A encomenda foi criada, mas não foi possível associá-la à tua conta. Guarda o código de acompanhamento e contacta o suporte.");
     }
 
     const { data: trackingRow, error: trackingError } = await supabaseAdmin
@@ -874,8 +886,9 @@ const cartCheckoutInput = z.object({
 });
 
 export const reserveCartProducts = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => cartCheckoutInput.parse(data))
-  .handler(async ({ data }) => {
+  .handler(async ({ data, context }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const uniqueLineKeys = new Set(data.items.map((item) => `${item.productId}:${item.variantId ?? ""}`));
     if (uniqueLineKeys.size !== data.items.length) {
@@ -914,6 +927,15 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
     }
 
     const reservationIds = reservations.map((row: any) => String(row.reservation_id));
+    const { data: linkedReservations, error: linkError } = await (supabaseAdmin as any)
+      .from("product_reservations")
+      .update({ buyer_user_id: context.userId })
+      .in("id", reservationIds)
+      .is("buyer_user_id", null)
+      .select("id");
+    if (linkError || (linkedReservations ?? []).length !== reservationIds.length) {
+      throw new Error("As encomendas foram criadas, mas não foi possível associá-las à tua conta. Guarda os códigos de acompanhamento e contacta o suporte.");
+    }
     const { data: trackingRows, error: trackingError } = await (supabaseAdmin as any)
       .from("product_reservations")
       .select("id,tracking_code")
@@ -1003,6 +1025,42 @@ export const reserveCartProducts = createServerFn({ method: "POST" })
       whatsappSent,
       buyerWhatsAppSent,
     };
+  });
+
+export const getMyBuyerOrders = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data: rows, error } = await (supabaseAdmin as any)
+      .from("product_reservations")
+      .select("id,tracking_code,product_id,variant_label_snapshot,requested_quantity,status,created_at,expires_at,status_history,unit_price_snapshot,delivery_fee_snapshot")
+      .eq("buyer_user_id", context.userId)
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (error) throw new Error(error.message || "Não foi possível carregar o teu histórico de compras.");
+    if (!rows?.length) return [];
+    const productIds = [...new Set<string>(rows.map((row: any) => String(row.product_id)))];
+    const { data: products, error: productsError } = await supabaseAdmin
+      .from("products")
+      .select("id,name")
+      .in("id", productIds);
+    if (productsError) throw new Error(productsError.message);
+    const names = new Map((products ?? []).map((product: any) => [product.id, product.name]));
+    return rows.map((row: any) => ({
+      id: String(row.id),
+      trackingCode: String(row.tracking_code || ""),
+      productName: `${names.get(row.product_id) || "Produto"}${row.variant_label_snapshot ? ` — ${row.variant_label_snapshot}` : ""}`,
+      quantity: Number(row.requested_quantity || 1),
+      status: String(row.status),
+      createdAt: String(row.created_at),
+      expiresAt: row.expires_at ? String(row.expires_at) : null,
+      unitPrice: Number(row.unit_price_snapshot || 0),
+      deliveryFee: Number(row.delivery_fee_snapshot || 0),
+      history: (Array.isArray(row.status_history) ? row.status_history : []).map((entry: any) => ({
+        status: String(entry.status),
+        createdAt: String(entry.created_at),
+      })),
+    }));
   });
 
 export const getSellerPendingProductReservations = createServerFn({ method: "GET" })
