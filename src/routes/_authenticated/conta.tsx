@@ -9,7 +9,8 @@ import { SiteFooter } from "@/components/site-footer";
 import { useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";
 import { getMyAccountOverview } from "@/lib/account.functions";
-import { activateMySellerProfile } from "@/lib/seller.functions";
+import { activateMySellerProfile, getMyBuyerOrders } from "@/lib/seller.functions";
+import { formatKz } from "@/lib/format";
 
 export const Route = createFileRoute("/_authenticated/conta")({
   head: () => ({ meta: [{ title: "A minha conta — Bazar do Bié" }, { name: "robots", content: "noindex,nofollow" }] }),
@@ -25,11 +26,19 @@ function PersonalAccountPage() {
   const queryClient = useQueryClient();
   const loadOverview = useServerFn(getMyAccountOverview);
   const activateSeller = useServerFn(activateMySellerProfile);
+  const loadBuyerOrders = useServerFn(getMyBuyerOrders);
   const [sellerFormOpen, setSellerFormOpen] = useState(false);
   const [sellerBusy, setSellerBusy] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
   const [sellerForm, setSellerForm] = useState({
     fullName: "", storeName: "", phone: "", province: "Bié", municipality: "Kuito", address: "",
+  });
+
+  const buyerOrders = useQuery({
+    queryKey: ["my-buyer-orders", user?.id],
+    enabled: !!user,
+    queryFn: () => loadBuyerOrders(),
+    staleTime: 15000,
   });
 
   const overview = useQuery({
@@ -116,7 +125,46 @@ function PersonalAccountPage() {
             <Link to="/pesquisa" className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-bold text-primary-foreground">Explorar produtos <ArrowRight className="h-4 w-4"/></Link>
             <Link to="/acompanhar-encomenda" className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border px-4 py-2.5 text-sm font-semibold"><Package className="h-4 w-4"/>Acompanhar encomenda</Link>
           </div>
-          <p className="mt-3 text-xs text-muted-foreground">A associação automática das compras ao histórico pessoal é uma etapa técnica separada. Até estar concluída, continua a utilizar o código de acompanhamento da encomenda.</p>
+          <p className="mt-3 text-xs text-muted-foreground">As novas encomendas feitas com esta conta ficam associadas ao teu histórico pessoal. As compras antigas feitas sem sessão continuam acessíveis pelo código de acompanhamento.</p>
+        </section>
+
+        <section className={cardClass}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-display text-lg font-black">As minhas compras</h2>
+              <p className="text-sm text-muted-foreground">As 50 encomendas mais recentes associadas a esta conta.</p>
+            </div>
+            <Link to="/acompanhar-encomenda" className="text-sm font-semibold text-primary">Acompanhar por código</Link>
+          </div>
+          {buyerOrders.isLoading ? (
+            <p className="mt-4 text-sm text-muted-foreground">A carregar o histórico de compras…</p>
+          ) : buyerOrders.isError ? (
+            <div className="mt-4 rounded-xl border border-destructive/20 p-3 text-sm">
+              <p>Não foi possível carregar as tuas compras.</p>
+              <button type="button" onClick={() => void buyerOrders.refetch()} className="mt-2 font-semibold text-primary">Tentar novamente</button>
+            </div>
+          ) : !buyerOrders.data?.length ? (
+            <p className="mt-4 rounded-xl bg-muted/40 p-4 text-sm text-muted-foreground">Ainda não existem encomendas associadas a esta conta. Quando finalizares uma compra com sessão iniciada, ela aparecerá aqui.</p>
+          ) : (
+            <div className="mt-4 space-y-3">
+              {buyerOrders.data.map((order: any) => (
+                <article key={order.id} className="rounded-xl border border-border p-3 sm:p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <h3 className="font-semibold">{order.productName}</h3>
+                      <p className="mt-1 text-xs text-muted-foreground">{order.quantity} unidade(s) · {new Date(order.createdAt).toLocaleString("pt-AO")}</p>
+                    </div>
+                    <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-bold text-primary">{({active:"A aguardar confirmação",confirmed:"Confirmada",preparing:"Em preparação",shipped:"Enviada",delivered:"Entregue",refused:"Recusada",cancelled:"Cancelada",expired:"Expirada",expired_sold:"Concluída automaticamente"} as Record<string,string>)[order.status] || order.status}</span>
+                  </div>
+                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+                    <div><p className="text-[11px] text-muted-foreground">Código de acompanhamento</p><p className="font-mono text-sm font-bold tracking-wider">{order.trackingCode || "Indisponível"}</p></div>
+                    <Link to="/acompanhar-encomenda" className="text-sm font-semibold text-primary">Ver acompanhamento</Link>
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">Total registado: {formatKz(order.unitPrice * order.quantity + order.deliveryFee)}</p>
+                </article>
+              ))}
+            </div>
+          )}
         </section>
 
         <section className="space-y-3">
