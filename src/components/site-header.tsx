@@ -130,7 +130,7 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
                   {user && <Link to="/mototaxi-passageiro" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl bg-primary/5 px-3 py-3 text-sm font-bold text-primary"><UserRound className="h-5 w-5" /> Painel do Passageiro</Link>}
                   {user && <Link to="/bazar-seguro" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><Shield className="h-5 w-5 text-primary" /> Bazar Seguro</Link>}
                   {isAdmin && <Link to="/admin" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><Shield className="h-5 w-5 text-primary" /> Painel Admin</Link>}
-                  <Link to={user ? "/painel" : "/auth"} onClick={() => setMenuOpen(false)} className="mt-1 flex items-center gap-3 rounded-xl bg-primary px-3 py-3 text-sm font-bold text-primary-foreground"><Store className="h-5 w-5" /> {user ? "Meu painel" : "Entrar / Conta"}</Link>
+                  <Link to={user ? "/conta" : "/auth"} onClick={() => setMenuOpen(false)} className="mt-1 flex items-center gap-3 rounded-xl bg-primary px-3 py-3 text-sm font-bold text-primary-foreground"><UserRound className="h-5 w-5" /> {user ? "A minha conta" : "Entrar / Criar conta"}</Link>
                 </div>
               )}
             </div>
