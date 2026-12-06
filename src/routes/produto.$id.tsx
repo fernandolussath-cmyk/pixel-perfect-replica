@@ -3,7 +3,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { seoHead, SITE_URL, NOINDEX, getProductSeo } from "@/lib/seo";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useRecommendations } from "@/hooks/use-recommendations";
 import { CheckCircle2, MessageCircle, Phone, Store, ShoppingCart, Truck } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -29,7 +30,7 @@ export const Route = createFileRoute("/produto/$id")({
   },
   head: ({ params, loaderData }) => {
     const p = loaderData;
-    if (!p) return { meta: [{ title: "Produto — Bazar do Bié" }, NOINDEX] };
+    if (!p) return { ...seoHead({ path: `/produto/${params.id}`, title: "Produto — Bazar do Bié", description: "Consulta produtos e vendedores no Bazar do Bié, em Angola." }), meta: [...seoHead({ path: `/produto/${params.id}`, title: "Produto — Bazar do Bié", description: "Consulta produtos e vendedores no Bazar do Bié, em Angola." }).meta, NOINDEX] };
     const desc = p.description || `${p.name} à venda${p.location ? " em " + p.location : ""}${p.seller ? ", por " + p.seller : ""}. Contacta o vendedor no Bazar do Bié.`;
     const base = seoHead({ path: `/produto/${params.id}`, title: `${p.name} — Bazar do Bié`, description: desc, type: "product" });
     const ld = {
@@ -55,6 +56,13 @@ function ProductPage() {
     queryKey: ["product", id],
     queryFn: async () => runGetProductDetail({ data: { productId: id } }),
   });
+  const { recordCategory } = useRecommendations();
+  const recordedProduct = useRef("");
+  useEffect(() => {
+    if (!product || product.status !== "aprovado" || !product.categories?.slug || recordedProduct.current === id) return;
+    recordedProduct.current = id;
+    recordCategory(product.categories.slug);
+  }, [id, product?.status, product?.categories?.slug, recordCategory]);
   useEffect(() => {
     if (!affiliateRef || !product?.affiliate_enabled) return;
     const visitorKey = getAffiliateVisitorKey();

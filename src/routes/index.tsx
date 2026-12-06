@@ -8,6 +8,10 @@ import { SiteFooter } from "@/components/site-footer";
 import { EmptyState, ProductGrid } from "@/components/product-grid";
 import { PRODUCT_SELECT, useCategories, useMunicipalities, type ProductListItem } from "@/lib/queries";
 import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
+import { Button } from "@/components/ui/button";
+import { RotateCcw } from "lucide-react";
+import { useRecommendations } from "@/hooks/use-recommendations";
+import { rankProducts } from "@/lib/recommendations";
 import officialLogo from "@/assets/bazar-do-bie-logo-oficial.png.asset.json";
 
 export const Route = createFileRoute("/")({
@@ -58,19 +62,24 @@ function Index() {
   const [selectedProvince, setSelectedProvince] = useState("");
   const [selectedMunicipality, setSelectedMunicipality] = useState("");
   const [condition, setCondition] = useState("");
+  const [ordering, setOrdering] = useState("recommended");
+  const { profile, recordCategory, recordLocation, clearPreferences } = useRecommendations();
 
   const products = useQuery({
     queryKey: ["home-marketplace-products"],
     staleTime: 60_000,
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("products")
-        .select(PRODUCT_SELECT)
-        .eq("status", "aprovado")
-        .order("created_at", { ascending: false })
-        .limit(200);
-      if (error) throw error;
-      return data as unknown as ProductListItem[];
+      const candidates: ProductListItem[] = [];
+      // Stable pages include older listings, not only the newest 200 products.
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await supabase.from("products").select(PRODUCT_SELECT)
+          .eq("status", "aprovado").order("id").range(offset, offset + 499);
+        if (error) throw error;
+        const page = (data ?? []) as unknown as ProductListItem[];
+        candidates.push(...page);
+        if (page.length < 500) break;
+      }
+      return candidates;
     },
   });
 
@@ -86,6 +95,9 @@ function Index() {
     const matchesCondition = !condition || product.condition === condition;
     return matchesCategory && matchesLocation && matchesCondition;
   });
+  const orderedProducts = ordering === "recent"
+    ? [...visibleProducts].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at) || a.id.localeCompare(b.id))
+    : rankProducts(visibleProducts, profile, Date.now());
 
   return (
     <div className="min-h-screen overflow-x-hidden bg-background text-foreground">
@@ -115,7 +127,7 @@ function Index() {
                   key={category.id}
                   type="button"
                   aria-pressed={selectedCategory === category.slug}
-                  onClick={() => setSelectedCategory(category.slug)}
+                onClick={() => { setSelectedCategory(category.slug); recordCategory(category.slug); }}
                   className={`min-h-10 shrink-0 snap-start rounded-full border px-4 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${selectedCategory === category.slug ? "border-primary bg-primary text-primary-foreground shadow-sm" : "border-border bg-card text-foreground hover:border-primary/50"}`}
                 >
                   {category.name}
@@ -128,8 +140,8 @@ function Index() {
               <ProvinceMunicipalitySelect
                 municipalities={municipalities ?? []}
                 value={selectedMunicipality}
-                onChange={setSelectedMunicipality}
-                onProvinceChange={(province) => { setSelectedProvince(province); setSelectedMunicipality(""); }}
+                onChange={(municipality) => { setSelectedMunicipality(municipality); recordLocation(selectedProvince, municipality); }}
+                onProvinceChange={(province) => { setSelectedProvince(province); setSelectedMunicipality(""); recordLocation(province, ""); }}
                 required={false}
                 provinceLabel="Província"
                 municipalityLabel="Município"
@@ -155,6 +167,15 @@ function Index() {
         </section>
 
         <section className="space-y-3">
+          <div className="flex items-center justify-end gap-2">
+            <select aria-label="Ordenar produtos" value={ordering} onChange={(event) => setOrdering(event.target.value)} className="h-10 min-w-0 rounded-xl border border-border bg-card px-3 text-sm text-foreground">
+              <option value="recommended">Recomendados para si</option>
+              <option value="recent">Mais recentes</option>
+            </select>
+            <Button variant="ghost" size="icon" onClick={clearPreferences} aria-label="Apagar preferências de recomendações" title="Apagar interesses e localização guardados neste dispositivo">
+              <RotateCcw className="size-4" />
+            </Button>
+          </div>
           {products.isLoading ? (
             <ProductSkeleton />
           ) : products.isError ? (
@@ -163,7 +184,7 @@ function Index() {
               <button onClick={() => products.refetch()} className="mt-3 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold">Tentar novamente</button>
             </div>
           ) : visibleProducts.length ? (
-            <ProductGrid products={visibleProducts} />
+            <ProductGrid products={orderedProducts} />
           ) : (
             <EmptyState>Não encontrámos produtos com estes filtros.</EmptyState>
           )}

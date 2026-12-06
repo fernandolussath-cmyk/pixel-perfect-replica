@@ -1,5 +1,10 @@
 # Roadmap
 
+## Recomendações no catálogo (pedido actual)
+- [ ] Ordenar por interesses e localização escolhida no dispositivo, mantendo filtros e alternativa de mais recentes.
+- [ ] Guardar apenas sinais locais limitados, permitir apagar preferências e incluir produtos antigos no catálogo.
+- [ ] Testar ordenação e percurso real em telemóvel/computador; guardar sem publicar automaticamente.
+
 ## Envio de fotografias de produtos (pedido actual)
 - [x] Corrigir envio autenticado, redireccionamentos e canal alternativo seguro, sem modificar fotografias.
 - [x] Corrigir erros de compilação existentes nas opções; publicação com duas opções testada nos dois canais e lida como pendente no painel.
