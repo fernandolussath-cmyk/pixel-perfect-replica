@@ -45,8 +45,10 @@ function AuthPage() {
 
   function requestedDestination() {
     if (typeof window === "undefined") return "/conta";
-    const requested = new URLSearchParams(window.location.search).get("next");
-    return ["/conta", "/mototaxi-cadastro", "/mototaxi-motorista"].includes(requested || "") ? requested! : "/conta";
+    const requested = new URLSearchParams(window.location.search).get("next") || "";
+    const fixedDestinations = ["/conta", "/mototaxi-cadastro", "/mototaxi-motorista", "/carrinho"];
+    const productDestination = /^\/produto\/[0-9a-f-]{36}$/i.test(requested);
+    return fixedDestinations.includes(requested) || productDestination ? requested : "/conta";
   }
 
   async function goHome(userId: string) {
