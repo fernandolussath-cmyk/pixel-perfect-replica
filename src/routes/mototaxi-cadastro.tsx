@@ -35,11 +35,7 @@ function MototaxiPassengerSignup() {
     province: "Bié",
     municipality: "Kuito",
     biNumber: "",
-    email: "",
-    password: "",
-    confirmPassword: "",
     terms: false,
-    partnerCode: "",
   });
 
   useEffect(() => {
@@ -65,16 +61,6 @@ function MototaxiPassengerSignup() {
     setF((v) => ({ ...v, [key]: value }));
   }
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    const referralCode = new URLSearchParams(window.location.search).get("ref");
-    if (referralCode) {
-      setF((current) => ({
-        ...current,
-        partnerCode: current.partnerCode || referralCode.trim().toUpperCase(),
-      }));
-    }
-  }, []);
 
   function choosePhoto(file?: File) {
     if (!file) return;
@@ -126,47 +112,14 @@ function MototaxiPassengerSignup() {
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    if (!user) {
+      navigate({ to: "/auth?next=/mototaxi-cadastro" as any });
+      return;
+    }
     setBusy(true);
     try {
-      if (user) {
-        await finish(user.id);
-        toast.success("Cadastro de passageiro guardado. O BI ficará pendente de verificação.");
-        navigate({ to: "/mototaxi" });
-        return;
-      }
-
-      if (!f.email.trim()) throw new Error("Indica um email.");
-      if (f.password.length < 8) throw new Error("A palavra-passe deve ter pelo menos 8 caracteres.");
-      if (f.password !== f.confirmPassword) throw new Error("As palavras-passe não coincidem.");
-      if (!photo) throw new Error("A fotografia tipo passe é obrigatória.");
-      if (!f.terms) throw new Error("Aceita as regras do serviço para continuar.");
-
-      const { data, error } = await supabase.auth.signUp({
-        email: f.email.trim(),
-        password: f.password,
-        options: {
-          emailRedirectTo: `${window.location.origin}/mototaxi-cadastro?complete=1`,
-          data: {
-            full_name: f.fullName.trim(),
-            phone: f.phone.trim(),
-            province: f.province,
-            municipality: f.municipality,
-            partner_code: f.partnerCode.trim().toUpperCase(),
-            user_category: "passageiro",
-            passenger_registration_pending: true,
-          },
-        },
-      });
-      if (error) throw error;
-
-      if (!data.session || !data.user) {
-        toast.success("Conta criada. Confirma o email; depois serás encaminhado para concluir o cadastro de passageiro. Terás de anexar a fotografia e confirmar os dados.");
-        return;
-        return;
-      }
-
-      await finish(data.user.id);
-      toast.success("Cadastro concluído. O BI ficará pendente de verificação.");
+      await finish(user.id);
+      toast.success("Perfil de passageiro guardado. O BI ficará pendente de verificação.");
       navigate({ to: "/mototaxi" });
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Não foi possível concluir o cadastro.");
@@ -177,6 +130,20 @@ function MototaxiPassengerSignup() {
 
   if (loading) {
     return <div className="grid min-h-screen place-items-center"><Loader2 className="h-8 w-8 animate-spin text-primary" /></div>;
+  }
+  if (!user) {
+    return (
+      <div className="min-h-screen bg-background px-4 py-8">
+        <div className="mx-auto max-w-lg space-y-5">
+          <Link to="/mototaxi" className="font-display text-xl font-black">Bazar do <span className="text-primary">Bié</span> · Transportes</Link>
+          <section className="rounded-2xl border border-border bg-card p-5">
+            <h1 className="font-display text-2xl font-black">Activa o teu perfil de passageiro</h1>
+            <p className="mt-2 text-sm text-muted-foreground">Primeiro precisas de uma conta pessoal do Bazar do Bié. Depois de entrares, poderás preencher os dados de identificação do passageiro sem criar uma segunda conta.</p>
+            <Link to={"/auth?next=/mototaxi-cadastro" as any} className="mt-4 inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground">Entrar ou criar conta pessoal</Link>
+          </section>
+        </div>
+      </div>
+    );
   }
 
   return (
@@ -189,7 +156,7 @@ function MototaxiPassengerSignup() {
         </div>
 
         <form onSubmit={submit} className="space-y-4 rounded-2xl border border-border bg-card p-5">
-          <h1 className="font-display text-2xl font-black">Criar cadastro de passageiro</h1>
+          <h1 className="font-display text-2xl font-black">Activar perfil de passageiro</h1>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="space-y-1 text-sm font-semibold sm:col-span-2">Nome completo
@@ -218,20 +185,6 @@ function MototaxiPassengerSignup() {
             </div>
           </label>
 
-          {!user && <>
-            <label className="block space-y-1 text-sm font-semibold">Código de parceiro (opcional)
-              <input className={inputCls} value={f.partnerCode} onChange={(e) => update("partnerCode", e.target.value)} placeholder="Ex.: BIE2026-P01" autoComplete="off" />
-            </label>
-            <label className="block space-y-1 text-sm font-semibold">Email
-              <input required type="email" className={inputCls} value={f.email} onChange={(e) => update("email", e.target.value)} autoComplete="email" />
-            </label>
-            <label className="block space-y-1 text-sm font-semibold">Palavra-passe
-              <input required type="password" minLength={8} className={inputCls} value={f.password} onChange={(e) => update("password", e.target.value)} autoComplete="new-password" />
-            </label>
-            <label className="block space-y-1 text-sm font-semibold">Confirmar palavra-passe
-              <input required type="password" minLength={8} className={inputCls} value={f.confirmPassword} onChange={(e) => update("confirmPassword", e.target.value)} autoComplete="new-password" />
-            </label>
-          </>}
 
           <label className="flex items-start gap-2 text-sm">
             <input type="checkbox" checked={f.terms} onChange={(e) => update("terms", e.target.checked)} className="mt-1 h-4 w-4" />
@@ -241,7 +194,7 @@ function MototaxiPassengerSignup() {
           <button disabled={busy} className="h-12 w-full rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-50">
             {busy ? "A guardar…" : "Criar cadastro de passageiro"}
           </button>
-          <p className="text-center text-xs text-muted-foreground">Já tens conta? <Link to="/auth" className="font-bold text-primary">Entrar</Link></p>
+          <p className="text-center text-xs text-muted-foreground">A tua conta pessoal é a mesma que utilizarás para compras e outros serviços.</p>
         </form>
       </div>
     </div>
