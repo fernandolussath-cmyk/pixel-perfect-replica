@@ -16,10 +16,10 @@ BEGIN
   INSERT INTO public.profiles (id, full_name, phone, municipality, address)
   VALUES (NEW.id, v_full_name, v_phone, v_municipality, v_address)
   ON CONFLICT (id) DO UPDATE SET
-    full_name = CASE WHEN public.profiles.full_name = '' THEN EXCLUDED.full_name ELSE public.profiles.full_name END,
-    phone = CASE WHEN public.profiles.phone = '' THEN EXCLUDED.phone ELSE public.profiles.phone END,
-    municipality = CASE WHEN public.profiles.municipality = '' THEN EXCLUDED.municipality ELSE public.profiles.municipality END,
-    address = CASE WHEN public.profiles.address = '' THEN EXCLUDED.address ELSE public.profiles.address END;
+    full_name = CASE WHEN profiles.full_name = '' THEN EXCLUDED.full_name ELSE profiles.full_name END,
+    phone = CASE WHEN profiles.phone = '' THEN EXCLUDED.phone ELSE profiles.phone END,
+    municipality = CASE WHEN profiles.municipality = '' THEN EXCLUDED.municipality ELSE profiles.municipality END,
+    address = CASE WHEN profiles.address = '' THEN EXCLUDED.address ELSE profiles.address END;
 
   IF lower(COALESCE(NEW.email, '')) = 'fernandolussath@gmail.com' THEN
     INSERT INTO public.user_roles (user_id, role)
