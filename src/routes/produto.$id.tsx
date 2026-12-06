@@ -20,6 +20,7 @@ import { addComment, getPublicProductDetail, reserveProduct } from "@/lib/seller
 import { recordAffiliateClick } from "@/lib/affiliate.functions";
 import { ChatLauncher } from "@/components/chat";
 import { useCart } from "@/lib/cart";
+import { useSession } from "@/hooks/use-session";
 import { getAffiliateVisitorKey, getProductAffiliateCode, saveAffiliateProductAttribution } from "@/lib/affiliate-attribution";
 
 export const Route = createFileRoute("/produto/$id")({
@@ -84,6 +85,7 @@ function ProductPage() {
   const selectedStock = Number(selectedVariant?.quantity ?? product?.quantity ?? 0);
   const selectedImagePath = selectedVariant?.image_url ?? images[active];
   const { addItem } = useCart();
+  const { user: buyerUser, loading: buyerSessionLoading } = useSession();
   const [buyerName, setBuyerName] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
   const [buyerAlternatePhone, setBuyerAlternatePhone] = useState("");
@@ -348,7 +350,7 @@ function ProductPage() {
               <label className="block space-y-1 text-sm font-semibold">Pontos de referência públicos<textarea required minLength={3} maxLength={240} value={publicLandmarks} onChange={e=>setPublicLandmarks(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" placeholder="Ex.: perto do hospital, mercado ou jardim municipal" /></label>
               <label className="block space-y-1 text-sm font-semibold">Forma de pagamento<select required value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as "keche"|"iban"|"express")} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">{(product.sellers?.payment_methods??[]).map((method:string)=><option key={method} value={method}>{method==="keche"?"CASH":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</option>)}</select></label>
               <label className="flex items-start gap-2 text-sm"><input required type="checkbox" checked={acceptPurchase} onChange={e=>setAcceptPurchase(e.target.checked)} className="mt-1" /><span>Confirmo que quero comprar este produto, aceito combinar o pagamento diretamente com o vendedor usando um dos métodos indicados e compreendo que a entrega deve ocorrer em até 24 horas. Não farei pagamentos através da plataforma.</span></label>
-              <button disabled={reserving || !(product.sellers?.payment_methods??[]).length || selectedStock < minimumOrderQuantity || (variants.length > 0 && !selectedVariant)} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{reserving ? "A confirmar compra…" : `Comprar ${purchaseQuantity} unidade(s)`}</button>
+              {!buyerUser ? <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 text-sm"><p className="font-semibold">Entra na tua conta para concluir a compra.</p><p className="mt-1 text-muted-foreground">A encomenda será associada ao teu histórico pessoal.</p><a href={`/auth?next=${encodeURIComponent(`/produto/${id}`)}`} className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-primary px-4 py-2 font-bold text-primary-foreground">Entrar ou criar conta</a></div> : <button disabled={buyerSessionLoading || reserving || !(product.sellers?.payment_methods??[]).length || selectedStock < minimumOrderQuantity || (variants.length > 0 && !selectedVariant)} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{reserving ? "A confirmar compra…" : `Comprar ${purchaseQuantity} unidade(s)`}</button>}
             </form>
           )}
           {phone && ["aprovado", "reservado"].includes(product.status) && (
