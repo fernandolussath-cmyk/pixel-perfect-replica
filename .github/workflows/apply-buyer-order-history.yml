@@ -1,0 +1,40 @@
+name: Apply buyer order history migration
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "Confirmar aplicação da migração de histórico de compras"
+        required: true
+        type: choice
+        options:
+          - "NO"
+          - "YES"
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    if: inputs.confirm_production == 'YES'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Apply buyer order history migration
+        env:
+          LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${LOVABLE_DB_MIGRATION_URL:-}" ]; then
+            echo "::error::Missing LOVABLE_DB_MIGRATION_URL secret. No database changes were made."
+            exit 1
+          fi
+          psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261206140000_buyer_order_history.sql
+          echo "Buyer order history migration applied."
