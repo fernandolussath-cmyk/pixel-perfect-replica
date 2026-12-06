@@ -1,0 +1,40 @@
+name: Apply universal personal account migration
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm_production:
+        description: "Confirmar aplicação da migração na base de dados de produção"
+        required: true
+        type: choice
+        options:
+          - "NO"
+          - "YES"
+
+permissions:
+  contents: read
+
+jobs:
+  migrate:
+    if: inputs.confirm_production == 'YES'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+
+      - name: Apply universal personal account migration
+        env:
+          LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "${LOVABLE_DB_MIGRATION_URL:-}" ]; then
+            echo "::error::Missing LOVABLE_DB_MIGRATION_URL GitHub Actions secret. No database changes were made."
+            exit 1
+          fi
+          psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261206120000_universal_personal_accounts.sql
+          echo "Universal personal account migration applied."
