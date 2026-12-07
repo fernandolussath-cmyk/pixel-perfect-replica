@@ -91,7 +91,7 @@ function CompanyServicesPage() {
   const [category,setCategory]=useState("todas");
   const [requestId,setRequestId]=useState<string|null>(null);
   const categories=useQuery({queryKey:["company-service-categories"],queryFn:async()=>{
-    const {data,error}=await (supabase as any).from("service_categories").select("id,name,slug,description,image_url").eq("active",true).order("sort_order").order("name");
+    const {data,error}=await (supabase as any).from("company_service_categories").select("id,name,slug,description,image_url").eq("active",true).order("sort_order").order("name");
     if(error) throw error; return data??[];
   }});
   const services=useQuery({queryKey:["company-services-public"],queryFn:async()=>{
