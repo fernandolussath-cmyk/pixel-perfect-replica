@@ -75,7 +75,7 @@ jobs:
             false
           FROM public.service_categories WHERE slug = 'limpeza-domestica';
 
-          DO $
+          DO $check$
           BEGIN
             IF (SELECT count(*) FROM public.service_categories) <> 8 THEN
               RAISE EXCEPTION 'Expected eight initial service categories';
@@ -100,7 +100,7 @@ jobs:
             ) IS DISTINCT FROM 'null'::jsonb THEN
               RAISE EXCEPTION 'A hidden numeric price leaked into the public catalogue';
             END IF;
-          END $;
+          END $check$;
           SQL
           psql -h localhost -U postgres -d bazar_test -v ON_ERROR_STOP=1 -c "SET ROLE anon; SELECT count(*) FROM public.company_services_catalog;" >/dev/null
           if psql -h localhost -U postgres -d bazar_test -v ON_ERROR_STOP=1 -c "SET ROLE anon; SELECT count(*) FROM public.company_services;" >/dev/null 2>&1; then
