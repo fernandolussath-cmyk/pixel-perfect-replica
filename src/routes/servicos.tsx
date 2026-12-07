@@ -55,7 +55,7 @@ function RequestForm({ service, onClose }: { service: CompanyService; onClose: (
       const { error } = await (supabase as any).from("company_service_requests").insert({
         request_code: code, customer_user_id: user?.id ?? null, customer_name:name.trim(), customer_phone:phone.trim(),
         service_id:service.id, service_title_snapshot:service.title, category_name_snapshot:service.service_categories?.name ?? "",
-        modality_snapshot:modality, pricing_snapshot:selectedPrice ?? { custom_quote_required: service.custom_quote_required },
+        modality_snapshot:modality, pricing_snapshot:selectedPrice ?? {},
         vehicle_type:isVehicle?vehicle:null, vehicle_model:isVehicle?model.trim():null, wash_type:isVehicle?wash:null,
         location:location.trim(), preferred_date:date || null, preferred_time:time || null, notes:notes.trim(), status:"novo_pedido",
       });
