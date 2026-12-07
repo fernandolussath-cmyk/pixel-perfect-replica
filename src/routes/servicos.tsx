@@ -19,7 +19,7 @@ export const Route = createFileRoute("/servicos")({
 });
 
 type PriceOption = { label: string; billing_unit: "fixo"|"hora"|"dia"|"semana"|"mes"|"execucao"|"a_partir"|"orcamento"; amount: number|null; vehicle_type: "carro"|"motorizada"|"qualquer"|null; wash_type: string|null };
-type CompanyService = { id: string; category_id: string|null; title: string; description: string; image_url: string; modalities: string[]; pricing_options: PriceOption[]; price_display_enabled: boolean; custom_quote_required: boolean; service_categories?: { name: string }|null };
+type CompanyService = { id: string; category_id: string|null; title: string; description: string; image_url: string; modalities: string[]; pricing_options: PriceOption[]; price_display_enabled: boolean; custom_quote_required: boolean; category_name?: string|null };
 const input = "min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 const billing: Record<string,string> = { fixo:"Preço fixo", hora:"Por hora", dia:"Por dia", semana:"Por semana", mes:"Por mês", execucao:"Por execução", a_partir:"A partir de", orcamento:"Orçamento personalizado" };
 function priceLabel(s: CompanyService) {
@@ -94,7 +94,7 @@ function CompanyServicesPage() {
     if(error) throw error; return data??[];
   }});
   const services=useQuery({queryKey:["company-services-public"],queryFn:async()=>{
-    const {data,error}=await (supabase as any).from("company_services").select("id,category_id,title,description,image_url,modalities,pricing_options,price_display_enabled,custom_quote_required,service_categories(name)").eq("active",true).order("sort_order").order("title");
+    const {data,error}=await (supabase as any).from("company_services_catalog").select("id,category_id,title,description,image_url,modalities,pricing_options,price_display_enabled,custom_quote_required,category_name").eq("active",true).order("sort_order").order("title");
     if(error) throw error; return (data??[]) as CompanyService[];
   }});
   const visible=(services.data??[]).filter(s=>category==="todas"||s.category_id===category);\n  const imagePaths=[...(categories.data??[]).map((x:any)=>x.image_url),...(services.data??[]).map((x:any)=>x.image_url)].filter((x:string)=>x&&!x.startsWith("http"));\n  const {data:imageUrls}=useSignedImageUrls(imagePaths);
@@ -114,7 +114,7 @@ function CompanyServicesPage() {
         {categories.isLoading||services.isLoading?<p className="py-10 text-center text-sm text-muted-foreground">A carregar o catálogo…</p>:services.isError||categories.isError?<p className="rounded-xl border border-destructive/30 p-5 text-sm text-muted-foreground">Não foi possível carregar os serviços. Tente novamente mais tarde.</p>:visible.length===0?<div className="rounded-2xl border border-dashed border-border p-10 text-center"><Sparkles className="mx-auto h-8 w-8 text-primary"/><h3 className="mt-3 font-bold">Estamos a preparar o catálogo</h3><p className="mt-1 text-sm text-muted-foreground">Novos serviços serão apresentados aqui em breve.</p></div>:
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{visible.map(s=><article key={s.id} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
           {s.image_url?<img src={s.image_url.startsWith("http")?s.image_url:(imageUrls??{})[s.image_url]??""} alt={s.title} loading="lazy" className="h-48 w-full object-cover"/>:<div className="grid h-48 place-items-center bg-secondary"><Sparkles className="h-10 w-10 text-primary/50"/></div>}
-          <div className="space-y-3 p-4"><p className="text-xs font-bold uppercase tracking-wider text-primary">{s.service_categories?.name??"Serviços"}</p><h3 className="font-display text-xl font-black">{s.title}</h3><p className="line-clamp-4 min-h-20 whitespace-pre-line text-sm leading-6 text-muted-foreground">{s.description}</p>
+          <div className="space-y-3 p-4"><p className="text-xs font-bold uppercase tracking-wider text-primary">{s.category_name??"Serviços"}</p><h3 className="font-display text-xl font-black">{s.title}</h3><p className="line-clamp-4 min-h-20 whitespace-pre-line text-sm leading-6 text-muted-foreground">{s.description}</p>
             <p className="font-display text-lg font-black text-primary">{priceLabel(s)}</p>
             {s.modalities?.length>0&&<div className="flex flex-wrap gap-1.5">{s.modalities.slice(0,4).map(m=><span key={m} className="rounded-full bg-secondary px-2.5 py-1 text-xs">{m}</span>)}</div>}
             <button onClick={()=>setRequestId(requestId===s.id?null:s.id)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">{requestId===s.id?"Fechar formulário":"Solicitar este serviço"} <ArrowRight className="h-4 w-4"/></button>
