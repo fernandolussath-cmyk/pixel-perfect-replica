@@ -174,3 +174,8 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y postgresql-client
           psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261207100000_bazar_company_services.sql
+          if [ "$(psql "$LOVABLE_DB_MIGRATION_URL" -X -Atqc "SELECT to_regclass('public.municipalities') IS NOT NULL")" != "t" ]; then
+            echo "::error::A tabela public.municipalities não existe na base de dados de produção; a cobertura geográfica não pode ser ativada com segurança."
+            exit 1
+          fi
+          psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261207123000_company_service_geographic_coverage.sql
