@@ -77,7 +77,7 @@ export const saveCompanyService = createServerFn({ method: "POST" })
     await assertCompanyServicesAdmin(context);
     const client = await db();
     const { id, ...values } = data;
-    const query = id ? client.from("company_services").update(values).eq("id", id) : client.from("company_services").insert(values);
+    const query = id ? client.from("company_services").update({ ...values, updated_at: new Date().toISOString() }).eq("id", id) : client.from("company_services").insert(values);
     const { error } = await query;
     if (error) throw new Error(error.message);
     return { ok: true };
