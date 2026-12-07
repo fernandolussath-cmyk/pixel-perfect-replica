@@ -69,12 +69,18 @@ jobs:
           PGPASSWORD: postgres
         run: |
           psql -h localhost -U postgres -d bazar_test -v ON_ERROR_STOP=1 <<'SQL'
-          DO $$
+          INSERT INTO public.company_services(category_id,title,slug,pricing_options,price_display_enabled)
+          SELECT id, 'Serviço de teste com preço oculto', 'teste-preco-oculto',
+            '[{"label":"Execução","billing_unit":"execucao","amount":12500,"vehicle_type":null,"wash_type":null}]'::jsonb,
+            false
+          FROM public.service_categories WHERE slug = 'limpeza-domestica';
+
+          DO $
           BEGIN
             IF (SELECT count(*) FROM public.service_categories) <> 8 THEN
               RAISE EXCEPTION 'Expected eight initial service categories';
             END IF;
-            IF (SELECT count(*) FROM public.company_services) <> 9 THEN
+            IF (SELECT count(*) FROM public.company_services WHERE slug <> 'teste-preco-oculto') <> 9 THEN
               RAISE EXCEPTION 'Expected nine initial company service cards';
             END IF;
             IF (SELECT count(*) FROM public.services) <> 1 THEN
@@ -87,5 +93,18 @@ jobs:
             ) THEN
               RAISE EXCEPTION 'Public catalogue is missing sort_order';
             END IF;
-          END $$;
+            IF (
+              SELECT pricing_options->0->'amount'
+              FROM public.company_services_catalog
+              WHERE title = 'Serviço de teste com preço oculto'
+            ) IS DISTINCT FROM 'null'::jsonb THEN
+              RAISE EXCEPTION 'A hidden numeric price leaked into the public catalogue';
+            END IF;
+          END $;
           SQL
+          psql -h localhost -U postgres -d bazar_test -v ON_ERROR_STOP=1 -c "SET ROLE anon; SELECT count(*) FROM public.company_services_catalog;" >/dev/null
+          if psql -h localhost -U postgres -d bazar_test -v ON_ERROR_STOP=1 -c "SET ROLE anon; SELECT count(*) FROM public.company_services;" >/dev/null 2>&1; then
+            echo "Anonymous role unexpectedly read the private company_services table"
+            exit 1
+          fi
+          echo "Public price masking and catalogue access controls verified."
