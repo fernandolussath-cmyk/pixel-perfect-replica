@@ -28,7 +28,7 @@ export function CompanyServicesAdminPanel(){
  if(data.isError)return <p className="rounded-xl border border-destructive/30 p-4 text-sm">Não foi possível carregar os dados. Confirma se a migração Bazar do Bié Serviços foi aplicada.</p>;
  const d=data.data!;
  return <div className="space-y-8">
-  <header><p className="text-xs font-bold uppercase tracking-widest text-primary">Divisão empresarial</p><h1 className="mt-1 font-display text-2xl font-black">Bazar do Bié Serviços</h1><p className="mt-1 text-sm text-muted-foreground">Gestão centralizada de catálogo, categorias, modalidades, preços e pedidos. Os preços só podem ser alterados por administradores.</p></header>
+  <header><p className="text-xs font-bold uppercase tracking-widest text-primary">Divisão empresarial</p><h1 className="mt-1 font-display text-2xl font-black">Bazar do Bié Serviços</h1><p className="mt-1 text-sm text-muted-foreground">Gestão centralizada do catálogo, das categorias, modalidades, preços e pedidos. Os preços só podem ser alterados por administradores.</p></header>
   <section className="grid gap-4 xl:grid-cols-2">
    <form onSubmit={saveCat} className="space-y-3 rounded-2xl border border-border bg-card p-4"><h2 className="font-display text-lg font-bold">Criar categoria</h2>
     <label className="block space-y-1 text-xs font-semibold">Nome<input required className={input} value={cat.name} onChange={e=>setCat({...cat,name:e.target.value})}/></label>
