@@ -44,8 +44,8 @@ function RequestForm({ service, onClose }: { service: CompanyService; onClose: (
   const [wash,setWash]=useState("");
   const [notes,setNotes]=useState("");
   const [busy,setBusy]=useState(false);
-  const isVehicle = /viatura|lavagem|carro|motorizada/i.test(service.title+" "+(service.service_categories?.name ?? ""));
-  const selectedPrice = service.pricing_options?.[Number(price)] ?? null;
+  const isVehicle = /viatura|lavagem|carro|motorizada/i.test(service.title+" "+(service.category_name ?? ""));
+  const availablePrices = (service.pricing_options ?? []).filter(p => (!p.vehicle_type || p.vehicle_type === "qualquer" || p.vehicle_type === vehicle) && (!p.wash_type || p.wash_type === wash));\n  const selectedPrice = availablePrices[Number(price)] ?? null;
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim() || phone.trim().length < 6 || location.trim().length < 4) { toast.error("Preenche o nome, contacto e localização."); return; }
@@ -72,7 +72,7 @@ function RequestForm({ service, onClose }: { service: CompanyService; onClose: (
       <label className="space-y-1 text-xs font-semibold">Telefone / WhatsApp<input required maxLength={40} value={phone} onChange={e=>setPhone(e.target.value)} className={input} placeholder="+244..."/></label>
       <label className="space-y-1 text-xs font-semibold sm:col-span-2">Localização do serviço<input required maxLength={300} value={location} onChange={e=>setLocation(e.target.value)} className={input} placeholder="Município, bairro, rua e ponto de referência"/></label>
       <label className="space-y-1 text-xs font-semibold">Modalidade<select value={modality} onChange={e=>setModality(e.target.value)} className={input}>{(service.modalities?.length?service.modalities:["A combinar"]).map(m=><option key={m}>{m}</option>)}</select></label>
-      <label className="space-y-1 text-xs font-semibold">Opção de preço<select value={price} onChange={e=>setPrice(e.target.value)} className={input}><option value="">A definir pela equipa</option>{(service.pricing_options??[]).map((p,i)=><option key={i} value={i}>{p.label} · {p.amount===null?billing[p.billing_unit]:formatKz(p.amount)+" · "+billing[p.billing_unit]}</option>)}</select></label>
+      <label className="space-y-1 text-xs font-semibold">Opção de preço<select value={price} onChange={e=>setPrice(e.target.value)} className={input}><option value="">A definir pela equipa</option>{availablePrices.map((p,i)=><option key={i} value={i}>{p.label} · {p.amount===null?billing[p.billing_unit]:formatKz(p.amount)+" · "+billing[p.billing_unit]}</option>)}</select></label>
       {isVehicle && <>
         <label className="space-y-1 text-xs font-semibold">Tipo de viatura<select value={vehicle} onChange={e=>setVehicle(e.target.value as any)} className={input}><option value="carro">Carro</option><option value="motorizada">Motorizada</option></select></label>
         <label className="space-y-1 text-xs font-semibold">Marca / modelo<input maxLength={120} value={model} onChange={e=>setModel(e.target.value)} className={input} placeholder="Ex.: Toyota Corolla"/></label>
