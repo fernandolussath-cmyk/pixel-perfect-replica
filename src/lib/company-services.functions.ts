@@ -16,16 +16,18 @@ export const getCompanyServicesAdminData = createServerFn({ method: "GET" })
   .handler(async ({ context }) => {
     await assertCompanyServicesAdmin(context);
     const client = await db();
-    const [categories, services, requests] = await Promise.all([
+    const [categories, services, requests, coverage, municipalities] = await Promise.all([
       client.from("service_categories").select("*").order("sort_order").order("name"),
       client.from("company_services").select("*,service_categories(name)").order("sort_order").order("title"),
       client.from("company_service_requests").select("*").order("created_at", { ascending: false }).limit(300),
+      client.from("company_service_coverage").select("*").order("province").order("municipality"),
+      client.from("municipalities").select("name,province").eq("country", "Angola").eq("active", true).order("province").order("name"),
     ]);
-    for (const result of [categories, services, requests]) if (result.error) throw new Error(result.error.message);
+    for (const result of [categories, services, requests, coverage, municipalities]) if (result.error) throw new Error(result.error.message);
     const ids = (requests.data ?? []).map((r: any) => r.id);
     const events = ids.length ? await client.from("company_service_request_events").select("*").in("request_id", ids).order("created_at", { ascending: false }) : { data: [], error: null };
     if (events.error) throw new Error(events.error.message);
-    return { categories: categories.data ?? [], services: services.data ?? [], requests: requests.data ?? [], events: events.data ?? [] };
+    return { categories: categories.data ?? [], services: services.data ?? [], requests: requests.data ?? [], events: events.data ?? [], coverage: coverage.data ?? [], municipalities: municipalities.data ?? [] };
   });
 
 const categoryInput = z.object({
@@ -69,6 +71,10 @@ const serviceInput = z.object({
   custom_quote_required: z.boolean().default(false),
   active: z.boolean().default(true),
   sort_order: z.number().int().min(0).max(10000).default(0),
+  coverage: z.array(z.object({
+    province: z.string().trim().min(2).max(100),
+    municipality: z.string().trim().min(2).max(100).nullable().default(null),
+  })).max(326).default([]),
 });
 export const saveCompanyService = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
@@ -76,11 +82,20 @@ export const saveCompanyService = createServerFn({ method: "POST" })
   .handler(async ({ data, context }) => {
     await assertCompanyServicesAdmin(context);
     const client = await db();
-    const { id, ...values } = data;
-    const query = id ? client.from("company_services").update({ ...values, updated_at: new Date().toISOString() }).eq("id", id) : client.from("company_services").insert(values);
-    const { error } = await query;
-    if (error) throw new Error(error.message);
-    return { ok: true };
+    const { id, coverage, ...values } = data;
+    const saved = id
+      ? await client.from("company_services").update({ ...values, updated_at: new Date().toISOString() }).eq("id", id).select("id").single()
+      : await client.from("company_services").insert(values).select("id").single();
+    if (saved.error) throw new Error(saved.error.message);
+    const serviceId = saved.data.id;
+    const { error: deleteError } = await client.from("company_service_coverage").delete().eq("service_id", serviceId);
+    if (deleteError) throw new Error(deleteError.message);
+    if (coverage.length) {
+      const rows = coverage.map((area) => ({ service_id: serviceId, province: area.province, municipality: area.municipality }));
+      const { error: coverageError } = await client.from("company_service_coverage").insert(rows);
+      if (coverageError) throw new Error(coverageError.message);
+    }
+    return { ok: true, id: serviceId };
   });
 export const setCompanyServiceRequestStatus = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
