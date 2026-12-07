@@ -17,8 +17,8 @@ export const getCompanyServicesAdminData = createServerFn({ method: "GET" })
     await assertCompanyServicesAdmin(context);
     const client = await db();
     const [categories, services, requests] = await Promise.all([
-      client.from("company_service_categories").select("*").order("sort_order").order("name"),
-      client.from("company_services").select("*,company_service_categories(name)").order("sort_order").order("title"),
+      client.from("service_categories").select("*").order("sort_order").order("name"),
+      client.from("company_services").select("*,service_categories(name)").order("sort_order").order("title"),
       client.from("company_service_requests").select("*").order("created_at", { ascending: false }).limit(300),
     ]);
     for (const result of [categories, services, requests]) if (result.error) throw new Error(result.error.message);
@@ -44,7 +44,7 @@ export const saveCompanyServiceCategory = createServerFn({ method: "POST" })
     await assertCompanyServicesAdmin(context);
     const client = await db();
     const { id, ...values } = data;
-    const query = id ? client.from("company_service_categories").update(values).eq("id", id) : client.from("company_service_categories").insert(values);
+    const query = id ? client.from("service_categories").update(values).eq("id", id) : client.from("service_categories").insert(values);
     const { error } = await query;
     if (error) throw new Error(error.message);
     return { ok: true };

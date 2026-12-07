@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
-import { CalendarDays, Clock3, MapPin, Phone, Sparkles, CarFront, Bike, ArrowRight, CheckCircle2 } from "lucide-react";
+import { CalendarDays, Clock3, MapPin, Phone, CarFront, Bike, ArrowRight, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
@@ -91,7 +91,7 @@ function CompanyServicesPage() {
   const [category,setCategory]=useState("todas");
   const [requestId,setRequestId]=useState<string|null>(null);
   const categories=useQuery({queryKey:["company-service-categories"],queryFn:async()=>{
-    const {data,error}=await (supabase as any).from("company_service_categories").select("id,name,slug,description,image_url").eq("active",true).order("sort_order").order("name");
+    const {data,error}=await (supabase as any).from("service_categories").select("id,name,slug,description,image_url").eq("active",true).order("sort_order").order("name");
     if(error) throw error; return data??[];
   }});
   const services=useQuery({queryKey:["company-services-public"],queryFn:async()=>{
@@ -105,7 +105,7 @@ function CompanyServicesPage() {
     <main className="mx-auto max-w-7xl space-y-10 px-4 py-8 sm:py-12">
       <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-slate-900 to-primary/80 px-6 py-10 text-white sm:px-10 sm:py-16">
         <div className="absolute -right-16 -top-20 h-72 w-72 rounded-full bg-white/10 blur-3xl"/>
-        <div className="relative max-w-2xl"><span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold"><Sparkles className="h-4 w-4"/> BAZAR DO BIÉ SERVIÇOS</span>
+        <div className="relative max-w-2xl"><span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold">BAZAR DO BIÉ SERVIÇOS</span>
           <h1 className="mt-5 font-display text-3xl font-black leading-tight sm:text-5xl">Serviços profissionais para a sua casa, viatura e empresa.</h1>
           <p className="mt-4 max-w-xl text-sm leading-7 text-white/75 sm:text-base">Uma equipa organizada para cuidar das tarefas do dia a dia. Escolha o serviço, envie o pedido e a nossa equipa entrará em contacto para confirmar os detalhes e a disponibilidade.</p>
           <a href="#catalogo" className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-5 font-bold text-slate-950">Explorar serviços <ArrowRight className="h-4 w-4"/></a>
@@ -114,9 +114,9 @@ function CompanyServicesPage() {
       <section id="catalogo" className="space-y-5">
         <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Catálogo de serviços</p><h2 className="mt-1 font-display text-2xl font-black sm:text-3xl">O que precisa de resolver?</h2><p className="mt-2 text-sm text-muted-foreground">Todos os serviços são prestados, coordenados e acompanhados pelo Bazar do Bié Serviços.</p></div>
         <div className="flex gap-2 overflow-x-auto pb-2">{[{id:"todas",name:"Todos"},...(categories.data??[])].map(c=><button key={c.id} onClick={()=>setCategory(c.id)} className={"inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold "+(category===c.id?"border-primary bg-primary text-primary-foreground":"border-border bg-card hover:border-primary/40")}>{c.image_url&&<img src={c.image_url.startsWith("http")?c.image_url:(imageUrls??{})[c.image_url]??""} alt="" className="h-6 w-6 rounded-full object-cover"/>}{c.name}</button>)}</div>
-        {categories.isLoading||services.isLoading?<p className="py-10 text-center text-sm text-muted-foreground">A carregar o catálogo…</p>:services.isError||categories.isError?<p className="rounded-xl border border-destructive/30 p-5 text-sm text-muted-foreground">Não foi possível carregar os serviços. Tente novamente mais tarde.</p>:visible.length===0?<div className="rounded-2xl border border-dashed border-border p-10 text-center"><Sparkles className="mx-auto h-8 w-8 text-primary"/><h3 className="mt-3 font-bold">Estamos a preparar o catálogo</h3><p className="mt-1 text-sm text-muted-foreground">Novos serviços serão apresentados aqui em breve.</p></div>:
+        {categories.isLoading||services.isLoading?<p className="py-10 text-center text-sm text-muted-foreground">A carregar o catálogo…</p>:services.isError||categories.isError?<p className="rounded-xl border border-destructive/30 p-5 text-sm text-muted-foreground">Não foi possível carregar os serviços. Tente novamente mais tarde.</p>:visible.length===0?<div className="rounded-2xl border border-dashed border-border p-10 text-center"><h3 className="mt-3 font-bold">Estamos a preparar o catálogo</h3><p className="mt-1 text-sm text-muted-foreground">Novos serviços serão apresentados aqui em breve.</p></div>:
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{visible.map(s=><article key={s.id} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-          {s.image_url?<img src={s.image_url.startsWith("http")?s.image_url:(imageUrls??{})[s.image_url]??""} alt={s.title} loading="lazy" className="h-48 w-full object-cover"/>:<div className="grid h-48 place-items-center bg-secondary"><Sparkles className="h-10 w-10 text-primary/50"/></div>}
+          {s.image_url?<img src={s.image_url.startsWith("http")?s.image_url:(imageUrls??{})[s.image_url]??""} alt={s.title} loading="lazy" className="h-48 w-full object-cover"/>:<div className="grid h-48 place-items-center bg-secondary"></div>}
           <div className="space-y-3 p-4"><p className="text-xs font-bold uppercase tracking-wider text-primary">{s.category_name??"Serviços"}</p><h3 className="font-display text-xl font-black">{s.title}</h3><p className="line-clamp-4 min-h-20 whitespace-pre-line text-sm leading-6 text-muted-foreground">{s.description}</p>
             <p className="font-display text-lg font-black text-primary">{priceLabel(s)}</p>
             {s.modalities?.length>0&&<div className="flex flex-wrap gap-1.5">{s.modalities.slice(0,4).map(m=><span key={m} className="rounded-full bg-secondary px-2.5 py-1 text-xs">{m}</span>)}</div>}
