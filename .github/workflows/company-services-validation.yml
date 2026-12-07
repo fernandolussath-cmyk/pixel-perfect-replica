@@ -6,7 +6,6 @@ on:
       - "src/routes/servicos.tsx"
       - "src/components/company-services-admin.tsx"
       - "src/lib/company-services.functions.ts"
-      - "src/lib/company-services.functions.ts"
       - "src/routes/_authenticated/admin.tsx"
       - "supabase/migrations/20261207100000_bazar_company_services.sql"
       - "supabase/migrations/20261207123000_company_service_geographic_coverage.sql"
@@ -57,15 +56,15 @@ jobs:
           CREATE ROLE service_role NOLOGIN BYPASSRLS;
           CREATE SCHEMA auth;
           CREATE TABLE auth.users (id uuid PRIMARY KEY);
-      CREATE TABLE public.municipalities (
-        id bigserial PRIMARY KEY,
-        name text NOT NULL,
-        province text NOT NULL,
-        country text NOT NULL DEFAULT 'Angola',
-        active boolean NOT NULL DEFAULT true
-      );
-      INSERT INTO public.municipalities(name, province, country, active)
-      VALUES ('Kuito', 'Bié', 'Angola', true), ('Andulo', 'Bié', 'Angola', true), ('Huambo', 'Huambo', 'Angola', true);
+          CREATE TABLE public.municipalities (
+            id bigserial PRIMARY KEY,
+            name text NOT NULL,
+            province text NOT NULL,
+            country text NOT NULL DEFAULT 'Angola',
+            active boolean NOT NULL DEFAULT true
+          );
+          INSERT INTO public.municipalities(name, province, country, active)
+          VALUES ('Kuito', 'Bié', 'Angola', true), ('Andulo', 'Bié', 'Angola', true), ('Huambo', 'Huambo', 'Angola', true);
           CREATE FUNCTION auth.uid() RETURNS uuid
             LANGUAGE sql STABLE
             AS $$ SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
