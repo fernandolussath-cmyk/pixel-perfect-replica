@@ -23,7 +23,7 @@ type CompanyService = { id: string; category_id: string|null; title: string; des
 const input = "min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 const billing: Record<string,string> = { fixo:"Preço fixo", hora:"Por hora", dia:"Por dia", semana:"Por semana", mes:"Por mês", execucao:"Por execução", a_partir:"A partir de", orcamento:"Orçamento personalizado" };
 function priceLabel(s: CompanyService) {
-  if (!s.price_display_enabled) return "Consultar preço";
+  if (!s.price_display_enabled) return "Preço sob consulta";
   if (s.custom_quote_required) return "Orçamento personalizado";
   const priced = (s.pricing_options ?? []).filter(p => p.amount !== null);
   if (!priced.length) return "Consultar preço";
