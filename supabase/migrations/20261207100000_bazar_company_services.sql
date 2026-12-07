@@ -100,6 +100,7 @@ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $
 DECLARE
   service_row public.company_services%ROWTYPE;
   category_label text;
+  matched_price jsonb;
 BEGIN
   SELECT * INTO service_row FROM public.company_services WHERE id = NEW.service_id AND active = true;
   IF NOT FOUND THEN RAISE EXCEPTION 'Este serviço já não está disponível.'; END IF;
@@ -113,9 +114,14 @@ BEGIN
      AND NOT (service_row.modalities @> jsonb_build_array(NEW.modality_snapshot)) THEN
     RAISE EXCEPTION 'Modalidade inválida para este serviço.';
   END IF;
-  IF NEW.pricing_snapshot IS NOT NULL AND NEW.pricing_snapshot <> '{}'::jsonb
-     AND NOT (service_row.pricing_options @> jsonb_build_array(NEW.pricing_snapshot)) THEN
-    RAISE EXCEPTION 'Opção de preço inválida. Atualize a página e tente novamente.';
+  IF NEW.pricing_snapshot IS NOT NULL AND NEW.pricing_snapshot <> '{}'::jsonb THEN
+    SELECT option_value INTO matched_price
+    FROM jsonb_array_elements(service_row.pricing_options) AS option_value
+    WHERE option_value->>'label' = NEW.pricing_snapshot->>'label'
+      AND option_value->>'billing_unit' = NEW.pricing_snapshot->>'billing_unit'
+    LIMIT 1;
+    IF matched_price IS NULL THEN RAISE EXCEPTION 'Opção de preço inválida. Atualize a página e tente novamente.'; END IF;
+    NEW.pricing_snapshot := matched_price;
   END IF;
   IF NEW.pricing_snapshot IS NULL THEN NEW.pricing_snapshot := '{}'::jsonb; END IF;
   IF NEW.customer_phone !~ '^[+0-9() .-]{6,40}
