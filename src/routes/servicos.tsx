@@ -1,376 +1,129 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { seoHead } from "@/lib/seo";
+import { createFileRoute } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState, type FormEvent } from "react";
-import { BriefcaseBusiness, CalendarDays, Clock3, MapPin, Phone, PlusCircle, UserRound, Wrench } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { CalendarDays, Clock3, MapPin, Phone, Sparkles, CarFront, Bike, ArrowRight, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { EmptyState } from "@/components/product-grid";
-import { useSession, useMySeller } from "@/hooks/use-session";
+import { useSession } from "@/hooks/use-session";
 import { formatKz } from "@/lib/format";
-import { useMunicipalities } from "@/lib/queries";
-import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
-import { uploadProductImage, useSignedImageUrls } from "@/lib/images";
-import { useServerFn } from "@tanstack/react-start";
-import { createService, getPublicServicePaymentMethods, requestService } from "@/lib/seller.functions";
-import { ChatLauncher } from "@/components/chat";
+import { useSignedImageUrls } from "@/lib/images";
 
 export const Route = createFileRoute("/servicos")({
-  head: () => seoHead({ path: "/servicos", title: "Prestadores de serviços em Angola — Bazar do Bié", description: "Encontra profissionais e serviços anunciados no Bazar do Bié, em Angola. Consulta a localidade e zona de atendimento: a disponibilidade depende de cada prestador." }),
-
-  component: ServicesPage,
+  head: () => ({ meta: [
+    { title: "Bazar do Bié Serviços — Serviços profissionais ao domicílio" },
+    { name: "description", content: "Serviços profissionais para a sua casa, viatura e empresa." },
+  ] }),
+  component: CompanyServicesPage,
 });
 
-type Service = {
-  id: string;
-  seller_id: string;
-  title: string;
-  category: string;
-  description: string;
-  price_from: number | null;
-  pricing_details: string;
-  province: string;
-  municipality: string;
-  contact_phone: string;
-  travel_mode: "desloca" | "recebe_clientes" | "ambos";
-  portfolio_urls: string[];
-  is_available: boolean;
-  availability_note: string;
-  working_days: string[];
-  working_hours: string;
-  service_area: string;
-  contact_email: string;
-  payment_methods: string[];
-  status: "pendente" | "aprovado" | "rejeitado";
-  sellers: { full_name: string; store_name: string | null } | null;
-};
-
-const inputClass = "min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
-const paymentLabels: Record<"keche" | "iban" | "express", string> = {
-  keche: "CASH",
-  iban: "Transferência bancária",
-  express: "Multicaixa Express",
-};
-
-function paymentLabel(method: string) {
-  return paymentLabels[method as keyof typeof paymentLabels] ?? method;
+type PriceOption = { label: string; billing_unit: "fixo"|"hora"|"dia"|"semana"|"mes"|"execucao"|"a_partir"|"orcamento"; amount: number|null; vehicle_type: "carro"|"motorizada"|"qualquer"|null; wash_type: string|null };
+type CompanyService = { id: string; category_id: string|null; title: string; description: string; image_url: string; modalities: string[]; pricing_options: PriceOption[]; price_display_enabled: boolean; custom_quote_required: boolean; category_name?: string|null };
+const input = "min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
+const billing: Record<string,string> = { fixo:"Preço fixo", hora:"Por hora", dia:"Por dia", semana:"Por semana", mes:"Por mês", execucao:"Por execução", a_partir:"A partir de", orcamento:"Orçamento personalizado" };
+function priceLabel(s: CompanyService) {
+  if (!s.price_display_enabled) return "Preço sob consulta";
+  if (s.custom_quote_required) return "Orçamento personalizado";
+  const priced = (s.pricing_options ?? []).filter(p => p.amount !== null);
+  if (!priced.length) return "Consultar preço";
+  const min = Math.min(...priced.map(p => p.amount as number));
+  return `Desde ${formatKz(min)}`;
 }
-
-const travelLabels = {
-  desloca: "Desloca-se até ao cliente",
-  recebe_clientes: "Recebe clientes no seu local",
-  ambos: "Desloca-se e também recebe clientes",
-};
-
-function ServiceRequestForm({ service, onDone }: { service: Service; onDone: () => void }) {
-  const runRequestService = useServerFn(requestService);
-  const [buyerName, setBuyerName] = useState("");
-  const [buyerPhone, setBuyerPhone] = useState("");
-  const [buyerAddress, setBuyerAddress] = useState("");
-  const [publicLandmarks, setPublicLandmarks] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"keche" | "iban" | "express">(
-    (service.payment_methods[0] as "keche" | "iban" | "express") ?? "keche",
-  );
-  const [preferredDate, setPreferredDate] = useState("");
-  const [preferredTime, setPreferredTime] = useState("");
-  const [notes, setNotes] = useState("");
-  const [busy, setBusy] = useState(false);
-
-  async function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (!service.payment_methods.includes(paymentMethod)) {
-      toast.error("Seleciona uma forma de pagamento aceite pelo vendedor.");
-      return;
-    }
-    setBusy(true);
-    try {
-      await runRequestService({
-        data: {
-          serviceId: service.id,
-          buyerName,
-          buyerPhone,
-          buyerAddress,
-          publicLandmarks,
-          paymentMethod,
-          preferredDate: preferredDate || null,
-          preferredTime,
-          notes,
-        },
-      });
-      toast.success("Pedido de serviço enviado. O prestador poderá entrar em contacto para combinar os detalhes.");
-      onDone();
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não foi possível enviar o pedido de serviço.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <form onSubmit={submit} className="mt-4 space-y-3 rounded-xl border border-border bg-background/60 p-3">
-      <div>
-        <p className="font-bold">Solicitar este serviço</p>
-        <p className="mt-1 text-xs leading-5 text-muted-foreground">Preenche os dados básicos para o profissional poder combinar o serviço contigo. O pagamento é feito diretamente entre comprador e prestador.</p>
-      </div>
-      <label className="block space-y-1 text-xs font-semibold">Nome completo<input required minLength={2} maxLength={120} value={buyerName} onChange={(e) => setBuyerName(e.target.value)} className={inputClass} placeholder="O teu nome" /></label>
-      <label className="block space-y-1 text-xs font-semibold">Telefone / WhatsApp<input required minLength={6} maxLength={40} value={buyerPhone} onChange={(e) => setBuyerPhone(e.target.value)} className={inputClass} placeholder="+244 ..." /></label>
-      <label className="block space-y-1 text-xs font-semibold">Morada / endereço<input required minLength={3} maxLength={240} value={buyerAddress} onChange={(e) => setBuyerAddress(e.target.value)} className={inputClass} placeholder="Bairro, rua e número" /></label>
-      <label className="block space-y-1 text-xs font-semibold">Ponto de referência público<input maxLength={240} value={publicLandmarks} onChange={(e) => setPublicLandmarks(e.target.value)} className={inputClass} placeholder="Ex.: perto do mercado ou jardim municipal" /></label>
-      <label className="block space-y-1 text-xs font-semibold">Forma de pagamento<select required value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value as "keche" | "iban" | "express")} className={inputClass}>{service.payment_methods.map((method) => <option key={method} value={method}>{paymentLabel(method)}</option>)}</select></label>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block space-y-1 text-xs font-semibold"><span className="flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5 text-primary" /> Data preferida</span><input type="date" min={new Date().toISOString().slice(0, 10)} value={preferredDate} onChange={(e) => setPreferredDate(e.target.value)} className={inputClass} /></label>
-        <label className="block space-y-1 text-xs font-semibold"><span className="flex items-center gap-1"><Clock3 className="h-3.5 w-3.5 text-primary" /> Horário preferido</span><input type="time" value={preferredTime} onChange={(e) => setPreferredTime(e.target.value)} className={inputClass} /></label>
-      </div>
-      <label className="block space-y-1 text-xs font-semibold">Observações adicionais<textarea rows={3} maxLength={1000} value={notes} onChange={(e) => setNotes(e.target.value)} className={inputClass + " h-auto py-2"} placeholder="Explica o que precisas, detalhes do trabalho ou alguma preferência." /></label>
-      <div className="flex gap-2"><button type="submit" disabled={busy || !service.payment_methods.length} className="inline-flex min-h-10 flex-1 items-center justify-center rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "A enviar…" : "Enviar pedido"}</button><button type="button" onClick={onDone} disabled={busy} className="inline-flex min-h-10 items-center justify-center rounded-xl border border-border px-3 py-2 text-sm font-semibold">Cancelar</button></div>
-      <p className="text-[11px] leading-4 text-muted-foreground">Não introduzas dados bancários, IBAN, PIN ou credenciais neste formulário. Apenas o nome do método de pagamento é guardado.</p>
-    </form>
-  );
-}
-
-function ServicesPage() {
-  const qc = useQueryClient();
+function RequestForm({ service, onClose }: { service: CompanyService; onClose: () => void }) {
   const { user } = useSession();
-  const { seller } = useMySeller();
-  const { data: municipalities } = useMunicipalities();
-  const runCreateService = useServerFn(createService);
-  const runGetPublicServicePaymentMethods = useServerFn(getPublicServicePaymentMethods);
-  const [showForm, setShowForm] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [title, setTitle] = useState("");
-  const [category, setCategory] = useState("Barbearia");
-  const [description, setDescription] = useState("");
-  const [priceFrom, setPriceFrom] = useState("");
-  const [pricingDetails, setPricingDetails] = useState("");
-  const [province, setProvince] = useState(seller?.province ?? "Bié");
-  const [municipality, setMunicipality] = useState(seller?.municipality ?? "Kuito");
-  useEffect(() => { if (seller) { setProvince(seller.province ?? "Bié"); setMunicipality(seller.municipality ?? "Kuito"); } }, [seller?.id]);
-  const [contactPhone, setContactPhone] = useState(seller?.phone ?? "");
-  const [travelMode, setTravelMode] = useState<Service["travel_mode"]>("ambos");
-  const [portfolio, setPortfolio] = useState("");
-  const [portfolioFiles, setPortfolioFiles] = useState<File[]>([]);
-  const [isAvailable, setIsAvailable] = useState(true);
-  const [availabilityNote, setAvailabilityNote] = useState("");
-  const [workingDays, setWorkingDays] = useState<string[]>(["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira"]);
-  const [workingHours, setWorkingHours] = useState("08:00–17:00");
-  const [serviceArea, setServiceArea] = useState("");
-  const [contactEmail, setContactEmail] = useState("");
-  const [requestingServiceId, setRequestingServiceId] = useState<string | null>(null);
-
-  const services = useQuery({
-    queryKey: ["public-services"],
-    queryFn: async () => {
-      const { data, error } = await (supabase as any)
-        .from("services")
-        .select("id,seller_id,title,category,description,price_from,pricing_details,province,municipality,contact_phone,travel_mode,portfolio_urls,is_available,availability_note,working_days,working_hours,service_area,contact_email,status,sellers(full_name,store_name)")
-        .eq("status", "aprovado")
-        .order("created_at", { ascending: false })
-        .limit(100);
-      if (error) throw error;
-      const rows = (data ?? []) as Omit<Service, "payment_methods">[];
-      const sellerIds = [...new Set(rows.map((service) => service.seller_id))];
-      const methods = (await runGetPublicServicePaymentMethods({ data: { sellerIds } })) as { seller_id: string; method: string }[];
-      const bySeller = methods.reduce<Record<string, string[]>>((acc, row: { seller_id: string; method: string }) => {
-        (acc[row.seller_id] ??= []).push(row.method);
-        return acc;
-      }, {});
-      return rows.map((service) => ({
-        ...service,
-        payment_methods: bySeller[service.seller_id] ?? [],
-      })) as Service[];
-    },
-  });
-
-  const portfolioImagePaths = (services.data ?? []).flatMap((service) =>
-    service.portfolio_urls.filter((path) => !/^https?:\/\//i.test(path)),
-  );
-  const { data: portfolioImageUrls } = useSignedImageUrls(portfolioImagePaths);
-
-  const myServices = useQuery({
-    queryKey: ["my-services", seller?.id],
-    enabled: !!seller,
-    queryFn: async () => {
-      const { data, error } = await (supabase as any)
-        .from("services")
-        .select("id,title,category,status,created_at")
-        .eq("seller_id", seller!.id)
-        .order("created_at", { ascending: false })
-        .limit(30);
-      if (error) throw error;
-      return (data ?? []) as Array<{ id: string; title: string; category: string; status: Service["status"]; created_at: string }>;
-    },
-  });
-
-  async function submitService(e: FormEvent<HTMLFormElement>) {
+  const [name,setName]=useState("");
+  const [phone,setPhone]=useState("");
+  const [location,setLocation]=useState("");
+  const [date,setDate]=useState("");
+  const [time,setTime]=useState("");
+  const [modality,setModality]=useState(service.modalities?.[0] ?? "A combinar");
+  const [price,setPrice]=useState("");
+  const [vehicle,setVehicle]=useState<"carro"|"motorizada">("carro");
+  const [model,setModel]=useState("");
+  const [wash,setWash]=useState("");
+  const [notes,setNotes]=useState("");
+  const [busy,setBusy]=useState(false);
+  const isVehicle = /viatura|lavagem|carro|motorizada/i.test(service.title+" "+(service.category_name ?? ""));
+  const availablePrices = (service.pricing_options ?? []).filter(p => (!p.vehicle_type || p.vehicle_type === "qualquer" || p.vehicle_type === vehicle) && (!p.wash_type || p.wash_type === wash));
+  const selectedPrice = price === "" ? null : availablePrices[Number(price)] ?? null;
+  async function submit(e: FormEvent) {
     e.preventDefault();
-    if (!user || !seller) {
-      toast.error("Inicia sessão e cria o teu perfil de vendedor antes de anunciar um serviço.");
-      return;
-    }
-    if (title.trim().length < 2) {
-      toast.error("Indica o nome do serviço com pelo menos 2 caracteres.");
-      return;
-    }
-    if (description.trim().length < 10) {
-      toast.error("A descrição deve ter pelo menos 10 caracteres. Explica os serviços que prestas e a tua experiência.");
-      return;
-    }
-    if (municipality.trim().length < 2) {
-      toast.error("Indica o município onde prestas o serviço.");
-      return;
-    }
-    if (contactPhone.trim().length < 6) {
-      toast.error("Indica um número de telefone ou WhatsApp válido.");
-      return;
-    }
+    if (!name.trim() || phone.trim().length < 6 || location.trim().length < 4) { toast.error("Preenche o nome, contacto e localização."); return; }
     setBusy(true);
     try {
-      const linkedPortfolio = portfolio.split("\n").map((url) => url.trim()).filter((url) => /^https?:\/\//i.test(url));
-      if (portfolioFiles.length > 8) throw new Error("Podes anexar no máximo 8 fotografias aos trabalhos.");
-      const uploadedPortfolio = await Promise.all(portfolioFiles.map((file) => uploadProductImage(user.id, file)));
-      const portfolioUrls = [...linkedPortfolio, ...uploadedPortfolio];
-      await runCreateService({ data: {
-        title: title.trim(),
-        category,
-        description: description.trim(),
-        priceFrom: priceFrom.trim() ? Number(priceFrom) : null,
-        pricingDetails: pricingDetails.trim(),
-        province: province.trim(),
-        municipality: municipality.trim(),
-        contactPhone: contactPhone.trim(),
-        travelMode,
-        portfolioUrls,
-        isAvailable,
-        availabilityNote: availabilityNote.trim(),
-        workingDays,
-        workingHours: workingHours.trim(),
-        serviceArea: serviceArea.trim(),
-        contactEmail: contactEmail.trim(),
-      } });
-      toast.success("Serviço enviado para revisão. Ficará visível após aprovação.");
-      setTitle(""); setDescription(""); setPriceFrom(""); setPricingDetails(""); setPortfolio(""); setPortfolioFiles([]);
-      setAvailabilityNote(""); setWorkingDays(["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira"]);
-      setWorkingHours("08:00–17:00"); setServiceArea(""); setContactEmail(""); setIsAvailable(true);
-      setShowForm(false);
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["public-services"] }),
-        qc.invalidateQueries({ queryKey: ["my-services", seller.id] }),
-      ]);
-    } catch (err) {
-      const rawMessage = err instanceof Error ? err.message : "";
-      let message = rawMessage || "Não foi possível enviar o serviço para revisão.";
-      // TanStack Start may serialize Zod validation issues as JSON. Show a
-      // useful Portuguese message instead of exposing the raw validation object.
-      try {
-        const parsed = JSON.parse(rawMessage);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          const issue = parsed[0] as { message?: string; path?: unknown[] };
-          const field = String(issue.path?.[0] ?? "");
-          const fieldLabels: Record<string, string> = {
-            title: "Verifica o nome do serviço.",
-            category: "Seleciona uma área de serviço válida.",
-            description: "A descrição deve ter pelo menos 10 caracteres.",
-            priceFrom: "Verifica o preço indicado.",
-            municipality: "Indica o município onde prestas o serviço.",
-            contactPhone: "Indica um número de telefone ou WhatsApp válido.",
-            portfolioUrls: "Verifica os links e fotografias do portefólio.",
-          };
-          message = fieldLabels[field] ?? issue.message ?? message;
-        }
-      } catch {
-        // The error is not a serialized validation issue; keep the original.
-      }
-      toast.error(message);
-    } finally {
-      setBusy(false);
-    }
+      const code = "BBS-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2,6).toUpperCase();
+      const { error } = await (supabase as any).from("company_service_requests").insert({
+        request_code: code, customer_user_id: user?.id ?? null, customer_name:name.trim(), customer_phone:phone.trim(),
+        service_id:service.id, service_title_snapshot:service.title, category_name_snapshot:service.category_name ?? "",
+        modality_snapshot:modality, pricing_snapshot:selectedPrice ?? {},
+        vehicle_type:isVehicle?vehicle:null, vehicle_model:isVehicle?model.trim():null, wash_type:isVehicle?wash:null,
+        location:location.trim(), preferred_date:date || null, preferred_time:time || null, notes:notes.trim(), status:"novo_pedido",
+      });
+      if (error) throw error;
+      toast.success("Pedido recebido. A nossa equipa vai analisar a disponibilidade e contactar-vos. Código: "+code);
+      onClose();
+    } catch (err) { toast.error(err instanceof Error ? err.message : "Não foi possível enviar o pedido."); }
+    finally { setBusy(false); }
   }
-
-  return (
-    <div className="min-h-screen bg-background">
-      <SiteHeader />
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-5 sm:py-7">
-        <section className="overflow-hidden rounded-3xl border border-primary/20 bg-gradient-to-br from-primary/15 via-card to-card p-5 sm:p-8">
-          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-            <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-background/70 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-primary"><BriefcaseBusiness className="h-4 w-4" /> Serviços locais</span>
-              <h1 className="mt-4 font-display text-3xl font-black leading-tight sm:text-4xl">O teu talento também tem lugar no Bazar.</h1>
-              <p className="mt-3 text-sm leading-6 text-muted-foreground sm:text-base">Encontra profissionais, vê os seus trabalhos, compara preços e contacta diretamente. De barbeiros e costureiras a eletricistas, canalizadores e técnicos.</p>
-            </div>
-            <button onClick={() => setShowForm((v) => !v)} className="inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-extrabold text-primary-foreground">
-              <PlusCircle className="h-4 w-4" /> {showForm ? "Fechar formulário" : "Anunciar um serviço"}
-            </button>
-          </div>
-        </section>
-
-        {showForm && (
-          <section className="rounded-2xl border border-border bg-card p-4 sm:p-6">
-            <h2 className="font-display text-xl font-black">Perfil do prestador de serviços</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Preenche os dados para os clientes saberem o que fazes, os teus preços e onde trabalhas.</p>
-            {!user ? (
-              <div className="mt-4 rounded-xl border border-border p-4 text-sm">Para anunciar, primeiro <Link to="/auth" className="font-bold text-primary underline">inicia sessão ou cria uma conta</Link>.</div>
-            ) : !seller ? (
-              <div className="mt-4 rounded-xl border border-border p-4 text-sm">Ainda não tens perfil de vendedor associado à tua conta. Abre o <Link to="/painel" className="font-bold text-primary underline">teu painel</Link> para concluir o perfil e volta aqui.</div>
-            ) : (
-              <form onSubmit={submitService} className="mt-5 grid gap-4 sm:grid-cols-2">
-                <label className="space-y-1.5 text-sm font-semibold">Nome do serviço ou profissional<input required maxLength={100} className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Ex.: Barbeiro Domingos" /></label>
-                <label className="space-y-1.5 text-sm font-semibold">Área de serviço<select className={inputClass} value={category} onChange={(e) => setCategory(e.target.value)}>{["Barbearia","Beleza e estética","Canalização","Electricidade","Costura","Reparação de telemóveis","Informática e tecnologia","Construção","Limpeza","Transporte","Fotografia e vídeo","Explicações","Outro"].map((v) => <option key={v}>{v}</option>)}</select></label>
-                <label className="space-y-1.5 text-sm font-semibold sm:col-span-2">Descrição e experiência<textarea required minLength={10} rows={4} className={inputClass} value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Descreve os serviços que prestas, a tua experiência e o que te distingue." /></label>
-                <label className="space-y-1.5 text-sm font-semibold">Preço inicial (Kz, opcional)<input type="number" min="0" className={inputClass} value={priceFrom} onChange={(e) => setPriceFrom(e.target.value)} placeholder="Ex.: 2500" /></label>
-                <label className="space-y-1.5 text-sm font-semibold">Detalhes dos preços<input className={inputClass} value={pricingDetails} onChange={(e) => setPricingDetails(e.target.value)} placeholder="Ex.: corte normal 2.500 Kz; barba 1.000 Kz" /></label>
-                <ProvinceMunicipalitySelect municipalities={municipalities??[]} value={municipality} onChange={setMunicipality} onProvinceChange={setProvince} className={inputClass}/>
-                <label className="space-y-1.5 text-sm font-semibold">Contacto telefónico / WhatsApp<input required type="tel" className={inputClass} value={contactPhone} onChange={(e) => setContactPhone(e.target.value)} placeholder="+244 ..." /></label>
-                <label className="space-y-1.5 text-sm font-semibold">Deslocação<select className={inputClass} value={travelMode} onChange={(e) => setTravelMode(e.target.value as Service["travel_mode"])}><option value="desloca">Vou até ao cliente</option><option value="recebe_clientes">Recebo clientes no meu local</option><option value="ambos">Faço os dois</option></select></label>
-                <label className="space-y-1.5 text-sm font-semibold">Zona de atendimento<input className={inputClass} value={serviceArea} onChange={(e) => setServiceArea(e.target.value)} placeholder="Ex.: Kuito, Bié ou todo o país" /></label>
-                <div className="space-y-2 sm:col-span-2">
-                  <p className="text-sm font-semibold">Disponibilidade para novos clientes</p>
-                  <label className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm"><input type="checkbox" checked={isAvailable} onChange={(e) => setIsAvailable(e.target.checked)} className="h-4 w-4" /> Estou a aceitar novos pedidos de serviço</label>
-                  <label className="block space-y-1.5 text-sm font-semibold">Nota sobre disponibilidade (opcional)<input className={inputClass} value={availabilityNote} onChange={(e) => setAvailabilityNote(e.target.value)} placeholder="Ex.: marcar com 1 dia de antecedência" /></label>
-                </div>
-                <fieldset className="space-y-2 sm:col-span-2"><legend className="text-sm font-semibold">Dias de atendimento habituais</legend><div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{["Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado","Domingo"].map((day) => <label key={day} className="flex items-center gap-2 rounded-lg border border-border p-2 text-xs"><input type="checkbox" checked={workingDays.includes(day)} onChange={(e) => setWorkingDays((old) => e.target.checked ? [...old, day] : old.filter((v) => v !== day))} />{day}</label>)}</div></fieldset>
-                <label className="space-y-1.5 text-sm font-semibold">Horário habitual<input className={inputClass} value={workingHours} onChange={(e) => setWorkingHours(e.target.value)} placeholder="Ex.: 08:00–17:00" /></label>
-                <label className="space-y-1.5 text-sm font-semibold">Email de contacto (opcional)<input type="email" className={inputClass} value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} placeholder="nome@email.com" /></label>
-                <label className="space-y-1.5 text-sm font-semibold sm:col-span-2">Fotografias dos trabalhos realizados (até 8)<input type="file" accept="image/jpeg,image/png,image/webp" multiple className={inputClass+" pt-2"} onChange={(e) => { const files = Array.from(e.target.files ?? []); if (files.length > 8) { toast.error("Podes selecionar no máximo 8 fotografias."); e.target.value = ""; setPortfolioFiles([]); return; } setPortfolioFiles(files); }} /><span className="block text-xs font-normal text-muted-foreground">JPG, PNG ou WEBP, até 5 MB por fotografia. Selecionadas: {portfolioFiles.length}.</span></label>
-                <label className="space-y-1.5 text-sm font-semibold sm:col-span-2">Links adicionais para trabalhos (opcional)<textarea rows={2} className={inputClass} value={portfolio} onChange={(e) => setPortfolio(e.target.value)} placeholder="https://... (um link por linha)" /><span className="block text-xs font-normal text-muted-foreground">Também podes adicionar links públicos para portefólio ou redes sociais.</span></label>
-                <p className="rounded-xl border border-primary/20 bg-primary/5 p-3 text-xs leading-5 text-muted-foreground sm:col-span-2">Por segurança e qualidade, cada serviço é revisto pela equipa antes de aparecer publicamente.</p>
-                <div className="sm:col-span-2"><button disabled={busy} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "A enviar…" : "Enviar serviço para revisão"}</button></div>
-              </form>
-            )}
-          </section>
-        )}
-
-        {seller && <section className="space-y-3 rounded-2xl border border-border bg-card p-4 sm:p-5">
-          <h2 className="font-display text-lg font-black">Os meus anúncios de serviços</h2>
-          {myServices.isLoading ? <p className="text-sm text-muted-foreground">A carregar os teus anúncios…</p> : myServices.isError ? <p className="text-sm text-muted-foreground">Não foi possível carregar o estado dos teus anúncios.</p> : myServices.data?.length ? <div className="space-y-2">{myServices.data.map((item) => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3"><div><p className="font-semibold">{item.title}</p><p className="text-xs text-muted-foreground">{item.category} · {new Date(item.created_at).toLocaleDateString("pt-AO")}</p></div><span className={"rounded-full px-3 py-1 text-xs font-bold " + (item.status === "aprovado" ? "bg-emerald-500/10 text-emerald-700" : item.status === "rejeitado" ? "bg-destructive/10 text-destructive" : "bg-amber-500/10 text-amber-700")}>{item.status === "aprovado" ? "Publicado" : item.status === "rejeitado" ? "Rejeitado" : "Em revisão"}</span></div>)}</div> : <p className="text-sm text-muted-foreground">Ainda não enviaste serviços para revisão.</p>}
-        </section>}
-
-        <section className="space-y-4">
-          <div><h2 className="font-display text-2xl font-black">Profissionais e serviços</h2><p className="mt-1 text-sm text-muted-foreground">Serviços anunciados pela comunidade em Angola. Disponibilidade conforme a localidade e a zona de atendimento de cada prestador.</p></div>
-          {services.isLoading ? <EmptyState>A carregar serviços…</EmptyState> : services.isError ? <EmptyState>Não foi possível carregar os serviços. A estrutura de serviços precisa de estar criada no Supabase para ativar esta secção.</EmptyState> : services.data?.length ? (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {services.data.map((service) => (
-                <article key={service.id} className="flex flex-col rounded-2xl border border-border bg-card p-4 transition hover:border-primary/40">
-                  <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/15 text-primary"><Wrench className="h-5 w-5" /></span><div className="min-w-0"><span className="text-xs font-bold uppercase tracking-wider text-primary">{service.category}</span><h3 className="mt-1 break-words font-display text-lg font-black">{service.title}</h3><p className="text-xs text-muted-foreground">{service.sellers?.store_name || service.sellers?.full_name || "Prestador local"}</p></div></div>
-                  <p className="mt-3 line-clamp-4 flex-1 whitespace-pre-line text-sm leading-6 text-muted-foreground">{service.description}</p>
-                  <div className="mt-4 space-y-2 text-sm"><p className="flex items-center gap-2"><MapPin className="h-4 w-4 text-primary" />{[service.municipality, service.province].filter(Boolean).join(" · ") || "Angola"}</p><p className="flex items-center gap-2"><UserRound className="h-4 w-4 text-primary" />{travelLabels[service.travel_mode]}</p><p className={"text-xs font-bold " + (service.is_available ? "text-emerald-600" : "text-amber-600")}>{service.is_available ? "Aceita novos clientes" : "Temporariamente indisponível"}</p>{service.working_days?.length > 0 && <p className="text-xs text-muted-foreground">Dias: {service.working_days.join(", ")}</p>}{service.working_hours && <p className="text-xs text-muted-foreground">Horário: {service.working_hours}</p>}{service.service_area && <p className="text-xs text-muted-foreground">Atende: {service.service_area}</p>}{service.availability_note && <p className="text-xs text-muted-foreground">{service.availability_note}</p>}{service.price_from !== null && <p className="font-display text-lg font-black text-primary">Desde {formatKz(service.price_from)}</p>}{service.pricing_details && <p className="text-xs text-muted-foreground">{service.pricing_details}</p>}</div>
-                  <div className="mt-4 rounded-xl border border-primary/20 bg-primary/5 p-3"><p className="text-xs font-bold uppercase tracking-wide text-primary">Métodos de pagamento aceites</p>{service.payment_methods.length ? <div className="mt-2 flex flex-wrap gap-2">{service.payment_methods.map((method) => <span key={method} className="rounded-full border border-primary/20 bg-background px-2.5 py-1 text-xs font-semibold">{paymentLabel(method)}</span>)}</div> : <p className="mt-1 text-xs text-muted-foreground">O vendedor ainda não indicou métodos de pagamento.</p>}</div>
-
-                  {service.portfolio_urls?.length > 0 && <div className="mt-3 grid grid-cols-3 gap-2">{service.portfolio_urls.slice(0,6).map((url,i) => /^https?:\/\//i.test(url) ? <a key={url} href={url} target="_blank" rel="noreferrer" className="flex min-h-12 items-center justify-center rounded-lg border border-border px-2 py-1 text-center text-xs font-semibold text-primary hover:bg-primary/10">Trabalho {i+1} ↗</a> : portfolioImageUrls?.[url] ? <a key={url} href={portfolioImageUrls[url]} target="_blank" rel="noreferrer" className="block aspect-square overflow-hidden rounded-lg border border-border"><img src={portfolioImageUrls[url]} alt={`Trabalho ${i+1} de ${service.title}`} className="h-full w-full object-cover" loading="lazy" /></a> : null)}</div>}
-                  {service.contact_email && <a href={`mailto:${service.contact_email}`} className="mt-2 inline-flex min-h-9 items-center justify-center rounded-xl border border-border px-3 py-2 text-sm font-semibold">Enviar email</a>}
-                  <ChatLauncher contextType="servico" contextId={service.id} recipientId={service.seller_id} recipientName={service.sellers?.store_name || service.sellers?.full_name || "Prestador"} className="mt-4 w-full" />
-                  <button type="button" disabled={!service.payment_methods.length || !service.is_available} onClick={() => setRequestingServiceId((current) => current === service.id ? null : service.id)} className="mt-2 inline-flex min-h-10 w-full items-center justify-center gap-2 rounded-xl border border-primary px-3 py-2 text-sm font-bold text-primary disabled:opacity-50">{requestingServiceId === service.id ? "Fechar pedido" : "Pedir este serviço"}</button>
-                  {requestingServiceId === service.id && <ServiceRequestForm service={service} onDone={() => setRequestingServiceId(null)} />}
-                  <a href={`tel:${service.contact_phone.replace(/[^+\d]/g, "")}`} className="mt-2 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground"><Phone className="h-4 w-4" /> Contactar {service.contact_phone}</a>
-                </article>
-              ))}
-            </div>
-          ) : <EmptyState>Ainda não há serviços anunciados. Sê o primeiro profissional a apresentar o teu trabalho!</EmptyState>}
-        </section>
-        <section className="rounded-2xl border border-border bg-card/60 p-4 text-sm text-muted-foreground"><strong className="text-foreground">És profissional independente?</strong> Não precisas de ter uma loja nem produtos. Podes divulgar o teu talento, mostrar trabalhos anteriores e explicar se te deslocas até ao cliente.</section>
-      </main>
-      <SiteFooter />
+  return <form onSubmit={submit} className="mt-4 space-y-3 rounded-2xl border border-primary/20 bg-background p-4">
+    <div><h3 className="font-bold">Solicitar: {service.title}</h3><p className="text-xs leading-5 text-muted-foreground">O pedido será analisado pela equipa. A submissão não confirma a contratação nem a disponibilidade.</p></div>
+    <div className="grid gap-3 sm:grid-cols-2">
+      <label className="space-y-1 text-xs font-semibold">Nome completo<input required maxLength={120} value={name} onChange={e=>setName(e.target.value)} className={input}/></label>
+      <label className="space-y-1 text-xs font-semibold">Telefone / WhatsApp<input required maxLength={40} value={phone} onChange={e=>setPhone(e.target.value)} className={input} placeholder="+244..."/></label>
+      <label className="space-y-1 text-xs font-semibold sm:col-span-2">Localização do serviço<input required maxLength={300} value={location} onChange={e=>setLocation(e.target.value)} className={input} placeholder="Município, bairro, rua e ponto de referência"/></label>
+      <label className="space-y-1 text-xs font-semibold">Modalidade<select value={modality} onChange={e=>setModality(e.target.value)} className={input}>{(service.modalities?.length?service.modalities:["A combinar"]).map(m=><option key={m}>{m}</option>)}</select></label>
+      <label className="space-y-1 text-xs font-semibold">Opção de preço<select value={price} onChange={e=>setPrice(e.target.value)} className={input}><option value="">A definir pela equipa</option>{availablePrices.map((p,i)=><option key={i} value={i}>{p.label} · {p.amount===null?billing[p.billing_unit]:formatKz(p.amount)+" · "+billing[p.billing_unit]}</option>)}</select></label>
+      {isVehicle && <>
+        <label className="space-y-1 text-xs font-semibold">Tipo de viatura<select value={vehicle} onChange={e=>{setVehicle(e.target.value as any);setWash("");setPrice("");}} className={input}><option value="carro">Carro</option><option value="motorizada">Motorizada</option></select></label>
+        <label className="space-y-1 text-xs font-semibold">Marca / modelo<input maxLength={120} value={model} onChange={e=>setModel(e.target.value)} className={input} placeholder="Ex.: Toyota Corolla"/></label>
+        <label className="space-y-1 text-xs font-semibold sm:col-span-2">Tipo de lavagem<select value={wash} onChange={e=>{setWash(e.target.value);setPrice("");}} className={input}><option value="">A selecionar com a equipa</option><option>Lavagem exterior</option><option>Limpeza interior</option><option>Limpeza completa</option><option>Lavagem e limpeza de motorizada</option></select></label>
+      </>}
+      <label className="space-y-1 text-xs font-semibold"><span className="flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5"/> Data preferida</span><input type="date" min={new Date().toISOString().slice(0,10)} value={date} onChange={e=>setDate(e.target.value)} className={input}/></label>
+      <label className="space-y-1 text-xs font-semibold"><span className="flex items-center gap-1"><Clock3 className="h-3.5 w-3.5"/> Horário preferido</span><input type="time" value={time} onChange={e=>setTime(e.target.value)} className={input}/></label>
+      <label className="space-y-1 text-xs font-semibold sm:col-span-2">Observações<textarea rows={3} maxLength={1500} value={notes} onChange={e=>setNotes(e.target.value)} className={input+" h-auto"} placeholder="Detalhes adicionais sobre o serviço..."/></label>
     </div>
-  );
+    <div className="flex flex-wrap gap-2"><button disabled={busy} className="min-h-11 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy?"A enviar…":"Enviar pedido"}</button><button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-border px-5 text-sm font-semibold">Cancelar</button></div>
+  </form>;
+}
+function CompanyServicesPage() {
+  const qc=useQueryClient();
+  const [category,setCategory]=useState("todas");
+  const [requestId,setRequestId]=useState<string|null>(null);
+  const categories=useQuery({queryKey:["company-service-categories"],queryFn:async()=>{
+    const {data,error}=await (supabase as any).from("company_service_categories").select("id,name,slug,description,image_url").eq("active",true).order("sort_order").order("name");
+    if(error) throw error; return data??[];
+  }});
+  const services=useQuery({queryKey:["company-services-public"],queryFn:async()=>{
+    const {data,error}=await (supabase as any).from("company_services_catalog").select("id,category_id,title,description,image_url,modalities,pricing_options,price_display_enabled,custom_quote_required,category_name").eq("active",true).order("sort_order").order("title");
+    if(error) throw error; return (data??[]) as CompanyService[];
+  }});
+  const visible=(services.data??[]).filter(s=>category==="todas"||s.category_id===category);
+  const imagePaths=[...(categories.data??[]).map((x:any)=>x.image_url),...(services.data??[]).map((x:any)=>x.image_url)].filter((x:string)=>x&&!x.startsWith("http"));
+  const {data:imageUrls}=useSignedImageUrls(imagePaths);
+  return <div className="min-h-screen bg-background"><SiteHeader/>
+    <main className="mx-auto max-w-7xl space-y-10 px-4 py-8 sm:py-12">
+      <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-slate-900 to-primary/80 px-6 py-10 text-white sm:px-10 sm:py-16">
+        <div className="absolute -right-16 -top-20 h-72 w-72 rounded-full bg-white/10 blur-3xl"/>
+        <div className="relative max-w-2xl"><span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-xs font-bold"><Sparkles className="h-4 w-4"/> BAZAR DO BIÉ SERVIÇOS</span>
+          <h1 className="mt-5 font-display text-3xl font-black leading-tight sm:text-5xl">Serviços profissionais para a sua casa, viatura e empresa.</h1>
+          <p className="mt-4 max-w-xl text-sm leading-7 text-white/75 sm:text-base">Uma equipa organizada para cuidar das tarefas do dia a dia. Escolha o serviço, envie o pedido e a nossa equipa entrará em contacto para confirmar os detalhes e a disponibilidade.</p>
+          <a href="#catalogo" className="mt-7 inline-flex min-h-12 items-center gap-2 rounded-xl bg-white px-5 font-bold text-slate-950">Explorar serviços <ArrowRight className="h-4 w-4"/></a>
+        </div>
+      </section>
+      <section id="catalogo" className="space-y-5">
+        <div><p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Catálogo de serviços</p><h2 className="mt-1 font-display text-2xl font-black sm:text-3xl">O que precisa de resolver?</h2><p className="mt-2 text-sm text-muted-foreground">Todos os serviços são prestados, coordenados e acompanhados pelo Bazar do Bié Serviços.</p></div>
+        <div className="flex gap-2 overflow-x-auto pb-2">{[{id:"todas",name:"Todos"},...(categories.data??[])].map(c=><button key={c.id} onClick={()=>setCategory(c.id)} className={"inline-flex shrink-0 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold "+(category===c.id?"border-primary bg-primary text-primary-foreground":"border-border bg-card hover:border-primary/40")}>{c.image_url&&<img src={c.image_url.startsWith("http")?c.image_url:(imageUrls??{})[c.image_url]??""} alt="" className="h-6 w-6 rounded-full object-cover"/>}{c.name}</button>)}</div>
+        {categories.isLoading||services.isLoading?<p className="py-10 text-center text-sm text-muted-foreground">A carregar o catálogo…</p>:services.isError||categories.isError?<p className="rounded-xl border border-destructive/30 p-5 text-sm text-muted-foreground">Não foi possível carregar os serviços. Tente novamente mais tarde.</p>:visible.length===0?<div className="rounded-2xl border border-dashed border-border p-10 text-center"><Sparkles className="mx-auto h-8 w-8 text-primary"/><h3 className="mt-3 font-bold">Estamos a preparar o catálogo</h3><p className="mt-1 text-sm text-muted-foreground">Novos serviços serão apresentados aqui em breve.</p></div>:
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{visible.map(s=><article key={s.id} className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
+          {s.image_url?<img src={s.image_url.startsWith("http")?s.image_url:(imageUrls??{})[s.image_url]??""} alt={s.title} loading="lazy" className="h-48 w-full object-cover"/>:<div className="grid h-48 place-items-center bg-secondary"><Sparkles className="h-10 w-10 text-primary/50"/></div>}
+          <div className="space-y-3 p-4"><p className="text-xs font-bold uppercase tracking-wider text-primary">{s.category_name??"Serviços"}</p><h3 className="font-display text-xl font-black">{s.title}</h3><p className="line-clamp-4 min-h-20 whitespace-pre-line text-sm leading-6 text-muted-foreground">{s.description}</p>
+            <p className="font-display text-lg font-black text-primary">{priceLabel(s)}</p>
+            {s.modalities?.length>0&&<div className="flex flex-wrap gap-1.5">{s.modalities.slice(0,4).map(m=><span key={m} className="rounded-full bg-secondary px-2.5 py-1 text-xs">{m}</span>)}</div>}
+            <button onClick={()=>setRequestId(requestId===s.id?null:s.id)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">{requestId===s.id?"Fechar formulário":"Solicitar este serviço"} <ArrowRight className="h-4 w-4"/></button>
+            {requestId===s.id&&<RequestForm service={s} onClose={()=>{setRequestId(null);void qc.invalidateQueries({queryKey:["company-services-public"]});}}/>}
+          </div></article>)}</div>}
+      </section>
+      <section className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-3 sm:p-7">{[{title:"Pedido recebido",desc:"Registamos os detalhes da sua necessidade."},{title:"Análise e orçamento",desc:"A equipa avalia o serviço, o preço e a disponibilidade."},{title:"Confirmação e execução",desc:"Só após confirmação combinamos a realização do serviço."}].map((s,i)=><div key={s.title} className="flex gap-3"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary"/><div><p className="font-bold">{i+1}. {s.title}</p><p className="mt-1 text-sm leading-5 text-muted-foreground">{s.desc}</p></div></div>)}</section>
+    </main><SiteFooter/></div>;
 }

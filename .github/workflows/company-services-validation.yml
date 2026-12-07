@@ -1,0 +1,111 @@
+name: Bazar do Bié Serviços validation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "src/routes/servicos.tsx"
+      - "src/components/company-services-admin.tsx"
+      - "src/lib/company-services.functions.ts"
+      - "src/routes/_authenticated/admin.tsx"
+      - "supabase/migrations/20261207100000_bazar_company_services.sql"
+      - ".github/workflows/company-services-validation.yml"
+      - ".github/workflows/build-check.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - run: bun test
+      - run: bun run build
+
+  migration-check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: bazar_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d bazar_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+      - name: Prepare minimal Supabase-compatible test schema
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d bazar_test -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          CREATE SCHEMA auth;
+          CREATE TABLE auth.users (id uuid PRIMARY KEY);
+          CREATE FUNCTION auth.uid() RETURNS uuid
+            LANGUAGE sql STABLE
+            AS $$ SELECT NULLIF(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+          CREATE TABLE public.services (id integer PRIMARY KEY, title text NOT NULL);
+          INSERT INTO public.services VALUES (1, 'Registo legado que deve ser preservado');
+          SQL
+      - name: Apply company services migration
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d bazar_test -v ON_ERROR_STOP=1 -f supabase/migrations/20261207100000_bazar_company_services.sql
+      - name: Verify seeds, masked prices and legacy data preservation
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -d bazar_test -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO public.company_services(category_id,title,slug,pricing_options,price_display_enabled)
+          SELECT id, 'Serviço de teste com preço oculto', 'teste-preco-oculto',
+            '[{"label":"Execução","billing_unit":"execucao","amount":12500,"vehicle_type":null,"wash_type":null}]'::jsonb,
+            false
+          FROM public.service_categories WHERE slug = 'limpeza-domestica';
+
+          DO $check$
+          BEGIN
+            IF (SELECT count(*) FROM public.service_categories) <> 8 THEN
+              RAISE EXCEPTION 'Expected eight initial service categories';
+            END IF;
+            IF (SELECT count(*) FROM public.company_services WHERE slug <> 'teste-preco-oculto') <> 9 THEN
+              RAISE EXCEPTION 'Expected nine initial company service cards';
+            END IF;
+            IF (SELECT count(*) FROM public.services) <> 1 THEN
+              RAISE EXCEPTION 'Legacy services data was modified';
+            END IF;
+            IF NOT EXISTS (
+              SELECT 1 FROM information_schema.columns
+              WHERE table_schema = 'public' AND table_name = 'company_services_catalog'
+                AND column_name = 'sort_order'
+            ) THEN
+              RAISE EXCEPTION 'Public catalogue is missing sort_order';
+            END IF;
+            IF (
+              SELECT pricing_options->0->'amount'
+              FROM public.company_services_catalog
+              WHERE title = 'Serviço de teste com preço oculto'
+            ) IS DISTINCT FROM 'null'::jsonb THEN
+              RAISE EXCEPTION 'A hidden numeric price leaked into the public catalogue';
+            END IF;
+          END $check$;
+          SQL
+          psql -h localhost -U postgres -d bazar_test -v ON_ERROR_STOP=1 -c "SET ROLE anon; SELECT count(*) FROM public.company_services_catalog;" >/dev/null
+          if psql -h localhost -U postgres -d bazar_test -v ON_ERROR_STOP=1 -c "SET ROLE anon; SELECT count(*) FROM public.company_services;" >/dev/null 2>&1; then
+            echo "Anonymous role unexpectedly read the private company_services table"
+            exit 1
+          fi
+          echo "Public price masking and catalogue access controls verified."

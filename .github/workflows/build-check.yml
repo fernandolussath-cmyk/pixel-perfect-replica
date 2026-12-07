@@ -161,3 +161,16 @@ jobs:
           else
             echo "Product variants migration already applied."
           fi
+
+      - name: Apply Bazar do Bié Serviços database migration
+        env:
+          LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$LOVABLE_DB_MIGRATION_URL" ]; then
+            echo "::error::LOVABLE_DB_MIGRATION_URL is required to activate Bazar do Bié Serviços in production."
+            exit 1
+          fi
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261207100000_bazar_company_services.sql
