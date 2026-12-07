@@ -94,6 +94,54 @@ INSERT INTO public.service_categories(name,slug,description,sort_order) VALUES
 ('Lavagem de viaturas ao domicílio','lavagem-viaturas','Lavagem de carros e motorizadas no local indicado.',8)
 ON CONFLICT (slug) DO NOTHING;
 
+-- Derive snapshots from the authoritative catalogue; never trust browser-supplied prices or titles.
+CREATE OR REPLACE FUNCTION public.validate_company_service_request()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $
+DECLARE
+  service_row public.company_services%ROWTYPE;
+  category_label text;
+BEGIN
+  SELECT * INTO service_row FROM public.company_services WHERE id = NEW.service_id AND active = true;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Este serviço já não está disponível.'; END IF;
+  SELECT name INTO category_label FROM public.service_categories WHERE id = service_row.category_id;
+  NEW.service_title_snapshot := service_row.title;
+  NEW.category_name_snapshot := COALESCE(category_label, '');
+  NEW.status := 'novo_pedido';
+  NEW.admin_quote := NULL;
+  NEW.admin_notes := '';
+  IF NEW.modality_snapshot IS NOT NULL AND NEW.modality_snapshot <> ''
+     AND NOT (service_row.modalities @> jsonb_build_array(NEW.modality_snapshot)) THEN
+    RAISE EXCEPTION 'Modalidade inválida para este serviço.';
+  END IF;
+  IF NEW.pricing_snapshot IS NOT NULL AND NEW.pricing_snapshot <> '{}'::jsonb
+     AND NOT (service_row.pricing_options @> jsonb_build_array(NEW.pricing_snapshot)) THEN
+    RAISE EXCEPTION 'Opção de preço inválida. Atualize a página e tente novamente.';
+  END IF;
+  IF NEW.pricing_snapshot IS NULL THEN NEW.pricing_snapshot := '{}'::jsonb; END IF;
+  IF NEW.customer_phone !~ '^[+0-9() .-]{6,40}
+CREATE OR REPLACE FUNCTION public.log_company_service_request_created()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $
+BEGIN
+  INSERT INTO public.company_service_request_events(request_id, previous_status, new_status, note, changed_by)
+  VALUES (NEW.id, NULL, NEW.status, 'Pedido recebido pelo Bazar do Bié Serviços.', NEW.customer_user_id);
+  RETURN NEW;
+END;
+$;
+DROP TRIGGER IF EXISTS company_service_request_created_event ON public.company_service_requests;
+CREATE TRIGGER company_service_request_created_event
+AFTER INSERT ON public.company_service_requests
+FOR EACH ROW EXECUTE FUNCTION public.log_company_service_request_created();
+
+NOTIFY pgrst, 'reload schema';
+ THEN RAISE EXCEPTION 'Contacto telefónico inválido.'; END IF;
+  RETURN NEW;
+END;
+$;
+DROP TRIGGER IF EXISTS validate_company_service_request_before_insert ON public.company_service_requests;
+CREATE TRIGGER validate_company_service_request_before_insert
+BEFORE INSERT ON public.company_service_requests
+FOR EACH ROW EXECUTE FUNCTION public.validate_company_service_request();
+
 -- Every new request starts with an immutable audit event.
 CREATE OR REPLACE FUNCTION public.log_company_service_request_created()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $
