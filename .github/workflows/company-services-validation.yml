@@ -9,6 +9,7 @@ on:
       - "src/routes/_authenticated/admin.tsx"
       - "supabase/migrations/20261207100000_bazar_company_services.sql"
       - ".github/workflows/company-services-validation.yml"
+      - ".github/workflows/build-check.yml"
   workflow_dispatch:
 permissions:
   contents: read
