@@ -46,7 +46,7 @@ function RequestForm({ service, onClose }: { service: CompanyService; onClose: (
   const [busy,setBusy]=useState(false);
   const isVehicle = /viatura|lavagem|carro|motorizada/i.test(service.title+" "+(service.category_name ?? ""));
   const availablePrices = (service.pricing_options ?? []).filter(p => (!p.vehicle_type || p.vehicle_type === "qualquer" || p.vehicle_type === vehicle) && (!p.wash_type || p.wash_type === wash));
-  const selectedPrice = availablePrices[Number(price)] ?? null;
+  const selectedPrice = price === "" ? null : availablePrices[Number(price)] ?? null;
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim() || phone.trim().length < 6 || location.trim().length < 4) { toast.error("Preenche o nome, contacto e localização."); return; }
@@ -75,9 +75,9 @@ function RequestForm({ service, onClose }: { service: CompanyService; onClose: (
       <label className="space-y-1 text-xs font-semibold">Modalidade<select value={modality} onChange={e=>setModality(e.target.value)} className={input}>{(service.modalities?.length?service.modalities:["A combinar"]).map(m=><option key={m}>{m}</option>)}</select></label>
       <label className="space-y-1 text-xs font-semibold">Opção de preço<select value={price} onChange={e=>setPrice(e.target.value)} className={input}><option value="">A definir pela equipa</option>{availablePrices.map((p,i)=><option key={i} value={i}>{p.label} · {p.amount===null?billing[p.billing_unit]:formatKz(p.amount)+" · "+billing[p.billing_unit]}</option>)}</select></label>
       {isVehicle && <>
-        <label className="space-y-1 text-xs font-semibold">Tipo de viatura<select value={vehicle} onChange={e=>setVehicle(e.target.value as any)} className={input}><option value="carro">Carro</option><option value="motorizada">Motorizada</option></select></label>
+        <label className="space-y-1 text-xs font-semibold">Tipo de viatura<select value={vehicle} onChange={e=>{setVehicle(e.target.value as any);setWash("");setPrice("");}} className={input}><option value="carro">Carro</option><option value="motorizada">Motorizada</option></select></label>
         <label className="space-y-1 text-xs font-semibold">Marca / modelo<input maxLength={120} value={model} onChange={e=>setModel(e.target.value)} className={input} placeholder="Ex.: Toyota Corolla"/></label>
-        <label className="space-y-1 text-xs font-semibold sm:col-span-2">Tipo de lavagem<select value={wash} onChange={e=>setWash(e.target.value)} className={input}><option value="">A selecionar com a equipa</option><option>Lavagem exterior</option><option>Limpeza interior</option><option>Limpeza completa</option><option>Lavagem e limpeza de motorizada</option></select></label>
+        <label className="space-y-1 text-xs font-semibold sm:col-span-2">Tipo de lavagem<select value={wash} onChange={e=>{setWash(e.target.value);setPrice("");}} className={input}><option value="">A selecionar com a equipa</option><option>Lavagem exterior</option><option>Limpeza interior</option><option>Limpeza completa</option><option>Lavagem e limpeza de motorizada</option></select></label>
       </>}
       <label className="space-y-1 text-xs font-semibold"><span className="flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5"/> Data preferida</span><input type="date" min={new Date().toISOString().slice(0,10)} value={date} onChange={e=>setDate(e.target.value)} className={input}/></label>
       <label className="space-y-1 text-xs font-semibold"><span className="flex items-center gap-1"><Clock3 className="h-3.5 w-3.5"/> Horário preferido</span><input type="time" value={time} onChange={e=>setTime(e.target.value)} className={input}/></label>
