@@ -93,4 +93,19 @@ INSERT INTO public.service_categories(name,slug,description,sort_order) VALUES
 ('Limpeza profunda','limpeza-profunda','Limpeza profunda de residências.',7),
 ('Lavagem de viaturas ao domicílio','lavagem-viaturas','Lavagem de carros e motorizadas no local indicado.',8)
 ON CONFLICT (slug) DO NOTHING;
+
+-- Every new request starts with an immutable audit event.
+CREATE OR REPLACE FUNCTION public.log_company_service_request_created()
+RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $
+BEGIN
+  INSERT INTO public.company_service_request_events(request_id, previous_status, new_status, note, changed_by)
+  VALUES (NEW.id, NULL, NEW.status, 'Pedido recebido pelo Bazar do Bié Serviços.', NEW.customer_user_id);
+  RETURN NEW;
+END;
+$;
+DROP TRIGGER IF EXISTS company_service_request_created_event ON public.company_service_requests;
+CREATE TRIGGER company_service_request_created_event
+AFTER INSERT ON public.company_service_requests
+FOR EACH ROW EXECUTE FUNCTION public.log_company_service_request_created();
+
 NOTIFY pgrst, 'reload schema';
