@@ -54,7 +54,7 @@ function RequestForm({ service, onClose }: { service: CompanyService; onClose: (
       const code = "BBS-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2,6).toUpperCase();
       const { error } = await (supabase as any).from("company_service_requests").insert({
         request_code: code, customer_user_id: user?.id ?? null, customer_name:name.trim(), customer_phone:phone.trim(),
-        service_id:service.id, service_title_snapshot:service.title, category_name_snapshot:service.service_categories?.name ?? "",
+        service_id:service.id, service_title_snapshot:service.title, category_name_snapshot:service.category_name ?? "",
         modality_snapshot:modality, pricing_snapshot:selectedPrice ?? {},
         vehicle_type:isVehicle?vehicle:null, vehicle_model:isVehicle?model.trim():null, wash_type:isVehicle?wash:null,
         location:location.trim(), preferred_date:date || null, preferred_time:time || null, notes:notes.trim(), status:"novo_pedido",
