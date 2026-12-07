@@ -15,6 +15,7 @@ import { formatKz } from "@/lib/format";
 import { getPublicProductDetail, reserveCartProducts } from "@/lib/seller.functions";
 import { useCart } from "@/lib/cart";
 import { getProductAffiliateCode } from "@/lib/affiliate-attribution";
+import { useSession } from "@/hooks/use-session";
 
 export const Route = createFileRoute("/carrinho")({
   head: () => ({ meta: [{ title: "O meu carrinho — Bazar do Bié" }, { name: "robots", content: "noindex" }] }),
@@ -27,6 +28,7 @@ const paymentLabel: Record<PaymentMethod, string> = { keche: "CASH", iban: "Tran
 
 function CartPage() {
   const { items, count, setQuantity, removeItem, clearCart } = useCart();
+  const { user: buyerUser, loading: buyerSessionLoading } = useSession();
   const { data: municipalities } = useMunicipalities();
   const getProduct = useServerFn(getPublicProductDetail);
   const checkout = useServerFn(reserveCartProducts);
@@ -264,7 +266,7 @@ function CartPage() {
               </label>
               <div className="flex items-center justify-between border-t border-border pt-3"><span className="text-sm font-semibold">Total dos produtos e entregas incluídas</span><strong className="font-display text-xl font-black text-primary">{formatKz(total)}</strong></div>
               <p className="text-xs leading-5 text-muted-foreground">Pagamento no acto da entrega. Não é efectuado qualquer pagamento antecipado através do Bazar do Bié. Dentro da área definida pelo vendedor, a taxa de entrega é cobrada uma única vez por encomenda, independentemente da quantidade. Fora dessa área, a entrega não está incluída no total e será negociada directamente com o vendedor. Cada pedido aguarda a confirmação do respectivo vendedor.</p>
-              <button type="submit" disabled={submitting || productsQuery.isLoading || productsQuery.isError || invalidStock || invalidMinimum || missingPaymentMethod || unavailableCount > 0 || !products.length} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{submitting ? "A registar encomendas…" : "Finalizar encomenda"}</button>
+              {!buyerUser ? <div className="rounded-xl border border-primary/25 bg-primary/5 p-4 text-sm"><p className="font-semibold">Entra na tua conta para finalizar a encomenda.</p><p className="mt-1 text-muted-foreground">A compra ficará associada ao teu histórico pessoal e poderás acompanhar o estado na área A minha conta.</p><a href="/auth?next=%2Fcarrinho" className="mt-3 inline-flex min-h-10 items-center rounded-lg bg-primary px-4 py-2 font-bold text-primary-foreground">Entrar ou criar conta</a></div> : <button type="submit" disabled={buyerSessionLoading || submitting || productsQuery.isLoading || productsQuery.isError || invalidStock || invalidMinimum || missingPaymentMethod || unavailableCount > 0 || !products.length} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{submitting ? "A registar encomendas…" : "Finalizar encomenda"}</button>}
             </form>
           </>
         )}

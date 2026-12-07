@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { SellerPasswordRecovery } from "@/components/seller-password-recovery";
 
 export const Route = createFileRoute("/auth")({
-  head: () => seoHead({ path: "/auth", title: "Vender em Angola — Criar conta no Bazar do Bié", description: "Bazar do Bié: comércio e serviços digitais em Angola. Cria a tua conta de vendedor. Expansão gradual; localidades disponíveis conforme o cadastro atual." }),
+  head: () => seoHead({ path: "/auth", title: "Criar conta — Bazar do Bié", description: "Cria a tua conta pessoal no Bazar do Bié e acede aos serviços da plataforma." }),
 
   component: AuthPage,
 });
@@ -24,7 +24,7 @@ function AuthPage() {
   const [recovering, setRecovering] = useState(false);
   const { data: municipalities } = useMunicipalities();
   const [f, setF] = useState({
-    email: "", password: "", confirm_password: "", full_name: "", store_name: "", phone: "", province: "Bié", municipality: "Kuito", address: "", partner_code: "", affiliate_referral_code: "",
+    email: "", password: "", confirm_password: "", full_name: "", phone: "", province: "Bié", municipality: "Kuito", address: "", partner_code: "", affiliate_referral_code: "",
   });
   const up = (k: keyof typeof f) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
 
@@ -43,14 +43,16 @@ function AuthPage() {
     }
   }, []);
 
+  function requestedDestination() {
+    if (typeof window === "undefined") return "/conta";
+    const requested = new URLSearchParams(window.location.search).get("next") || "";
+    const fixedDestinations = ["/conta", "/mototaxi-cadastro", "/mototaxi-motorista", "/carrinho"];
+    const productDestination = /^\/produto\/[0-9a-f-]{36}$/i.test(requested);
+    return fixedDestinations.includes(requested) || productDestination ? requested : "/conta";
+  }
+
   async function goHome(userId: string) {
-    const { data: authData } = await supabase.auth.getUser();
-    if (authData.user?.id === userId && authData.user.user_metadata?.["user_category"] === "passageiro") {
-      navigate({ to: "/mototaxi-cadastro", replace: true });
-      return;
-    }
-    // Retoma o painel do motoqueiro apenas quando o utilizador veio desse destino.
-    // O fluxo normal de login e de cadastro de vendedores permanece inalterado.
+    // Retoma o painel do motorista apenas quando o utilizador veio desse destino.
     if (typeof window !== "undefined") {
       try {
         if (window.sessionStorage.getItem("bazar-do-bie:mototaxi-return-path") === "/mototaxi-motorista") {
@@ -63,7 +65,7 @@ function AuthPage() {
       }
     }
     const { data } = await supabase.from("user_roles").select("role").eq("user_id", userId).eq("role", "admin").maybeSingle();
-    navigate({ to: data ? "/admin" : "/painel", replace: true });
+    navigate({ to: data ? "/admin" : requestedDestination() as any, replace: true });
   }
 
   async function onSubmit(e: FormEvent) {
@@ -83,17 +85,16 @@ function AuthPage() {
           email: f.email,
           password: f.password,
           options: {
-            emailRedirectTo: `${window.location.origin}/painel`,
+            emailRedirectTo: `${window.location.origin}${requestedDestination()}`,
             data: {
               full_name: f.full_name.trim(),
-              store_name: f.store_name.trim(),
               phone: f.phone.trim(),
               province: f.province,
               municipality: f.municipality,
               address: f.address.trim(),
               partner_code: f.partner_code.trim().toUpperCase(),
               affiliate_referral_code: f.affiliate_referral_code.trim().toUpperCase(),
-              user_category: "vendedor",
+              user_category: "comprador",
             },
           },
         });
@@ -141,8 +142,7 @@ function AuthPage() {
             {mode === "signup" && (
               <>
                 <input required className={inputCls} placeholder="Nome completo" value={f.full_name} onChange={up("full_name")} />
-                <input className={inputCls} placeholder="Nome da loja (opcional)" value={f.store_name} onChange={up("store_name")} />
-                <input required type="tel" className={inputCls} placeholder="Telefone (ex: 923 000 000)" value={f.phone} onChange={up("phone")} />
+                                <input required type="tel" className={inputCls} placeholder="Telefone (ex: 923 000 000)" value={f.phone} onChange={up("phone")} />
                 <ProvinceMunicipalitySelect
                   municipalities={municipalities ?? []}
                   provinceLabel="Província"
@@ -168,7 +168,7 @@ function AuthPage() {
             {mode === "login" && <Button type="button" variant="link" disabled={busy} className="h-11 px-0" onClick={() => setRecovering(true)}>Esqueceu a palavra-passe?</Button>}
             {mode === "signup" && <input required type="password" className={inputCls} placeholder="Confirmar palavra-passe" value={f.confirm_password} onChange={up("confirm_password")} autoComplete="new-password" />}
             <button disabled={busy} className="h-11 w-full rounded-xl bg-primary font-bold text-primary-foreground disabled:opacity-50">
-              {busy ? "Aguarde…" : mode === "login" ? "Entrar" : "Criar conta de vendedor"}
+              {busy ? "Aguarde…" : mode === "login" ? "Entrar" : "Criar conta pessoal"}
             </button>
           </form>
         )}

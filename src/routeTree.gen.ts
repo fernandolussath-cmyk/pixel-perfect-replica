@@ -31,6 +31,7 @@ import { Route as AuthenticatedAfiliadosRouteImport } from './routes/_authentica
 import { Route as AuthenticatedAlimentacaoRestauranteRouteImport } from './routes/_authenticated/alimentacao-restaurante'
 import { Route as AuthenticatedBazarSeguroRouteImport } from './routes/_authenticated/bazar-seguro'
 import { Route as AuthenticatedBazarSeguroAdminRouteImport } from './routes/_authenticated/bazar-seguro-admin'
+import { Route as AuthenticatedContaRouteImport } from './routes/_authenticated/conta'
 import { Route as AuthenticatedMototaxiMotoristaRouteImport } from './routes/_authenticated/mototaxi-motorista'
 import { Route as AuthenticatedPainelRouteImport } from './routes/_authenticated/painel'
 import { Route as ApiMcpRouteImport } from './routes/api/mcp'
@@ -167,6 +168,11 @@ const AuthenticatedPainelRoute = AuthenticatedPainelRouteImport.update({
   path: '/painel',
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
+const AuthenticatedContaRoute = AuthenticatedContaRouteImport.update({
+  id: '/conta',
+  path: '/conta',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const ApiMcpRoute = ApiMcpRouteImport.update({
   id: '/api/mcp',
   path: '/api/mcp',
@@ -245,6 +251,7 @@ export interface FileRoutesByFullPath {
   '/bazar-seguro-admin': typeof AuthenticatedBazarSeguroAdminRoute
   '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRouteWithChildren
   '/painel': typeof AuthenticatedPainelRoute
+  '/conta': typeof AuthenticatedContaRoute
   '/api/mcp': typeof ApiMcpRoute
   '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
@@ -280,6 +287,7 @@ export interface FileRoutesByTo {
   '/bazar-seguro-admin': typeof AuthenticatedBazarSeguroAdminRoute
   '/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRouteWithChildren
   '/painel': typeof AuthenticatedPainelRoute
+  '/conta': typeof AuthenticatedContaRoute
   '/api/mcp': typeof ApiMcpRoute
   '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
@@ -317,6 +325,7 @@ export interface FileRoutesById {
   '/_authenticated/bazar-seguro-admin': typeof AuthenticatedBazarSeguroAdminRoute
   '/_authenticated/mototaxi-motorista': typeof AuthenticatedMototaxiMotoristaRouteWithChildren
   '/_authenticated/painel': typeof AuthenticatedPainelRoute
+  '/_authenticated/conta': typeof AuthenticatedContaRoute
   '/api/mcp': typeof ApiMcpRoute
   '/pagamento/sucesso': typeof PagamentoSucessoRoute
   '/produto/$id': typeof ProdutoIdRoute
@@ -354,6 +363,7 @@ export interface FileRouteTypes {
     | '/bazar-seguro-admin'
     | '/mototaxi-motorista'
     | '/painel'
+    | '/conta'
     | '/api/mcp'
     | '/pagamento/sucesso'
     | '/produto/$id'
@@ -389,6 +399,7 @@ export interface FileRouteTypes {
     | '/bazar-seguro-admin'
     | '/mototaxi-motorista'
     | '/painel'
+    | '/conta'
     | '/api/mcp'
     | '/pagamento/sucesso'
     | '/produto/$id'
@@ -425,6 +436,7 @@ export interface FileRouteTypes {
     | '/_authenticated/bazar-seguro-admin'
     | '/_authenticated/mototaxi-motorista'
     | '/_authenticated/painel'
+    | '/_authenticated/conta'
     | '/api/mcp'
     | '/pagamento/sucesso'
     | '/produto/$id'
@@ -636,6 +648,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedPainelRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/conta': {
+      id: '/_authenticated/conta'
+      path: '/conta'
+      fullPath: '/conta'
+      preLoaderRoute: typeof AuthenticatedContaRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/api/mcp': {
       id: '/api/mcp'
       path: '/api/mcp'
@@ -732,6 +751,7 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedBazarSeguroAdminRoute: typeof AuthenticatedBazarSeguroAdminRoute
   AuthenticatedMototaxiMotoristaRoute: typeof AuthenticatedMototaxiMotoristaRouteWithChildren
   AuthenticatedPainelRoute: typeof AuthenticatedPainelRoute
+  AuthenticatedContaRoute: typeof AuthenticatedContaRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -744,6 +764,7 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedMototaxiMotoristaRoute:
     AuthenticatedMototaxiMotoristaRouteWithChildren,
   AuthenticatedPainelRoute: AuthenticatedPainelRoute,
+  AuthenticatedContaRoute: AuthenticatedContaRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
