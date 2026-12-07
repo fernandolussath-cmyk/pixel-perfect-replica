@@ -109,7 +109,7 @@ BEGIN
   NEW.status := 'novo_pedido';
   NEW.admin_quote := NULL;
   NEW.admin_notes := '';
-  IF NEW.modality_snapshot IS NOT NULL AND NEW.modality_snapshot <> ''
+  IF jsonb_array_length(service_row.modalities) > 0 AND NEW.modality_snapshot IS NOT NULL AND NEW.modality_snapshot <> ''
      AND NOT (service_row.modalities @> jsonb_build_array(NEW.modality_snapshot)) THEN
     RAISE EXCEPTION 'Modalidade inválida para este serviço.';
   END IF;
@@ -131,6 +131,23 @@ DROP TRIGGER IF EXISTS company_service_request_created_event ON public.company_s
 CREATE TRIGGER company_service_request_created_event
 AFTER INSERT ON public.company_service_requests
 FOR EACH ROW EXECUTE FUNCTION public.log_company_service_request_created();
+
+-- Public catalogue view never exposes numeric prices when the administrator hides them.
+CREATE OR REPLACE VIEW public.company_services_catalog AS
+SELECT s.id, s.category_id, c.name AS category_name, s.title, s.description, s.image_url,
+       s.modalities,
+       CASE WHEN s.price_display_enabled THEN s.pricing_options
+         ELSE COALESCE((
+           SELECT jsonb_agg(jsonb_set(option_value, '{amount}', 'null'::jsonb, true))
+           FROM jsonb_array_elements(s.pricing_options) AS option_value
+         ), '[]'::jsonb)
+       END AS pricing_options,
+       s.price_display_enabled, s.custom_quote_required
+FROM public.company_services s
+LEFT JOIN public.service_categories c ON c.id = s.category_id
+WHERE s.active = true AND (c.id IS NULL OR c.active = true);
+REVOKE SELECT ON public.company_services FROM anon, authenticated;
+GRANT SELECT ON public.company_services_catalog TO anon, authenticated;
 
 NOTIFY pgrst, 'reload schema';
  THEN RAISE EXCEPTION 'Contacto telefónico inválido.'; END IF;
