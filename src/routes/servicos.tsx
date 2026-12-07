@@ -99,7 +99,8 @@ function CompanyServicesPage() {
     if(error) throw error; return (data??[]) as CompanyService[];
   }});
   const visible=(services.data??[]).filter(s=>category==="todas"||s.category_id===category);
-  const imagePaths=[...(categories.data??[]).map((x:any)=>x.image_url),...(services.data??[]).map((x:any)=>x.image_url)].filter((x:string)=>x&&!x.startsWith("http"));\n  const {data:imageUrls}=useSignedImageUrls(imagePaths);
+  const imagePaths=[...(categories.data??[]).map((x:any)=>x.image_url),...(services.data??[]).map((x:any)=>x.image_url)].filter((x:string)=>x&&!x.startsWith("http"));
+  const {data:imageUrls}=useSignedImageUrls(imagePaths);
   return <div className="min-h-screen bg-background"><SiteHeader/>
     <main className="mx-auto max-w-7xl space-y-10 px-4 py-8 sm:py-12">
       <section className="relative overflow-hidden rounded-[2rem] bg-gradient-to-br from-slate-950 via-slate-900 to-primary/80 px-6 py-10 text-white sm:px-10 sm:py-16">
