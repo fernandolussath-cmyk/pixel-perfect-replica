@@ -117,5 +117,15 @@ export const setCompanyServiceRequestStatus = createServerFn({ method: "POST" })
       updated_at: new Date().toISOString(),
     }).eq("id", data.requestId);
     if (error) throw new Error(error.message);
+    if (current.status !== data.status) {
+      const { error: eventError } = await client.from("company_service_request_events").insert({
+        request_id: data.requestId,
+        previous_status: current.status,
+        new_status: data.status,
+        note: data.note,
+        changed_by: context.userId,
+      });
+      if (eventError) throw new Error(eventError.message);
+    }
     return { ok: true };
   });
