@@ -45,7 +45,8 @@ function RequestForm({ service, onClose }: { service: CompanyService; onClose: (
   const [notes,setNotes]=useState("");
   const [busy,setBusy]=useState(false);
   const isVehicle = /viatura|lavagem|carro|motorizada/i.test(service.title+" "+(service.category_name ?? ""));
-  const availablePrices = (service.pricing_options ?? []).filter(p => (!p.vehicle_type || p.vehicle_type === "qualquer" || p.vehicle_type === vehicle) && (!p.wash_type || p.wash_type === wash));\n  const selectedPrice = availablePrices[Number(price)] ?? null;
+  const availablePrices = (service.pricing_options ?? []).filter(p => (!p.vehicle_type || p.vehicle_type === "qualquer" || p.vehicle_type === vehicle) && (!p.wash_type || p.wash_type === wash));
+  const selectedPrice = availablePrices[Number(price)] ?? null;
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (!name.trim() || phone.trim().length < 6 || location.trim().length < 4) { toast.error("Preenche o nome, contacto e localização."); return; }
