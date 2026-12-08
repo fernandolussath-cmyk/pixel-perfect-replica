@@ -1,6 +1,6 @@
 import { useSiteSettings } from "@/lib/queries";
 import officialLogo from "@/assets/bazar-do-bie-logo-oficial.png.asset.json";
-import { Link } from "@tanstack/react-router";
+import { Link, useLocation } from "@tanstack/react-router";
 import { Facebook, Instagram, Music2 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
 
@@ -12,7 +12,9 @@ function socialUrl(value?: string | null) {
 }
 
 export function SiteFooter() {
+  const pathname = useLocation({ select: (location) => location.pathname });
   const { data } = useSiteSettings();
+  if (pathname !== "/") return null;
   const whatsappNumber = (data?.whatsapp ?? "").replace(/\D/g, "");
   const instagramUrl = socialUrl(data?.instagram_url);
   const facebookUrl = "https://www.facebook.com/visionario19";
