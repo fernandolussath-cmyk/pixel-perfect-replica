@@ -77,7 +77,7 @@ const startingPrices: Array<{ match: RegExp; amount: number }> = [
 function priceLabel(s: CompanyService) {
   const description = `${s.title} ${s.category_name ?? ""} ${s.category_id ?? ""}`;
   const price = startingPrices.find(item => item.match.test(description))?.amount;
-  return price === undefined ? "Preço sob consulta" : `Desde ${formatKz(price)}`;
+  return price === undefined ? "Preço sob consulta" : `A partir de ${formatKz(price)}`;
 }
 function CompanyServicesPage() {
   const [category,setCategory]=useState("todas");
