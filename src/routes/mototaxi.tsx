@@ -557,7 +557,7 @@ function MototaxiPassengerPage() {
                   </button>
                   <button type="button" aria-pressed={vehicleType === "carro"} onClick={() => { setVehicleType("carro"); setSelected(null); }} className={`flex min-h-20 flex-col items-center justify-center gap-2 rounded-xl border p-3 font-bold ${vehicleType === "carro" ? "border-primary bg-primary/10 text-primary" : "border-border"}`}>
                     <CarFront className="h-7 w-7" /> Carro
-                    <span className="text-xs font-normal">Tarifa 4× a da moto</span>
+                    
                   </button>
                 </div>
               </section>
