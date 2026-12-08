@@ -8,9 +8,7 @@
   "scope": "/",
   "display": "standalone",
   "theme_color": "oklch(0.46 0.18 255)",
-  "background_color": "oklch(0.99 0.003 250)",
-  "icons": [
-    { "src": "/pwa-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/pwa-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  "background_color": "oklch(0.99 0.003 250)",  "icons": [
+    { "src": "/bazar-do-bie-logo-2026.png", "sizes": "256x256", "type": "image/png", "purpose": "any" }
   ]
 }
