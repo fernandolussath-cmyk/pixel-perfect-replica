@@ -93,6 +93,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         content: "Comércio e serviços digitais em Angola, com base no Bié e expansão gradual para Huambo. Disponibilidade conforme a localidade.",
       },
       { property: "og:type", content: "website" },
+      { property: "og:image", content: "https://bazardobie.shop/bazar-do-bie-logo-2026.png" },
+      { name: "twitter:image", content: "https://bazardobie.shop/bazar-do-bie-logo-2026.png" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
     links: [
