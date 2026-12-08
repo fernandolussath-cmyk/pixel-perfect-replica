@@ -152,3 +152,15 @@ export const updateCompanyServicePrices = createServerFn({ method: "POST" })
     if (error) throw new Error(error.message);
     return { ok: true };
   });
+
+export const getCompanyServicePricesAdminData = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertCompanyServicesAdmin(context);
+    const client = await db();
+    const { data, error } = await client.from("company_services")
+      .select("id,title,pricing_options,price_display_enabled")
+      .order("sort_order").order("title");
+    if (error) throw new Error(error.message);
+    return data ?? [];
+  });
