@@ -5,11 +5,11 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
- * Bazar do Bié — tema claro de marketplace.
- * Fundo branco, cartões leves e identidade azul-teal.
- * Todos os valores de cor vivem aqui como tokens semânticos.
+ * Bazar do Bié — identidade rosa e branco.
+ * Rosa suave como cor principal, branco como base e tons neutros
+ * levemente rosados para superfícies, bordas e elementos secundários.
+ * Cores funcionais (WhatsApp, alertas e estados) permanecem semânticas.
  */
-
 @theme inline {
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
@@ -56,35 +56,35 @@
 :root {
   color-scheme: light;
   --radius: 0.7rem;
-  --background: oklch(0.99 0.003 250);
-  --foreground: oklch(0.25 0.035 255);
+  --background: oklch(0.99 0.006 350);
+  --foreground: oklch(0.24 0.025 350);
   --card: oklch(1 0 0);
-  --card-foreground: oklch(0.25 0.035 255);
+  --card-foreground: oklch(0.24 0.025 350);
   --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.25 0.035 255);
-  --primary: oklch(0.46 0.18 255);
+  --popover-foreground: oklch(0.24 0.025 350);
+  --primary: oklch(0.58 0.19 350);
   --primary-foreground: oklch(1 0 0);
-  --secondary: oklch(0.965 0.008 255);
-  --secondary-foreground: oklch(0.29 0.035 255);
-  --muted: oklch(0.965 0.008 255);
-  --muted-foreground: oklch(0.52 0.025 255);
-  --accent: oklch(0.93 0.065 170);
-  --accent-foreground: oklch(0.25 0.09 175);
+  --secondary: oklch(0.96 0.025 350);
+  --secondary-foreground: oklch(0.34 0.055 350);
+  --muted: oklch(0.965 0.018 350);
+  --muted-foreground: oklch(0.49 0.025 350);
+  --accent: oklch(0.93 0.045 350);
+  --accent-foreground: oklch(0.34 0.10 350);
   --destructive: oklch(0.58 0.22 27);
   --destructive-foreground: oklch(1 0 0);
-  --border: oklch(0.91 0.012 255);
-  --input: oklch(0.90 0.012 255);
-  --ring: oklch(0.46 0.18 255);
-  --frost: oklch(0.68 0.15 245);
+  --border: oklch(0.90 0.025 350);
+  --input: oklch(0.89 0.025 350);
+  --ring: oklch(0.58 0.19 350);
+  --frost: oklch(0.72 0.13 350);
   --amber: oklch(0.72 0.16 70);
   --mint: oklch(0.63 0.15 158);
-  --steel: oklch(0.94 0.012 255);
+  --steel: oklch(0.95 0.018 350);
   --whatsapp: #25d366;
   --whatsapp-foreground: #ffffff;
-  --chart-1: oklch(0.46 0.18 255);
-  --chart-2: oklch(0.66 0.16 170);
-  --chart-3: oklch(0.72 0.14 190);
-  --chart-4: oklch(0.65 0.15 265);
+  --chart-1: oklch(0.58 0.19 350);
+  --chart-2: oklch(0.72 0.13 350);
+  --chart-3: oklch(0.82 0.09 350);
+  --chart-4: oklch(0.66 0.16 330);
   --chart-5: oklch(0.58 0.22 27);
 }
 
@@ -92,33 +92,33 @@
 /* Tema escuro opcional, escolhido pelo utilizador e guardado no dispositivo. */
 :root.dark {
   color-scheme: dark;
-  --background: oklch(0.19 0.025 255);
-  --foreground: oklch(0.94 0.012 255);
-  --card: oklch(0.23 0.028 255);
-  --card-foreground: oklch(0.94 0.012 255);
-  --popover: oklch(0.23 0.028 255);
-  --popover-foreground: oklch(0.94 0.012 255);
-  --primary: oklch(0.72 0.15 245);
-  --primary-foreground: oklch(0.14 0.025 255);
-  --secondary: oklch(0.29 0.025 255);
-  --secondary-foreground: oklch(0.92 0.012 255);
-  --muted: oklch(0.29 0.025 255);
-  --muted-foreground: oklch(0.72 0.02 255);
-  --accent: oklch(0.31 0.055 175);
-  --accent-foreground: oklch(0.94 0.025 175);
+  --background: oklch(0.19 0.025 350);
+  --foreground: oklch(0.95 0.012 350);
+  --card: oklch(0.23 0.028 350);
+  --card-foreground: oklch(0.95 0.012 350);
+  --popover: oklch(0.23 0.028 350);
+  --popover-foreground: oklch(0.95 0.012 350);
+  --primary: oklch(0.76 0.14 350);
+  --primary-foreground: oklch(0.18 0.025 350);
+  --secondary: oklch(0.29 0.025 350);
+  --secondary-foreground: oklch(0.94 0.012 350);
+  --muted: oklch(0.29 0.025 350);
+  --muted-foreground: oklch(0.73 0.02 350);
+  --accent: oklch(0.34 0.055 350);
+  --accent-foreground: oklch(0.95 0.025 350);
   --destructive: oklch(0.65 0.19 25);
   --destructive-foreground: oklch(0.98 0 0);
-  --border: oklch(0.34 0.025 255);
-  --input: oklch(0.34 0.025 255);
-  --ring: oklch(0.72 0.15 245);
-  --frost: oklch(0.72 0.15 245);
+  --border: oklch(0.34 0.025 350);
+  --input: oklch(0.34 0.025 350);
+  --ring: oklch(0.76 0.14 350);
+  --frost: oklch(0.76 0.14 350);
   --amber: oklch(0.78 0.15 70);
   --mint: oklch(0.7 0.14 158);
-  --steel: oklch(0.29 0.025 255);
-  --chart-1: oklch(0.72 0.15 245);
-  --chart-2: oklch(0.7 0.14 170);
-  --chart-3: oklch(0.78 0.14 190);
-  --chart-4: oklch(0.72 0.15 265);
+  --steel: oklch(0.29 0.025 350);
+  --chart-1: oklch(0.76 0.14 350);
+  --chart-2: oklch(0.72 0.13 350);
+  --chart-3: oklch(0.82 0.10 350);
+  --chart-4: oklch(0.72 0.15 330);
   --chart-5: oklch(0.65 0.19 25);
 }
 
