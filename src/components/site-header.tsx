@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 import { supabase } from "@/integrations/supabase/client";
 import { useCart } from "@/lib/cart";
-import officialLogo from "@/assets/bazar-do-bie-logo-oficial.png.asset.json";
 
 export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle = false }: { initialQuery?: string; showSearch?: boolean; homepageStyle?: boolean }) {
   const navigate = useNavigate();
@@ -75,7 +74,7 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
           <div className={`flex items-center gap-2.5 sm:gap-3 ${homepageStyle ? "rounded-2xl bg-gradient-to-r from-[#0758c9] via-[#087fd0] to-[#10b99a] px-2.5 py-2 text-white shadow-sm sm:px-3" : ""}`}>
             <Link to="/" className={`flex min-w-0 shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 ${homepageStyle ? "focus-visible:ring-primary/50" : "focus-visible:ring-primary/50"}`}>
               <img
-                src={officialLogo.url}
+                src="/bazar-do-bie-logo-2026.png"
                 alt="Logótipo Bazar do Bié"
                 className="h-12 w-16 shrink-0 object-contain sm:h-14 sm:w-20" loading="eager" fetchPriority="high" decoding="sync"
               />
