@@ -64,13 +64,21 @@ const fallbackServices: CompanyService[] = [
 ];
 const input = "min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 const billing: Record<string,string> = { fixo:"Preço fixo", hora:"Por hora", dia:"Por dia", semana:"Por semana", mes:"Por mês", execucao:"Por execução", a_partir:"A partir de", orcamento:"Orçamento personalizado" };
+const startingPrices: Array<{ match: RegExp; amount: number }> = [
+  { match: /motorizad|moto/i, amount: 3000 },
+  { match: /lou[cç]as|tratamento de lou[cç]as/i, amount: 4000 },
+  { match: /roupa|lavandaria|tratamento de roupa/i, amount: 5000 },
+  { match: /lavagem de carros|lavagem de carro|carros ao domicílio|carro ao domicílio/i, amount: 5000 },
+  { match: /cozinha ao domicílio|cozinhada ao domicílio/i, amount: 10000 },
+  { match: /limpeza profunda/i, amount: 15000 },
+  { match: /jardinagem|manutenção de quintais|quintais/i, amount: 8000 },
+  { match: /escrit[oó]rio|limpeza comercial/i, amount: 12000 },
+  { match: /limpeza dom[eé]stica|limpeza de resid[eê]ncia/i, amount: 7000 },
+];
 function priceLabel(s: CompanyService) {
-  if (!s.price_display_enabled) return "Preço sob consulta";
-  if (s.custom_quote_required) return "Orçamento personalizado";
-  const priced = (s.pricing_options ?? []).filter(p => p.amount !== null);
-  if (!priced.length) return "Consultar preço";
-  const min = Math.min(...priced.map(p => p.amount as number));
-  return `Desde ${formatKz(min)}`;
+  const description = `${s.title} ${s.category_name ?? ""} ${s.category_id ?? ""}`;
+  const price = startingPrices.find(item => item.match.test(description))?.amount;
+  return price === undefined ? "Preço sob consulta" : `Desde ${formatKz(price)}`;
 }
 function RequestForm({ service, onClose }: { service: CompanyService; onClose: () => void }) {
   const { user } = useSession();
@@ -166,10 +174,7 @@ function CompanyServicesPage() {
           <div className="space-y-3 p-4"><p className="text-xs font-bold uppercase tracking-wider text-primary">{s.category_name??"Serviços"}</p><h3 className="font-display text-xl font-black">{s.title}</h3><p className="line-clamp-4 min-h-20 whitespace-pre-line text-sm leading-6 text-muted-foreground">{s.description}</p>
             <p className="font-display text-lg font-black text-primary">{priceLabel(s)}</p>
             {s.modalities?.length>0&&<div className="flex flex-wrap gap-1.5">{s.modalities.slice(0,4).map(m=><span key={m} className="rounded-full bg-secondary px-2.5 py-1 text-xs">{m}</span>)}</div>}
-            {s.isFallback
-              ? <a href={`https://wa.me/244931243054?text=${encodeURIComponent("Olá, gostaria de solicitar o serviço: "+s.title+". Podem informar-me sobre disponibilidade e preço?")}`} target="_blank" rel="noreferrer" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">Solicitar pelo WhatsApp <ArrowRight className="h-4 w-4"/></a>
-              : <><button onClick={()=>setRequestId(requestId===s.id?null:s.id)} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">{requestId===s.id?"Fechar formulário":"Solicitar este serviço"} <ArrowRight className="h-4 w-4"/></button>
-                {requestId===s.id&&<RequestForm service={s} onClose={()=>{setRequestId(null);void qc.invalidateQueries({queryKey:["company-services-public"]});}}/>}</>}
+            <a href={`https://wa.me/244931243054?text=${encodeURIComponent("Olá, gostaria de negociar o serviço: "+s.title+". Vi que o preço inicial é "+priceLabel(s)+". Podem informar-me sobre as condições, disponibilidade e preço final?")}`} target="_blank" rel="noreferrer" className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-primary-foreground">Negociar pelo WhatsApp <ArrowRight className="h-4 w-4"/></a>
           </div></article>)}</div>}
       </section>
       <section className="grid gap-4 rounded-2xl border border-border bg-card p-5 sm:grid-cols-3 sm:p-7">{[{title:"Pedido recebido",desc:"Registamos os detalhes da sua necessidade."},{title:"Análise e orçamento",desc:"A equipa avalia o serviço, o preço e a disponibilidade."},{title:"Confirmação e execução",desc:"Só após confirmação combinamos a realização do serviço."}].map((s,i)=><div key={s.title} className="flex gap-3"><CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary"/><div><p className="font-bold">{i+1}. {s.title}</p><p className="mt-1 text-sm leading-5 text-muted-foreground">{s.desc}</p></div></div>)}</section>
