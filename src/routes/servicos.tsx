@@ -22,9 +22,9 @@ type PriceOption = { label: string; billing_unit: "fixo"|"hora"|"dia"|"semana"|"
 type CompanyService = { id: string; category_id: string|null; title: string; description: string; image_url: string; modalities: string[]; pricing_options: PriceOption[]; price_display_enabled: boolean; custom_quote_required: boolean; category_name?: string|null; isFallback?: boolean };
 const serviceImageByCategory: Record<string,string> = {
   "limpeza-domestica": "https://www.lejecos.com/photo/art/grande/57137934-42388673.jpg?ibox=&v=1623856255",
-  "lavandaria": "https://www.luxewashlaundry.ng/_next/image?q=75&url=%2Fimages%2Fabout-lxws.png&w=1920",
+  "lavandaria": "https://images.unsplash.com/photo-1696546761269-a8f9d2b80512?auto=format&fit=crop&w=1200&q=85",
   "cozinha-ao-domicilio": "https://www.tinyspoonchef.com/hs-fs/hubfs/Website%20Build/TinySpoonChefBrandShoot-2.jpeg?height=1500&name=TinySpoonChefBrandShoot-2.jpeg&width=1200",
-  "loucas-cozinha": "https://klfszracswysxdoylnab.supabase.co/storage/v1/object/public/app-images/service-image/diarista.jpeg",
+  "loucas-cozinha": "https://images.unsplash.com/photo-1740990620256-e900bc020d9a?auto=format&fit=crop&w=1200&q=85",
   "jardinagem": "https://www.multiviva.co.ao/assets/gallery-gardening-1-DVA7UXot.jpg",
   "limpeza-comercial": "https://www.espacolimpo.ao/assets/floor-cleaning-DESr4NBO.jpg",
   "limpeza-profunda": "https://www.kksolucoes.ao/assets/service-limpeza-vFthvKU7.jpg",
@@ -34,7 +34,7 @@ const serviceImageById: Record<string,string> = {
   "fallback-limpeza-casa": serviceImageByCategory["limpeza-domestica"],
   "fallback-lavandaria": serviceImageByCategory["lavandaria"],
   "fallback-cozinha": serviceImageByCategory["cozinha-ao-domicilio"],
-  "fallback-loucas": "https://klfszracswysxdoylnab.supabase.co/storage/v1/object/public/app-images/service-image/diarista.jpeg",
+  "fallback-loucas": "https://images.unsplash.com/photo-1740990620256-e900bc020d9a?auto=format&fit=crop&w=1200&q=85",
   "fallback-jardinagem": serviceImageByCategory["jardinagem"],
   "fallback-limpeza-comercial": serviceImageByCategory["limpeza-comercial"],
   "fallback-limpeza-profunda": serviceImageByCategory["limpeza-profunda"],
