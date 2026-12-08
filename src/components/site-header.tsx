@@ -71,16 +71,16 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
     <>
       <header className={`sticky top-0 z-30 border-b ${homepageStyle ? "border-border/70 bg-background text-foreground shadow-sm" : "border-border bg-background"}`}>
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-3 pb-3 pt-2.5 sm:px-4 sm:pb-3.5 sm:pt-3">
-          <div className={`flex items-center gap-2.5 sm:gap-3 ${homepageStyle ? "rounded-2xl bg-gradient-to-r from-[#0758c9] via-[#087fd0] to-[#10b99a] px-2.5 py-2 text-white shadow-sm sm:px-3" : ""}`}>
+          <div className={`flex items-center gap-2.5 sm:gap-3 ${homepageStyle ? "rounded-2xl bg-gradient-to-r from-rose-100 via-pink-50 to-rose-100 px-2.5 py-2 text-foreground shadow-sm sm:px-3" : ""}`}>
             <Link to="/" className={`flex min-w-0 shrink-0 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 ${homepageStyle ? "focus-visible:ring-primary/50" : "focus-visible:ring-primary/50"}`}>
               <img
                 src="/bazar-do-bie-logo-2026.png"
                 alt="Logótipo Bazar do Bié"
                 className="h-12 w-16 shrink-0 rounded-lg bg-white p-1 object-contain sm:h-14 sm:w-20" loading="eager" fetchPriority="high" decoding="sync"
               />
-              <span className={`hidden font-display text-[17px] font-black leading-tight tracking-tight sm:block ${homepageStyle ? "text-white" : "text-foreground"}`}>
-                Bazar do <span className={homepageStyle ? "text-white/80" : "text-primary"}>Bié</span>
-                <span className={`mt-1 block text-[9px] font-semibold uppercase tracking-[0.2em] ${homepageStyle ? "text-white/70" : "text-muted-foreground"}`}>Marketplace & serviços</span>
+              <span className={`hidden font-display text-[17px] font-black leading-tight tracking-tight sm:block ${homepageStyle ? "text-foreground" : "text-foreground"}`}>
+                Bazar do <span className={homepageStyle ? "text-rose-700" : "text-primary"}>Bié</span>
+                <span className={`mt-1 block text-[9px] font-semibold uppercase tracking-[0.2em] ${homepageStyle ? "text-rose-700/70" : "text-muted-foreground"}`}>Marketplace & serviços</span>
               </span>
             </Link>
 
