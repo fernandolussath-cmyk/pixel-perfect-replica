@@ -1,12 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type FormEvent } from "react";
-import { CalendarDays, Clock3, MapPin, Phone, CarFront, Bike, ArrowRight, CheckCircle2 } from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
-import { useSession } from "@/hooks/use-session";
 import { formatKz } from "@/lib/format";
 import { useSignedImageUrls } from "@/lib/images";
 
@@ -80,66 +79,8 @@ function priceLabel(s: CompanyService) {
   const price = startingPrices.find(item => item.match.test(description))?.amount;
   return price === undefined ? "Preço sob consulta" : `Desde ${formatKz(price)}`;
 }
-function RequestForm({ service, onClose }: { service: CompanyService; onClose: () => void }) {
-  const { user } = useSession();
-  const [name,setName]=useState("");
-  const [phone,setPhone]=useState("");
-  const [location,setLocation]=useState("");
-  const [date,setDate]=useState("");
-  const [time,setTime]=useState("");
-  const [modality,setModality]=useState(service.modalities?.[0] ?? "A combinar");
-  const [price,setPrice]=useState("");
-  const [vehicle,setVehicle]=useState<"carro"|"motorizada">("carro");
-  const [model,setModel]=useState("");
-  const [wash,setWash]=useState("");
-  const [notes,setNotes]=useState("");
-  const [busy,setBusy]=useState(false);
-  const isVehicle = /viatura|lavagem|carro|motorizada/i.test(service.title+" "+(service.category_name ?? ""));
-  const availablePrices = (service.pricing_options ?? []).filter(p => (!p.vehicle_type || p.vehicle_type === "qualquer" || p.vehicle_type === vehicle) && (!p.wash_type || p.wash_type === wash));
-  const selectedPrice = price === "" ? null : availablePrices[Number(price)] ?? null;
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    if (!name.trim() || phone.trim().length < 6 || location.trim().length < 4) { toast.error("Preenche o nome, contacto e localização."); return; }
-    setBusy(true);
-    try {
-      const code = "BBS-" + Date.now().toString(36).toUpperCase() + "-" + Math.random().toString(36).slice(2,6).toUpperCase();
-      const { error } = await (supabase as any).from("company_service_requests").insert({
-        request_code: code, customer_user_id: user?.id ?? null, customer_name:name.trim(), customer_phone:phone.trim(),
-        service_id:service.id, service_title_snapshot:service.title, category_name_snapshot:service.category_name ?? "",
-        modality_snapshot:modality, pricing_snapshot:selectedPrice ?? {},
-        vehicle_type:isVehicle?vehicle:null, vehicle_model:isVehicle?model.trim():null, wash_type:isVehicle?wash:null,
-        location:location.trim(), preferred_date:date || null, preferred_time:time || null, notes:notes.trim(), status:"novo_pedido",
-      });
-      if (error) throw error;
-      toast.success("Pedido recebido. A nossa equipa vai analisar a disponibilidade e contactar-vos. Código: "+code);
-      onClose();
-    } catch (err) { toast.error(err instanceof Error ? err.message : "Não foi possível enviar o pedido."); }
-    finally { setBusy(false); }
-  }
-  return <form onSubmit={submit} className="mt-4 space-y-3 rounded-2xl border border-primary/20 bg-background p-4">
-    <div><h3 className="font-bold">Solicitar: {service.title}</h3><p className="text-xs leading-5 text-muted-foreground">O pedido será analisado pela equipa. A submissão não confirma a contratação nem a disponibilidade.</p></div>
-    <div className="grid gap-3 sm:grid-cols-2">
-      <label className="space-y-1 text-xs font-semibold">Nome completo<input required maxLength={120} value={name} onChange={e=>setName(e.target.value)} className={input}/></label>
-      <label className="space-y-1 text-xs font-semibold">Telefone / WhatsApp<input required maxLength={40} value={phone} onChange={e=>setPhone(e.target.value)} className={input} placeholder="+244..."/></label>
-      <label className="space-y-1 text-xs font-semibold sm:col-span-2">Localização do serviço<input required maxLength={300} value={location} onChange={e=>setLocation(e.target.value)} className={input} placeholder="Município, bairro, rua e ponto de referência"/></label>
-      <label className="space-y-1 text-xs font-semibold">Modalidade<select value={modality} onChange={e=>setModality(e.target.value)} className={input}>{(service.modalities?.length?service.modalities:["A combinar"]).map(m=><option key={m}>{m}</option>)}</select></label>
-      <label className="space-y-1 text-xs font-semibold">Opção de preço<select value={price} onChange={e=>setPrice(e.target.value)} className={input}><option value="">A definir pela equipa</option>{availablePrices.map((p,i)=><option key={i} value={i}>{p.label} · {p.amount===null?billing[p.billing_unit]:formatKz(p.amount)+" · "+billing[p.billing_unit]}</option>)}</select></label>
-      {isVehicle && <>
-        <label className="space-y-1 text-xs font-semibold">Tipo de viatura<select value={vehicle} onChange={e=>{setVehicle(e.target.value as any);setWash("");setPrice("");}} className={input}><option value="carro">Carro</option><option value="motorizada">Motorizada</option></select></label>
-        <label className="space-y-1 text-xs font-semibold">Marca / modelo<input maxLength={120} value={model} onChange={e=>setModel(e.target.value)} className={input} placeholder="Ex.: Toyota Corolla"/></label>
-        <label className="space-y-1 text-xs font-semibold sm:col-span-2">Tipo de lavagem<select value={wash} onChange={e=>{setWash(e.target.value);setPrice("");}} className={input}><option value="">A selecionar com a equipa</option><option>Lavagem exterior</option><option>Limpeza interior</option><option>Limpeza completa</option><option>Lavagem e limpeza de motorizada</option></select></label>
-      </>}
-      <label className="space-y-1 text-xs font-semibold"><span className="flex items-center gap-1"><CalendarDays className="h-3.5 w-3.5"/> Data preferida</span><input type="date" min={new Date().toISOString().slice(0,10)} value={date} onChange={e=>setDate(e.target.value)} className={input}/></label>
-      <label className="space-y-1 text-xs font-semibold"><span className="flex items-center gap-1"><Clock3 className="h-3.5 w-3.5"/> Horário preferido</span><input type="time" value={time} onChange={e=>setTime(e.target.value)} className={input}/></label>
-      <label className="space-y-1 text-xs font-semibold sm:col-span-2">Observações<textarea rows={3} maxLength={1500} value={notes} onChange={e=>setNotes(e.target.value)} className={input+" h-auto"} placeholder="Detalhes adicionais sobre o serviço..."/></label>
-    </div>
-    <div className="flex flex-wrap gap-2"><button disabled={busy} className="min-h-11 rounded-xl bg-primary px-5 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy?"A enviar…":"Enviar pedido"}</button><button type="button" onClick={onClose} className="min-h-11 rounded-xl border border-border px-5 text-sm font-semibold">Cancelar</button></div>
-  </form>;
-}
 function CompanyServicesPage() {
-  const qc=useQueryClient();
   const [category,setCategory]=useState("todas");
-  const [requestId,setRequestId]=useState<string|null>(null);
   const categories=useQuery({queryKey:["company-service-categories"],queryFn:async()=>{
     const {data,error}=await (supabase as any).from("service_categories").select("id,name,slug,description,image_url").eq("active",true).order("sort_order").order("name");
     if(error || !data?.length) return fallbackCategories; return data;
