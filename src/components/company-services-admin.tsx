@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { useSession } from "@/hooks/use-session";
-import { updateCompanyServicePrices } from "@/lib/company-services.functions";
+import { getCompanyServicePricesAdminData, updateCompanyServicePrices } from "@/lib/company-services.functions";
 
 type PricingOption = { label: string; billing_unit: "fixo"|"hora"|"dia"|"semana"|"mes"|"execucao"|"a_partir"|"orcamento"; amount: number|null; vehicle_type: "carro"|"motorizada"|"qualquer"|null; wash_type: string|null };
 type ServicePrice = { id: string; title: string; pricing_options: PricingOption[]; price_display_enabled: boolean };
@@ -13,6 +13,7 @@ const units: Array<{value: PricingOption["billing_unit"];label:string}> = [{valu
 export function CompanyServicesAdminPanel() {
   const qc = useQueryClient();
   const { user } = useSession();
+  const runGet = useServerFn(getCompanyServicePricesAdminData);
   const runSave = useServerFn(updateCompanyServicePrices);
   const [drafts, setDrafts] = useState<Record<string, PricingOption[]>>({});
   const [busyId, setBusyId] = useState("");
@@ -20,8 +21,7 @@ export function CompanyServicesAdminPanel() {
     queryKey: ["admin-company-service-prices"],
     queryFn: async () => {
       if (!user?.id) throw new Error("Sessão administrativa não encontrada.");
-      const { getCompanyServicePricesAdminData } = await import("@/lib/company-services.functions");
-      return await getCompanyServicePricesAdminData();
+      return await runGet();
     },
   });
   function currentOptions(service: ServicePrice) { return drafts[service.id] ?? service.pricing_options ?? []; }
