@@ -76,7 +76,7 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
               <img
                 src="/bazar-do-bie-logo-2026.png"
                 alt="Logótipo Bazar do Bié"
-                className="h-12 w-16 shrink-0 object-contain sm:h-14 sm:w-20" loading="eager" fetchPriority="high" decoding="sync"
+                className="h-12 w-16 shrink-0 rounded-lg bg-white p-1 object-contain sm:h-14 sm:w-20" loading="eager" fetchPriority="high" decoding="sync"
               />
               <span className={`hidden font-display text-[17px] font-black leading-tight tracking-tight sm:block ${homepageStyle ? "text-white" : "text-foreground"}`}>
                 Bazar do <span className={homepageStyle ? "text-white/80" : "text-primary"}>Bié</span>
