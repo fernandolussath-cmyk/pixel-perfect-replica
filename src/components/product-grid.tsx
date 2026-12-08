@@ -59,7 +59,7 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
                 <p className="mt-1 text-[10px] text-slate-500 dark:text-muted-foreground">{p.sold_count} {p.sold_count === 1 ? "vendido" : "vendidos"}</p>
               )}
               {expressEligible && (
-                <p className="mt-2 flex items-center gap-1.5 text-[10px] font-semibold text-sky-700 dark:text-sky-300">
+                <p className="mt-2 flex items-center gap-1.5 rounded-md bg-rose-50 px-2 py-1 text-[10px] font-semibold text-rose-700 dark:bg-rose-950/35 dark:text-rose-300">
                   <Truck className="h-3.5 w-3.5 shrink-0" />Entrega pelo Bazar Express
                 </p>
               )}
