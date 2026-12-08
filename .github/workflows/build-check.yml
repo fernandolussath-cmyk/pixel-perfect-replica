@@ -58,6 +58,7 @@ jobs:
             fi
           fi
       - name: Diagnose and repair Bazar Seguro admin cards in live database
+        if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
         env:
           LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
@@ -96,6 +97,7 @@ jobs:
           $diagnostic$;
           SQL
       - name: Apply one-time product delivery fee correction
+        if: github.event_name == 'workflow_dispatch'
         env:
           LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
         run: |
@@ -112,6 +114,7 @@ jobs:
             echo "Delivery fee correction already applied."
           fi
       - name: Apply Bazar do Bié affiliate and Express database migrations
+        if: github.event_name == 'workflow_dispatch'
         env:
           LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
         run: |
@@ -146,6 +149,7 @@ jobs:
       - name: Build application
         run: bun run build
       - name: Apply product variants and independent inventory migration
+        if: github.event_name == 'workflow_dispatch'
         env:
           LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
         run: |
@@ -163,6 +167,7 @@ jobs:
           fi
 
       - name: Apply Bazar do Bié Serviços database migration
+        if: github.event_name == 'workflow_dispatch'
         env:
           LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
         run: |
