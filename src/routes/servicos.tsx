@@ -20,6 +20,27 @@ export const Route = createFileRoute("/servicos")({
 
 type PriceOption = { label: string; billing_unit: "fixo"|"hora"|"dia"|"semana"|"mes"|"execucao"|"a_partir"|"orcamento"; amount: number|null; vehicle_type: "carro"|"motorizada"|"qualquer"|null; wash_type: string|null };
 type CompanyService = { id: string; category_id: string|null; title: string; description: string; image_url: string; modalities: string[]; pricing_options: PriceOption[]; price_display_enabled: boolean; custom_quote_required: boolean; category_name?: string|null; isFallback?: boolean };
+const serviceImageByCategory: Record<string,string> = {
+  "limpeza-domestica": "https://www.lejecos.com/photo/art/grande/57137934-42388673.jpg?ibox=&v=1623856255",
+  "lavandaria": "https://www.luxewashlaundry.ng/_next/image?q=75&url=%2Fimages%2Fabout-lxws.png&w=1920",
+  "cozinha-ao-domicilio": "https://www.tinyspoonchef.com/hs-fs/hubfs/Website%20Build/TinySpoonChefBrandShoot-2.jpeg?height=1500&name=TinySpoonChefBrandShoot-2.jpeg&width=1200",
+  "loucas-cozinha": "https://www.gettyimages.com/",
+  "jardinagem": "https://www.multiviva.co.ao/assets/gallery-gardening-1-DVA7UXot.jpg",
+  "limpeza-comercial": "https://www.espacolimpo.ao/assets/floor-cleaning-DESr4NBO.jpg",
+  "limpeza-profunda": "https://www.kksolucoes.ao/assets/service-limpeza-vFthvKU7.jpg",
+  "lavagem-viaturas": "https://ciyeza.com/carwash.jpg",
+};
+const serviceImageById: Record<string,string> = {
+  "fallback-limpeza-casa": serviceImageByCategory["limpeza-domestica"],
+  "fallback-lavandaria": serviceImageByCategory["lavandaria"],
+  "fallback-cozinha": serviceImageByCategory["cozinha-ao-domicilio"],
+  "fallback-loucas": "https://www.gettyimages.com/",
+  "fallback-jardinagem": serviceImageByCategory["jardinagem"],
+  "fallback-limpeza-comercial": serviceImageByCategory["limpeza-comercial"],
+  "fallback-limpeza-profunda": serviceImageByCategory["limpeza-profunda"],
+  "fallback-lavagem-carros": serviceImageByCategory["lavagem-viaturas"],
+  "fallback-lavagem-motos": "https://static.wixstatic.com/media/e7c138_37e7cae5ec9d472492276b451d95b2ad~mv2.jpg/v1/fill/w_980%2Ch_652%2Cal_c%2Cq_85%2Cusm_0.66_1.00_0.01%2Cenc_avif%2Cquality_auto/e7c138_37e7cae5ec9d472492276b451d95b2ad~mv2.jpg",
+};
 const fallbackCategories = [
   { id: "limpeza-domestica", name: "Limpeza doméstica", slug: "limpeza-domestica", description: "Limpeza e organização de residências.", image_url: "" },
   { id: "lavandaria", name: "Lavandaria e tratamento de roupas", slug: "lavandaria", description: "Lavagem, secagem e tratamento de roupas.", image_url: "" },
@@ -121,7 +142,7 @@ function CompanyServicesPage() {
     return data as CompanyService[];
   }});
   const selectedCategoryName=(categories.data??[]).find((c:any)=>c.id===category)?.name;
-  const visible=(services.data??[]).filter(s=>category==="todas"||s.category_id===category||s.category_name===selectedCategoryName);
+  const visible=(services.data??[]).filter(s=>category==="todas"||s.category_id===category||s.category_name===selectedCategoryName).map(s=>({...s,image_url:s.image_url||serviceImageById[s.id]||serviceImageByCategory[s.category_id??""]||( /motorizada/i.test(s.title)?"https://www.umnews.org/-/media/umc-media/2023/01/05/22/36/kenya-youth-service-2-motorcycle-690.jpg":"" )}));
   const imagePaths=[...(categories.data??[]).map((x:any)=>x.image_url),...(services.data??[]).map((x:any)=>x.image_url)].filter((x:string)=>x&&!x.startsWith("http"));
   const {data:imageUrls}=useSignedImageUrls(imagePaths);
   return <div className="min-h-screen bg-background"><SiteHeader/>
