@@ -1,5 +1,5 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
-import { Search, Store, Shield, BriefcaseBusiness, CarFront, UserRound, Menu, X, ShoppingBag, ShoppingCart, Home, MessageCircle, Bell, Truck, UtensilsCrossed, Sun, Moon, Check, Users } from "lucide-react";
+import { Search, Store, Bike, Shield, BriefcaseBusiness, CarFront, UserRound, Menu, X, ShoppingBag, ShoppingCart, Home, MessageCircle, Bell, Truck, UtensilsCrossed, Sun, Moon, Check, Users } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
@@ -128,6 +128,7 @@ export function SiteHeader({ initialQuery = "", showSearch = true, homepageStyle
                   {user && <Link to="/afiliados" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><Users className="h-5 w-5 text-primary" /> Programa de afiliados</Link>}
                   {user && <Link to="/mensagens" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl bg-primary/5 px-3 py-3 text-sm font-bold text-primary"><MessageCircle className="h-5 w-5" /> Mensagens</Link>}
                   {user && <Link to="/mototaxi-passageiro" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl bg-primary/5 px-3 py-3 text-sm font-bold text-primary"><UserRound className="h-5 w-5" /> Painel do Passageiro</Link>}
+                  {user && <Link to="/mototaxi-motorista" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl bg-primary/5 px-3 py-3 text-sm font-bold text-primary"><Bike className="h-5 w-5" /> Painel do Motorista</Link>}
                   <Link to="/bazar-seguro" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl bg-primary/5 px-3 py-3 text-sm font-bold text-primary"><Shield className="h-5 w-5" /> Bazar Seguro</Link>
                   {isAdmin && <Link to="/admin" onClick={() => setMenuOpen(false)} className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-semibold hover:bg-primary/5"><Shield className="h-5 w-5 text-primary" /> Painel Admin</Link>}
                   <Link to={user ? "/painel" : "/auth"} onClick={() => setMenuOpen(false)} className="mt-1 flex items-center gap-3 rounded-xl bg-primary px-3 py-3 text-sm font-bold text-primary-foreground"><Store className="h-5 w-5" /> {user ? "Meu painel" : "Entrar / Conta"}</Link>
