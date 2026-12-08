@@ -489,13 +489,8 @@ function MototaxiPassengerPage() {
         </p>
 
         {!user && (
-          <div className="space-y-3 rounded-2xl border border-primary/20 bg-primary/5 p-4">
-            <h2 className="font-display text-lg font-black">Cadastro necessário</h2>
-            <p className="text-sm text-muted-foreground">Para solicitar transporte, entra na tua conta neste site público e cria o perfil com BI e fotografia tipo passe. A sessão da pré-visualização do Lovable não é partilhada automaticamente com o site público.</p>
-            <Link to="/mototaxi-cadastro" className="inline-flex min-h-11 w-full items-center justify-center rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground">
-              Criar cadastro de passageiro
-            </Link>
-            <Link to="/auth" className="block text-center text-sm font-bold text-primary">Já tenho conta — Entrar</Link>
+          <div className="rounded-2xl border border-primary/20 bg-primary/5 p-4">
+            <p className="text-sm font-semibold text-foreground">Cadastro necessário para pedir viagem.</p>
           </div>
         )}
 
