@@ -129,3 +129,26 @@ export const setCompanyServiceRequestStatus = createServerFn({ method: "POST" })
     }
     return { ok: true };
   });
+
+export const updateCompanyServicePrices = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({
+    serviceId: z.string().uuid(),
+    pricing_options: z.array(z.object({
+      label: z.string().trim().min(1).max(100),
+      billing_unit: z.enum(["fixo","hora","dia","semana","mes","execucao","a_partir","orcamento"]),
+      amount: z.number().nonnegative().max(100000000).nullable(),
+      vehicle_type: z.enum(["carro","motorizada","qualquer"]).nullable().default(null),
+      wash_type: z.string().max(100).nullable().default(null),
+    })).max(100),
+  }).parse(d))
+  .handler(async ({ data, context }) => {
+    await assertCompanyServicesAdmin(context);
+    const client = await db();
+    const { error } = await client.from("company_services").update({
+      pricing_options: data.pricing_options,
+      updated_at: new Date().toISOString(),
+    }).eq("id", data.serviceId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
