@@ -24,24 +24,38 @@ export const Route = createFileRoute("/_authenticated/bazar-seguro")({
 });
 
 function MySafetyCards() {
+  const { user } = useSession();
   const load = useServerFn(getMySafetyCards);
   const cards = useQuery({
     queryKey: ["my-safety-cards"],
     queryFn: () => load(),
+    enabled: Boolean(user),
     refetchInterval: 30_000,
   });
   return (
     <>
       <SiteHeader showSearch={false} />
       <main className="mx-auto max-w-5xl space-y-6 px-4 py-8 pb-24">
-        {!user && <section className="relative isolate overflow-hidden rounded-3xl bg-slate-950 text-white">\n          <img src="https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=1600&q=85" alt="Motociclista equipado numa estrada" className="absolute inset-0 -z-20 h-full w-full object-cover opacity-55" />\n          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-slate-950 via-slate-950/80 to-slate-950/20" />\n          <div className="max-w-2xl space-y-4 p-6 sm:p-10">\n            <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">Identificação e segurança</p>\n            <h1 className="font-display text-3xl font-black sm:text-4xl">Bazar Seguro</h1>\n            <p className="text-sm leading-6 text-white/85">Solicite o seu cartão de identificação sem criar conta no Bazar do Bié. A emissão depende da conferência presencial do Bilhete de Identidade; para motoristas, também da verificação dos documentos e aprovação.</p>\n            <a href="https://wa.me/244931243054?text=Ol%C3%A1%2C%20pretendo%20solicitar%20a%20emiss%C3%A3o%20de%20um%20cart%C3%A3o%20Bazar%20Seguro.%20Gostaria%20de%20saber%20como%20proceder%20sem%20criar%20conta." target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center rounded-xl bg-white px-5 text-sm font-bold text-slate-950">Pedir emissão sem conta</a>\n          </div>\n        </section>}\n        <div className="flex flex-wrap items-center justify-between gap-3">
+        {!user && <section className="relative isolate overflow-hidden rounded-3xl bg-slate-950 text-white">
+          <img src="https://images.unsplash.com/photo-1558981806-ec527fa84c39?auto=format&fit=crop&w=1600&q=85" alt="Motociclista equipado numa estrada" className="absolute inset-0 -z-20 h-full w-full object-cover opacity-55" />
+          <div className="absolute inset-0 -z-10 bg-gradient-to-r from-slate-950 via-slate-950/80 to-slate-950/20" />
+          <div className="max-w-2xl space-y-4 p-6 sm:p-10">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">Identificação e segurança</p>
+            <h1 className="font-display text-3xl font-black sm:text-4xl">Bazar Seguro</h1>
+            <p className="text-sm leading-6 text-white/85">Solicite o seu cartão de identificação sem criar conta no Bazar do Bié. A emissão depende da conferência presencial do Bilhete de Identidade; para motoristas, também da verificação dos documentos e aprovação.</p>
+            <a href="https://wa.me/244931243054?text=Ol%C3%A1%2C%20pretendo%20solicitar%20a%20emiss%C3%A3o%20de%20um%20cart%C3%A3o%20Bazar%20Seguro.%20Gostaria%20de%20saber%20como%20proceder%20sem%20criar%20conta." target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center rounded-xl bg-white px-5 text-sm font-bold text-slate-950">Pedir emissão sem conta</a>
+          </div>
+        </section>}
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="flex items-center gap-2 font-display text-2xl font-bold">
             <ShieldCheck className="text-primary" /> Bazar Seguro
           </h1>
           <Button asChild variant="outline"><a href="#scanner"><ScanLine /> Ler cartão</a></Button>
-          {user && <Button variant="outline" onClick={() => void cards.refetch()}>
-            <RefreshCw /> Actualizar
-          </Button>
+          {user && (
+            <Button variant="outline" onClick={() => void cards.refetch()}>
+              <RefreshCw /> Actualizar
+            </Button>
+          )}
         </div>
         <SafetyCardScanner />
         {!user ? <div className="rounded-2xl border border-border bg-card p-5 text-sm leading-6 text-muted-foreground">Não precisas de criar uma conta de vendedor nem uma conta no marketplace para pedir o cartão. O pedido inicial é feito pelo WhatsApp; a equipa indicará como apresentar o BI original para validação. A solicitação não significa emissão automática do cartão.</div> : cards.isPending ? (
