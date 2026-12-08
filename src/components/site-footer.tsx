@@ -1,5 +1,4 @@
 import { useSiteSettings } from "@/lib/queries";
-import officialLogo from "@/assets/bazar-do-bie-logo-oficial.png.asset.json";
 import { Link, useLocation } from "@tanstack/react-router";
 import { Facebook, Instagram, Music2 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/whatsapp-icon";
@@ -25,7 +24,7 @@ export function SiteFooter() {
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-10 sm:px-6 lg:grid-cols-[1.4fr_1fr] lg:py-14">
         <div className="space-y-4">
           <Link to="/" className="inline-flex items-center gap-3">
-            <img src={officialLogo.url} alt="Logótipo Bazar do Bié" className="h-11 w-16 shrink-0 object-contain" loading="eager" decoding="async" />
+            <img src="/bazar-do-bie-logo-2026.png" alt="Logótipo Bazar do Bié" className="h-11 w-16 shrink-0 object-contain" loading="eager" decoding="async" />
             <span className="font-display text-xl font-black tracking-tight">Bazar do <span className="text-primary">Bié</span></span>
           </Link>
           <p className="max-w-xl text-sm leading-6 text-muted-foreground">
