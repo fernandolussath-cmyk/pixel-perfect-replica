@@ -11,16 +11,20 @@ const TRANSPORT_TABLES: Record<string, string> = {
 };
 
 /**
- * Keeps the existing Bazar/Lovable client as the default backend.
- * Only mototaxi_* table operations are routed to the separate transport project.
- * This module is server-only: the service-role key must never be imported by browser code.
+ * Keeps the existing Bazar/Lovable client as the safe default backend.
+ * Until the separate transport credentials are configured, transport remains
+ * fully operational on its existing Lovable tables. Once both server-only
+ * secrets exist, only mototaxi_* tables and transport RPCs are routed to the
+ * isolated Supabase transport schema. This module must remain server-only.
  */
 export function withTransportTables<T extends { from: (table: string) => any; schema?: (schema: string) => any }>(fallback: T): T {
   const url = process.env["TRANSPORT_SUPABASE_URL"];
   const serviceRoleKey = process.env["TRANSPORT_SUPABASE_SERVICE_ROLE_KEY"];
 
+  // Migration is intentionally deferred: do not break transport on production
+  // while the separate database credentials have not yet been configured.
   if (!url || !serviceRoleKey) {
-    throw new Error("O serviço de transporte ainda não está configurado no servidor (TRANSPORT_SUPABASE_URL / TRANSPORT_SUPABASE_SERVICE_ROLE_KEY).");
+    return fallback;
   }
 
   const transport = createClient(url, serviceRoleKey, {
