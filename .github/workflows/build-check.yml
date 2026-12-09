@@ -61,15 +61,15 @@ jobs:
         if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
         env:
-          LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          if [ -z "$LOVABLE_DB_MIGRATION_URL" ]; then
-            echo "::error::Missing LOVABLE_DB_MIGRATION_URL GitHub Actions secret. No live database SQL was executed. Add the database connection string in repository Settings > Secrets and variables > Actions."
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Missing DATABASE_URL GitHub Actions secret. No live database SQL was executed. Add the database connection string in repository Settings > Secrets and variables > Actions."
             exit 1
           fi
           sudo apt-get update
           sudo apt-get install -y postgresql-client
-          psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
           ALTER FUNCTION public.admin_safety_cards() VOLATILE;
           NOTIFY pgrst, 'reload schema';
           DO $diagnostic$
@@ -99,27 +99,27 @@ jobs:
       - name: Apply one-time product delivery fee correction
         if: github.event_name == 'workflow_dispatch'
         env:
-          LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          if [ -z "$LOVABLE_DB_MIGRATION_URL" ]; then
-            echo "::warning::LOVABLE_DB_MIGRATION_URL is not configured; delivery fee correction was not applied to the live database."
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::warning::DATABASE_URL is not configured; delivery fee correction was not applied to the live database."
             exit 0
           fi
           sudo apt-get update
           sudo apt-get install -y postgresql-client
-          marker="$(psql "$LOVABLE_DB_MIGRATION_URL" -X -Atqc "SELECT COALESCE(obj_description('public.confirm_product_reservation(uuid,uuid)'::regprocedure, 'pg_proc'), '')")"
+          marker="$(psql "$DATABASE_URL" -X -Atqc "SELECT COALESCE(obj_description('public.confirm_product_reservation(uuid,uuid)'::regprocedure, 'pg_proc'), '')")"
           if [ "$marker" != "bazar-delivery-fee-once-per-order-v1" ]; then
-            psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261118110000_delivery_fee_once_per_order.sql
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261118110000_delivery_fee_once_per_order.sql
           else
             echo "Delivery fee correction already applied."
           fi
       - name: Apply Bazar do Bié affiliate and Express database migrations
         if: github.event_name == 'workflow_dispatch'
         env:
-          LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          if [ -z "$LOVABLE_DB_MIGRATION_URL" ]; then
-            echo "::warning::LOVABLE_DB_MIGRATION_URL is not configured; this workflow will not execute SQL migrations."
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::warning::DATABASE_URL is not configured; this workflow will not execute SQL migrations."
             exit 0
           fi
           set -euo pipefail
@@ -135,7 +135,7 @@ jobs:
             supabase/migrations/20261125141000_enforce_affiliate_membership_at_checkout.sql \
           do
             echo "Applying $migration"
-            psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -f "$migration"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f "$migration"
           done
           echo "Affiliate and Express migrations completed successfully."
       - name: Set up Bun
@@ -151,17 +151,17 @@ jobs:
       - name: Apply product variants and independent inventory migration
         if: github.event_name == 'workflow_dispatch'
         env:
-          LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
-          if [ -z "$LOVABLE_DB_MIGRATION_URL" ]; then
-            echo "::warning::LOVABLE_DB_MIGRATION_URL is not configured; product variants remain unavailable until the migration is applied."
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::warning::DATABASE_URL is not configured; product variants remain unavailable until the migration is applied."
             exit 0
           fi
           set -euo pipefail
-          marker="$(psql "$LOVABLE_DB_MIGRATION_URL" -X -Atqc "SELECT COALESCE(obj_description('public.reserve_product_cart_variants_with_contacts(jsonb,text,text,text,text,text,text,text)'::regprocedure, 'pg_proc'), '')" 2>/dev/null || true)"
+          marker="$(psql "$DATABASE_URL" -X -Atqc "SELECT COALESCE(obj_description('public.reserve_product_cart_variants_with_contacts(jsonb,text,text,text,text,text,text,text)'::regprocedure, 'pg_proc'), '')" 2>/dev/null || true)"
           if [ "$marker" != "bazar-product-variants-inventory-v1" ]; then
             echo "Applying product variants and independent inventory migration"
-            psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261203120000_product_variants_and_inventory.sql
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261203120000_product_variants_and_inventory.sql
           else
             echo "Product variants migration already applied."
           fi
@@ -169,18 +169,18 @@ jobs:
       - name: Apply Bazar do Bié Serviços database migration
         if: github.event_name == 'workflow_dispatch'
         env:
-          LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
         run: |
           set -euo pipefail
-          if [ -z "$LOVABLE_DB_MIGRATION_URL" ]; then
-            echo "::error::LOVABLE_DB_MIGRATION_URL is required to activate Bazar do Bié Serviços in production."
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::DATABASE_URL is required to activate Bazar do Bié Serviços in production."
             exit 1
           fi
           sudo apt-get update
           sudo apt-get install -y postgresql-client
-          psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261207100000_bazar_company_services.sql
-          if [ "$(psql "$LOVABLE_DB_MIGRATION_URL" -X -Atqc "SELECT to_regclass('public.municipalities') IS NOT NULL")" != "t" ]; then
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261207100000_bazar_company_services.sql
+          if [ "$(psql "$DATABASE_URL" -X -Atqc "SELECT to_regclass('public.municipalities') IS NOT NULL")" != "t" ]; then
             echo "::error::A tabela public.municipalities não existe na base de dados de produção; a cobertura geográfica não pode ser ativada com segurança."
             exit 1
           fi
-          psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261207123000_company_service_geographic_coverage.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261207123000_company_service_geographic_coverage.sql
