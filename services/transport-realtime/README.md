@@ -4,6 +4,8 @@ Standalone Node.js service for authenticated driver GPS ingestion and passenger 
 
 ## Runtime dependencies
 
+For a fully independent deployment, `SUPABASE_URL` and `DATABASE_URL` must point to a separately provisioned Supabase/PostgreSQL project, not the current Lovable Cloud endpoint. The existing application still uses the current backend until its users, auth identities, storage and database records are migrated.
+
 - Node.js 22+
 - PostgreSQL connection to the Bazar database containing `public.mototaxi_drivers` and `public.mototaxi_ride_requests`
 - Supabase Auth only as the existing identity provider. The service validates access tokens against the Auth `/user` endpoint; it does not use Supabase Edge Functions or Supabase Realtime.
