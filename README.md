@@ -41,6 +41,7 @@ Configure the service environment using `services/transport-realtime/.env.exampl
 - `WS_TICKET_SECRET` (at least 32 random bytes)
 - `CORS_ORIGINS`
 - `OSRM_BASE_URL` (optional)
+- `WHATSAPP_APP_SECRET` and `WHATSAPP_WEBHOOK_VERIFY_TOKEN` for the direct Meta WhatsApp webhook endpoint.
 
 Run the service:
 
