@@ -21,6 +21,8 @@ Configure the public Supabase project values used by the existing application:
 
 ## Independent transport tracking
 
+**Migration status:** the current application environment still points to the existing Lovable Cloud Auth/database endpoint. The new tracking service is a standalone codebase, but zero-Lovable production operation requires moving Auth and PostgreSQL to an independent project, migrating existing users and data, and changing the application environment variables. This repository change does not perform that data migration.
+
 The transport GPS and live ride tracking service is a separate Node.js application under `services/transport-realtime`. It does not use a website-builder runtime, Google Maps, Supabase Realtime, or platform-specific build plugins.
 
 The service uses:
