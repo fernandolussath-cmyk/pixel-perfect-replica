@@ -7,6 +7,7 @@ const TRANSPORT_TABLES: Record<string, string> = {
   mototaxi_passengers: "passengers",
   mototaxi_ride_requests: "ride_requests",
   mototaxi_ride_reviews: "ride_reviews",
+  mototaxi_driver_locations: "driver_locations",
 };
 
 /**
