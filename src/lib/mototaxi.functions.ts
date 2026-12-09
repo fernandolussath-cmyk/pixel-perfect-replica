@@ -893,7 +893,7 @@ export const updateDriverLocation = createServerFn({ method: "POST" })
     if (!driver.is_available) throw new Error("Fica disponível antes de atualizar a localização.");
 
     const recordedAt = new Date().toISOString();
-    const { error: updateError } = await supabaseAdmin
+    const { data: updatedDriver, error: updateError } = await supabaseAdmin
       .from("mototaxi_drivers")
       .update({
         lat: data.lat,
@@ -901,8 +901,11 @@ export const updateDriverLocation = createServerFn({ method: "POST" })
         location_updated_at: recordedAt,
       })
       .eq("id", driver.id)
-      .eq("is_available", true);
+      .eq("is_available", true)
+      .select("id")
+      .maybeSingle();
     if (updateError) throw new Error(updateError.message);
+    if (!updatedDriver) throw new Error("A disponibilidade mudou. Activa novamente antes de partilhar a localização.");
 
     // Guarda também cada ponto recebido para permitir histórico e auditoria GPS.
     const { error: historyError } = await supabaseAdmin
