@@ -1,57 +1,66 @@
-# Welcome to your Lovable project
+# Bazar do Bié
 
-This project was built with [Lovable](https://lovable.dev).
-
-## Build with Lovable
-
-Open your project in the [Lovable editor](https://lovable.dev) and keep building.
-
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: connect the project to GitHub and every change made in Lovable is committed straight to your repository.
-- **Full ownership**: this code is yours. Push to your repository and your changes sync back into Lovable, ready for your next prompt.
+Marketplace and transport platform for Angola, built with TanStack Start, React, TypeScript, Tailwind CSS and PostgreSQL-backed services.
 
 ## Development
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+Requirements: Node.js 22+ and Bun.
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
-npm run dev
+bun install
+bun run dev
 ```
 
-## Built with
+Configure the public Supabase project values used by the existing application:
 
-- TanStack Start
-- TypeScript
-- React
-- Tailwind CSS
+- `VITE_SUPABASE_URL`
+- `VITE_SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
+- `SUPABASE_SERVICE_ROLE_KEY` (server only; never expose it to browser code)
 
-## Configuração do acesso administrativo com Google
+## Independent transport tracking
 
-1. No Supabase, abre **Authentication → Providers → Google** e ativa o fornecedor Google.
-2. No Google Cloud Console, cria/seleciona um projeto, configura o ecrã de consentimento OAuth e cria credenciais OAuth do tipo **Web application**.
-3. Copia o **Client ID** e o **Client Secret** para o fornecedor Google no Supabase. Usa como URI de redirecionamento autorizado o **Callback URL** mostrado pelo próprio Supabase (normalmente `https://<project-ref>.supabase.co/auth/v1/callback`).
-4. No Supabase, em **Authentication → URL Configuration**, adiciona o URL público do site à lista de URLs autorizados para redirecionamento. O URL de retorno usado pelo site é `https://TEU-DOMINIO/admin-login`; em desenvolvimento/preview, autoriza também o URL correspondente.
-5. Abre `/admin-login` no site e entra com a conta Google pretendida. Se a conta não tiver ainda o papel de administrador, a página apresenta o ID do utilizador e o SQL específico para autorizar essa conta.
+The transport GPS and live ride tracking service is a separate Node.js application under `services/transport-realtime`. It does not use a website-builder runtime, Google Maps, Supabase Realtime, or platform-specific build plugins.
 
-Para atribuir manualmente a função de administrador pelo **SQL Editor** do Supabase, substitui o email pelo email Google correto e executa:
+The service uses:
+- PostgreSQL direct connection for driver and ride records.
+- Existing Supabase Auth as the identity provider for current Bazar accounts.
+- A dedicated WebSocket channel with 60-second ride-scoped tickets.
+- OpenStreetMap tiles and configurable OSRM routing for ETA.
 
-```sql
-insert into public.user_roles (user_id, role)
-select id, 'admin'::public.app_role
-from auth.users
-where lower(email) = lower('TEU-EMAIL-GOOGLE@gmail.com')
-on conflict (user_id, role) do nothing;
+Apply `supabase/migrations/20261209130000_mototaxi_live_tracking.sql` to the PostgreSQL database that contains the existing transport tables.
+
+Set `VITE_TRANSPORT_REALTIME_URL` in the website build environment to the HTTPS origin of the deployed tracking service.
+
+Configure the service environment using `services/transport-realtime/.env.example`:
+
+- `DATABASE_URL`
+- `SUPABASE_URL`
+- `SUPABASE_PUBLISHABLE_KEY`
+- `WS_TICKET_SECRET` (at least 32 random bytes)
+- `CORS_ORIGINS`
+- `OSRM_BASE_URL` (optional)
+
+Run the service:
+
+```sh
+cd services/transport-realtime
+npm install
+npm run check
+npm start
 ```
 
-**Segurança:** nunca coloques a chave `service_role` no frontend nem no GitHub. Mantém-na apenas nas variáveis de ambiente do servidor. O login Google autentica a conta; o papel `admin` continua a ser validado no banco de dados.
+The service must be exposed over HTTPS/WSS. Keep database credentials and the ticket-signing secret on the server only.
 
-## Verificação antes da publicação
+Browser/PWA geolocation works while the driver's page remains active and the operating system allows location access. Android may suspend background browser activity; continuous background tracking requires a native Android application. The public OSRM demo endpoint is for limited pilot use only and has no production SLA.
 
-- [ ] Confirmar que as variáveis de ambiente Supabase estão configuradas no ambiente de publicação.
-- [ ] Ativar e testar o fornecedor Google no Supabase.
-- [ ] Testar o login de administrador e confirmar que uma conta sem papel `admin` não consegue abrir o painel.
-- [ ] Testar publicação de produto, aprovação administrativa, registo de venda e envio/revisão de comprovativo.
-- [ ] Executar `npm run build` e `npm run lint` no ambiente do projeto antes de publicar.
+## Build and verification
+
+```sh
+bun install --frozen-lockfile
+bun test
+bun run build
+```
+
+The GitHub Actions workflow `.github/workflows/transport-independent-validation.yml` validates the transport service and application build.
