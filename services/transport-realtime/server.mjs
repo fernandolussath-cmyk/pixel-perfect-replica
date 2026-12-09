@@ -177,6 +177,7 @@ async function latestLocation(rideId) {
       from public.mototaxi_live_locations l
       join public.mototaxi_ride_requests r on r.driver_id = l.driver_id
      where r.id = ${rideId}::uuid
+       and l.recorded_at >= coalesce(r.accepted_at, r.created_at)
      order by l.recorded_at desc
      limit 1
   `;
