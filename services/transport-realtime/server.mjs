@@ -34,7 +34,6 @@ function cors(req, res) {
   if (origin && ALLOWED_ORIGINS.has(origin)) {
     res.setHeader("access-control-allow-origin", origin);
     res.setHeader("vary", "Origin");
-    res.setHeader("access-control-allow-credentials", "false");
     res.setHeader("access-control-allow-headers", "authorization,content-type");
     res.setHeader("access-control-allow-methods", "GET,POST,OPTIONS");
   }
@@ -324,7 +323,14 @@ server.on("upgrade", async (req, socket, head) => {
       latestLocation(rideId).then(async (location) => {
         if (location && ws.readyState === WebSocket.OPEN) {
           const ride = await getRide(rideId);
-          if (ride) ws.send(JSON.stringify(await buildLocationEvent(ride, location)));
+          if (ride) {
+            const age = Date.now() - new Date(location.recordedAt).getTime();
+            ws.send(JSON.stringify({
+              ...(await buildLocationEvent(ride, location)),
+              stale: age > 30000,
+              ageSeconds: Math.max(0, Math.round(age / 1000)),
+            }));
+          }
         }
       }).catch(() => {});
       ws.on("close", () => {
@@ -340,6 +346,12 @@ server.on("upgrade", async (req, socket, head) => {
   }
 });
 
+const housekeeping = setInterval(() => {
+  const now = Date.now();
+  for (const [key, value] of etaCache) if (now - value.at > 300000) etaCache.delete(key);
+  for (const [key, value] of lastPublishByUser) if (now - value > 300000) lastPublishByUser.delete(key);
+}, 60000);
+
 const heartbeat = setInterval(() => {
   for (const clients of rooms.values()) {
     for (const ws of clients) {
@@ -354,6 +366,7 @@ server.listen(PORT, "0.0.0.0", () => {
 
 async function shutdown() {
   clearInterval(heartbeat);
+  clearInterval(housekeeping);
   for (const clients of rooms.values()) for (const ws of clients) ws.close(1001, "Service restart");
   server.close();
   await sql.end({ timeout: 5 });
