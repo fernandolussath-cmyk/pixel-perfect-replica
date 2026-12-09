@@ -475,7 +475,7 @@ function MototaxiPassengerPage() {
   return (
     <div className="min-h-screen bg-background">
       <SiteHeader />
-      <main className="mx-auto max-w-3xl space-y-5 px-4 py-5">
+      <main className="mx-auto max-w-3xl space-y-5 px-4 py-5 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-5">
         <div className="flex items-center gap-2">
           <CarFront className="h-6 w-6 text-primary" />
           <h1 className="font-display text-2xl font-black">Bazar do Bié Transportes</h1>
