@@ -816,6 +816,7 @@ function MototaxiPassengerPage() {
                   )}
                   <p className="text-xs text-muted-foreground">
                     {liveLocation?.recordedAt ? "Última posição: " + new Date(liveLocation.recordedAt).toLocaleTimeString("pt-AO") : "A aguardar a primeira posição GPS. O motorista precisa de manter a localização e os dados móveis activos."}
+                    {liveLocation?.stale ? " · Aviso: esta posição está desactualizada há " + (liveLocation.ageSeconds ?? 0) + " segundos." : ""}
                     {liveLocation?.etaSource === "estimativa" ? " · ETA aproximado por velocidade média." : liveLocation?.etaSource === "osrm" ? " · ETA calculado por percurso viário." : ""}
                   </p>
                 </section>
