@@ -15,6 +15,7 @@ on:
       - "src/routes/mototaxi.tsx"
       - "src/routes/mototaxi-passageiro.tsx"
       - "src/routes/_authenticated/mototaxi-motorista.tsx"
+      - "src/routes/api/public/whatsapp/webhook.ts"
       - "services/transport-realtime/**"
       - "supabase/migrations/20261209130000_mototaxi_live_tracking.sql"
       - ".github/workflows/transport-independent-validation.yml"
