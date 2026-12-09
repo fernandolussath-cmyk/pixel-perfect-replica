@@ -22,6 +22,7 @@ const sql = postgres(DATABASE_URL, { max: 10, idle_timeout: 20, connect_timeout:
 const wss = new WebSocketServer({ noServer: true, maxPayload: 1024 });
 const rooms = new Map();
 const lastPublishByUser = new Map();
+const etaCache = new Map();
 
 function json(res, status, payload) {
   res.writeHead(status, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" });
@@ -98,7 +99,7 @@ async function authorizeRide(rideId, { userId, passengerToken }) {
 }
 
 async function createTicket(rideId, claims) {
-  return new SignJWT({ ride_id: rideId, role: claims.role, sub: claims.userId || "passenger-token" })
+  return new SignJWT({ ride_id: rideId, role: claims.role, sub: claims.userId || "passenger-token", passenger_token: claims.passengerToken || null })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("60s")
@@ -149,7 +150,13 @@ async function buildLocationEvent(ride, location) {
   }
   let eta = { etaSeconds: null, distanceMeters: null, etaSource: "indisponível" };
   if (target && ride.status !== "chegou_passageiro") {
-    eta = await routeMetrics(location.lat, location.lng, target.lat, target.lng);
+    const cached = etaCache.get(ride.id);
+    if (cached && cached.status === ride.status && Date.now() - cached.at < 15000) {
+      eta = cached.value;
+    } else {
+      eta = await routeMetrics(location.lat, location.lng, target.lat, target.lng);
+      etaCache.set(ride.id, { status: ride.status, at: Date.now(), value: eta });
+    }
   } else if (ride.status === "chegou_passageiro") {
     eta = { etaSeconds: 0, distanceMeters: 0, etaSource: "estado da viagem" };
   }
@@ -247,11 +254,12 @@ async function handleTicket(req, res, rideId) {
   const body = await readJson(req);
   const auth = bearer(req);
   let access;
-  if (auth) {
+  if (typeof body.passengerToken === "string") {
+    access = await authorizeRide(rideId, { passengerToken: body.passengerToken });
+    access.passengerToken = body.passengerToken;
+  } else if (auth) {
     const user = await authenticate(req);
     access = await authorizeRide(rideId, { userId: user.id });
-  } else if (typeof body.passengerToken === "string") {
-    access = await authorizeRide(rideId, { passengerToken: body.passengerToken });
   } else {
     throw Object.assign(new Error("Sessão ou token de passageiro necessário."), { status: 401 });
   }
@@ -262,11 +270,10 @@ async function handleTicket(req, res, rideId) {
 async function handleLocationRead(req, res, rideId, url) {
   const ticket = url.searchParams.get("ticket") || "";
   const claims = await verifyTicket(ticket, rideId);
-  const access = await authorizeRide(rideId, { userId: claims.role === "driver" ? claims.sub : null });
-  if (claims.role === "passenger" && access.role !== "driver") {
-    const ride = access.ride;
-    if (!ride) throw Object.assign(new Error("Viagem não encontrada."), { status: 404 });
-  }
+  const access = await authorizeRide(rideId, {
+    userId: claims.sub && claims.sub !== "passenger-token" ? claims.sub : null,
+    passengerToken: typeof claims.passenger_token === "string" ? claims.passenger_token : undefined,
+  });
   const location = await latestLocation(rideId);
   if (!location) return json(res, 200, { location: null, stale: true });
   const age = Date.now() - new Date(location.recordedAt).getTime();
@@ -303,8 +310,11 @@ server.on("upgrade", async (req, socket, head) => {
     if (!match || (origin && !ALLOWED_ORIGINS.has(origin))) throw new Error("Origem ou rota não autorizada.");
     const rideId = match[1];
     const claims = await verifyTicket(url.searchParams.get("ticket") || "", rideId);
-    const access = await authorizeRide(rideId, { userId: claims.role === "driver" ? claims.sub : null });
-    if (claims.role !== access.role && claims.role !== "passenger") throw new Error("Participante inválido.");
+    const access = await authorizeRide(rideId, {
+      userId: claims.sub && claims.sub !== "passenger-token" ? claims.sub : null,
+      passengerToken: typeof claims.passenger_token === "string" ? claims.passenger_token : undefined,
+    });
+    if (claims.role !== access.role) throw new Error("Participante inválido.");
     wss.handleUpgrade(req, socket, head, (ws) => {
       ws.rideId = rideId;
       ws.role = claims.role;
