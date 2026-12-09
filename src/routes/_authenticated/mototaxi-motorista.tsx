@@ -19,13 +19,13 @@ import {
   advanceMototaxiRide,
   saveMyDriverProfile,
   setDriverAvailability,
-  updateDriverLocation,
   listMyMototaxiReports,
   submitMototaxiCommissionPayment,
   createDriverInitiatedRideRequest,
   listMyMototaxiHistory,
 } from "@/lib/mototaxi.functions";
 import { verifySafetyCard } from "@/lib/safety-card.functions";
+import { publishDriverLiveLocation } from "@/lib/transport-live";
 
 export const Route = createFileRoute("/_authenticated/mototaxi-motorista")({
   head: () => ({
@@ -247,7 +247,6 @@ function MototaxiDriverPage() {
   const runGetProfile = useServerFn(getMyDriverProfile);
   const runSaveProfile = useServerFn(saveMyDriverProfile);
   const runAvailability = useServerFn(setDriverAvailability);
-  const runLocation = useServerFn(updateDriverLocation);
   const runListRequests = useServerFn(listDriverRequests);
   const runListMyMototaxiReports = useServerFn(listMyMototaxiReports);
   const runListMyMototaxiHistory = useServerFn(listMyMototaxiHistory);
@@ -285,6 +284,7 @@ function MototaxiDriverPage() {
   const [driverSection, setDriverSection] = useState<DriverSection>("requests");
   const [historyFilter, setHistoryFilter] = useState<DriverHistoryFilter>("todas");
   const [historyPage, setHistoryPage] = useState(0);
+  const [liveTrackingState, setLiveTrackingState] = useState<"inactive" | "connecting" | "live" | "error">("inactive");
 
   const profileQuery = useQuery({
     queryKey: ["mototaxi-profile", user?.id],
@@ -317,24 +317,44 @@ function MototaxiDriverPage() {
     }),
   });
 
-  // Enquanto disponível, atualiza a localização a cada 15 segundos.
-  useEffect(() => {
-    if (!approved || !available) return;
-    const send = () => {
-      navigator.geolocation?.getCurrentPosition(
-        (pos) => {
-          runLocation({ data: { lat: pos.coords.latitude, lng: pos.coords.longitude } }).catch(() => {});
-        },
-        () => {},
-        { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 },
-      );
-    };
-    send();
-    const timer = window.setInterval(send, 15000);
-    return () => window.clearInterval(timer);
-  }, [approved, available, runLocation]);
+  const activeRideRequest = (requests.data ?? []).find((r: any) => ["aceite", "a_caminho", "chegou_passageiro", "em_viagem"].includes(r.status));
+  const activeRide = !!activeRideRequest;
+  const shouldTrackLocation = approved && (available || activeRide);
 
-  const activeRide = (requests.data ?? []).some((r: any) => ["aceite", "a_caminho", "chegou_passageiro", "em_viagem"].includes(r.status));
+  useEffect(() => {
+    if (!shouldTrackLocation || !navigator.geolocation) {
+      setLiveTrackingState("inactive");
+      return;
+    }
+    setLiveTrackingState("connecting");
+    let stopped = false;
+    let lastSentAt = 0;
+    const watchId = navigator.geolocation.watchPosition(
+      (position) => {
+        if (Date.now() - lastSentAt < 5000) return;
+        lastSentAt = Date.now();
+        void publishDriverLiveLocation({
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+          accuracy: position.coords.accuracy,
+          heading: position.coords.heading,
+          speed: position.coords.speed,
+        }).then(() => {
+          if (!stopped) setLiveTrackingState("live");
+        }).catch(() => {
+          if (!stopped) setLiveTrackingState("error");
+        });
+      },
+      () => {
+        if (!stopped) setLiveTrackingState("error");
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 15000 },
+    );
+    return () => {
+      stopped = true;
+      navigator.geolocation.clearWatch(watchId);
+    };
+  }, [shouldTrackLocation, user?.id]);
   const pendingDriverRequestCount = (requests.data ?? []).filter((r: any) => ["pendente", "aguarda_proposta"].includes(r.status)).length;
   const driverNavigation: Array<{ key: DriverSection; label: string; count?: number }> = [
     { key: "requests", label: "Pedidos de viagem", count: pendingDriverRequestCount },
@@ -506,7 +526,14 @@ function MototaxiDriverPage() {
         <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">Angola</span>
       </div>
 
-
+      {approved && (
+        <div className="flex items-center gap-2 rounded-xl border border-border bg-card px-3 py-2 text-xs">
+          <span className={"h-2.5 w-2.5 rounded-full " + (liveTrackingState === "live" ? "bg-emerald-500" : liveTrackingState === "error" ? "bg-destructive" : "bg-amber-500")} />
+          <span className="font-semibold">GPS em tempo real:</span>
+          <span className="text-muted-foreground">{liveTrackingState === "live" ? "a transmitir" : liveTrackingState === "error" ? "sem ligação ou permissão GPS" : liveTrackingState === "connecting" ? "a estabelecer ligação" : "inactivo"}</span>
+          {activeRide && <span className="ml-auto font-bold text-primary">Viagem activa</span>}
+        </div>
+      )}
 
       {profileQuery.isLoading && <Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" />}
 

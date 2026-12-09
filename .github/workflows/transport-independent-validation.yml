@@ -1,0 +1,70 @@
+name: Independent transport and application validation
+
+on:
+  push:
+    branches:
+      - main
+      - feature/independent-transport-tracking
+    paths:
+      - "package.json"
+      - "bun.lock"
+      - "vite.config.ts"
+      - "src/components/mototaxi-map.tsx"
+      - "src/components/openstreetmap-live-map.tsx"
+      - "src/lib/transport-live.ts"
+      - "src/routes/mototaxi.tsx"
+      - "src/routes/mototaxi-passageiro.tsx"
+      - "src/routes/_authenticated/mototaxi-motorista.tsx"
+      - "src/routes/api/public/whatsapp/webhook.ts"
+      - "services/transport-realtime/**"
+      - "supabase/migrations/20261209130000_mototaxi_live_tracking.sql"
+      - ".github/workflows/transport-independent-validation.yml"
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 0
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Regenerate lockfile from public package registries
+        run: |
+          rm -f bun.lock
+          bun install
+          if ! git diff --quiet -- bun.lock; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add bun.lock
+            git commit -m "chore: regenerate Bun lockfile without platform registry"
+            git push origin HEAD:${GITHUB_REF_NAME}
+          fi
+
+      - name: Install locked dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Validate transport service syntax
+        working-directory: services/transport-realtime
+        run: |
+          npm install --no-package-lock
+          npm run check
+
+      - name: Run application tests
+        run: bun test
+
+      - name: Build application
+        env:
+          VITE_SUPABASE_URL: https://example.supabase.co
+          VITE_SUPABASE_PUBLISHABLE_KEY: sb_publishable_build_validation_only
+        run: bun run build

@@ -169,7 +169,6 @@ function PassengerArea() {
               {position ? (
                 <Suspense fallback={<div className="grid h-full place-items-center"><Loader2 className="h-8 w-8 animate-spin text-primary"/></div>}>
                   <MototaxiMap
-                    apiKey={(import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"] as string | undefined) ?? ""}
                     center={position}
                     passenger={position}
                     drivers={(nearby.data?.drivers ?? []).map((d: any) => ({ id: d.id, lat: d.lat, lng: d.lng, fullName: d.fullName, vehicleType: d.vehicleType }))}

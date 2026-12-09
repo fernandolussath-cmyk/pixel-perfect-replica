@@ -9,6 +9,8 @@ import { AlertTriangle, Bike, CarFront, CheckCircle2, Loader2, MapPin, Phone, St
 import { toast } from "sonner";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
+import { OpenStreetMapLiveMap } from "@/components/openstreetmap-live-map";
+import { subscribeToRideLive, type RideLiveEvent } from "@/lib/transport-live";
 import { useMunicipalities } from "@/lib/queries";
 import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 import {
@@ -52,7 +54,6 @@ type Phase = "locate" | "choose" | "form" | "waiting" | "accepted" | "failed";
 
 const RIDE_KEY = "mototaxi-ride-v1";
 const FLOW_KEY = "mototaxi-passenger-flow-v1";
-const MAPS_KEY = import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"] as string | undefined;
 
 function vehicleText(v: NearbyDriver["vehicle"]) {
   const parts = [v.make, v.model, v.color, v.plate].filter(Boolean);
@@ -135,6 +136,8 @@ function MototaxiPassengerPage() {
   const [reviewRating, setReviewRating] = useState(5);
   const [reviewComment, setReviewComment] = useState("");
   const [reviewSending, setReviewSending] = useState(false);
+  const [liveLocation, setLiveLocation] = useState<RideLiveEvent | null>(null);
+  const [liveConnectionState, setLiveConnectionState] = useState<"idle" | "connecting" | "connected" | "error">("idle");
 
   const passengerProfile = useQuery({
     queryKey: ["mototaxi-passenger-profile", user?.id],
@@ -226,6 +229,44 @@ function MototaxiPassengerPage() {
   const drivers = availableDrivers.filter((driver) => driver.vehicleType === vehicleType);
   const serviceArea = nearby.data?.serviceArea;
   const acceptedDriver = rideStatus.data?.driver ?? null;
+
+  useEffect(() => {
+    const status = rideStatus.data?.status;
+    const active = ["aceite", "a_caminho", "chegou_passageiro", "em_viagem"].includes(status ?? "");
+    if (!ride || !active) {
+      setLiveLocation(null);
+      setLiveConnectionState("idle");
+      return;
+    }
+    let cancelled = false;
+    let close: (() => void) | undefined;
+    setLiveConnectionState("connecting");
+    void subscribeToRideLive({
+      rideId: ride.requestId,
+      passengerToken: ride.token,
+      onEvent: (event) => {
+        if (cancelled) return;
+        if (event.type === "location" && typeof event.lat === "number" && typeof event.lng === "number") {
+          setLiveLocation(event);
+          setLiveConnectionState("connected");
+        } else if (event.type === "connected") {
+          setLiveConnectionState("connected");
+        }
+      },
+      onError: () => {
+        if (!cancelled) setLiveConnectionState("error");
+      },
+    }).then((stop) => {
+      if (cancelled) stop();
+      else close = stop;
+    }).catch(() => {
+      if (!cancelled) setLiveConnectionState("error");
+    });
+    return () => {
+      cancelled = true;
+      close?.();
+    };
+  }, [ride?.requestId, ride?.token, rideStatus.data?.status]);
   // QR Bazar Seguro: quando o passageiro lê o cartão de um motorista,
   // retoma o pedido já com esse motorista seleccionado.
   useEffect(() => {
@@ -560,7 +601,6 @@ function MototaxiPassengerPage() {
             {(
               <Suspense fallback={<div className="h-72 w-full rounded-2xl border border-border bg-card sm:h-80" />}>
                 <MototaxiMap
-                  apiKey={MAPS_KEY ?? ""}
                   center={position}
                   passenger={position}
                   drivers={drivers.map((d) => ({ id: d.id, lat: d.lat, lng: d.lng, fullName: d.fullName, vehicleType: d.vehicleType }))}
@@ -757,6 +797,29 @@ function MototaxiPassengerPage() {
                   {rideStatus.data?.distanceMeters != null && <p className="text-sm">Distância estimada: {(rideStatus.data.distanceMeters / 1000).toLocaleString("pt-AO", { maximumFractionDigits: 1 })} km</p>}
                   {rideStatus.data?.fareKz != null && <p className="text-lg font-black">{rideStatus.data.fareKz.toLocaleString("pt-AO")} Kz (estimativa)</p>}
                 </div>
+                <section className="space-y-2 rounded-xl border border-border bg-background p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="font-bold text-sm">Acompanhamento em tempo real</p>
+                    <span className={"rounded-full px-2 py-1 text-[10px] font-bold " + (liveConnectionState === "connected" ? "bg-emerald-500/15 text-emerald-700" : liveConnectionState === "error" ? "bg-destructive/10 text-destructive" : "bg-amber-500/15 text-amber-700")}>
+                      {liveConnectionState === "connected" ? "Ligado" : liveConnectionState === "error" ? "Sem ligação" : "A ligar"}
+                    </span>
+                  </div>
+                  <OpenStreetMapLiveMap
+                    driver={liveLocation && typeof liveLocation.lat === "number" && typeof liveLocation.lng === "number" ? { lat: liveLocation.lat, lng: liveLocation.lng } : null}
+                    passenger={rideStatus.data?.pickupLat != null && rideStatus.data?.pickupLng != null ? { lat: rideStatus.data.pickupLat, lng: rideStatus.data.pickupLng } : position}
+                  />
+                  {liveLocation?.etaSeconds != null && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                      <span className="font-bold text-primary">{liveLocation.etaSeconds === 0 ? "Motorista chegou ao ponto de encontro" : "Chegada estimada: " + Math.max(1, Math.ceil(liveLocation.etaSeconds / 60)) + " min"}</span>
+                      {liveLocation.distanceMeters != null && <span className="text-xs text-muted-foreground">{(liveLocation.distanceMeters / 1000).toLocaleString("pt-AO", { maximumFractionDigits: 1 })} km</span>}
+                    </div>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    {liveLocation?.recordedAt ? "Última posição: " + new Date(liveLocation.recordedAt).toLocaleTimeString("pt-AO") : "A aguardar a primeira posição GPS. O motorista precisa de manter a localização e os dados móveis activos."}
+                    {liveLocation?.stale ? " · Aviso: esta posição está desactualizada há " + (liveLocation.ageSeconds ?? 0) + " segundos." : ""}
+                    {liveLocation?.etaSource === "estimativa" ? " · ETA aproximado por velocidade média." : liveLocation?.etaSource === "osrm" ? " · ETA calculado por percurso viário." : ""}
+                  </p>
+                </section>
                 <div className="space-y-2 rounded-xl bg-background p-3">
                   <p className="font-bold text-sm">Histórico da viagem</p>
                   {((rideStatus.data?.events ?? []) as Array<{status?:string;at?:string;label?:string}>).map((event, index) => (
