@@ -879,7 +879,10 @@ export const updateDriverLocation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ lat: geoLat, lng: geoLng }).parse(data))
   .handler(async ({ data, context }) => {
-    const { data: driver, error: readError } = await (await transportContextClient(context.supabase as any))
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
+    const { data: driver, error: readError } = await supabaseAdmin
       .from("mototaxi_drivers")
       .select("id, approval_status, is_available")
       .eq("user_id", context.userId)
@@ -888,16 +891,30 @@ export const updateDriverLocation = createServerFn({ method: "POST" })
     if (!driver) throw new Error("Perfil de motoqueiro não encontrado.");
     if (driver.approval_status !== "aprovado") throw new Error("Ainda não estás aprovado.");
     if (!driver.is_available) throw new Error("Fica disponível antes de atualizar a localização.");
-    const { error } = await (await transportContextClient(context.supabase as any))
+
+    const recordedAt = new Date().toISOString();
+    const { error: updateError } = await supabaseAdmin
       .from("mototaxi_drivers")
       .update({
         lat: data.lat,
         lng: data.lng,
-        location_updated_at: new Date().toISOString(),
+        location_updated_at: recordedAt,
       })
-      .eq("id", driver.id);
-    if (error) throw new Error(error.message);
-    return { ok: true };
+      .eq("id", driver.id)
+      .eq("is_available", true);
+    if (updateError) throw new Error(updateError.message);
+
+    // Guarda também cada ponto recebido para permitir histórico e auditoria GPS.
+    const { error: historyError } = await supabaseAdmin
+      .from("mototaxi_driver_locations")
+      .insert({
+        driver_id: driver.id,
+        latitude: data.lat,
+        longitude: data.lng,
+        recorded_at: recordedAt,
+      });
+    if (historyError) throw new Error("A posição actual foi actualizada, mas não foi possível guardar o histórico GPS: " + historyError.message);
+    return { ok: true, recordedAt };
   });
 
 export const listDriverRequests = createServerFn({ method: "GET" })
