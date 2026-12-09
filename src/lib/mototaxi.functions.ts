@@ -1,9 +1,15 @@
 // Módulo Mototáxi (Bazar do Bié) — funções de servidor isoladas.
+// As tabelas mototaxi_* são encaminhadas exclusivamente para o esquema Supabase transport.
 // Não reutiliza tabelas de produtos/serviços; usa mototaxi_drivers e mototaxi_ride_requests.
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { TablesUpdate } from "@/integrations/supabase/types";
+
+async function transportContextClient(fallback: any) {
+  const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+  return withTransportTables(fallback);
+}
 
 const geoLat = z.number().min(-90).max(90);
 const geoLng = z.number().min(-180).max(180);
@@ -46,7 +52,9 @@ async function publicSupabase() {
 export const listNearbyDrivers = createServerFn({ method: "GET" })
   .inputValidator((data: unknown) => z.object({ lat: geoLat, lng: geoLng }).parse(data))
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const { data: rows, error } = await supabaseAdmin
       .from("mototaxi_drivers")
       .select("id, full_name, phone, photo_path, vehicle_photo_path, vehicle_make, vehicle_model, vehicle_color, vehicle_plate, vehicle_type, province, municipality, rating, trips_count, lat, lng, location_updated_at, approval_status, is_available, accepted_payment_methods")
@@ -110,7 +118,7 @@ const passengerProfileInput = z.object({
 export const getMyPassengerProfile = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const full = await (context.supabase as any)
+    const full = await ((await transportContextClient(context.supabase as any)) as any)
       .from("mototaxi_passengers")
       .select("id,user_id,full_name,phone,bi_number,photo_path,province,municipality,bi_status,terms_accepted_at,created_at,updated_at")
       .eq("user_id", context.userId)
@@ -118,7 +126,7 @@ export const getMyPassengerProfile = createServerFn({ method: "GET" })
     if (!full.error) return full.data;
     const schemaMismatch = full.error.code === "42703" || full.error.code === "PGRST204" || /column .* does not exist|schema cache/i.test(full.error.message);
     if (!schemaMismatch) throw new Error(full.error.message);
-    const legacy = await (context.supabase as any)
+    const legacy = await ((await transportContextClient(context.supabase as any)) as any)
       .from("mototaxi_passengers")
       .select("id,user_id,full_name,phone,bi_number,photo_path,bi_status,terms_accepted_at,created_at,updated_at")
       .eq("user_id", context.userId)
@@ -132,11 +140,11 @@ export const saveMyPassengerProfile = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => passengerProfileInput.parse(data))
   .handler(async ({ data, context }) => {
     if (!data.termsAccepted) throw new Error("Aceita as regras do serviço para continuar.");
-    const { data: passengerMunicipality, error: municipalityError } = await context.supabase.from("municipalities").select("id").eq("country", "Angola").eq("active", true).eq("province", data.province).eq("name", data.municipality).maybeSingle();
+    const { data: passengerMunicipality, error: municipalityError } = await (await transportContextClient(context.supabase as any)).from("municipalities").select("id").eq("country", "Angola").eq("active", true).eq("province", data.province).eq("name", data.municipality).maybeSingle();
     const municipalityCatalogUnavailable = !!municipalityError && (municipalityError.code === "42P01" || municipalityError.code === "PGRST205" || /does not exist|schema cache|could not find the table/i.test(municipalityError.message));
     if (municipalityError && !municipalityCatalogUnavailable) throw new Error(municipalityError.message);
     if (!municipalityCatalogUnavailable && !passengerMunicipality) throw new Error("Seleciona uma província e um município válidos.");
-    const existing = await context.supabase
+    const existing = await (await transportContextClient(context.supabase as any))
       .from("mototaxi_passengers")
       .select("photo_path")
       .eq("user_id", context.userId)
@@ -153,7 +161,7 @@ export const saveMyPassengerProfile = createServerFn({ method: "POST" })
       photo_path: data.photoPath ?? existing.data?.photo_path ?? null,
       terms_accepted_at: new Date().toISOString(),
     };
-    const full = await (context.supabase as any)
+    const full = await ((await transportContextClient(context.supabase as any)) as any)
       .from("mototaxi_passengers")
       .upsert(values, { onConflict: "user_id" })
       .select("id,user_id,full_name,phone,bi_number,photo_path,province,municipality,bi_status,terms_accepted_at")
@@ -162,7 +170,7 @@ export const saveMyPassengerProfile = createServerFn({ method: "POST" })
     const schemaMismatch = !!full.error && (full.error.code === "42703" || full.error.code === "PGRST204" || /column .* does not exist|schema cache/i.test(full.error.message));
     if (!schemaMismatch) throw new Error(full.error?.message ?? "Não foi possível guardar o cadastro.");
     const { province: _province, municipality: _municipality, ...legacyValues } = values;
-    const legacy = await (context.supabase as any)
+    const legacy = await ((await transportContextClient(context.supabase as any)) as any)
       .from("mototaxi_passengers")
       .upsert(legacyValues, { onConflict: "user_id" })
       .select("id,user_id,full_name,phone,bi_number,photo_path,bi_status,terms_accepted_at")
@@ -175,13 +183,15 @@ export const getMyMototaxiPhotoUrl = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ path: z.string().min(1) }).parse(data))
   .handler(async ({ data, context }) => {
-    const { data: profile } = await context.supabase
+    const { data: profile } = await (await transportContextClient(context.supabase as any))
       .from("mototaxi_passengers")
       .select("photo_path")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (!profile?.photo_path || profile.photo_path !== data.path) throw new Error("Fotografia não encontrada.");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const { data: signed, error } = await supabaseAdmin.storage
       .from("mototaxi-profile-photos")
       .createSignedUrl(data.path, 600);
@@ -340,7 +350,7 @@ export const createRideRequest = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => rideRequestInput.parse(data))
   .middleware([requireSupabaseAuth])
   .handler(async ({ data, context }) => {
-    const { data: passenger, error: passengerError } = await context.supabase
+    const { data: passenger, error: passengerError } = await (await transportContextClient(context.supabase as any))
       .from("mototaxi_passengers")
       .select("id,full_name,phone,bi_status")
       .eq("user_id", context.userId)
@@ -348,7 +358,9 @@ export const createRideRequest = createServerFn({ method: "POST" })
     if (passengerError) throw new Error(passengerError.message);
     if (!passenger) throw new Error("Cria primeiro o teu cadastro de passageiro.");
     if (passenger.bi_status !== "verificado") throw new Error("O teu BI ainda não foi verificado pelo administrador.");
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const { data: driver, error } = await supabaseAdmin
       .from("mototaxi_drivers")
       .select("id, user_id, approval_status, is_available, vehicle_type, province, municipality")
@@ -454,7 +466,9 @@ export const getRideStatus = createServerFn({ method: "GET" })
     z.object({ requestId: z.string().uuid(), token: z.string().uuid() }).parse(data),
   )
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const { data: req, error } = await supabaseAdmin
       .from("mototaxi_ride_requests")
       .select("id, status, expires_at, driver_id, passenger_token, passenger_user_id, destination_description, destination_lat, destination_lng, estimated_distance_m, fare_estimate_kz, driver_proposed_fare_kz, vehicle_type, price_mode, trip_events, arrived_at, started_at, completed_at, pickup_lat, pickup_lng, pickup_description")
@@ -574,7 +588,9 @@ export const submitMototaxiReview = createServerFn({ method: "POST" })
     comment: z.string().trim().max(500).optional().default(""),
   }).parse(data))
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const { data: ride, error: rideError } = await supabaseAdmin
       .from("mototaxi_ride_requests")
       .select("id, driver_id, status, passenger_token")
@@ -621,7 +637,9 @@ export const cancelRideRequest = createServerFn({ method: "POST" })
     z.object({ requestId: z.string().uuid(), token: z.string().uuid() }).parse(data),
   )
   .handler(async ({ data }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const { data: req, error: readError } = await supabaseAdmin
       .from("mototaxi_ride_requests")
       .select("id, status, passenger_token, created_at, trip_events, expires_at")
@@ -676,7 +694,7 @@ const driverProfileInput = z.object({
 export const getMyDriverProfile = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data, error } = await context.supabase
+    const { data, error } = await (await transportContextClient(context.supabase as any))
       .from("mototaxi_drivers")
       .select("*")
       .eq("user_id", context.userId)
@@ -689,10 +707,10 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => driverProfileInput.parse(data))
   .handler(async ({ data, context }) => {
-    const { data: driverMunicipality, error: municipalityError } = await context.supabase.from("municipalities").select("id").eq("country", "Angola").eq("active", true).eq("province", data.province).eq("name", data.municipality).maybeSingle();
+    const { data: driverMunicipality, error: municipalityError } = await (await transportContextClient(context.supabase as any)).from("municipalities").select("id").eq("country", "Angola").eq("active", true).eq("province", data.province).eq("name", data.municipality).maybeSingle();
     if (municipalityError) throw new Error(municipalityError.message);
     if (!driverMunicipality) throw new Error("Seleciona uma província e um município válidos.");
-    const { data: existing, error: readError } = await context.supabase
+    const { data: existing, error: readError } = await (await transportContextClient(context.supabase as any))
       .from("mototaxi_drivers")
       .select("id, approval_status, photo_path, vehicle_photo_path, vehicle_type, license_photo_path, bi_front_photo_path, bi_back_photo_path")
       .eq("user_id", context.userId)
@@ -707,7 +725,7 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
     if (data.vehicleType === "carro") {
       for (const [label, path] of Object.entries(documentPaths)) {
         if (!path || !path.startsWith(`${context.userId}/`) || !/\.(jpg|jpeg|png|webp|pdf)$/i.test(path)) throw new Error(`Documento obrigatório em falta: ${label}.`);
-        const { data: signed, error: documentError } = await context.supabase.storage.from("taxi-private-documents").createSignedUrl(path, 60);
+        const { data: signed, error: documentError } = await (await transportContextClient(context.supabase as any)).storage.from("taxi-private-documents").createSignedUrl(path, 60);
         if (documentError || !signed?.signedUrl) throw new Error(`Documento não encontrado no armazenamento privado: ${label}.`);
       }
     }
@@ -729,7 +747,7 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
     };
 
     if (existing) {
-      const { data: updated, error } = await context.supabase
+      const { data: updated, error } = await (await transportContextClient(context.supabase as any))
         .from("mototaxi_drivers")
         .update(values)
         .eq("id", existing.id)
@@ -739,7 +757,7 @@ export const saveMyDriverProfile = createServerFn({ method: "POST" })
       return { created: false, approvalStatus: (updated?.approval_status ?? existing.approval_status) as string };
     }
 
-    const { data: created, error } = await context.supabase
+    const { data: created, error } = await (await transportContextClient(context.supabase as any))
       .from("mototaxi_drivers")
       .insert({ user_id: context.userId, ...values })
       .select("id, approval_status")
@@ -761,7 +779,7 @@ export const reviewMototaxiDriver = createServerFn({ method: "POST" })
     }).parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { data: role, error: roleError } = await context.supabase
+    const { data: role, error: roleError } = await (await transportContextClient(context.supabase as any))
       .from("user_roles")
       .select("role")
       .eq("user_id", context.userId)
@@ -770,7 +788,7 @@ export const reviewMototaxiDriver = createServerFn({ method: "POST" })
     if (roleError) throw new Error(roleError.message);
     if (!role) throw new Error("Acesso de administrador necessário.");
 
-    const { data: current, error: currentError } = await context.supabase
+    const { data: current, error: currentError } = await (await transportContextClient(context.supabase as any))
       .from("mototaxi_drivers")
       .select("approval_status, bi_status, documents_status, test_drive_status, vehicle_type, license_photo_path, bi_front_photo_path, bi_back_photo_path")
       .eq("id", data.driverId)
@@ -809,7 +827,7 @@ export const reviewMototaxiDriver = createServerFn({ method: "POST" })
     if (data.biStatus) updates["bi_status"] = data.biStatus;
     if (data.notes !== undefined) updates["test_drive_notes"] = data.notes;
 
-    const { error } = await context.supabase
+    const { error } = await (await transportContextClient(context.supabase as any))
       .from("mototaxi_drivers")
       .update(updates)
       .eq("id", data.driverId);
@@ -827,7 +845,9 @@ export const reviewMototaxiPassenger = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await requireAdminRole(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const status = data.action === "verificar_bi" ? "verificado" : "rejeitado";
     const { error } = await supabaseAdmin
       .from("mototaxi_passengers")
@@ -841,7 +861,9 @@ export const setDriverAvailability = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ available: z.boolean() }).parse(data))
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     // O bloqueio transacional impede que uma alteração de disponibilidade concorra
     // com a aceitação de uma viagem em outro separador/dispositivo.
     const { data: result, error } = await (supabaseAdmin as any).rpc("set_mototaxi_driver_availability", {
@@ -857,7 +879,10 @@ export const updateDriverLocation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ lat: geoLat, lng: geoLng }).parse(data))
   .handler(async ({ data, context }) => {
-    const { data: driver, error: readError } = await context.supabase
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
+    const { data: driver, error: readError } = await supabaseAdmin
       .from("mototaxi_drivers")
       .select("id, approval_status, is_available")
       .eq("user_id", context.userId)
@@ -866,22 +891,39 @@ export const updateDriverLocation = createServerFn({ method: "POST" })
     if (!driver) throw new Error("Perfil de motoqueiro não encontrado.");
     if (driver.approval_status !== "aprovado") throw new Error("Ainda não estás aprovado.");
     if (!driver.is_available) throw new Error("Fica disponível antes de atualizar a localização.");
-    const { error } = await context.supabase
+
+    const recordedAt = new Date().toISOString();
+    const { data: updatedDriver, error: updateError } = await supabaseAdmin
       .from("mototaxi_drivers")
       .update({
         lat: data.lat,
         lng: data.lng,
-        location_updated_at: new Date().toISOString(),
+        location_updated_at: recordedAt,
       })
-      .eq("id", driver.id);
-    if (error) throw new Error(error.message);
-    return { ok: true };
+      .eq("id", driver.id)
+      .eq("is_available", true)
+      .select("id")
+      .maybeSingle();
+    if (updateError) throw new Error(updateError.message);
+    if (!updatedDriver) throw new Error("A disponibilidade mudou. Activa novamente antes de partilhar a localização.");
+
+    // Guarda também cada ponto recebido para permitir histórico e auditoria GPS.
+    const { error: historyError } = await supabaseAdmin
+      .from("mototaxi_driver_locations")
+      .insert({
+        driver_id: driver.id,
+        latitude: data.lat,
+        longitude: data.lng,
+        recorded_at: recordedAt,
+      });
+    if (historyError) throw new Error("A posição actual foi actualizada, mas não foi possível guardar o histórico GPS: " + historyError.message);
+    return { ok: true, recordedAt };
   });
 
 export const listDriverRequests = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: driver, error: driverError } = await context.supabase
+    const { data: driver, error: driverError } = await (await transportContextClient(context.supabase as any))
       .from("mototaxi_drivers")
       .select("id, is_available, vehicle_type")
       .eq("user_id", context.userId)
@@ -889,7 +931,9 @@ export const listDriverRequests = createServerFn({ method: "GET" })
     if (driverError) throw new Error(driverError.message);
     if (!driver) return { requests: [] };
 
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const now = new Date().toISOString();
     const { data: expiredRequests, error: expiredReadError } = await supabaseAdmin
       .from("mototaxi_ride_requests")
@@ -916,7 +960,7 @@ export const listDriverRequests = createServerFn({ method: "GET" })
       if (expireError) throw new Error(expireError.message);
     }
 
-    const { data, error } = await context.supabase
+    const { data, error } = await (await transportContextClient(context.supabase as any))
       .from("mototaxi_ride_requests")
       .select(
         "id, passenger_name, passenger_phone, pickup_lat, pickup_lng, pickup_description, destination_description, destination_lat, destination_lng, estimated_distance_m, fare_estimate_kz, driver_proposed_fare_kz, vehicle_type, price_mode, payment_method, trip_events, status, created_at, expires_at",
@@ -937,8 +981,10 @@ export const proposeMototaxiFare = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ requestId: z.string().uuid(), fareKz: z.number().int().min(100).max(10_000_000) }).parse(data))
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: driver, error: driverError } = await context.supabase.from("mototaxi_drivers")
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
+    const { data: driver, error: driverError } = await (await transportContextClient(context.supabase as any)).from("mototaxi_drivers")
       .select("id, approval_status, is_available").eq("user_id", context.userId).maybeSingle();
     if (driverError) throw new Error(driverError.message);
     if (!driver || driver.approval_status !== "aprovado") throw new Error("Só um motorista aprovado pode propor um preço.");
@@ -964,7 +1010,9 @@ export const respondToMototaxiFareProposal = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ requestId: z.string().uuid(), token: z.string().uuid(), accept: z.boolean() }).parse(data))
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     // A confirmação e a reserva do motorista são transacionais no PostgreSQL.
     const { data: outcome, error } = await (supabaseAdmin as any).rpc("respond_mototaxi_fare_proposal", {
       p_request_id: data.requestId,
@@ -984,7 +1032,9 @@ export const respondToRideRequest = createServerFn({ method: "POST" })
     z.object({ requestId: z.string().uuid(), accept: z.boolean() }).parse(data),
   )
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     if (data.accept) {
       // A função PostgreSQL bloqueia o motorista e atualiza corrida/disponibilidade
       // na mesma transação, impedindo duas aceitações concorrentes.
@@ -1064,8 +1114,10 @@ export const advanceMototaxiRide = createServerFn({ method: "POST" })
     nextStatus: z.enum(["a_caminho", "chegou_passageiro", "em_viagem", "concluida"]),
   }).parse(data))
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: driver, error: driverError } = await context.supabase
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
+    const { data: driver, error: driverError } = await (await transportContextClient(context.supabase as any))
       .from("mototaxi_drivers").select("id").eq("user_id", context.userId).maybeSingle();
     if (driverError) throw new Error(driverError.message);
     if (!driver) throw new Error("Perfil de motoqueiro não encontrado.");
@@ -1138,14 +1190,14 @@ export const advanceMototaxiRide = createServerFn({ method: "POST" })
 export const listMyMototaxiReports = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { data: driver, error: driverError } = await context.supabase
+    const { data: driver, error: driverError } = await (await transportContextClient(context.supabase as any))
       .from("mototaxi_drivers")
       .select("id")
       .eq("user_id", context.userId)
       .maybeSingle();
     if (driverError) throw new Error(driverError.message);
     if (!driver) return { rides: [], totals: { completed: 0, fare: 0, commission: 0, pendingCommission: 0, paidCommission: 0 } };
-    const { data, error } = await context.supabase
+    const { data, error } = await (await transportContextClient(context.supabase as any))
       .from("mototaxi_ride_requests")
       .select("id,passenger_name,passenger_phone,pickup_description,destination_description,estimated_distance_m,fare_estimate_kz,payment_method,commission_rate_pct,commission_amount_kz,commission_status,commission_paid_at,commission_payment_reference,commission_payment_date,commission_payment_proof_path,commission_payment_submitted_at,trip_events,status,created_at,accepted_at,arrived_at,started_at,completed_at")
       .eq("driver_id", driver.id)
@@ -1182,7 +1234,7 @@ export const listMyMototaxiHistory = createServerFn({ method: "GET" })
     ]),
   }).parse(data))
   .handler(async ({ data, context }) => {
-    const { data: driver, error: driverError } = await context.supabase
+    const { data: driver, error: driverError } = await (await transportContextClient(context.supabase as any))
       .from("mototaxi_drivers")
       .select("id")
       .eq("user_id", context.userId)
@@ -1192,7 +1244,7 @@ export const listMyMototaxiHistory = createServerFn({ method: "GET" })
 
     const from = data.page * data.pageSize;
     const to = from + data.pageSize - 1;
-    let query: any = context.supabase
+    let query: any = (await transportContextClient(context.supabase as any))
       .from("mototaxi_ride_requests")
       .select("id,passenger_name,passenger_phone,pickup_description,destination_description,estimated_distance_m,fare_estimate_kz,payment_method,commission_rate_pct,commission_amount_kz,commission_status,trip_events,status,created_at,accepted_at,arrived_at,started_at,completed_at", { count: "exact" })
       .eq("driver_id", driver.id)
@@ -1220,8 +1272,10 @@ export const submitMototaxiCommissionPayment = createServerFn({ method: "POST" }
     proofPath: z.string().trim().min(1).max(500),
   }).parse(data))
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: driver, error: driverError } = await context.supabase
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
+    const { data: driver, error: driverError } = await (await transportContextClient(context.supabase as any))
       .from("mototaxi_drivers").select("id,full_name").eq("user_id", context.userId).maybeSingle();
     if (driverError) throw new Error(driverError.message);
     if (!driver) throw new Error("Perfil de motoqueiro não encontrado.");
@@ -1264,7 +1318,7 @@ export const submitMototaxiCommissionPayment = createServerFn({ method: "POST" }
 // ============ Administração (aproveitar/rejeitar motoqueiros) ============
 
 async function requireAdminRole(context: { supabase: any; userId: string }) {
-  const { data: isAdmin } = await context.supabase.rpc("has_role", {
+  const { data: isAdmin } = await (await transportContextClient(context.supabase as any)).rpc("has_role", {
     _user_id: context.userId,
     _role: "admin",
   });
@@ -1276,7 +1330,9 @@ export const getAdminMototaxiReports = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await requireAdminRole(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const { data, error } = await supabaseAdmin.from("mototaxi_ride_requests").select("*").order("created_at", { ascending: false });
     if (error) throw new Error(error.message);
     const rides = data ?? [];
@@ -1307,7 +1363,9 @@ export const adminMarkMototaxiCommissionPaid = createServerFn({ method: "POST" }
   }).parse(data))
   .handler(async ({ data, context }) => {
     await requireAdminRole(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const { data: ride, error: readError } = await supabaseAdmin
       .from("mototaxi_ride_requests")
       .select("id,status,commission_status,commission_payment_proof_path")
@@ -1334,7 +1392,9 @@ export const getAdminMototaxiCommissionProofUrl = createServerFn({ method: "POST
   .inputValidator((data: unknown) => z.object({ rideId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     await requireAdminRole(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const { data: ride, error } = await supabaseAdmin
       .from("mototaxi_ride_requests")
       .select("id,commission_status,commission_payment_proof_path")
@@ -1357,7 +1417,9 @@ export const adminRejectMototaxiCommissionPayment = createServerFn({ method: "PO
   .inputValidator((data: unknown) => z.object({ rideId: z.string().uuid() }).parse(data))
   .handler(async ({ data, context }) => {
     await requireAdminRole(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const { data: ride, error: readError } = await supabaseAdmin
       .from("mototaxi_ride_requests")
       .select("id,status,commission_status,commission_payment_proof_path")
@@ -1383,7 +1445,9 @@ export const adminListMototaxiDrivers = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
     await requireAdminRole(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const { data, error } = await supabaseAdmin
       .from("mototaxi_drivers")
       .select(
@@ -1406,7 +1470,9 @@ export const adminSetMototaxiDriverStatus = createServerFn({ method: "POST" })
   )
   .handler(async ({ data, context }) => {
     await requireAdminRole(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const { error } = await supabaseAdmin
       .from("mototaxi_drivers")
       .update({ approval_status: data.status })
@@ -1420,7 +1486,9 @@ export const getAdminTaxiDocumentUrl = createServerFn({ method: "POST" })
   .inputValidator((data: unknown) => z.object({ driverId: z.string().uuid(), kind: z.enum(["license", "bi_front", "bi_back"]) }).parse(data))
   .handler(async ({ data, context }) => {
     await requireAdminRole(context);
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const { data: driver, error } = await supabaseAdmin.from("mototaxi_drivers")
       .select("vehicle_type, license_photo_path, bi_front_photo_path, bi_back_photo_path")
       .eq("id", data.driverId).maybeSingle();
@@ -1445,7 +1513,9 @@ export const createDriverInitiatedRideRequest = createServerFn({ method: "POST" 
     fareKz: z.number().int().min(100).max(10_000_000),
   }).parse(data))
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const { data: driver, error: driverError } = await supabaseAdmin
       .from("mototaxi_drivers")
       .select("id,user_id,full_name,phone,vehicle_type,approval_status,is_available,municipality")
@@ -1531,7 +1601,9 @@ export const createDriverInitiatedRideRequest = createServerFn({ method: "POST" 
 export const listMyIncomingDriverRideRequests = createServerFn({ method: "GET" })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const { data, error } = await supabaseAdmin
       .from("mototaxi_ride_requests")
       .select("id,driver_id,passenger_name,pickup_lat,pickup_lng,pickup_description,destination_description,estimated_distance_m,fare_estimate_kz,vehicle_type,trip_events,created_at,expires_at")
@@ -1557,7 +1629,9 @@ export const respondToDriverInitiatedRideRequest = createServerFn({ method: "POS
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) => z.object({ requestId: z.string().uuid(), accept: z.boolean() }).parse(data))
   .handler(async ({ data, context }) => {
-    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const supabaseAdmin = withTransportTables(lovableAdmin);
     const { data: request, error: readError } = await supabaseAdmin
       .from("mototaxi_ride_requests")
       .select("id,driver_id,status,expires_at,trip_events")
