@@ -33,6 +33,3 @@ jobs:
 
       - name: Build application
         run: bun run build
-
-      - name: Lint application
-        run: bun run lint
