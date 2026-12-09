@@ -1,5 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 
+const TRANSPORT_RPCS = new Set(["set_mototaxi_driver_availability", "respond_mototaxi_fare_proposal", "accept_mototaxi_ride_request"]);
+
 const TRANSPORT_TABLES: Record<string, string> = {
   mototaxi_drivers: "drivers",
   mototaxi_passengers: "passengers",
@@ -26,6 +28,12 @@ export function withTransportTables<T extends { from: (table: string) => any; sc
 
   return new Proxy(fallback, {
     get(target, property, receiver) {
+      if (property === "rpc") {
+        return (functionName: string, args?: Record<string, unknown>) =>
+          TRANSPORT_RPCS.has(functionName)
+            ? transport.schema("transport").rpc(functionName, args)
+            : target.rpc(functionName, args);
+      }
       if (property === "from") {
         return (table: string) => {
           const transportTable = TRANSPORT_TABLES[table];
