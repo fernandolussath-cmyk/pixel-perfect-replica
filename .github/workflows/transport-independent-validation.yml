@@ -18,6 +18,9 @@ on:
       - "services/transport-realtime/**"
       - "supabase/migrations/20261209130000_mototaxi_live_tracking.sql"
       - ".github/workflows/transport-independent-validation.yml"
+  pull_request:
+    branches:
+      - main
 
 permissions:
   contents: write
