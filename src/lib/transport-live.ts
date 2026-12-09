@@ -22,6 +22,8 @@ export type RideLiveEvent = {
   distanceMeters?: number | null;
   etaSource?: string;
   recordedAt?: string;
+  stale?: boolean;
+  ageSeconds?: number;
   sentAt?: string;
 };
 
