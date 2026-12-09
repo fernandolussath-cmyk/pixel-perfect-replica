@@ -54,7 +54,6 @@ type Phase = "locate" | "choose" | "form" | "waiting" | "accepted" | "failed";
 
 const RIDE_KEY = "mototaxi-ride-v1";
 const FLOW_KEY = "mototaxi-passenger-flow-v1";
-const MAPS_KEY = import.meta.env["VITE_LOVABLE_CONNECTOR_GOOGLE_MAPS_BROWSER_KEY"] as string | undefined;
 
 function vehicleText(v: NearbyDriver["vehicle"]) {
   const parts = [v.make, v.model, v.color, v.plate].filter(Boolean);
@@ -602,7 +601,6 @@ function MototaxiPassengerPage() {
             {(
               <Suspense fallback={<div className="h-72 w-full rounded-2xl border border-border bg-card sm:h-80" />}>
                 <MototaxiMap
-                  apiKey={MAPS_KEY ?? ""}
                   center={position}
                   passenger={position}
                   drivers={drivers.map((d) => ({ id: d.id, lat: d.lat, lng: d.lng, fullName: d.fullName, vehicleType: d.vehicleType }))}
