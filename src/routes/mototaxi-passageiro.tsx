@@ -5,7 +5,7 @@ import { useServerFn } from "@tanstack/react-start";
 import { toast } from "sonner";
 import { useSession } from "@/hooks/use-session";
 import { getMyPassengerProfile, listNearbyDrivers, listMyIncomingDriverRideRequests, respondToDriverInitiatedRideRequest } from "@/lib/mototaxi.functions";
-import { Bike, CarFront, CheckCircle2, Loader2, MapPin, Navigation, ShieldCheck, Star, UserRound } from "lucide-react";
+import { Bike, CheckCircle2, Loader2, MapPin, Navigation, ShieldCheck, Star, UserRound } from "lucide-react";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { ChatLauncher } from "@/components/chat";
