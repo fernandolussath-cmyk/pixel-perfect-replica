@@ -29,7 +29,7 @@ function ProductCardImage({ url, alt, priority }: { url: string | null; alt: str
 
   return (
     <div ref={containerRef} className="flex h-full w-full items-center justify-center overflow-hidden rounded-xl bg-white dark:bg-slate-900">
-      {url ? (
+      {url && nearViewport ? (
         <img src={url} alt={alt} loading={priority ? "eager" : "lazy"} decoding="async" fetchPriority={priority ? "high" : "auto"} className="h-full w-full object-contain p-1 transition duration-150" />
       ) : (
         <div className="grid h-full w-full place-items-center bg-slate-100 text-slate-400 dark:bg-slate-800" aria-label="A carregar fotografia">
