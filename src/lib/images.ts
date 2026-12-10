@@ -21,11 +21,18 @@ export function useSignedImageUrls(paths: string[], initialData?: Record<string,
   const uniquePaths = [...new Set(paths.map((path) => path.trim()).filter(Boolean))];
   const key = uniquePaths.join("|");
 
+  // Reuse SSR URLs only when they cover this exact page's complete image set.
+  // When infinite pagination adds products, fetch signed URLs for the new paths
+  // instead of treating the first page's partial map as fresh for 50 minutes.
+  const hasCompleteInitialData = !!initialData && uniquePaths.every((path) =>
+    Object.prototype.hasOwnProperty.call(initialData, path),
+  );
+
   return useQuery({
     queryKey: ["product-image-urls", key],
     enabled: uniquePaths.length > 0,
     staleTime: 1000 * 60 * 50,
-    initialData,
+    initialData: hasCompleteInitialData ? initialData : undefined,
     queryFn: async () => {
       const map: Record<string, string> = {};
       const objectPaths: string[] = [];
