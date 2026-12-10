@@ -1,17 +1,52 @@
+import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowUpRight, ImageOff, MapPin, Truck } from "lucide-react";
 import { useSignedImageUrls } from "@/lib/images";
 import { firstImage, productDiscountPercent, type ProductListItem } from "@/lib/queries";
 import { formatKz, PRODUCT_STATUS_LABEL } from "@/lib/format";
 
+function ProductCardImage({ path, alt }: { path: string | null; alt: string }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const [nearViewport, setNearViewport] = useState(false);
+
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element || nearViewport) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setNearViewport(true);
+      return;
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) {
+        setNearViewport(true);
+        observer.disconnect();
+      }
+    }, { rootMargin: "350px" });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [nearViewport]);
+
+  const { data: urls } = useSignedImageUrls(nearViewport && path ? [path] : []);
+  const url = path ? urls?.[path] : null;
+
+  return (
+    <div ref={containerRef} className="flex h-full w-full items-center justify-center overflow-hidden rounded-xl bg-white dark:bg-slate-900">
+      {url ? (
+        <img src={url} alt={alt} loading="lazy" decoding="async" fetchPriority="low" className="h-full w-full object-contain p-1 transition duration-150" />
+      ) : (
+        <div className="grid h-full w-full place-items-center bg-slate-100 text-slate-400 dark:bg-slate-800" aria-label="A carregar fotografia">
+          <ImageOff className="h-6 w-6" />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function ProductGrid({ products }: { products: ProductListItem[] }) {
-  const paths = products.map(firstImage).filter(Boolean) as string[];
-  const { data: urls } = useSignedImageUrls(paths);
   return (
     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
       {products.map((p) => {
         const path = firstImage(p);
-        const url = path ? urls?.[path] : null;
         const hasDiscount = !!p.original_price && p.original_price > p.price;
         const expressEligible = p.delivery_scope !== "unconfigured";
         return (
@@ -22,13 +57,7 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
             className="group min-w-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white text-slate-900 shadow-sm transition-colors duration-150 hover:border-slate-300 dark:border-slate-700 dark:bg-card dark:text-foreground dark:shadow-sm"
           >
             <div className="relative aspect-square overflow-hidden bg-[#f3f5f8] p-2 sm:p-2.5 dark:bg-slate-800">
-              <div className="flex h-full w-full items-center justify-center overflow-hidden rounded-xl bg-white dark:bg-slate-900">
-                {url ? (
-                  <img src={url} alt={p.name} loading="lazy" decoding="async" className="h-full w-full object-contain p-1 transition duration-150" />
-                ) : (
-                  <div className="grid h-full place-items-center text-slate-400"><ImageOff className="h-6 w-6" /></div>
-                )}
-              </div>
+              <ProductCardImage path={path} alt={p.name} />
               {p.status === "vendido" && (
                 <span className="absolute left-2 top-2 rounded-full border border-slate-200 bg-white/95 px-2 py-1 text-[10px] font-bold text-slate-700 shadow-sm dark:border-slate-600 dark:bg-slate-800/95 dark:text-slate-100">
                   {PRODUCT_STATUS_LABEL["vendido"]}
