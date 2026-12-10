@@ -25,6 +25,7 @@ export function useSignedImageUrls(paths: string[], initialData?: Record<string,
     queryKey: ["product-image-urls", key],
     enabled: uniquePaths.length > 0,
     staleTime: 1000 * 60 * 50,
+    initialData,
     queryFn: async () => {
       const map: Record<string, string> = {};
       const objectPaths: string[] = [];
