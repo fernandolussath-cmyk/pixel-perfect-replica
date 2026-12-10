@@ -15,8 +15,8 @@ export const Route = createFileRoute("/_authenticated/bazar-seguro")({
   head: () => {
     const head = seoHead({
       path: "/bazar-seguro",
-      title: "Meu cartão Bazar Seguro — Bazar do Bié",
-      description: "Cartões pessoais de identificação Bazar Seguro.",
+      title: "Meu Cartão Seguro — Bazar do Bié",
+      description: "Cartões pessoais de identificação e segurança.",
     });
     return { ...head, meta: [...head.meta, NOINDEX] };
   },
@@ -41,14 +41,14 @@ function MySafetyCards() {
           <div className="absolute inset-0 -z-10 bg-gradient-to-r from-slate-950 via-slate-950/80 to-slate-950/20" />
           <div className="max-w-2xl space-y-4 p-6 sm:p-10">
             <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-300">Identificação e segurança</p>
-            <h1 className="font-display text-3xl font-black sm:text-4xl">Bazar Seguro</h1>
+            <h1 className="font-display text-3xl font-black sm:text-4xl">Cartões Seguro</h1>
             <p className="text-sm leading-6 text-white/85">Solicite o seu cartão de identificação sem criar conta no Bazar do Bié. A emissão depende da conferência presencial do Bilhete de Identidade; para motoristas, também da verificação dos documentos e aprovação.</p>
             <a href="https://wa.me/244931243054?text=Ol%C3%A1%2C%20pretendo%20solicitar%20a%20emiss%C3%A3o%20de%20um%20cart%C3%A3o%20Bazar%20Seguro.%20Gostaria%20de%20saber%20como%20proceder%20sem%20criar%20conta." target="_blank" rel="noreferrer" className="inline-flex min-h-12 items-center rounded-xl bg-white px-5 text-sm font-bold text-slate-950">Pedir emissão sem conta</a>
           </div>
         </section>}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="flex items-center gap-2 font-display text-2xl font-bold">
-            <ShieldCheck className="text-primary" /> Bazar Seguro
+            <ShieldCheck className="text-primary" /> Cartões Seguro
           </h1>
           <Button asChild variant="outline"><a href="#scanner"><ScanLine /> Ler cartão</a></Button>
           {user && (
@@ -183,7 +183,7 @@ function SafetyCardScanner() {
 
   async function verifyScannedValue(raw: string) {
     let parsed: URL;
-    try { parsed = new URL(raw); } catch { setMessage("Este QR Code não contém um endereço de cartão Bazar Seguro válido."); return; }
+    try { parsed = new URL(raw); } catch { setMessage("Este QR Code não contém um endereço de Cartão Seguro válido."); return; }
     const match = parsed.pathname.match(/^\/bazar-seguro\/verificar\/([a-f0-9]{64})$/);
     const allowedOrigins = new Set([SITE_URL, "https://www.bazardobie.shop", "https://bazardo-bieang.lovable.app"]);
     if (!allowedOrigins.has(parsed.origin) || parsed.protocol !== "https:" || parsed.search || parsed.hash || !match) {
@@ -208,7 +208,7 @@ function SafetyCardScanner() {
   const active = result?.status === "ACTIVO";
   return (
     <section id="scanner" className="scroll-mt-24 space-y-3 rounded-2xl border border-primary/30 bg-card p-4">
-      <div className="flex items-center gap-2"><ScanLine className="h-5 w-5 text-primary" /><div><h2 className="font-display text-lg font-black">Ler cartão Bazar Seguro</h2><p className="text-xs text-muted-foreground">Confirma se o cartão é oficial e apresenta os dados públicos do titular.</p></div></div>
+      <div className="flex items-center gap-2"><ScanLine className="h-5 w-5 text-primary" /><div><h2 className="font-display text-lg font-black">Ler Cartão Seguro</h2><p className="text-xs text-muted-foreground">Confirma se o cartão é oficial e apresenta os dados públicos do titular.</p></div></div>
       {!result && (
         <>
           <div className="overflow-hidden rounded-xl border border-border bg-black">

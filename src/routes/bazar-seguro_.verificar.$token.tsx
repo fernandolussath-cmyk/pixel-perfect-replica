@@ -21,10 +21,10 @@ export const Route = createFileRoute("/bazar-seguro_/verificar/$token")({
     context.queryClient.ensureQueryData(verificationOptions(params.token)),
   head: () => ({
     meta: [
-      { title: "Verificar cartão Bazar Seguro — Bazar do Bié" },
-      { name: "description", content: "Validação de identificação digital Bazar Seguro." },
-      { property: "og:title", content: "Verificação Bazar Seguro — Bazar do Bié" },
-      { property: "og:description", content: "Validação de identificação digital Bazar Seguro." },
+      { title: "Verificar Cartão Seguro — Bazar do Bié" },
+      { name: "description", content: "Validação do Cartão Seguro." },
+      { property: "og:title", content: "Verificação Cartões Seguro — Bazar do Bié" },
+      { property: "og:description", content: "Validação do Cartão Seguro." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
       { name: "referrer", content: "no-referrer" },
@@ -52,7 +52,7 @@ function VerifyCard() {
         <div className="flex items-center gap-3">
           <ShieldCheck className="h-10 w-10 text-primary" />
           <div>
-            <h1 className="font-display text-2xl font-bold">Bazar Seguro</h1>
+            <h1 className="font-display text-2xl font-bold">Cartões Seguro</h1>
             <p className="text-muted-foreground">Verificação do cartão</p>
           </div>
         </div>

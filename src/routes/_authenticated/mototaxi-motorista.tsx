@@ -30,9 +30,9 @@ import { verifySafetyCard } from "@/lib/safety-card.functions";
 export const Route = createFileRoute("/_authenticated/mototaxi-motorista")({
   head: () => ({
     meta: [
-      { title: "Painel de Motorista — Bazar do Bié Transportes" },
-      { name: "description", content: "Painel do motorista do Bazar do Bié Transportes: disponibilidade, localização, pedidos de viagem e propostas de preço." },
-      { property: "og:title", content: "Painel de Motorista — Bazar do Bié Transportes" },
+      { title: "Painel de Motorista — Bazar Seguro" },
+      { name: "description", content: "Painel do mototaxista do Bazar Seguro: disponibilidade, localização, pedidos de viagem e propostas de preço." },
+      { property: "og:title", content: "Painel de Motorista — Bazar Seguro" },
       { property: "og:description", content: "Fica disponível e recebe pedidos de viagem em Angola." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary" },
@@ -120,10 +120,10 @@ function DriverQrRideRegistration() {
 
   async function acceptQr(raw: string) {
     let parsed: URL;
-    try { parsed = new URL(raw); } catch { setMessage("O QR não contém um cartão Bazar Seguro válido."); return; }
+    try { parsed = new URL(raw); } catch { setMessage("O QR não contém um Cartão Seguro válido."); return; }
     const match = parsed.pathname.match(/^\/bazar-seguro\/verificar\/([a-f0-9]{64})$/);
     if (parsed.origin !== window.location.origin || parsed.protocol !== "https:" || parsed.search || parsed.hash || !match) {
-      setMessage("Este QR não pertence a um cartão oficial Bazar Seguro.");
+      setMessage("Este QR não pertence a um Cartão Seguro oficial.");
       return;
     }
     setBusy(true);
@@ -201,7 +201,7 @@ function DriverQrRideRegistration() {
         <div className="space-y-4 border-t border-primary/20 pt-4">
           {!passenger ? (
             <>
-              <p className="text-sm">Aponta a câmara ao QR do cartão Bazar Seguro do passageiro.</p>
+              <p className="text-sm">Aponta a câmara ao QR do Cartão Seguro do passageiro.</p>
               <div className="overflow-hidden rounded-xl border border-border bg-black">
                 <video ref={videoRef} playsInline muted className={cameraOn ? "block aspect-video w-full object-cover" : "hidden"} />
                 {!cameraOn && <div className="grid aspect-video place-items-center text-center text-sm text-white/70"><Camera className="mb-2 h-8 w-8" />A câmara será activada quando iniciares a leitura.</div>}
@@ -344,7 +344,7 @@ function MototaxiDriverPage() {
       { key: "history" as const, label: "Viagens feitas" },
       { key: "payments" as const, label: "Pagamentos" },
     ] : []),
-    { key: "tools", label: "Cartão e QR" },
+    { key: "tools", label: "Cartões Seguro" },
   ];
 
   async function submitProfile(e: FormEvent) {
@@ -496,13 +496,13 @@ function MototaxiDriverPage() {
   }
 
   if (loading) return <Shell><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></Shell>;
-  if (!user) return <Shell><div className="space-y-3 rounded-2xl border border-border bg-card p-5 text-center"><p className="text-sm">A tua sessão não está ativa. Entra na tua conta para abrir o painel de Transportes.</p><Link to="/auth" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Entrar na conta</Link></div></Shell>;
+  if (!user) return <Shell><div className="space-y-3 rounded-2xl border border-border bg-card p-5 text-center"><p className="text-sm">A tua sessão não está ativa. Entra na tua conta para abrir o painel Bazar Seguro.</p><Link to="/auth" className="inline-flex min-h-11 items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Entrar na conta</Link></div></Shell>;
 
   return (
     <Shell>
       <div className="flex items-center gap-2">
-        <CarFront className="h-6 w-6 text-primary" />
-        <h1 className="font-display text-2xl font-black">Painel de Motorista — Bazar do Bié Transportes</h1>
+        <Bike className="h-6 w-6 text-primary" />
+        <h1 className="font-display text-2xl font-black">Painel de Motorista — Bazar Seguro</h1>
         <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">Angola</span>
       </div>
 
@@ -971,7 +971,7 @@ function MototaxiDriverPage() {
               <Link to="/bazar-seguro" className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 transition hover:bg-primary/10">
                 <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><ShieldCheck className="h-5 w-5" /></span>
                 <span className="min-w-0 flex-1">
-                  <span className="block font-bold">O meu cartão Bazar Seguro</span>
+                  <span className="block font-bold">O meu Cartão Seguro</span>
                   <span className="mt-1 block text-xs text-muted-foreground">Consulta, verifica ou imprime o teu cartão. A emissão exige BI verificado e aprovação administrativa.</span>
                 </span>
                 <span className="mr-2 text-xs font-bold text-primary">Abrir</span>

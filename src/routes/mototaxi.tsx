@@ -26,7 +26,7 @@ import {
 const MototaxiMap = lazy(() => import("@/components/mototaxi-map"));
 
 export const Route = createFileRoute("/mototaxi")({
-  head: () => seoHead({ path: "/mototaxi", title: "Bazar do Bié Transportes — Angola", description: "Encontra motoristas de mota ou carro em Angola e solicita uma viagem perto de ti." }),
+  head: () => seoHead({ path: "/mototaxi", title: "Bazar Seguro — Angola", description: "Encontra mototaxistas e solicita uma viagem com o Bazar Seguro." }),
 
   component: MototaxiPassengerPage,
 });
@@ -226,7 +226,7 @@ function MototaxiPassengerPage() {
   const drivers = availableDrivers.filter((driver) => driver.vehicleType === vehicleType);
   const serviceArea = nearby.data?.serviceArea;
   const acceptedDriver = rideStatus.data?.driver ?? null;
-  // QR Bazar Seguro: quando o passageiro lê o cartão de um motorista,
+  // QR Cartões Seguro: quando o passageiro lê o cartão de um motorista,
   // retoma o pedido já com esse motorista seleccionado.
   useEffect(() => {
     let target: { category?: string; holderId?: string; lat?: number | null; lng?: number | null } | null = null;
@@ -257,7 +257,7 @@ function MototaxiPassengerPage() {
         setVehicleType(driver.vehicleType);
         setPhase("form");
         sessionStorage.removeItem("bazar-seguro-trip-context-v1");
-        toast.success("Motorista identificado pelo cartão Bazar Seguro. Indica o destino.");
+        toast.success("Motorista identificado pelo Cartão Seguro. Indica o destino.");
       }
     } catch { /* ignora contexto QR inválido */ }
   }, [availableDrivers]);
@@ -477,8 +477,8 @@ function MototaxiPassengerPage() {
       <SiteHeader />
       <main className="mx-auto max-w-3xl space-y-5 px-4 py-5 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-5">
         <div className="flex items-center gap-2">
-          <CarFront className="h-6 w-6 text-primary" />
-          <h1 className="font-display text-2xl font-black">Bazar do Bié Transportes</h1>
+          <Bike className="h-6 w-6 text-primary" />
+          <h1 className="font-display text-2xl font-black">Bazar Seguro</h1>
           <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
             Angola
           </span>
@@ -584,7 +584,7 @@ function MototaxiPassengerPage() {
                     <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
                     <div>
                       <p className="font-bold">Estás fora da área de atendimento</p>
-                      <p className="mt-1 text-sm text-muted-foreground">A tua localização foi obtida corretamente, mas o Bazar do Bié Transportes procura motoristas num raio de {serviceArea.radiusKm} km da tua localização, em todo o território nacional.</p>
+                      <p className="mt-1 text-sm text-muted-foreground">A tua localização foi obtida corretamente, mas o Bazar Seguro procura motoristas num raio de {serviceArea.radiusKm} km da tua localização, em todo o território nacional.</p>
                       <p className="mt-1 text-xs text-muted-foreground">A localização é usada para encontrar motoristas próximos.</p>
                     </div>
                   </div>
@@ -807,7 +807,7 @@ function MototaxiPassengerPage() {
         )}
 
         <Link to="/mototaxi-motorista" className="block rounded-2xl border border-border bg-card p-3 text-sm font-semibold">
-          És motorista? Abre o teu painel de Transportes →
+          És motorista? Abre o teu painel Bazar Seguro →
         </Link>
       </main>
       <SiteFooter />
