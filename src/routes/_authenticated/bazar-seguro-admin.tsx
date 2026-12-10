@@ -17,7 +17,7 @@ export const Route = createFileRoute("/_authenticated/bazar-seguro-admin")({
     const head = seoHead({
       path: "/bazar-seguro-admin",
       title: "Gestão Cartões Seguro — Bazar do Bié",
-      description: "Administração dos cartões de identificação Cartões Seguro.",
+      description: "Administração dos Cartões Seguro.",
     });
     return { ...head, meta: [...head.meta, NOINDEX] };
   },
