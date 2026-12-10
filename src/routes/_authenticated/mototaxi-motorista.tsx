@@ -26,6 +26,7 @@ import {
   listMyMototaxiHistory,
 } from "@/lib/mototaxi.functions";
 import { verifySafetyCard } from "@/lib/safety-card.functions";
+import { MototaxiEmergencyButton } from "@/components/mototaxi-emergency-button";
 
 export const Route = createFileRoute("/_authenticated/mototaxi-motorista")({
   head: () => ({
@@ -765,6 +766,7 @@ function MototaxiDriverPage() {
                       {r.status === "a_caminho" && <button onClick={() => advance(r.id, "chegou_passageiro")} className="min-h-11 w-full rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">Cheguei ao passageiro</button>}
                       {r.status === "chegou_passageiro" && <button onClick={() => advance(r.id, "em_viagem")} className="min-h-11 w-full rounded-xl bg-primary px-3 py-2 text-sm font-bold text-primary-foreground">Iniciar viagem</button>}
                       {r.status === "em_viagem" && <button onClick={() => advance(r.id, "concluida")} className="min-h-11 w-full rounded-xl bg-emerald-600 px-3 py-2 text-sm font-bold text-white">Cheguei ao destino — concluir</button>}
+                      {["aceite", "a_caminho", "chegou_passageiro", "em_viagem"].includes(r.status) && <MototaxiEmergencyButton requestId={r.id} actor="motorista" />}
                     </div>
                   )}
                 </div>
