@@ -7,7 +7,7 @@ import { formatKz, PRODUCT_STATUS_LABEL } from "@/lib/format";
 
 function ProductCardImage({ url, alt, priority }: { url: string | null; alt: string; priority: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
-  const [nearViewport, setNearViewport] = useState(false);
+  const [nearViewport, setNearViewport] = useState(priority);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -40,10 +40,10 @@ function ProductCardImage({ url, alt, priority }: { url: string | null; alt: str
   );
 }
 
-export function ProductGrid({ products }: { products: ProductListItem[] }) {
+export function ProductGrid({ products, initialSignedUrls }: { products: ProductListItem[]; initialSignedUrls?: Record<string, string> }) {
   // Sign all image paths in one Storage request instead of one request per product card.
   const imagePaths = products.map(firstImage).filter((path): path is string => !!path);
-  const { data: signedUrls } = useSignedImageUrls(imagePaths);
+  const { data: signedUrls } = useSignedImageUrls(imagePaths, initialSignedUrls);
 
   return (
     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
