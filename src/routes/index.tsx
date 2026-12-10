@@ -6,7 +6,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { EmptyState, ProductGrid } from "@/components/product-grid";
-import { PRODUCT_SELECT, useCategories, useMunicipalities, type ProductListItem } from "@/lib/queries";
+import { PRODUCT_SELECT, firstImage, useCategories, useMunicipalities, type ProductListItem } from "@/lib/queries";
 import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 import { Button } from "@/components/ui/button";
 import { RotateCcw } from "lucide-react";
@@ -14,7 +14,58 @@ import { useRecommendations } from "@/hooks/use-recommendations";
 import { rankProducts } from "@/lib/recommendations";
 import officialLogo from "@/assets/bazar-do-bie-logo-oficial.png.asset.json";
 
+const PAGE_SIZE = 48;
+const PRODUCT_IMAGE_BUCKET = "product-images";
+
+async function loadInitialCatalog() {
+  // The homepage loader runs during SSR, so real catalog cards and image URLs
+  // are included in the first HTML response instead of appearing after hydration.
+  const { data, error } = await supabase.from("products").select(PRODUCT_SELECT)
+    .eq("status", "aprovado")
+    .order("created_at", { ascending: false })
+    .range(0, PAGE_SIZE - 1);
+  if (error) throw error;
+
+  const initialProducts = (data ?? []) as unknown as ProductListItem[];
+  const initialSignedUrls: Record<string, string> = {};
+  const objectPaths: string[] = [];
+  const originalByObjectPath = new Map<string, string>();
+
+  for (const product of initialProducts) {
+    const original = firstImage(product);
+    if (!original) continue;
+    if (original.startsWith("http://") || original.startsWith("https://") || original.startsWith("data:")) {
+      initialSignedUrls[original] = original;
+      continue;
+    }
+    const objectPath = original.trim().replace(new RegExp("^/+", ""), "").replace(new RegExp("^" + PRODUCT_IMAGE_BUCKET + "/"), "");
+    if (!originalByObjectPath.has(objectPath)) {
+      objectPaths.push(objectPath);
+      originalByObjectPath.set(objectPath, original);
+    }
+  }
+
+  if (objectPaths.length) {
+    // Product storage stays private. The public/anon policy only signs images
+    // associated with approved products; unpublished seller uploads stay private.
+    const { data: signed, error: signingError } = await supabase.storage
+      .from(PRODUCT_IMAGE_BUCKET)
+      .createSignedUrls(objectPaths, 60 * 60);
+    if (!signingError) {
+      for (const item of signed ?? []) {
+        if (item.signedUrl && item.path) {
+          const original = originalByObjectPath.get(item.path);
+          if (original) initialSignedUrls[original] = item.signedUrl;
+        }
+      }
+    }
+  }
+
+  return { initialProducts, initialSignedUrls };
+}
+
 export const Route = createFileRoute("/")({
+  loader: loadInitialCatalog,
   head: () => {
     const head = seoHead({
       path: "/",
@@ -56,6 +107,7 @@ function ProductSkeleton() {
 }
 
 function Index() {
+  const { initialProducts, initialSignedUrls } = Route.useLoaderData();
   const { data: categories } = useCategories();
   const { data: municipalities } = useMunicipalities();
   const [selectedCategory, setSelectedCategory] = useState("");
@@ -69,6 +121,7 @@ function Index() {
   const products = useInfiniteQuery({
     queryKey: ["home-marketplace-products"],
     initialPageParam: 0,
+    initialData: { pages: [initialProducts], pageParams: [0] },
     staleTime: 60_000,
     queryFn: async ({ pageParam }) => {
       const { data, error } = await supabase.from("products").select(PRODUCT_SELECT)
@@ -185,7 +238,7 @@ function Index() {
             </div>
           ) : visibleProducts.length ? (
             <>
-              <ProductGrid products={orderedProducts} />
+              <ProductGrid products={orderedProducts} initialSignedUrls={initialSignedUrls} />
               {products.hasNextPage && (
                 <div className="flex justify-center pt-3">
                   <Button variant="outline" onClick={() => products.fetchNextPage()} disabled={products.isFetchingNextPage}>
