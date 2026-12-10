@@ -120,10 +120,10 @@ function DriverQrRideRegistration() {
 
   async function acceptQr(raw: string) {
     let parsed: URL;
-    try { parsed = new URL(raw); } catch { setMessage("O QR não contém um cartão Bazar Seguro válido."); return; }
+    try { parsed = new URL(raw); } catch { setMessage("O QR não contém um Cartão Seguro válido."); return; }
     const match = parsed.pathname.match(/^\/bazar-seguro\/verificar\/([a-f0-9]{64})$/);
     if (parsed.origin !== window.location.origin || parsed.protocol !== "https:" || parsed.search || parsed.hash || !match) {
-      setMessage("Este QR não pertence a um cartão oficial Bazar Seguro.");
+      setMessage("Este QR não pertence a um Cartão Seguro oficial.");
       return;
     }
     setBusy(true);
@@ -201,7 +201,7 @@ function DriverQrRideRegistration() {
         <div className="space-y-4 border-t border-primary/20 pt-4">
           {!passenger ? (
             <>
-              <p className="text-sm">Aponta a câmara ao QR do cartão Bazar Seguro do passageiro.</p>
+              <p className="text-sm">Aponta a câmara ao QR do Cartão Seguro do passageiro.</p>
               <div className="overflow-hidden rounded-xl border border-border bg-black">
                 <video ref={videoRef} playsInline muted className={cameraOn ? "block aspect-video w-full object-cover" : "hidden"} />
                 {!cameraOn && <div className="grid aspect-video place-items-center text-center text-sm text-white/70"><Camera className="mb-2 h-8 w-8" />A câmara será activada quando iniciares a leitura.</div>}
@@ -501,7 +501,7 @@ function MototaxiDriverPage() {
   return (
     <Shell>
       <div className="flex items-center gap-2">
-        <CarFront className="h-6 w-6 text-primary" />
+        <Bike className="h-6 w-6 text-primary" />
         <h1 className="font-display text-2xl font-black">Painel de Motorista — Bazar Seguro</h1>
         <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">Angola</span>
       </div>
