@@ -17,7 +17,7 @@ function normalizeObjectPath(value: string): string {
     .replace(new RegExp("^" + BUCKET + "/"), "");
 }
 
-export function useSignedImageUrls(paths: string[]) {
+export function useSignedImageUrls(paths: string[], initialData?: Record<string, string>) {
   const uniquePaths = [...new Set(paths.map((path) => path.trim()).filter(Boolean))];
   const key = uniquePaths.join("|");
 
