@@ -34,7 +34,7 @@ async function loadInitialCatalog() {
   for (const product of initialProducts) {
     const original = firstImage(product);
     if (!original) continue;
-    if (/^https?:\\/\\//i.test(original) || original.startsWith("data:")) {
+    if (/^https?:\/\\//i.test(original) || original.startsWith("data:")) {
       initialSignedUrls[original] = original;
       continue;
     }
@@ -107,6 +107,7 @@ function ProductSkeleton() {
 }
 
 function Index() {
+  const { initialProducts, initialSignedUrls } = Route.useLoaderData();
   const { data: categories } = useCategories();
   const { data: municipalities } = useMunicipalities();
   const [selectedCategory, setSelectedCategory] = useState("");
@@ -120,6 +121,7 @@ function Index() {
   const products = useInfiniteQuery({
     queryKey: ["home-marketplace-products"],
     initialPageParam: 0,
+    initialData: { pages: [initialProducts], pageParams: [0] },
     staleTime: 60_000,
     queryFn: async ({ pageParam }) => {
       const { data, error } = await supabase.from("products").select(PRODUCT_SELECT)
