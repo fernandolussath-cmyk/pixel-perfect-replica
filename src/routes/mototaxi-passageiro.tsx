@@ -132,7 +132,7 @@ function PassengerArea() {
           <section className="space-y-3 rounded-2xl border-2 border-primary/40 bg-primary/5 p-4">
             <div>
               <h2 className="font-display text-lg font-black">Pedidos de viagem recebidos</h2>
-              <p className="text-xs text-muted-foreground">Um motorista leu o teu cartão Bazar Seguro e iniciou um pedido. Aceita apenas se estiveres de acordo.</p>
+              <p className="text-xs text-muted-foreground">Um motorista leu o teu Cartão Seguro e iniciou um pedido. Aceita apenas se estiveres de acordo.</p>
             </div>
             {incomingRequests.data.requests.map((request: any) => (
               <article key={request.id} className="space-y-3 rounded-xl border border-border bg-card p-4">
