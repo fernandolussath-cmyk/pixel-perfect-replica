@@ -184,14 +184,16 @@ function Index() {
               <button onClick={() => products.refetch()} className="mt-3 rounded-xl border border-border bg-card px-4 py-2.5 text-sm font-semibold">Tentar novamente</button>
             </div>
           ) : visibleProducts.length ? (
-            <ProductGrid products={orderedProducts} />
-            {products.hasNextPage && (
-              <div className="flex justify-center pt-3">
-                <Button variant="outline" onClick={() => products.fetchNextPage()} disabled={products.isFetchingNextPage}>
-                  {products.isFetchingNextPage ? "A carregar..." : "Carregar mais produtos"}
-                </Button>
-              </div>
-            )}
+            <>
+              <ProductGrid products={orderedProducts} />
+              {products.hasNextPage && (
+                <div className="flex justify-center pt-3">
+                  <Button variant="outline" onClick={() => products.fetchNextPage()} disabled={products.isFetchingNextPage}>
+                    {products.isFetchingNextPage ? "A carregar..." : "Carregar mais produtos"}
+                  </Button>
+                </div>
+              )}
+            </>
           ) : (
             <EmptyState>Não encontrámos produtos com estes filtros.</EmptyState>
           )}
