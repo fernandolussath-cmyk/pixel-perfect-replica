@@ -5,7 +5,7 @@ import { useSignedImageUrls } from "@/lib/images";
 import { firstImage, productDiscountPercent, type ProductListItem } from "@/lib/queries";
 import { formatKz, PRODUCT_STATUS_LABEL } from "@/lib/format";
 
-function ProductCardImage({ path, alt }: { path: string | null; alt: string }) {
+function ProductCardImage({ url, alt, priority }: { url: string | null; alt: string; priority: boolean }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [nearViewport, setNearViewport] = useState(false);
 
@@ -26,13 +26,11 @@ function ProductCardImage({ path, alt }: { path: string | null; alt: string }) {
     return () => observer.disconnect();
   }, [nearViewport]);
 
-  const { data: urls } = useSignedImageUrls(nearViewport && path ? [path] : []);
-  const url = path ? urls?.[path] : null;
 
   return (
     <div ref={containerRef} className="flex h-full w-full items-center justify-center overflow-hidden rounded-xl bg-white dark:bg-slate-900">
       {url ? (
-        <img src={url} alt={alt} loading="lazy" decoding="async" fetchPriority="low" className="h-full w-full object-contain p-1 transition duration-150" />
+        <img src={url} alt={alt} loading={priority ? "eager" : "lazy"} decoding="async" fetchPriority={priority ? "high" : "auto"} className="h-full w-full object-contain p-1 transition duration-150" />
       ) : (
         <div className="grid h-full w-full place-items-center bg-slate-100 text-slate-400 dark:bg-slate-800" aria-label="A carregar fotografia">
           <ImageOff className="h-6 w-6" />
@@ -43,9 +41,13 @@ function ProductCardImage({ path, alt }: { path: string | null; alt: string }) {
 }
 
 export function ProductGrid({ products }: { products: ProductListItem[] }) {
+  // Sign all image paths in one Storage request instead of one request per product card.
+  const imagePaths = products.map(firstImage).filter((path): path is string => !!path);
+  const { data: signedUrls } = useSignedImageUrls(imagePaths);
+
   return (
     <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-      {products.map((p) => {
+      {products.map((p, index) => {
         const path = firstImage(p);
         const hasDiscount = !!p.original_price && p.original_price > p.price;
         const expressEligible = p.delivery_scope !== "unconfigured";
@@ -57,7 +59,7 @@ export function ProductGrid({ products }: { products: ProductListItem[] }) {
             className="group min-w-0 overflow-hidden rounded-2xl border border-slate-200/90 bg-white text-slate-900 shadow-sm transition-colors duration-150 hover:border-slate-300 dark:border-slate-700 dark:bg-card dark:text-foreground dark:shadow-sm"
           >
             <div className="relative aspect-square overflow-hidden bg-[#f3f5f8] p-2 sm:p-2.5 dark:bg-slate-800">
-              <ProductCardImage path={path} alt={p.name} />
+              <ProductCardImage url={path ? signedUrls?.[path] ?? null : null} alt={p.name} priority={index < 4} />
               {p.status === "vendido" && (
                 <span className="absolute left-2 top-2 rounded-full border border-slate-200 bg-white/95 px-2 py-1 text-[10px] font-bold text-slate-700 shadow-sm dark:border-slate-600 dark:bg-slate-800/95 dark:text-slate-100">
                   {PRODUCT_STATUS_LABEL["vendido"]}
