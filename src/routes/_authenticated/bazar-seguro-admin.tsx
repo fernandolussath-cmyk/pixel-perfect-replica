@@ -16,8 +16,8 @@ export const Route = createFileRoute("/_authenticated/bazar-seguro-admin")({
   head: () => {
     const head = seoHead({
       path: "/bazar-seguro-admin",
-      title: "Gestão Bazar Seguro — Bazar do Bié",
-      description: "Administração dos cartões de identificação Bazar Seguro.",
+      title: "Gestão Cartões Seguro — Bazar do Bié",
+      description: "Administração dos cartões de identificação Cartões Seguro.",
     });
     return { ...head, meta: [...head.meta, NOINDEX] };
   },
@@ -79,7 +79,7 @@ function SafetyAdmin() {
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-8 pb-24">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="flex items-center gap-2 font-display text-2xl font-bold">
-          <ShieldCheck className="text-primary" /> Gestão Bazar Seguro
+          <ShieldCheck className="text-primary" /> Gestão Cartões Seguro
         </h1>
         <div className="flex gap-2">
           <Button asChild variant="outline">
