@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { seoHead, SITE_URL, SITE_NAME } from "@/lib/seo";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
@@ -65,28 +65,28 @@ function Index() {
   const [ordering, setOrdering] = useState("recommended");
   const { profile, recordCategory, recordLocation, clearPreferences } = useRecommendations();
 
-  const products = useQuery({
+  const PAGE_SIZE = 48;
+  const products = useInfiniteQuery({
     queryKey: ["home-marketplace-products"],
+    initialPageParam: 0,
     staleTime: 60_000,
-    queryFn: async () => {
-      const candidates: ProductListItem[] = [];
-      // Stable pages include older listings, not only the newest 200 products.
-      for (let offset = 0; ; offset += 500) {
-        const { data, error } = await supabase.from("products").select(PRODUCT_SELECT)
-          .eq("status", "aprovado").order("id").range(offset, offset + 499);
-        if (error) throw error;
-        const page = (data ?? []) as unknown as ProductListItem[];
-        candidates.push(...page);
-        if (page.length < 500) break;
-      }
-      return candidates;
+    queryFn: async ({ pageParam }) => {
+      const { data, error } = await supabase.from("products").select(PRODUCT_SELECT)
+        .eq("status", "aprovado")
+        .order("created_at", { ascending: false })
+        .range(pageParam, pageParam + PAGE_SIZE - 1);
+      if (error) throw error;
+      return (data ?? []) as unknown as ProductListItem[];
     },
+    getNextPageParam: (lastPage, _allPages, lastPageParam) =>
+      lastPage.length === PAGE_SIZE ? lastPageParam + PAGE_SIZE : undefined,
   });
+  const allProducts = products.data?.pages.flat() ?? [];
 
   const provinceMunicipalities = (municipalities ?? [])
     .filter((item) => !selectedProvince || item.province === selectedProvince)
     .map((item) => item.name);
-  const visibleProducts = (products.data ?? []).filter((product) => {
+  const visibleProducts = allProducts.filter((product) => {
     const matchesCategory = !selectedCategory || product.categories?.slug === selectedCategory;
     const productMunicipality = product.sellers?.municipality || product.location || "";
     const matchesLocation = selectedMunicipality
@@ -185,6 +185,13 @@ function Index() {
             </div>
           ) : visibleProducts.length ? (
             <ProductGrid products={orderedProducts} />
+            {products.hasNextPage && (
+              <div className="flex justify-center pt-3">
+                <Button variant="outline" onClick={() => products.fetchNextPage()} disabled={products.isFetchingNextPage}>
+                  {products.isFetchingNextPage ? "A carregar..." : "Carregar mais produtos"}
+                </Button>
+              </div>
+            )}
           ) : (
             <EmptyState>Não encontrámos produtos com estes filtros.</EmptyState>
           )}
