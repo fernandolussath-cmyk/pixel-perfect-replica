@@ -19,6 +19,7 @@ import { AffiliateAdminPanel } from "@/components/affiliate-admin-panel";
 import { ProvinceAvailabilityAdmin } from "@/components/province-availability-admin";
 import { MarketplaceExpressDispatchPanel } from "@/components/marketplace-express-dispatch-panel";
 import { CompanyServicesAdminPanel } from "@/components/company-services-admin";
+import { AdminLiveRideMonitor } from "@/components/admin-live-ride-monitor";
 
 export const Route = createFileRoute("/_authenticated/admin")({
   head: () => ({ meta: [{ title: "Administração — Bazar do Bié" }, { name: "robots", content: "noindex,nofollow" }] }),
@@ -1073,6 +1074,7 @@ function AdminPage() {
 
           </>}
           {mototaxiSection === "viagens" && <>
+          <AdminLiveRideMonitor rides={transportRides} isFetching={mototaxiRides.isFetching} />
           <section className="space-y-4">
             <div>
               <h2 className="font-display text-xl font-black">Relatório de viagens e comissões</h2>
