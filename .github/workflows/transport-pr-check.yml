@@ -9,6 +9,8 @@ on:
       - "src/routes/mototaxi.tsx"
       - "src/routes/_authenticated/mototaxi-motorista.tsx"
       - "src/integrations/supabase/transport.server.ts"
+      - "src/routes/_authenticated/admin.tsx"
+      - "src/components/admin-live-ride-monitor.tsx"
       - "supabase/migrations/**"
       - ".github/workflows/transport-pr-check.yml"
   push:
