@@ -34,11 +34,11 @@ async function loadInitialCatalog() {
   for (const product of initialProducts) {
     const original = firstImage(product);
     if (!original) continue;
-    if (/^https?:\/\\//i.test(original) || original.startsWith("data:")) {
+    if (original.startsWith("http://") || original.startsWith("https://") || original.startsWith("data:")) {
       initialSignedUrls[original] = original;
       continue;
     }
-    const objectPath = original.trim().replace(/^\\/+/, "").replace(new RegExp("^" + PRODUCT_IMAGE_BUCKET + "/"), "");
+    const objectPath = original.trim().replace(new RegExp("^/+", ""), "").replace(new RegExp("^" + PRODUCT_IMAGE_BUCKET + "/"), "");
     if (!originalByObjectPath.has(objectPath)) {
       objectPaths.push(objectPath);
       originalByObjectPath.set(objectPath, original);
