@@ -16,7 +16,7 @@ export const Route = createFileRoute("/_authenticated/bazar-seguro")({
     const head = seoHead({
       path: "/bazar-seguro",
       title: "Meu Cartão Seguro — Bazar do Bié",
-      description: "Cartões pessoais de identificação Cartões Seguro.",
+      description: "Cartões pessoais de identificação e segurança.",
     });
     return { ...head, meta: [...head.meta, NOINDEX] };
   },
