@@ -1683,3 +1683,118 @@ export const respondToDriverInitiatedRideRequest = createServerFn({ method: "POS
     }
     return { ok: true, accepted: data.accept };
   });
+
+
+/**
+ * SOS bilateral: only the passenger or assigned driver of an active ride may
+ * create an alert. The alert is persisted before attempting WhatsApp delivery.
+ */
+export const createMototaxiEmergencyAlert = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({
+    requestId: z.string().uuid(),
+    actor: z.enum(["passageiro", "motorista"]),
+    latitude: geoLat.optional(),
+    longitude: geoLng.optional(),
+    accuracy: z.number().min(0).max(100000).optional(),
+  }).refine((value) => (value.latitude === undefined) === (value.longitude === undefined), {
+    message: "As coordenadas GPS estão incompletas.",
+  }).parse(data))
+  .handler(async ({ data, context }) => {
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const db = await transportContextClient(lovableAdmin);
+    const { data: ride, error: rideError } = await db
+      .from("mototaxi_ride_requests")
+      .select("id,driver_id,passenger_user_id,passenger_name,passenger_phone,pickup_description,destination_description,pickup_lat,pickup_lng,status,created_at")
+      .eq("id", data.requestId)
+      .maybeSingle();
+    if (rideError) throw new Error(rideError.message);
+    if (!ride) throw new Error("Viagem não encontrada.");
+    if (!["aceite", "a_caminho", "chegou_passageiro", "em_viagem"].includes(ride.status)) {
+      throw new Error("O SOS só pode ser utilizado numa viagem aceite e ainda activa.");
+    }
+
+    let actorName = "";
+    let actorPhone = "";
+    let fallbackLat: number | null = ride.pickup_lat ?? null;
+    let fallbackLng: number | null = ride.pickup_lng ?? null;
+    let locationSource = "localizacao_indisponivel";
+
+    if (data.actor === "passageiro") {
+      if (ride.passenger_user_id !== context.userId) throw new Error("Esta viagem não pertence à tua conta de passageiro.");
+      const { data: passenger, error } = await db.from("mototaxi_passengers")
+        .select("full_name,phone").eq("user_id", context.userId).maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!passenger) throw new Error("Perfil de passageiro não encontrado.");
+      actorName = passenger.full_name || ride.passenger_name || "Passageiro";
+      actorPhone = passenger.phone || ride.passenger_phone || "";
+      locationSource = "origem_da_viagem";
+    } else {
+      const { data: driver, error } = await db.from("mototaxi_drivers")
+        .select("id,user_id,full_name,phone,lat,lng").eq("user_id", context.userId).maybeSingle();
+      if (error) throw new Error(error.message);
+      if (!driver || driver.id !== ride.driver_id) throw new Error("Esta viagem não está associada à tua conta de motorista.");
+      actorName = driver.full_name || "Motorista";
+      actorPhone = driver.phone || "";
+      if (typeof driver.lat === "number" && typeof driver.lng === "number") {
+        fallbackLat = driver.lat;
+        fallbackLng = driver.lng;
+        locationSource = "ultima_localizacao_do_motorista";
+      }
+    }
+
+    const latitude = data.latitude ?? fallbackLat ?? undefined;
+    const longitude = data.longitude ?? fallbackLng ?? undefined;
+    if (data.latitude !== undefined) locationSource = "gps_do_dispositivo";
+
+    const { data: alert, error: insertError } = await db.from("mototaxi_emergency_alerts").insert({
+      ride_request_id: ride.id,
+      actor_role: data.actor,
+      actor_user_id: context.userId,
+      actor_name: actorName,
+      actor_phone: actorPhone,
+      latitude: latitude ?? null,
+      longitude: longitude ?? null,
+      location_accuracy_m: data.accuracy ?? null,
+      location_source: locationSource,
+      whatsapp_status: "pending",
+    }).select("id").single();
+    if (insertError || !alert) throw new Error("Não foi possível registar o alerta SOS: " + (insertError?.message ?? "erro desconhecido"));
+
+    const mapLink = latitude !== undefined && longitude !== undefined
+      ? `https://www.google.com/maps?q=${latitude},${longitude}`
+      : "Localização GPS indisponível";
+    const message = [
+      "🚨 ALERTA DE EMERGÊNCIA — BAZAR SEGURO",
+      `Alerta: ${alert.id}`,
+      `Accionado por: ${data.actor === "passageiro" ? "PASSAGEIRO" : "MOTOTAXISTA"}`,
+      `Nome: ${actorName}`,
+      `Telefone: ${actorPhone || "Não indicado"}`,
+      `Viagem: ${ride.id}`,
+      `Estado: ${ride.status}`,
+      `Origem: ${ride.pickup_description || "Não indicada"}`,
+      `Destino: ${ride.destination_description || "Não indicado"}`,
+      `Passageiro: ${ride.passenger_name || "Não indicado"} — ${ride.passenger_phone || "Sem telefone"}`,
+      `Localização (${locationSource}): ${mapLink}`,
+      `Precisão GPS: ${data.accuracy !== undefined ? Math.round(data.accuracy) + " m" : "Não disponível"}`,
+      `Hora: ${new Date().toLocaleString("pt-AO", { timeZone: "Africa/Luanda" })}`,
+      "Contactar imediatamente os intervenientes e avaliar necessidade de encaminhar assistência.",
+    ].join("\n");
+
+    try {
+      const { sendWhatsAppEmergencyAlert } = await import("./whatsapp-buyer.server");
+      const sent = await sendWhatsAppEmergencyAlert(message);
+      const { error: updateError } = await db.from("mototaxi_emergency_alerts")
+        .update({ whatsapp_status: "sent", whatsapp_message_id: sent.messageId, whatsapp_error: null })
+        .eq("id", alert.id);
+      if (updateError) console.error("[mototaxi-sos] alert status update failed:", updateError.message);
+      return { alertId: alert.id as string, whatsappSent: true };
+    } catch (error) {
+      const reason = error instanceof Error ? error.message : "Falha desconhecida no WhatsApp.";
+      await db.from("mototaxi_emergency_alerts")
+        .update({ whatsapp_status: "failed", whatsapp_error: reason.slice(0, 500) })
+        .eq("id", alert.id);
+      console.error("[mototaxi-sos] WhatsApp delivery failed:", reason);
+      return { alertId: alert.id as string, whatsappSent: false };
+    }
+  });
