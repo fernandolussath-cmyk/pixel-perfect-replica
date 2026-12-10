@@ -8,7 +8,7 @@ import { SiteFooter } from "@/components/site-footer";
 import { createDriverInitiatedRideRequest } from "@/lib/mototaxi.functions";
 
 export const Route = createFileRoute("/_authenticated/mototaxi-motorista/nova-viagem")({
-  head: () => ({ meta: [{ title: "Nova viagem — Cartões Seguro" }] }),
+  head: () => ({ meta: [{ title: "Nova viagem — Bazar Seguro" }] }),
   component: DriverNewRidePage,
 });
 
@@ -99,7 +99,7 @@ function DriverNewRidePage() {
       <main className="mx-auto max-w-xl space-y-5 px-4 py-8">
         <Link to="/mototaxi-motorista" className="inline-flex items-center gap-2 text-sm font-semibold text-primary"><ArrowLeft className="h-4 w-4" /> Voltar ao painel do motorista</Link>
         <header className="space-y-2">
-          <div className="flex items-center gap-2 text-primary"><Bike className="h-6 w-6" /><span className="text-xs font-black uppercase tracking-wider">Cartões Seguro</span></div>
+          <div className="flex items-center gap-2 text-primary"><Bike className="h-6 w-6" /><span className="text-xs font-black uppercase tracking-wider">Bazar Seguro</span></div>
           <h1 className="font-display text-2xl font-black">Nova viagem</h1>
           <p className="text-sm text-muted-foreground">O cartão já identificou o passageiro. Só precisas de indicar o destino.</p>
         </header>
