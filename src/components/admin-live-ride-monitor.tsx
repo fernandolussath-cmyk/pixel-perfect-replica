@@ -133,7 +133,7 @@ export function AdminLiveRideMonitor({
                     <span className="rounded-full bg-amber-500/15 px-2 py-1 text-xs font-bold text-amber-800 dark:text-amber-300">Limite: {alert.threshold_minutes} min</span>
                   </div>
                   <div className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
-                    <p><span className="text-muted-foreground">Tempo em viagem: </span><strong className="font-mono">{elapsedSince(alert.started_at, now)}</strong></p>
+                    <p><span className="text-muted-foreground">Tempo em viagem: </span><strong className="font-mono">{alert.elapsed_minutes} min</strong></p>
                     <p><span className="text-muted-foreground">Motorista: </span><strong>{ride?.mototaxi_drivers?.full_name || "Não identificado"}</strong></p>
                     <p><span className="text-muted-foreground">Partida: </span>{ride?.pickup_description || "Não registada"}</p>
                     <p><span className="text-muted-foreground">Destino: </span>{ride?.destination_description || "Não registado"}</p>
