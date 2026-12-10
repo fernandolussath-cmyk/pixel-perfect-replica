@@ -1798,3 +1798,57 @@ export const createMototaxiEmergencyAlert = createServerFn({ method: "POST" })
       return { alertId: alert.id as string, whatsappSent: false };
     }
   });
+
+
+/**
+ * Creates one administrative duration alert per ride once a trip in progress
+ * exceeds its time-of-day threshold. The clock starts at started_at only.
+ * Daytime is 06:00–17:59 (60 min); nighttime is 18:00–05:59 (30 min).
+ */
+export const getAdminMototaxiDurationAlerts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdminRole(context);
+    const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
+    const { withTransportTables } = await import("@/integrations/supabase/transport.server");
+    const db = withTransportTables(lovableAdmin);
+    const now = Date.now();
+    const { data: activeRides, error: ridesError } = await db
+      .from("mototaxi_ride_requests")
+      .select("id,started_at")
+      .eq("status", "em_viagem")
+      .not("started_at", "is", null);
+    if (ridesError) throw new Error(ridesError.message);
+
+    const overdue = (activeRides ?? []).flatMap((ride: any) => {
+      const startedAt = new Date(ride.started_at).getTime();
+      if (!Number.isFinite(startedAt)) return [];
+      const localHour = Number(new Intl.DateTimeFormat("en-GB", {
+        timeZone: "Africa/Luanda", hour: "2-digit", hourCycle: "h23",
+      }).format(new Date(startedAt)));
+      const thresholdMinutes = localHour >= 6 && localHour < 18 ? 60 : 30;
+      const elapsedMinutes = Math.floor((now - startedAt) / 60000);
+      if (elapsedMinutes < thresholdMinutes) return [];
+      return [{
+        ride_request_id: ride.id,
+        started_at: ride.started_at,
+        threshold_minutes: thresholdMinutes,
+        elapsed_minutes: elapsedMinutes,
+      }];
+    });
+
+    if (overdue.length) {
+      const { error: insertError } = await db
+        .from("mototaxi_trip_duration_alerts")
+        .upsert(overdue, { onConflict: "ride_request_id", ignoreDuplicates: true });
+      if (insertError) throw new Error(insertError.message);
+    }
+
+    const { data: alerts, error: alertsError } = await db
+      .from("mototaxi_trip_duration_alerts")
+      .select("id,ride_request_id,started_at,threshold_minutes,elapsed_minutes,admin_status,created_at")
+      .order("created_at", { ascending: false })
+      .limit(50);
+    if (alertsError) throw new Error(alertsError.message);
+    return { alerts: alerts ?? [] };
+  });

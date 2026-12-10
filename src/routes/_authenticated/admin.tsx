@@ -9,7 +9,7 @@ import { FoodAdminPanel } from "@/components/food-admin";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, uploadSiteLogo, deleteComment, ensureConfiguredAdmin } from "@/lib/admin.functions";
-import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid, adminRejectMototaxiCommissionPayment, getAdminMototaxiCommissionProofUrl, getAdminMototaxiReports, getAdminTaxiDocumentUrl } from "@/lib/mototaxi.functions";
+import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid, adminRejectMototaxiCommissionPayment, getAdminMototaxiCommissionProofUrl, getAdminMototaxiReports, getAdminMototaxiDurationAlerts, getAdminTaxiDocumentUrl } from "@/lib/mototaxi.functions";
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
 import { formatKz, formatDate, formatDateTime } from "@/lib/format";
@@ -168,6 +168,16 @@ function AdminPage() {
     queryFn: async () => {
       const result = await runGetAdminMototaxiReports();
       return result.rides ?? [];
+    },
+    refetchInterval: 10000,
+  });
+  const runGetAdminMototaxiDurationAlerts = useServerFn(getAdminMototaxiDurationAlerts);
+  const mototaxiDurationAlerts = useQuery({
+    queryKey: ["admin-mototaxi-duration-alerts"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const result = await runGetAdminMototaxiDurationAlerts();
+      return result.alerts ?? [];
     },
     refetchInterval: 10000,
   });
@@ -389,7 +399,7 @@ function AdminPage() {
   }
 
   async function refresh() {
-    await Promise.all([products.refetch(), purchases.refetch(), services.refetch(), sellers.refetch(), payments.refetch(), mototaxiPassengers.refetch(), mototaxiDrivers.refetch(), mototaxiRides.refetch(), categories.refetch(), notifications.refetch(), comments.refetch(), settings.refetch()]);
+    await Promise.all([products.refetch(), purchases.refetch(), services.refetch(), sellers.refetch(), payments.refetch(), mototaxiPassengers.refetch(), mototaxiDrivers.refetch(), mototaxiRides.refetch(), mototaxiDurationAlerts.refetch(), categories.refetch(), notifications.refetch(), comments.refetch(), settings.refetch()]);
   }
   async function changeProduct(id: string, status: "aprovado" | "rejeitado" | "suspenso") {
     const reason = status === "rejeitado" ? window.prompt("Motivo da rejeição (opcional):") ?? "" : "";
@@ -733,7 +743,7 @@ function AdminPage() {
       <aside className="space-y-2 lg:sticky lg:top-24 lg:self-start">
         <Link to="/bazar-seguro-admin" className="flex items-center gap-3 rounded-xl border border-border px-3 py-3 text-sm font-semibold text-primary"><ShieldCheck className="h-4 w-4" /> Bazar Seguro</Link>
         <div className="mb-4 rounded-2xl border border-primary/20 bg-gradient-to-br from-primary/10 via-card to-card p-4 shadow-sm"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary"><ShieldCheck className="h-5 w-5"/></div><p className="mt-3 font-display font-bold">Painel administrativo</p><p className="mt-1 break-all text-xs text-muted-foreground">{user.email}</p><span className="mt-3 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-emerald-700"><span className="h-1.5 w-1.5 rounded-full bg-emerald-400"/> Acesso autorizado</span></div>
-        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["compras","Compras",ShoppingCart],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["afiliados","Afiliados",Users],["parceiros","Parceiros",Users],["mototaxi","Bazar do Bié Transportes",Bike],["express","Bazar do Bié Express",Truck],["alimentacao","Bazar do Bié Alimentação",Store],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["publicidade","Publicidade",ImagePlus],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="compras"&&pendingPurchases>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPurchases}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="mototaxi"&&(pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length)>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
+        {([["resumo","Resumo",LayoutDashboard],["produtos","Produtos",Package],["compras","Compras",ShoppingCart],["servicos","Serviços",Store],["vendedores","Vendedores",Store],["afiliados","Afiliados",Users],["parceiros","Parceiros",Users],["mototaxi","Bazar do Bié Transportes",Bike],["express","Bazar do Bié Express",Truck],["alimentacao","Bazar do Bié Alimentação",Store],["pagamentos","Pagamentos",Wallet],["categorias","Categorias",Tags],["comentarios","Comentários",MessageSquare],["publicidade","Publicidade",ImagePlus],["definicoes","Definições",Settings],["notificacoes","Notificações",CircleAlert]] as const).map(([key,label,Icon]) => <button key={key} onClick={() => setTab(key)} className={(tab===key ? "bg-primary text-primary-foreground shadow-md shadow-primary/10" : "border border-transparent text-muted-foreground hover:border-border hover:bg-card hover:text-foreground") + " flex w-full items-center gap-3 rounded-xl px-3 py-3 text-left text-sm font-semibold transition"}><Icon className="h-4 w-4"/>{label}{key==="produtos"&&pendingProducts>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingProducts}</span>:key==="compras"&&pendingPurchases>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPurchases}</span>:key==="servicos"&&pendingServices>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingServices}</span>:key==="mototaxi"&&(pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length+(mototaxiDurationAlerts.data??[]).filter((a:any)=>a.admin_status==="novo").length)>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingMototaxiDrivers.length+pendingMototaxiPassengers.length+(mototaxiRides.data??[]).filter((r:any)=>r.commission_status==="em_analise"&&r.commission_payment_proof_path).length+(mototaxiDurationAlerts.data??[]).filter((a:any)=>a.admin_status==="novo").length}</span>:key==="pagamentos"&&pendingPayments>0?<span className="ml-auto rounded-full bg-background/20 px-2">{pendingPayments}</span>:key==="notificacoes"&&unread>0?<span className="ml-auto rounded-full bg-background/20 px-2">{unread}</span>:null}</button>)}
       </aside>
       <section className="min-w-0 space-y-5">
         {tab==="resumo" && <>
@@ -1074,7 +1084,7 @@ function AdminPage() {
 
           </>}
           {mototaxiSection === "viagens" && <>
-          <AdminLiveRideMonitor rides={transportRides} isFetching={mototaxiRides.isFetching} />
+          <AdminLiveRideMonitor rides={transportRides} durationAlerts={mototaxiDurationAlerts.data ?? []} isFetching={mototaxiRides.isFetching || mototaxiDurationAlerts.isFetching} />
           <section className="space-y-4">
             <div>
               <h2 className="font-display text-xl font-black">Relatório de viagens e comissões</h2>

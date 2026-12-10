@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { Bike, Clock3, RefreshCw, Timer } from "lucide-react";
 
+type DurationAlert = { id: string; ride_request_id: string; started_at: string; threshold_minutes: number; elapsed_minutes: number; admin_status: string; created_at: string };
+
 type Ride = {
   id: string;
   status?: string | null;
@@ -66,9 +68,11 @@ function dateTime(value?: string | null) {
 export function AdminLiveRideMonitor({
   rides,
   isFetching,
+  durationAlerts = [],
 }: {
   rides: Ride[];
   isFetching?: boolean;
+  durationAlerts?: DurationAlert[];
 }) {
   const [now, setNow] = useState(() => Date.now());
 
@@ -106,6 +110,41 @@ export function AdminLiveRideMonitor({
           {isFetching ? "A actualizar…" : "Actualização automática"}
         </span>
       </div>
+
+      {durationAlerts.length > 0 && (
+        <section className="space-y-3 rounded-xl border border-amber-500/40 bg-amber-500/5 p-4" aria-live="polite">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-bold text-amber-800 dark:text-amber-300">Alertas de duração de viagem</h3>
+              <p className="text-xs text-muted-foreground">Gerados quando uma viagem em andamento ultrapassa o limite contado desde o início do trajecto.</p>
+            </div>
+            <span className="rounded-full bg-amber-500/15 px-2.5 py-1 text-xs font-bold text-amber-800 dark:text-amber-300">{durationAlerts.length} alerta(s)</span>
+          </div>
+          <div className="space-y-2">
+            {durationAlerts.map((alert) => {
+              const ride = rides.find((item) => item.id === alert.ride_request_id);
+              return (
+                <article key={alert.id} className="rounded-lg border border-amber-500/25 bg-card p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold">{ride?.passenger_name || "Passageiro não identificado"}</p>
+                      <p className="text-xs text-muted-foreground">{ride?.passenger_phone || "Telefone não registado"} · Viagem {alert.ride_request_id.slice(0, 8)}</p>
+                    </div>
+                    <span className="rounded-full bg-amber-500/15 px-2 py-1 text-xs font-bold text-amber-800 dark:text-amber-300">Limite: {alert.threshold_minutes} min</span>
+                  </div>
+                  <div className="mt-2 grid gap-2 text-sm sm:grid-cols-2">
+                    <p><span className="text-muted-foreground">Tempo em viagem: </span><strong className="font-mono">{alert.elapsed_minutes} min</strong></p>
+                    <p><span className="text-muted-foreground">Motorista: </span><strong>{ride?.mototaxi_drivers?.full_name || "Não identificado"}</strong></p>
+                    <p><span className="text-muted-foreground">Partida: </span>{ride?.pickup_description || "Não registada"}</p>
+                    <p><span className="text-muted-foreground">Destino: </span>{ride?.destination_description || "Não registado"}</p>
+                  </div>
+                  <p className="mt-2 text-xs text-muted-foreground">Alerta registado em {dateTime(alert.created_at)}. Verificar a situação com os intervenientes; este alerta não confirma uma emergência.</p>
+                </article>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-border p-4">
