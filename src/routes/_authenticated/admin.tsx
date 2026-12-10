@@ -9,7 +9,7 @@ import { FoodAdminPanel } from "@/components/food-admin";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, uploadSiteLogo, deleteComment, ensureConfiguredAdmin } from "@/lib/admin.functions";
-import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid, adminRejectMototaxiCommissionPayment, getAdminMototaxiCommissionProofUrl, getAdminMototaxiReports, getAdminTaxiDocumentUrl } from "@/lib/mototaxi.functions";
+import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid, adminRejectMototaxiCommissionPayment, getAdminMototaxiCommissionProofUrl, getAdminMototaxiReports, getAdminMototaxiDurationAlerts, getAdminTaxiDocumentUrl } from "@/lib/mototaxi.functions";
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
 import { formatKz, formatDate, formatDateTime } from "@/lib/format";
@@ -168,6 +168,16 @@ function AdminPage() {
     queryFn: async () => {
       const result = await runGetAdminMototaxiReports();
       return result.rides ?? [];
+    },
+    refetchInterval: 10000,
+  });
+  const runGetAdminMototaxiDurationAlerts = useServerFn(getAdminMototaxiDurationAlerts);
+  const mototaxiDurationAlerts = useQuery({
+    queryKey: ["admin-mototaxi-duration-alerts"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const result = await runGetAdminMototaxiDurationAlerts();
+      return result.alerts ?? [];
     },
     refetchInterval: 10000,
   });
@@ -389,7 +399,7 @@ function AdminPage() {
   }
 
   async function refresh() {
-    await Promise.all([products.refetch(), purchases.refetch(), services.refetch(), sellers.refetch(), payments.refetch(), mototaxiPassengers.refetch(), mototaxiDrivers.refetch(), mototaxiRides.refetch(), categories.refetch(), notifications.refetch(), comments.refetch(), settings.refetch()]);
+    await Promise.all([products.refetch(), purchases.refetch(), services.refetch(), sellers.refetch(), payments.refetch(), mototaxiPassengers.refetch(), mototaxiDrivers.refetch(), mototaxiRides.refetch(), mototaxiDurationAlerts.refetch(), categories.refetch(), notifications.refetch(), comments.refetch(), settings.refetch()]);
   }
   async function changeProduct(id: string, status: "aprovado" | "rejeitado" | "suspenso") {
     const reason = status === "rejeitado" ? window.prompt("Motivo da rejeição (opcional):") ?? "" : "";
@@ -1074,7 +1084,7 @@ function AdminPage() {
 
           </>}
           {mototaxiSection === "viagens" && <>
-          <AdminLiveRideMonitor rides={transportRides} isFetching={mototaxiRides.isFetching} />
+          <AdminLiveRideMonitor rides={transportRides} durationAlerts={mototaxiDurationAlerts.data ?? []} isFetching={mototaxiRides.isFetching || mototaxiDurationAlerts.isFetching} />
           <section className="space-y-4">
             <div>
               <h2 className="font-display text-xl font-black">Relatório de viagens e comissões</h2>
