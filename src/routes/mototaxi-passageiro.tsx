@@ -14,7 +14,7 @@ import { lazy, Suspense, useState } from "react";
 const MototaxiMap = lazy(() => import("@/components/mototaxi-map"));
 
 export const Route = createFileRoute("/mototaxi-passageiro")({
-  head: () => ({ meta: [{ title: "Área do Passageiro — Bazar do Bié Transportes" }, NOINDEX] }),
+  head: () => ({ meta: [{ title: "Área do Passageiro — Bazar Seguro" }, NOINDEX] }),
 
   component: PassengerArea,
 });
@@ -106,12 +106,12 @@ function PassengerArea() {
   if (profile.isLoading) return <Shell><Loader2 className="mx-auto h-8 w-8 animate-spin text-primary" /></Shell>;
 
   return <Shell>
-    <div className="flex items-center gap-2"><CarFront className="h-6 w-6 text-primary"/><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Transportes</p><h1 className="font-display text-2xl font-black">Área do Passageiro</h1></div></div>
+    <div className="flex items-center gap-2"><Bike className="h-6 w-6 text-primary"/><div><p className="text-xs font-bold uppercase tracking-[0.18em] text-primary">Bazar Seguro</p><h1 className="font-display text-2xl font-black">Área do Passageiro</h1></div></div>
 
     {!profile.data ? (
       <div className="space-y-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 p-5">
         <h2 className="font-display text-xl font-black">Completa o teu cadastro</h2>
-        <p className="text-sm">Para utilizar o serviço de Transportes, o perfil precisa de nome, telefone, BI e fotografia.</p>
+        <p className="text-sm">Para utilizar o serviço Bazar Seguro, o perfil precisa de nome, telefone, BI e fotografia.</p>
         <Link to="/mototaxi-cadastro" className="inline-flex rounded-xl bg-primary px-5 py-3 text-sm font-bold text-primary-foreground">Fazer cadastro</Link>
       </div>
     ) : (
@@ -156,7 +156,7 @@ function PassengerArea() {
         <Link to="/bazar-seguro" className="flex items-center gap-3 rounded-2xl border border-primary/30 bg-primary/5 p-4 transition hover:bg-primary/10">
           <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary"><ShieldCheck className="h-5 w-5" /></span>
           <span className="min-w-0 flex-1">
-            <span className="block font-bold">O meu cartão Bazar Seguro</span>
+            <span className="block font-bold">O meu Cartão Seguro</span>
             <span className="mt-1 block text-xs text-muted-foreground">Consulta, verifica ou imprime o teu cartão. A emissão fica disponível depois da validação do BI.</span>
           </span>
           <span className="mr-2 text-xs font-bold text-primary">Ler QR</span>
@@ -187,7 +187,7 @@ function PassengerArea() {
               )}
               <div className="pointer-events-none absolute inset-x-0 top-0 p-4">
                 <div className="max-w-xs rounded-2xl bg-background/95 p-4 shadow-lg backdrop-blur">
-                  <p className="text-xs font-black uppercase tracking-[0.16em] text-primary">Bazar do Bié Transportes</p>
+                  <p className="text-xs font-black uppercase tracking-[0.16em] text-primary">Bazar Seguro</p>
                   <h2 className="mt-1 font-display text-2xl font-black leading-tight">Saiba quanto custa a sua viagem</h2>
                 </div>
               </div>
@@ -246,13 +246,13 @@ function PassengerArea() {
               )}
 
               <Link to="/mototaxi" className={"flex min-h-14 w-full items-center justify-center rounded-2xl px-5 py-3 text-base font-black shadow-sm " + (selectedDriver && nearby.data?.serviceArea?.inside && profile.data.bi_status === "verificado" ? "bg-primary text-primary-foreground" : "pointer-events-none bg-secondary text-muted-foreground")}>
-                {selectedDriver ? "Pedir transporte" : "Escolhe um motorista"}
+                {selectedDriver ? "Pedir viagem" : "Escolhe um motorista"}
               </Link>
             </div>
           </div>
         </section>
 
-        <Link to="/mototaxi" onClick={() => { if (position && selectedDriver && profile.data?.bi_status === "verificado") sessionStorage.setItem("mototaxi-pending-selection-v1", JSON.stringify({ position, driverId: selectedDriver.id })); }} className={"inline-flex min-h-12 w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold " + (profile.data.bi_status === "verificado" ? "bg-primary text-primary-foreground" : "pointer-events-none bg-secondary text-muted-foreground")}>Abrir mapa e pedir transporte</Link>
+        <Link to="/mototaxi" onClick={() => { if (position && selectedDriver && profile.data?.bi_status === "verificado") sessionStorage.setItem("mototaxi-pending-selection-v1", JSON.stringify({ position, driverId: selectedDriver.id })); }} className={"inline-flex min-h-12 w-full items-center justify-center rounded-xl px-4 py-3 text-sm font-bold " + (profile.data.bi_status === "verificado" ? "bg-primary text-primary-foreground" : "pointer-events-none bg-secondary text-muted-foreground")}>Abrir mapa e pedir viagem</Link>
       </>
     )}
   </Shell>;
