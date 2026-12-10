@@ -226,7 +226,7 @@ function MototaxiPassengerPage() {
   const drivers = availableDrivers.filter((driver) => driver.vehicleType === vehicleType);
   const serviceArea = nearby.data?.serviceArea;
   const acceptedDriver = rideStatus.data?.driver ?? null;
-  // QR Bazar Seguro: quando o passageiro lê o cartão de um motorista,
+  // QR Cartões Seguro: quando o passageiro lê o cartão de um motorista,
   // retoma o pedido já com esse motorista seleccionado.
   useEffect(() => {
     let target: { category?: string; holderId?: string; lat?: number | null; lng?: number | null } | null = null;
@@ -257,7 +257,7 @@ function MototaxiPassengerPage() {
         setVehicleType(driver.vehicleType);
         setPhase("form");
         sessionStorage.removeItem("bazar-seguro-trip-context-v1");
-        toast.success("Motorista identificado pelo cartão Bazar Seguro. Indica o destino.");
+        toast.success("Motorista identificado pelo Cartão Seguro. Indica o destino.");
       }
     } catch { /* ignora contexto QR inválido */ }
   }, [availableDrivers]);
@@ -477,7 +477,7 @@ function MototaxiPassengerPage() {
       <SiteHeader />
       <main className="mx-auto max-w-3xl space-y-5 px-4 py-5 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-5">
         <div className="flex items-center gap-2">
-          <CarFront className="h-6 w-6 text-primary" />
+          <Bike className="h-6 w-6 text-primary" />
           <h1 className="font-display text-2xl font-black">Bazar Seguro</h1>
           <span className="ml-auto rounded-full border border-primary/30 bg-primary/10 px-3 py-1 text-xs font-bold text-primary">
             Angola
