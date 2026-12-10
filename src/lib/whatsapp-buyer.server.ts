@@ -103,3 +103,25 @@ export async function queueBuyerConfirmation(data: {
     ...(result.data.status === "pending" ? { reason: "Confirmação guardada; aguarda aprovação do WhatsApp ou recuperação da ligação." } : {}),
   };
 }
+
+/**
+ * Sends an operational SOS notification to the Bazar emergency WhatsApp.
+ * The destination can be overridden with WHATSAPP_EMERGENCY_RECIPIENT.
+ * Uses the existing connected WhatsApp Business gateway; no credentials reach the client.
+ */
+export async function sendWhatsAppEmergencyAlert(message: string): Promise<{ messageId?: string }> {
+  const recipient = normalizeCustomerWhatsApp(process.env["WHATSAPP_EMERGENCY_RECIPIENT"] || "931243054");
+  if (!recipient) throw new Error("Número de WhatsApp de emergência inválido.");
+  const result = await gateway("messages", {
+    messaging_product: "whatsapp",
+    recipient_type: "individual",
+    to: recipient,
+    type: "text",
+    text: { preview_url: false, body: message.slice(0, 4000) },
+  });
+  const messageId = result["messages"]?.[0]?.id;
+  if (typeof messageId !== "string" || !messageId) {
+    throw new Error("O WhatsApp não devolveu um identificador de mensagem; envio não confirmado.");
+  }
+  return { messageId };
+}

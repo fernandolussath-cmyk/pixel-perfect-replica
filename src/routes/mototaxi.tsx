@@ -22,6 +22,7 @@ import {
   searchMototaxiPlaces,
   submitMototaxiReview,
 } from "@/lib/mototaxi.functions";
+import { MototaxiEmergencyButton } from "@/components/mototaxi-emergency-button";
 
 const MototaxiMap = lazy(() => import("@/components/mototaxi-map"));
 
@@ -767,6 +768,7 @@ function MototaxiPassengerPage() {
                   ))}
                 </div>
                 {acceptedDriver.phone && <a href={`tel:${acceptedDriver.phone}`} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground"><Phone className="h-4 w-4" /> Ligar ao motorista</a>}
+                {ride?.requestId && ["aceite", "a_caminho", "chegou_passageiro", "em_viagem"].includes(rideStatus.data?.status ?? "") && <MototaxiEmergencyButton requestId={ride.requestId} actor="passageiro" />}
                 {rideStatus.data?.status === "concluida" && (
                   <div className="space-y-3 rounded-xl border border-border bg-background p-4">
                     {rideStatus.data.reviewSubmitted ? (
