@@ -1799,6 +1799,63 @@ export const createMototaxiEmergencyAlert = createServerFn({ method: "POST" })
 
 
 /**
+ * Lista SOS para o painel administrativo. Os registos são lidos apenas no servidor.
+ */
+export const getAdminMototaxiEmergencyAlerts = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await requireAdminRole(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = await transportContextClient(supabaseAdmin);
+    const { data: alerts, error } = await db.from("mototaxi_emergency_alerts")
+      .select("id,ride_request_id,actor_role,actor_user_id,actor_name,actor_phone,latitude,longitude,location_accuracy_m,location_source,whatsapp_status,admin_status,created_at")
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error(error.message);
+    const rideIds = [...new Set((alerts ?? []).map((item: any) => item.ride_request_id).filter(Boolean))];
+    let ridesById = new Map<string, any>();
+    if (rideIds.length) {
+      const { data: rides, error: ridesError } = await db.from("mototaxi_ride_requests")
+        .select("id,passenger_name,passenger_phone,pickup_description,destination_description,status,driver_id")
+        .in("id", rideIds);
+      if (ridesError) throw new Error(ridesError.message);
+      ridesById = new Map((rides ?? []).map((ride: any) => [ride.id, ride]));
+    }
+    const driverIds = [...new Set([...ridesById.values()].map((ride: any) => ride.driver_id).filter(Boolean))];
+    let driversById = new Map<string, any>();
+    if (driverIds.length) {
+      const { data: drivers, error: driversError } = await db.from("mototaxi_drivers")
+        .select("id,full_name,phone")
+        .in("id", driverIds);
+      if (driversError) throw new Error(driversError.message);
+      driversById = new Map((drivers ?? []).map((driver: any) => [driver.id, driver]));
+    }
+    return {
+      alerts: (alerts ?? []).map((alert: any) => {
+        const ride = ridesById.get(alert.ride_request_id) ?? null;
+        return { ...alert, ride, driver: ride?.driver_id ? driversById.get(ride.driver_id) ?? null : null };
+      }),
+    };
+  });
+
+export const setAdminMototaxiEmergencyAlertStatus = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({
+    alertId: z.string().uuid(),
+    status: z.enum(["em_atendimento", "resolvido"]),
+  }).parse(data))
+  .handler(async ({ data, context }) => {
+    await requireAdminRole(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const db = await transportContextClient(supabaseAdmin);
+    const { error } = await db.from("mototaxi_emergency_alerts")
+      .update({ admin_status: data.status })
+      .eq("id", data.alertId);
+    if (error) throw new Error(error.message);
+    return { ok: true };
+  });
+
+/**
  * Creates one administrative duration alert per ride once a trip in progress
  * exceeds its time-of-day threshold. The clock starts at started_at only.
  * Daytime is 06:00–17:59 (60 min); nighttime is 18:00–05:59 (30 min).
