@@ -44,10 +44,10 @@ export function MototaxiEmergencyButton({ requestId, actor }: Props) {
           accuracy: location.accuracy,
         },
       });
-      if (result.whatsappSent) {
-        toast.success("Alerta SOS enviado ao WhatsApp do Bazar do Bié.");
+      if (result.alertRecorded) {
+        toast.success("Alerta SOS registado. A notificação WhatsApp será activada quando existir um número receptor separado. Contacta também o Bazar por chamada.");
       } else {
-        toast.error("O alerta ficou registado, mas o WhatsApp não confirmou o envio. Contacta também o Bazar por chamada.");
+        toast.error("Não foi possível confirmar o registo do alerta SOS. Contacta imediatamente o Bazar por chamada.");
       }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível enviar o alerta SOS.");

@@ -1781,22 +1781,20 @@ export const createMototaxiEmergencyAlert = createServerFn({ method: "POST" })
       "Contactar imediatamente os intervenientes e avaliar necessidade de encaminhar assistência.",
     ].join("\n");
 
-    try {
-      const { sendWhatsAppEmergencyAlert } = await import("./whatsapp-buyer.server");
-      const sent = await sendWhatsAppEmergencyAlert(message);
-      const { error: updateError } = await db.from("mototaxi_emergency_alerts")
-        .update({ whatsapp_status: "sent", whatsapp_message_id: sent.messageId, whatsapp_error: null })
-        .eq("id", alert.id);
-      if (updateError) console.error("[mototaxi-sos] alert status update failed:", updateError.message);
-      return { alertId: alert.id as string, whatsappSent: true };
-    } catch (error) {
-      const reason = error instanceof Error ? error.message : "Falha desconhecida no WhatsApp.";
-      await db.from("mototaxi_emergency_alerts")
-        .update({ whatsapp_status: "failed", whatsapp_error: reason.slice(0, 500) })
-        .eq("id", alert.id);
-      console.error("[mototaxi-sos] WhatsApp delivery failed:", reason);
-      return { alertId: alert.id as string, whatsappSent: false };
+    // O número receptor é actualmente o mesmo número ligado como remetente.
+    // Não tentar enviar para si próprio: guardar o alerta e deixar WhatsApp pendente.
+    // A activação do envio fica para quando existir um número receptor separado.
+    const { error: pendingUpdateError } = await db.from("mototaxi_emergency_alerts")
+      .update({
+        whatsapp_status: "pending",
+        whatsapp_message_id: null,
+        whatsapp_error: "Envio WhatsApp adiado: falta configurar um número receptor separado.",
+      })
+      .eq("id", alert.id);
+    if (pendingUpdateError) {
+      console.error("[mototaxi-sos] alert saved but pending status update failed:", pendingUpdateError.message);
     }
+    return { alertId: alert.id as string, alertRecorded: true, whatsappSent: false };
   });
 
 
