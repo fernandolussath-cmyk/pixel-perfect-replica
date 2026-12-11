@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
-import { Bell, Bike, Check, CircleAlert, CreditCard, ImagePlus, LayoutDashboard, LogOut, MessageSquare, Package, RefreshCw, Settings, ShieldCheck, ShoppingCart, Store, Tags, TrendingUp, Users, Wallet, X, Truck, Trash2 } from "lucide-react";
+import { Bell, Bike, Check, CircleAlert, MapPin, PhoneCall, CreditCard, ImagePlus, LayoutDashboard, LogOut, MessageSquare, Package, RefreshCw, Settings, ShieldCheck, ShoppingCart, Store, Tags, TrendingUp, Users, Wallet, X, Truck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { FoodAdminPanel } from "@/components/food-admin";
 import { supabase } from "@/integrations/supabase/client";
