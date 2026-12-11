@@ -431,8 +431,8 @@ export const createRideRequest = createServerFn({ method: "POST" })
         price_mode: needsDriverProposal ? "driver_proposal" : "automatic",
         passenger_user_id: context.userId,
         payment_method: data.paymentMethod,
-        commission_rate_pct: 5,
-        commission_amount_kz: fareKz === null ? 0 : Math.round(fareKz * 0.05),
+        commission_rate_pct: 4.5,
+        commission_amount_kz: fareKz === null ? 0 : Math.round(fareKz * 0.045),
         trip_events: [{ status: initialStatus, at: now, label: needsDriverProposal ? "Pedido enviado: o motorista deve propor o preço" : "Pedido criado" }],
         status: initialStatus,
       })
@@ -1150,7 +1150,7 @@ export const advanceMototaxiRide = createServerFn({ method: "POST" })
       const { data: fareRow } = await supabaseAdmin.from("mototaxi_ride_requests").select("fare_estimate_kz, commission_status").eq("id", ride.id).maybeSingle();
       const fare = Number(fareRow?.fare_estimate_kz ?? 0);
       const weekdayInAngola = new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Luanda", weekday: "short" }).format(new Date(now));
-      const rate = weekdayInAngola === "Sat" || weekdayInAngola === "Sun" ? 7.6 : 10;
+      const rate = 4.5;
       // The status compare-and-set below prevents a second completion and duplicate commission calculation.
       if (fareRow?.commission_status !== "pago" && fareRow?.commission_status !== "isento") {
         updates["commission_rate_pct"] = rate;
