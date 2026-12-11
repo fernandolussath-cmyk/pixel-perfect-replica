@@ -3,13 +3,13 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { useEffect, useState, type FormEvent } from "react";
-import { Bell, Bike, Check, CircleAlert, CreditCard, ImagePlus, LayoutDashboard, LogOut, MessageSquare, Package, RefreshCw, Settings, ShieldCheck, ShoppingCart, Store, Tags, TrendingUp, Users, Wallet, X, Truck, Trash2 } from "lucide-react";
+import { Bell, Bike, Check, CircleAlert, MapPin, PhoneCall, CreditCard, ImagePlus, LayoutDashboard, LogOut, MessageSquare, Package, RefreshCw, Settings, ShieldCheck, ShoppingCart, Store, Tags, TrendingUp, Users, Wallet, X, Truck, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { FoodAdminPanel } from "@/components/food-admin";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
 import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, uploadSiteLogo, deleteComment, ensureConfiguredAdmin } from "@/lib/admin.functions";
-import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid, adminRejectMototaxiCommissionPayment, getAdminMototaxiCommissionProofUrl, getAdminMototaxiReports, getAdminMototaxiDurationAlerts, getAdminTaxiDocumentUrl } from "@/lib/mototaxi.functions";
+import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid, adminRejectMototaxiCommissionPayment, getAdminMototaxiCommissionProofUrl, getAdminMototaxiReports, getAdminMototaxiDurationAlerts, getAdminMototaxiEmergencyAlerts, setAdminMototaxiEmergencyAlertStatus, getAdminTaxiDocumentUrl } from "@/lib/mototaxi.functions";
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
 import { formatKz, formatDate, formatDateTime } from "@/lib/format";
@@ -61,6 +61,7 @@ function AdminPage() {
   const { isAdmin, loading } = useIsAdmin();
   const [tab, setTab] = useState<Tab>("resumo");
   const [mototaxiSection, setMototaxiSection] = useState<MototaxiAdminSection>("viagens");
+  const [selectedEmergencyAlertId, setSelectedEmergencyAlertId] = useState<string | null>(null);
   const [transportType, setTransportType] = useState<"moto" | "carro">("moto");
   const [mototaxiPassengerFilter, setMototaxiPassengerFilter] = useState<MototaxiVerificationFilter>("todos");
   const [mototaxiDriverFilter, setMototaxiDriverFilter] = useState<MototaxiVerificationFilter>("todos");
@@ -168,6 +169,17 @@ function AdminPage() {
     queryFn: async () => {
       const result = await runGetAdminMototaxiReports();
       return result.rides ?? [];
+    },
+    refetchInterval: 10000,
+  });
+  const runGetAdminMototaxiEmergencyAlerts = useServerFn(getAdminMototaxiEmergencyAlerts);
+  const runSetAdminMototaxiEmergencyAlertStatus = useServerFn(setAdminMototaxiEmergencyAlertStatus);
+  const mototaxiEmergencyAlerts = useQuery({
+    queryKey: ["admin-mototaxi-emergency-alerts"],
+    enabled: isAdmin && tab === "mototaxi",
+    queryFn: async () => {
+      const result = await runGetAdminMototaxiEmergencyAlerts();
+      return result.alerts ?? [];
     },
     refetchInterval: 10000,
   });
@@ -1084,6 +1096,51 @@ function AdminPage() {
 
           </>}
           {mototaxiSection === "viagens" && <>
+          <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="flex items-center gap-2 font-display text-xl font-black"><CircleAlert className="h-5 w-5 text-destructive" /> Alertas de emergência SOS</h2>
+                <p className="mt-1 text-sm text-muted-foreground">Alertas enviados por passageiros ou motoristas durante viagens activas. A lista actualiza automaticamente.</p>
+              </div>
+              <button type="button" onClick={() => setSelectedEmergencyAlertId(selectedEmergencyAlertId ? null : (mototaxiEmergencyAlerts.data?.find((item: any) => item.admin_status !== "resolvido")?.id ?? null))} className={mototaxiEmergencyAlerts.data?.some((item: any) => item.admin_status !== "resolvido") ? "inline-flex min-h-12 items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-black text-white shadow-sm" : outline + " min-h-12"}>
+                <Bell className="h-4 w-4" /> {mototaxiEmergencyAlerts.data?.filter((item: any) => item.admin_status !== "resolvido").length ?? 0} alerta(s) {mototaxiEmergencyAlerts.data?.some((item: any) => item.admin_status !== "resolvido") ? "por verificar" : "registados"}
+              </button>
+            </div>
+            {mototaxiEmergencyAlerts.isLoading ? <p className="py-4 text-sm text-muted-foreground">A carregar alertas…</p> : mototaxiEmergencyAlerts.isError ? <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm"><p>Não foi possível carregar os alertas SOS.</p><button type="button" onClick={() => void mototaxiEmergencyAlerts.refetch()} className="mt-2 font-bold underline">Tentar novamente</button></div> : (mototaxiEmergencyAlerts.data ?? []).length === 0 ? <p className="rounded-xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">Ainda não foi recebido nenhum alerta de emergência.</p> : (
+              <div className="space-y-2">
+                {(mototaxiEmergencyAlerts.data ?? []).filter((item: any) => item.admin_status !== "resolvido" || selectedEmergencyAlertId === item.id).map((item: any) => {
+                  const selected = selectedEmergencyAlertId === item.id;
+                  const mapUrl = typeof item.latitude === "number" && typeof item.longitude === "number" ? `https://www.google.com/maps?q=${item.latitude},${item.longitude}` : null;
+                  return <article key={item.id} className={`rounded-xl border p-3 ${item.admin_status === "resolvido" ? "border-border bg-muted/30" : "border-emerald-500/40 bg-emerald-500/5"}`}>
+                    <button type="button" onClick={() => setSelectedEmergencyAlertId(selected ? null : item.id)} aria-expanded={selected} className="flex min-h-12 w-full flex-wrap items-center justify-between gap-2 text-left">
+                      <span className="min-w-0"><span className="block font-bold">{item.actor_name || "Interveniente não identificado"} · {item.actor_role === "passageiro" ? "Passageiro" : "Motorista"}</span><span className="mt-1 block text-xs text-muted-foreground">{item.actor_phone || "Telefone não registado"} · {new Date(item.created_at).toLocaleString("pt-AO", { timeZone: "Africa/Luanda" })}</span></span>
+                      <span className={`rounded-full px-3 py-1 text-xs font-black ${item.admin_status === "resolvido" ? "bg-muted text-muted-foreground" : item.admin_status === "em_atendimento" ? "bg-amber-500/15 text-amber-700" : "bg-emerald-600 text-white"}`}>{item.admin_status === "resolvido" ? "Resolvido" : item.admin_status === "em_atendimento" ? "Em atendimento" : "NOVO SOS"}</span>
+                    </button>
+                    {selected && <div className="mt-3 space-y-3 border-t border-border pt-3 text-sm">
+                      <div className="grid gap-2 sm:grid-cols-2">
+                        <p><span className="text-muted-foreground">Quem pediu: </span><strong>{item.actor_name}</strong></p>
+                        <p><span className="text-muted-foreground">Tipo: </span><strong>{item.actor_role === "passageiro" ? "Passageiro" : "Motorista"}</strong></p>
+                        <p><span className="text-muted-foreground">Telefone: </span><strong>{item.actor_phone || "Não indicado"}</strong></p>
+                        <p><span className="text-muted-foreground">Estado da viagem: </span><strong>{item.ride?.status || "Não disponível"}</strong></p>
+                        <p><span className="text-muted-foreground">Passageiro: </span>{item.ride?.passenger_name || "Não disponível"}</p>
+                        <p><span className="text-muted-foreground">Motorista: </span>{item.driver?.full_name || "Não associado"}</p>
+                        <p><span className="text-muted-foreground">Partida: </span>{item.ride?.pickup_description || "Não indicada"}</p>
+                        <p><span className="text-muted-foreground">Destino: </span>{item.ride?.destination_description || "Não indicado"}</p>
+                        <p><span className="text-muted-foreground">Precisão GPS: </span>{item.location_accuracy_m != null ? `${Math.round(item.location_accuracy_m)} m` : "Não disponível"}</p>
+                        <p><span className="text-muted-foreground">Origem da localização: </span>{item.location_source || "Não indicada"}</p>
+                      </div>
+                      {mapUrl ? <a href={mapUrl} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 py-2 font-bold text-primary-foreground"><MapPin className="h-4 w-4" /> Abrir localização no mapa</a> : <p className="text-xs text-muted-foreground">Este alerta não contém coordenadas GPS.</p>}
+                      {item.actor_phone && <a href={`tel:${item.actor_phone}`} className="ml-2 inline-flex min-h-11 items-center gap-2 rounded-lg border border-border px-3 py-2 font-bold"><PhoneCall className="h-4 w-4" /> Ligar</a>}
+                      <div className="flex flex-wrap gap-2">
+                        {item.admin_status === "novo" && <button type="button" onClick={async () => { try { await runSetAdminMototaxiEmergencyAlertStatus({ data: { alertId: item.id, status: "em_atendimento" } }); await mototaxiEmergencyAlerts.refetch(); toast.success("Alerta marcado em atendimento."); } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível actualizar o alerta."); } }} className={primary}>Assumir atendimento</button>}
+                        {item.admin_status !== "resolvido" && <button type="button" onClick={async () => { try { await runSetAdminMototaxiEmergencyAlertStatus({ data: { alertId: item.id, status: "resolvido" } }); setSelectedEmergencyAlertId(null); await mototaxiEmergencyAlerts.refetch(); toast.success("Alerta marcado como resolvido."); } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível actualizar o alerta."); } }} className={outline}>Marcar como resolvido</button>}
+                      </div>
+                    </div>}
+                  </article>;
+                })}
+              </div>
+            )}
+          </section>
           <AdminLiveRideMonitor rides={transportRides} durationAlerts={mototaxiDurationAlerts.data ?? []} isFetching={mototaxiRides.isFetching || mototaxiDurationAlerts.isFetching} />
           <section className="space-y-4">
             <div>
