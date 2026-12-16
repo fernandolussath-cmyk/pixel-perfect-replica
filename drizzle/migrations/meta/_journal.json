@@ -106,6 +106,27 @@
       "when": 1796398401285,
       "tag": "0014_product_options_and_order_snapshots",
       "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1797438546387,
+      "tag": "0015_apply_bazar_company_services",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797438631404,
+      "tag": "0016_apply_mototaxi_trip_duration_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797438642813,
+      "tag": "0017_mototaxi_driver_locations_public",
+      "breakpoints": true
     }
   ]
 }

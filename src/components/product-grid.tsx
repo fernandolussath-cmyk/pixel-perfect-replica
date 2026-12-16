@@ -17,7 +17,7 @@ function ProductCardImage({ url, alt, priority }: { url: string | null; alt: str
       return;
     }
     const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
+      if (entry?.isIntersecting) {
         setNearViewport(true);
         observer.disconnect();
       }

@@ -969,7 +969,7 @@ export const listDriverRequests = createServerFn({ method: "GET" })
       .in("status", ["pendente", "aguarda_proposta", "proposta_enviada", "aceite", "a_caminho", "chegou_passageiro", "em_viagem"])
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
-    const requests = (data ?? []).filter((r) => {
+    const requests = (data ?? []).filter((r: { status: string; expires_at: string }) => {
       if (r.status === "pendente" || r.status === "aguarda_proposta") return driver.is_available && new Date(r.expires_at).getTime() > Date.now();
       if (r.status === "proposta_enviada") return new Date(r.expires_at).getTime() > Date.now();
       return true;

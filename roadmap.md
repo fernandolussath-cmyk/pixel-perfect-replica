@@ -1,5 +1,11 @@
 # Roadmap
 
+## Ligações após mudança de workspace (pedido actual)
+- [x] Reconectar Google Maps Platform e confirmar a chave do mapa disponível no site.
+- [ ] Reconectar WhatsApp Business — cartão de ligação recusado; as confirmações automáticas de encomenda ficam sem envio até a ligação ser feita.
+- [x] Aplicar as estruturas em falta na base de dados: catálogo de serviços, cobertura geográfica, alertas de duração de viagem e histórico de posições do motorista.
+- [x] Corrigir os erros de compilação que bloqueavam a prévia; 59 testes a passar e páginas /, /servicos e /mototaxi a abrir sem erros.
+
 ## Recomendações no catálogo (pedido actual)
 - [ ] Ordenar por interesses e localização escolhida no dispositivo, mantendo filtros e alternativa de mais recentes.
 - [ ] Guardar apenas sinais locais limitados, permitir apagar preferências e incluir produtos antigos no catálogo.

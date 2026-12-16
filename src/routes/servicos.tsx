@@ -30,14 +30,14 @@ const serviceImageByCategory: Record<string,string> = {
   "lavagem-viaturas": "https://ciyeza.com/carwash.jpg",
 };
 const serviceImageById: Record<string,string> = {
-  "fallback-limpeza-casa": serviceImageByCategory["limpeza-domestica"],
-  "fallback-lavandaria": serviceImageByCategory["lavandaria"],
-  "fallback-cozinha": serviceImageByCategory["cozinha-ao-domicilio"],
+  "fallback-limpeza-casa": serviceImageByCategory["limpeza-domestica"] ?? "",
+  "fallback-lavandaria": serviceImageByCategory["lavandaria"] ?? "",
+  "fallback-cozinha": serviceImageByCategory["cozinha-ao-domicilio"] ?? "",
   "fallback-loucas": "https://images.unsplash.com/photo-1740990620256-e900bc020d9a?auto=format&fit=crop&w=1200&q=85",
-  "fallback-jardinagem": serviceImageByCategory["jardinagem"],
-  "fallback-limpeza-comercial": serviceImageByCategory["limpeza-comercial"],
-  "fallback-limpeza-profunda": serviceImageByCategory["limpeza-profunda"],
-  "fallback-lavagem-carros": serviceImageByCategory["lavagem-viaturas"],
+  "fallback-jardinagem": serviceImageByCategory["jardinagem"] ?? "",
+  "fallback-limpeza-comercial": serviceImageByCategory["limpeza-comercial"] ?? "",
+  "fallback-limpeza-profunda": serviceImageByCategory["limpeza-profunda"] ?? "",
+  "fallback-lavagem-carros": serviceImageByCategory["lavagem-viaturas"] ?? "",
   "fallback-lavagem-motos": "https://static.wixstatic.com/media/e7c138_37e7cae5ec9d472492276b451d95b2ad~mv2.jpg/v1/fill/w_980%2Ch_652%2Cal_c%2Cq_85%2Cusm_0.66_1.00_0.01%2Cenc_avif%2Cquality_auto/e7c138_37e7cae5ec9d472492276b451d95b2ad~mv2.jpg",
 };
 const fallbackCategories = [
@@ -91,7 +91,7 @@ function CompanyServicesPage() {
     return data as CompanyService[];
   }});
   const selectedCategoryName=(categories.data??[]).find((c:any)=>c.id===category)?.name;
-  const visible=(services.data??[]).filter(s=>category==="todas"||s.category_id===category||s.category_name===selectedCategoryName).map(s=>({...s,image_url:s.image_url||serviceImageById[s.id]||serviceImageByCategory[s.category_id??""]||( /motorizada/i.test(s.title)?"https://www.umnews.org/-/media/umc-media/2023/01/05/22/36/kenya-youth-service-2-motorcycle-690.jpg":/lavandaria|roupa/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["lavandaria"]:/cozinha|louças/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["loucas-cozinha"]:/jardinagem|quintal/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["jardinagem"]:/comercial|escritório/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["limpeza-comercial"]:/profunda/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["limpeza-profunda"]:/viatura|carro/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["lavagem-viaturas"]:/limpeza doméstica/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["limpeza-domestica"]:"")}));
+  const visible=(services.data??[]).filter(s=>category==="todas"||s.category_id===category||s.category_name===selectedCategoryName).map(s=>({...s,image_url:(s.image_url||serviceImageById[s.id]||serviceImageByCategory[s.category_id??""]||( /motorizada/i.test(s.title)?"https://www.umnews.org/-/media/umc-media/2023/01/05/22/36/kenya-youth-service-2-motorcycle-690.jpg":/lavandaria|roupa/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["lavandaria"]:/cozinha|louças/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["loucas-cozinha"]:/jardinagem|quintal/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["jardinagem"]:/comercial|escritório/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["limpeza-comercial"]:/profunda/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["limpeza-profunda"]:/viatura|carro/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["lavagem-viaturas"]:/limpeza doméstica/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["limpeza-domestica"]:""))?? ""}));
   const imagePaths=[...(categories.data??[]).map((x:any)=>x.image_url),...(services.data??[]).map((x:any)=>x.image_url)].filter((x:string)=>x&&!x.startsWith("http"));
   const {data:imageUrls}=useSignedImageUrls(imagePaths);
   return <div className="min-h-screen bg-background"><SiteHeader/>

@@ -19,7 +19,7 @@ const TRANSPORT_TABLES: Record<string, string> = {
  * secrets exist, only mototaxi_* tables and transport RPCs are routed to the
  * isolated Supabase transport schema. This module must remain server-only.
  */
-export function withTransportTables<T extends { from: (table: string) => any; schema?: (schema: string) => any }>(fallback: T): T {
+export function withTransportTables<T extends object>(fallback: T): T {
   const url = process.env["TRANSPORT_SUPABASE_URL"];
   const serviceRoleKey = process.env["TRANSPORT_SUPABASE_SERVICE_ROLE_KEY"];
 
@@ -39,14 +39,14 @@ export function withTransportTables<T extends { from: (table: string) => any; sc
         return (functionName: string, args?: Record<string, unknown>) =>
           TRANSPORT_RPCS.has(functionName)
             ? transport.schema("transport").rpc(functionName, args)
-            : target.rpc(functionName, args);
+            : (target as unknown as { rpc: (fn: string, args?: Record<string, unknown>) => any }).rpc(functionName, args);
       }
       if (property === "from") {
         return (table: string) => {
           const transportTable = TRANSPORT_TABLES[table];
           return transportTable
             ? transport.schema("transport").from(transportTable)
-            : target.from(table);
+            : (target as unknown as { from: (table: string) => any }).from(table);
         };
       }
 

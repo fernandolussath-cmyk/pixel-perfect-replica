@@ -21,7 +21,13 @@ export function CompanyServicesAdminPanel() {
     queryKey: ["admin-company-service-prices"],
     queryFn: async () => {
       if (!user?.id) throw new Error("Sessão administrativa não encontrada.");
-      return await runGet();
+      const rows = await runGet();
+      return rows.map((service) => ({
+        id: service.id,
+        title: service.title,
+        price_display_enabled: service.price_display_enabled,
+        pricing_options: (service.pricing_options ?? []) as PricingOption[],
+      }));
     },
   });
   function currentOptions(service: ServicePrice) { return drafts[service.id] ?? service.pricing_options ?? []; }

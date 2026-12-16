@@ -715,7 +715,7 @@ function MototaxiDriverPage() {
                   Sem pedidos neste momento. Mantém-te disponível — os pedidos aparecem aqui automaticamente.
                 </p>
               )}
-              {requests.data?.map((r) => (
+              {requests.data?.map((r: any) => (
                 <div key={r.id} className="space-y-2 rounded-2xl border border-primary/30 bg-card p-4">
                   <p className="font-bold">{r.passenger_name}</p>
                   <p className="flex items-center gap-1 text-sm"><Phone className="h-3.5 w-3.5" /> {r.passenger_phone}</p>

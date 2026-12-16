@@ -850,6 +850,236 @@ export type Database = {
           },
         ]
       }
+      company_service_coverage: {
+        Row: {
+          created_at: string
+          id: string
+          municipality: string | null
+          province: string
+          service_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          municipality?: string | null
+          province: string
+          service_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          municipality?: string | null
+          province?: string
+          service_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_service_coverage_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "company_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_service_coverage_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "company_services_catalog"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      company_service_request_events: {
+        Row: {
+          changed_by: string | null
+          created_at: string
+          id: string
+          new_status: string
+          note: string
+          previous_status: string | null
+          request_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          changed_by?: string | null
+          created_at?: string
+          id?: string
+          new_status: string
+          note?: string
+          previous_status?: string | null
+          request_id: string
+        }
+        Update: {
+          changed_by?: string | null
+          created_at?: string
+          id?: string
+          new_status?: string
+          note?: string
+          previous_status?: string | null
+          request_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_service_request_events_request_id_fkey"
+            columns: ["request_id"]
+            isOneToOne: false
+            referencedRelation: "company_service_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      company_service_requests: {
+        Row: {
+          admin_notes: string
+          admin_quote: number | null
+          category_name_snapshot: string
+          created_at: string
+          customer_name: string
+          customer_phone: string
+          customer_user_id: string | null
+          id: string
+          location: string
+          modality_snapshot: string
+          notes: string
+          preferred_date: string | null
+          preferred_time: string | null
+          pricing_snapshot: NonNullable<Json>
+          request_code: string
+          service_id: string | null
+          service_title_snapshot: string
+          status: string
+          updated_at: string
+          vehicle_model: string | null
+          vehicle_type: string | null
+          wash_type: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          admin_notes?: string
+          admin_quote?: number | null
+          category_name_snapshot?: string
+          created_at?: string
+          customer_name: string
+          customer_phone: string
+          customer_user_id?: string | null
+          id?: string
+          location: string
+          modality_snapshot?: string
+          notes?: string
+          preferred_date?: string | null
+          preferred_time?: string | null
+          pricing_snapshot?: NonNullable<Json>
+          request_code: string
+          service_id?: string | null
+          service_title_snapshot: string
+          status?: string
+          updated_at?: string
+          vehicle_model?: string | null
+          vehicle_type?: string | null
+          wash_type?: string | null
+        }
+        Update: {
+          admin_notes?: string
+          admin_quote?: number | null
+          category_name_snapshot?: string
+          created_at?: string
+          customer_name?: string
+          customer_phone?: string
+          customer_user_id?: string | null
+          id?: string
+          location?: string
+          modality_snapshot?: string
+          notes?: string
+          preferred_date?: string | null
+          preferred_time?: string | null
+          pricing_snapshot?: NonNullable<Json>
+          request_code?: string
+          service_id?: string | null
+          service_title_snapshot?: string
+          status?: string
+          updated_at?: string
+          vehicle_model?: string | null
+          vehicle_type?: string | null
+          wash_type?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_service_requests_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "company_services"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "company_service_requests_service_id_fkey"
+            columns: ["service_id"]
+            isOneToOne: false
+            referencedRelation: "company_services_catalog"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      company_services: {
+        Row: {
+          active: boolean
+          category_id: string | null
+          created_at: string
+          custom_quote_required: boolean
+          description: string
+          id: string
+          image_url: string
+          modalities: NonNullable<Json>
+          price_display_enabled: boolean
+          pricing_options: NonNullable<Json>
+          slug: string
+          sort_order: number
+          title: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          category_id?: string | null
+          created_at?: string
+          custom_quote_required?: boolean
+          description?: string
+          id?: string
+          image_url?: string
+          modalities?: NonNullable<Json>
+          price_display_enabled?: boolean
+          pricing_options?: NonNullable<Json>
+          slug: string
+          sort_order?: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          category_id?: string | null
+          created_at?: string
+          custom_quote_required?: boolean
+          description?: string
+          id?: string
+          image_url?: string
+          modalities?: NonNullable<Json>
+          price_display_enabled?: boolean
+          pricing_options?: NonNullable<Json>
+          slug?: string
+          sort_order?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_services_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "service_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       express_deliveries: {
         Row: {
           additional_fee: number
@@ -1492,6 +1722,65 @@ export type Database = {
         }
         Relationships: []
       }
+      mototaxi_driver_locations: {
+        Row: {
+          accuracy_m: number | null
+          driver_id: string
+          heading_deg: number | null
+          id: number
+          latitude: number
+          longitude: number
+          recorded_at: string
+          ride_request_id: string | null
+          speed_mps: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          accuracy_m?: number | null
+          driver_id: string
+          heading_deg?: number | null
+          id?: never
+          latitude: number
+          longitude: number
+          recorded_at?: string
+          ride_request_id?: string | null
+          speed_mps?: number | null
+        }
+        Update: {
+          accuracy_m?: number | null
+          driver_id?: string
+          heading_deg?: number | null
+          id?: never
+          latitude?: number
+          longitude?: number
+          recorded_at?: string
+          ride_request_id?: string | null
+          speed_mps?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mototaxi_driver_locations_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "mototaxi_available_drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mototaxi_driver_locations_driver_id_fkey"
+            columns: ["driver_id"]
+            isOneToOne: false
+            referencedRelation: "mototaxi_drivers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mototaxi_driver_locations_ride_request_id_fkey"
+            columns: ["ride_request_id"]
+            isOneToOne: false
+            referencedRelation: "mototaxi_ride_requests"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mototaxi_drivers: {
         Row: {
           accepted_payment_methods: string[]
@@ -1595,6 +1884,64 @@ export type Database = {
           vehicle_photo_path?: string | null
           vehicle_plate?: string
           vehicle_type?: string
+        }
+        Relationships: []
+      }
+      mototaxi_emergency_alerts: {
+        Row: {
+          actor_name: string
+          actor_phone: string
+          actor_role: string
+          actor_user_id: string
+          admin_status: string
+          created_at: string
+          id: string
+          latitude: number | null
+          location_accuracy_m: number | null
+          location_source: string
+          longitude: number | null
+          note: string | null
+          ride_request_id: string
+          whatsapp_error: string | null
+          whatsapp_message_id: string | null
+          whatsapp_status: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_name: string
+          actor_phone?: string
+          actor_role: string
+          actor_user_id: string
+          admin_status?: string
+          created_at?: string
+          id?: string
+          latitude?: number | null
+          location_accuracy_m?: number | null
+          location_source?: string
+          longitude?: number | null
+          note?: string | null
+          ride_request_id: string
+          whatsapp_error?: string | null
+          whatsapp_message_id?: string | null
+          whatsapp_status?: string
+        }
+        Update: {
+          actor_name?: string
+          actor_phone?: string
+          actor_role?: string
+          actor_user_id?: string
+          admin_status?: string
+          created_at?: string
+          id?: string
+          latitude?: number | null
+          location_accuracy_m?: number | null
+          location_source?: string
+          longitude?: number | null
+          note?: string | null
+          ride_request_id?: string
+          whatsapp_error?: string | null
+          whatsapp_message_id?: string | null
+          whatsapp_status?: string
         }
         Relationships: []
       }
@@ -1823,6 +2170,37 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      mototaxi_trip_duration_alerts: {
+        Row: {
+          admin_status: string
+          created_at: string
+          elapsed_minutes: number
+          id: string
+          ride_request_id: string
+          started_at: string
+          threshold_minutes: number
+        }
+        ComputedFields: never
+        Insert: {
+          admin_status?: string
+          created_at?: string
+          elapsed_minutes: number
+          id?: string
+          ride_request_id: string
+          started_at: string
+          threshold_minutes: number
+        }
+        Update: {
+          admin_status?: string
+          created_at?: string
+          elapsed_minutes?: number
+          id?: string
+          ride_request_id?: string
+          started_at?: string
+          threshold_minutes?: number
+        }
+        Relationships: []
       }
       municipalities: {
         Row: {
@@ -2832,6 +3210,43 @@ export type Database = {
         }
         Relationships: []
       }
+      service_categories: {
+        Row: {
+          active: boolean
+          created_at: string
+          description: string
+          id: string
+          image_url: string
+          name: string
+          slug: string
+          sort_order: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          created_at?: string
+          description?: string
+          id?: string
+          image_url?: string
+          name: string
+          slug: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          description?: string
+          id?: string
+          image_url?: string
+          name?: string
+          slug?: string
+          sort_order?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       services: {
         Row: {
           availability_note: string
@@ -3235,6 +3650,32 @@ export type Database = {
       }
     }
     Views: {
+      company_services_catalog: {
+        Row: {
+          active: boolean | null
+          category_id: string | null
+          category_name: string | null
+          custom_quote_required: boolean | null
+          description: string | null
+          id: string | null
+          image_url: string | null
+          modalities: Json | null
+          price_display_enabled: boolean | null
+          pricing_options: Json | null
+          sort_order: number | null
+          title: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "company_services_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "service_categories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       mototaxi_available_drivers: {
         Row: {
           full_name: string | null
