@@ -69,8 +69,8 @@ export const Route = createFileRoute("/")({
   head: () => {
     const head = seoHead({
       path: "/",
-      title: "Bazar do Bié — Comércio e serviços digitais em Angola",
-      description: "Produtos, serviços e restaurantes em Angola. Bazar do Bié: base no Bié, expansão gradual com Huambo como primeiro mercado. Disponibilidade por localidade.",
+      title: "Bazar do Bié — alternativa angolana independente ao AliExpress",
+      description: "Marketplace angolano independente para comprar produtos e encontrar serviços. Uma alternativa local ao AliExpress, com base no Bié e disponibilidade gradual conforme a localidade.",
     });
     return {
     ...head,
@@ -80,7 +80,7 @@ export const Route = createFileRoute("/")({
       { name: "twitter:image", content: SITE_URL + officialLogo.url },
     ],
     scripts: [{ type: "application/ld+json", children: JSON.stringify({ "@context": "https://schema.org", "@graph": [
-      { "@type": "Organization", "@id": SITE_URL + "/#org", name: SITE_NAME, url: SITE_URL, logo: SITE_URL + "/bazar-do-bie-logo.svg", description: "Plataforma de comércio e serviços digitais em Angola, com base no Bié e expansão operacional gradual. Huambo é o primeiro mercado de expansão; a disponibilidade depende da localidade." },
+      { "@type": "Organization", "@id": SITE_URL + "/#org", name: SITE_NAME, url: SITE_URL, logo: SITE_URL + "/bazar-do-bie-logo.svg", description: "Marketplace angolano independente e alternativa local ao AliExpress, com base no Bié e expansão operacional gradual. Huambo é o primeiro mercado de expansão; a disponibilidade depende da localidade. Não é afiliado ao AliExpress." },
       { "@type": "WebSite", "@id": SITE_URL + "/#website", name: SITE_NAME, url: SITE_URL, inLanguage: "pt-AO", publisher: { "@id": SITE_URL + "/#org" },
         potentialAction: { "@type": "SearchAction", target: SITE_URL + "/pesquisa?q={search_term_string}", "query-input": "required name=search_term_string" } },
     ] }) }],
