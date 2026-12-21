@@ -68,9 +68,12 @@ export const Route = createFileRoute("/api/public/company-services")({
             name: category.name,
             slug: category.slug,
             description: category.description ?? "",
-            imageUrl: category.image_url ?? null,
+            imageUrl: category.image_url || null,
           }));
-          const services = (serviceResult.data ?? []).map((service) => {
+          const services = (serviceResult.data ?? []).flatMap((service) => {
+            const id = service.id;
+            const title = service.title;
+            if (!id || !title) return [];
             const rawOptions = Array.isArray(service.pricing_options) ? service.pricing_options : [];
             const pricingOptions = rawOptions.map((option) => {
               const record = option && typeof option === "object" ? (option as Record<string, unknown>) : {};
@@ -83,18 +86,22 @@ export const Route = createFileRoute("/api/public/company-services")({
                 wash_type: typeof record["wash_type"] === "string" ? record["wash_type"] : null,
               };
             });
-            return {
-              id: service.id,
-              categoryId: service.category_id,
-              categoryName: service.category_name,
-              title: service.title,
-              description: service.description,
-              imageUrl: service.image_url ?? null,
-              modalities: Array.isArray(service.modalities) ? service.modalities : [],
-              pricingOptions,
-              priceDisplayEnabled: service.price_display_enabled,
-              customQuoteRequired: service.custom_quote_required,
-            };
+            return [
+              {
+                id,
+                categoryId: service.category_id,
+                categoryName: service.category_name,
+                title,
+                description: service.description ?? "",
+                imageUrl: service.image_url || null,
+                modalities: (Array.isArray(service.modalities) ? service.modalities : []).filter(
+                  (item): item is string => typeof item === "string",
+                ),
+                pricingOptions,
+                priceDisplayEnabled: service.price_display_enabled ?? false,
+                customQuoteRequired: service.custom_quote_required ?? false,
+              },
+            ];
           });
 
           return { categories, services };

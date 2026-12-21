@@ -3,6 +3,7 @@
 ## Aplicativo nativo Bazar do Bié (iPhone e Android; pedido actual)
 - [ ] Ligar autenticação e dados do app ao mesmo backend do site, sem duplicar contas ou regras de segurança.
 - [ ] Entregar compras e encomendas: catálogo, pesquisa, opções, carrinho, checkout e acompanhamento.
+- [ ] No app, exigir início de sessão para fazer encomendas e pedidos de serviço; navegar no catálogo continua livre.
 - [ ] Entregar áreas de vendedor e administração com permissões equivalentes às do site.
 - [ ] Entregar mototáxi com passageiro, motorista e localização ao vivo, e serviços/Bazar Seguro.
 - [ ] Testar cada percurso no Quick view e confirmar requisitos pendentes antes de publicar nas lojas.
