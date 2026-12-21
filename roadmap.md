@@ -1,5 +1,12 @@
 # Roadmap
 
+## Aplicativo nativo Bazar do Bié (iPhone e Android; pedido actual)
+- [ ] Ligar autenticação e dados do app ao mesmo backend do site, sem duplicar contas ou regras de segurança.
+- [ ] Entregar compras e encomendas: catálogo, pesquisa, opções, carrinho, checkout e acompanhamento.
+- [ ] Entregar áreas de vendedor e administração com permissões equivalentes às do site.
+- [ ] Entregar mototáxi com passageiro, motorista e localização ao vivo, e serviços/Bazar Seguro.
+- [ ] Testar cada percurso no Quick view e confirmar requisitos pendentes antes de publicar nas lojas.
+
 ## Ligações após mudança de workspace (pedido actual)
 - [x] Reconectar Google Maps Platform e confirmar a chave do mapa disponível no site.
 - [ ] Reconectar WhatsApp Business — cartão de ligação recusado; as confirmações automáticas de encomenda ficam sem envio até a ligação ser feita.
