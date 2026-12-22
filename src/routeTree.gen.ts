@@ -39,9 +39,13 @@ import { Route as ProdutoIdRouteImport } from './routes/produto.$id'
 import { Route as VendedorIdRouteImport } from './routes/vendedor.$id'
 import { Route as AuthenticatedMototaxiMotoristaNovaViagemRouteImport } from './routes/_authenticated/mototaxi-motorista.nova-viagem'
 import { Route as ApiPrivateProductImageRouteImport } from './routes/api/private/product-image'
+import { Route as ApiPublicAccountRouteImport } from './routes/api/public/account'
+import { Route as ApiPublicCatalogOptionsRouteImport } from './routes/api/public/catalog-options'
 import { Route as ApiPublicCompanyServicesRouteImport } from './routes/api/public/company-services'
+import { Route as ApiPublicOrdersRouteImport } from './routes/api/public/orders'
 import { Route as ApiPublicProductImageRouteImport } from './routes/api/public/product-image'
 import { Route as ApiPublicProductsRouteImport } from './routes/api/public/products'
+import { Route as ApiPublicServiceRequestsRouteImport } from './routes/api/public/service-requests'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as ApiPublicVersionRouteImport } from './routes/api/public/version'
 import { Route as BazarSeguroVerificarTokenRouteImport } from './routes/bazar-seguro_.verificar.$token'
@@ -202,12 +206,27 @@ const ApiPrivateProductImageRoute = ApiPrivateProductImageRouteImport.update({
   path: '/api/private/product-image',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicAccountRoute = ApiPublicAccountRouteImport.update({
+  id: '/api/public/account',
+  path: '/api/public/account',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicCatalogOptionsRoute = ApiPublicCatalogOptionsRouteImport.update({
+  id: '/api/public/catalog-options',
+  path: '/api/public/catalog-options',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCompanyServicesRoute =
   ApiPublicCompanyServicesRouteImport.update({
     id: '/api/public/company-services',
     path: '/api/public/company-services',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicOrdersRoute = ApiPublicOrdersRouteImport.update({
+  id: '/api/public/orders',
+  path: '/api/public/orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicProductImageRoute = ApiPublicProductImageRouteImport.update({
   id: '/api/public/product-image',
   path: '/api/public/product-image',
@@ -218,6 +237,12 @@ const ApiPublicProductsRoute = ApiPublicProductsRouteImport.update({
   path: '/api/public/products',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicServiceRequestsRoute =
+  ApiPublicServiceRequestsRouteImport.update({
+    id: '/api/public/service-requests',
+    path: '/api/public/service-requests',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicStripeWebhookRoute = ApiPublicStripeWebhookRouteImport.update({
   id: '/api/public/stripe-webhook',
   path: '/api/public/stripe-webhook',
@@ -276,9 +301,13 @@ export interface FileRoutesByFullPath {
   '/vendedor/$id': typeof VendedorIdRoute
   '/mototaxi-motorista/nova-viagem': typeof AuthenticatedMototaxiMotoristaNovaViagemRoute
   '/api/private/product-image': typeof ApiPrivateProductImageRoute
+  '/api/public/account': typeof ApiPublicAccountRoute
+  '/api/public/catalog-options': typeof ApiPublicCatalogOptionsRoute
   '/api/public/company-services': typeof ApiPublicCompanyServicesRoute
+  '/api/public/orders': typeof ApiPublicOrdersRoute
   '/api/public/product-image': typeof ApiPublicProductImageRoute
   '/api/public/products': typeof ApiPublicProductsRouteWithChildren
+  '/api/public/service-requests': typeof ApiPublicServiceRequestsRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/version': typeof ApiPublicVersionRoute
   '/bazar-seguro/verificar/$token': typeof BazarSeguroVerificarTokenRoute
@@ -315,9 +344,13 @@ export interface FileRoutesByTo {
   '/vendedor/$id': typeof VendedorIdRoute
   '/mototaxi-motorista/nova-viagem': typeof AuthenticatedMototaxiMotoristaNovaViagemRoute
   '/api/private/product-image': typeof ApiPrivateProductImageRoute
+  '/api/public/account': typeof ApiPublicAccountRoute
+  '/api/public/catalog-options': typeof ApiPublicCatalogOptionsRoute
   '/api/public/company-services': typeof ApiPublicCompanyServicesRoute
+  '/api/public/orders': typeof ApiPublicOrdersRoute
   '/api/public/product-image': typeof ApiPublicProductImageRoute
   '/api/public/products': typeof ApiPublicProductsRouteWithChildren
+  '/api/public/service-requests': typeof ApiPublicServiceRequestsRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/version': typeof ApiPublicVersionRoute
   '/bazar-seguro/verificar/$token': typeof BazarSeguroVerificarTokenRoute
@@ -356,9 +389,13 @@ export interface FileRoutesById {
   '/vendedor/$id': typeof VendedorIdRoute
   '/_authenticated/mototaxi-motorista/nova-viagem': typeof AuthenticatedMototaxiMotoristaNovaViagemRoute
   '/api/private/product-image': typeof ApiPrivateProductImageRoute
+  '/api/public/account': typeof ApiPublicAccountRoute
+  '/api/public/catalog-options': typeof ApiPublicCatalogOptionsRoute
   '/api/public/company-services': typeof ApiPublicCompanyServicesRoute
+  '/api/public/orders': typeof ApiPublicOrdersRoute
   '/api/public/product-image': typeof ApiPublicProductImageRoute
   '/api/public/products': typeof ApiPublicProductsRouteWithChildren
+  '/api/public/service-requests': typeof ApiPublicServiceRequestsRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/version': typeof ApiPublicVersionRoute
   '/bazar-seguro_/verificar/$token': typeof BazarSeguroVerificarTokenRoute
@@ -397,9 +434,13 @@ export interface FileRouteTypes {
     | '/vendedor/$id'
     | '/mototaxi-motorista/nova-viagem'
     | '/api/private/product-image'
+    | '/api/public/account'
+    | '/api/public/catalog-options'
     | '/api/public/company-services'
+    | '/api/public/orders'
     | '/api/public/product-image'
     | '/api/public/products'
+    | '/api/public/service-requests'
     | '/api/public/stripe-webhook'
     | '/api/public/version'
     | '/bazar-seguro/verificar/$token'
@@ -436,9 +477,13 @@ export interface FileRouteTypes {
     | '/vendedor/$id'
     | '/mototaxi-motorista/nova-viagem'
     | '/api/private/product-image'
+    | '/api/public/account'
+    | '/api/public/catalog-options'
     | '/api/public/company-services'
+    | '/api/public/orders'
     | '/api/public/product-image'
     | '/api/public/products'
+    | '/api/public/service-requests'
     | '/api/public/stripe-webhook'
     | '/api/public/version'
     | '/bazar-seguro/verificar/$token'
@@ -476,9 +521,13 @@ export interface FileRouteTypes {
     | '/vendedor/$id'
     | '/_authenticated/mototaxi-motorista/nova-viagem'
     | '/api/private/product-image'
+    | '/api/public/account'
+    | '/api/public/catalog-options'
     | '/api/public/company-services'
+    | '/api/public/orders'
     | '/api/public/product-image'
     | '/api/public/products'
+    | '/api/public/service-requests'
     | '/api/public/stripe-webhook'
     | '/api/public/version'
     | '/bazar-seguro_/verificar/$token'
@@ -509,9 +558,13 @@ export interface RootRouteChildren {
   ProdutoIdRoute: typeof ProdutoIdRoute
   VendedorIdRoute: typeof VendedorIdRoute
   ApiPrivateProductImageRoute: typeof ApiPrivateProductImageRoute
+  ApiPublicAccountRoute: typeof ApiPublicAccountRoute
+  ApiPublicCatalogOptionsRoute: typeof ApiPublicCatalogOptionsRoute
   ApiPublicCompanyServicesRoute: typeof ApiPublicCompanyServicesRoute
+  ApiPublicOrdersRoute: typeof ApiPublicOrdersRoute
   ApiPublicProductImageRoute: typeof ApiPublicProductImageRoute
   ApiPublicProductsRoute: typeof ApiPublicProductsRouteWithChildren
+  ApiPublicServiceRequestsRoute: typeof ApiPublicServiceRequestsRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiPublicVersionRoute: typeof ApiPublicVersionRoute
   BazarSeguroVerificarTokenRoute: typeof BazarSeguroVerificarTokenRoute
@@ -730,11 +783,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPrivateProductImageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/account': {
+      id: '/api/public/account'
+      path: '/api/public/account'
+      fullPath: '/api/public/account'
+      preLoaderRoute: typeof ApiPublicAccountRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/catalog-options': {
+      id: '/api/public/catalog-options'
+      path: '/api/public/catalog-options'
+      fullPath: '/api/public/catalog-options'
+      preLoaderRoute: typeof ApiPublicCatalogOptionsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/company-services': {
       id: '/api/public/company-services'
       path: '/api/public/company-services'
       fullPath: '/api/public/company-services'
       preLoaderRoute: typeof ApiPublicCompanyServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/orders': {
+      id: '/api/public/orders'
+      path: '/api/public/orders'
+      fullPath: '/api/public/orders'
+      preLoaderRoute: typeof ApiPublicOrdersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/product-image': {
@@ -749,6 +823,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/products'
       fullPath: '/api/public/products'
       preLoaderRoute: typeof ApiPublicProductsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/service-requests': {
+      id: '/api/public/service-requests'
+      path: '/api/public/service-requests'
+      fullPath: '/api/public/service-requests'
+      preLoaderRoute: typeof ApiPublicServiceRequestsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/stripe-webhook': {
@@ -863,9 +944,13 @@ const rootRouteChildren: RootRouteChildren = {
   ProdutoIdRoute: ProdutoIdRoute,
   VendedorIdRoute: VendedorIdRoute,
   ApiPrivateProductImageRoute: ApiPrivateProductImageRoute,
+  ApiPublicAccountRoute: ApiPublicAccountRoute,
+  ApiPublicCatalogOptionsRoute: ApiPublicCatalogOptionsRoute,
   ApiPublicCompanyServicesRoute: ApiPublicCompanyServicesRoute,
+  ApiPublicOrdersRoute: ApiPublicOrdersRoute,
   ApiPublicProductImageRoute: ApiPublicProductImageRoute,
   ApiPublicProductsRoute: ApiPublicProductsRouteWithChildren,
+  ApiPublicServiceRequestsRoute: ApiPublicServiceRequestsRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiPublicVersionRoute: ApiPublicVersionRoute,
   BazarSeguroVerificarTokenRoute: BazarSeguroVerificarTokenRoute,

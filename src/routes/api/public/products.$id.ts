@@ -31,6 +31,7 @@ type ProductDetailRow = {
     | { id: string; label: string; image_url: string; price: number | string; position: number; active: boolean }[]
     | null;
   sellers: {
+    id: string;
     full_name: string;
     store_name: string | null;
     municipality: string;
@@ -63,6 +64,8 @@ export const Route = createFileRoute("/api/public/products/$id")({
               minimumQuantity: z.number().int(),
               createdAt: z.iso.datetime({ offset: true }),
               sellerName: z.string(),
+              sellerId: z.uuid().nullable(),
+              paymentMethods: z.array(z.string()),
               municipality: z.string(),
               province: z.string().nullable(),
               categoryName: z.string().nullable(),
@@ -76,7 +79,7 @@ export const Route = createFileRoute("/api/public/products/$id")({
           const { data, error } = await supabase
             .from("products")
             .select(
-              "id,name,description,price,original_price,condition,location,delivery_fee,delivery_scope,delivery_location,min_order_quantity,created_at,product_images(url,position),product_variants(id,label,image_url,price,position,active),sellers(full_name,store_name,municipality,province),categories(name,slug)",
+              "id,name,description,price,original_price,condition,location,delivery_fee,delivery_scope,delivery_location,min_order_quantity,created_at,product_images(url,position),product_variants(id,label,image_url,price,position,active),sellers(id,full_name,store_name,municipality,province),categories(name,slug)",
             )
             .eq("id", input.id)
             .eq("status", "aprovado")
@@ -94,6 +97,17 @@ export const Route = createFileRoute("/api/public/products/$id")({
             ...variants.map((variant) => variant.image_url),
           ];
           const imageUrls = await signApprovedProductImages(supabase, rawImagePaths);
+          // Only the accepted method names of this approved listing's seller, as the website product page shows them.
+          let paymentMethods: string[] = [];
+          if (row.sellers?.id) {
+            const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+            const { data: methods } = await supabaseAdmin
+              .from("seller_payment_methods")
+              .select("method")
+              .eq("seller_id", row.sellers.id)
+              .order("method");
+            paymentMethods = (methods ?? []).map((entry) => String(entry.method));
+          }
           const product = {
             id: row.id,
             name: row.name,
@@ -108,6 +122,8 @@ export const Route = createFileRoute("/api/public/products/$id")({
             minimumQuantity: Math.max(1, Number(row.min_order_quantity)),
             createdAt: row.created_at,
             sellerName: row.sellers?.store_name || row.sellers?.full_name || "Vendedor",
+            sellerId: row.sellers?.id ?? null,
+            paymentMethods,
             municipality: row.sellers?.municipality || row.location,
             province: row.sellers?.province ?? null,
             categoryName: row.categories?.name ?? null,

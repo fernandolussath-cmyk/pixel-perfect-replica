@@ -9,6 +9,7 @@ import { useLayoutEffect } from "react";
 import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
+import { LovableApiGate } from "../components/lovable-api-gate";
 import { LovablePreviewErrorReporter } from "../components/lovable-preview-error-reporter";
 import { isEmbeddedWeb, LovablePreviewSafeArea } from "../components/lovable-preview-safe-area";
 import { LovablePreviewTextSelection } from "../components/lovable-preview-text-selection";
@@ -16,8 +17,9 @@ import { LovableSimulatorGuard } from "../components/lovable-simulator-guard";
 import { platformStackOptions } from "../components/native/stackOptions";
 import { OSBridge } from "../components/os/OSBridge";
 import { ExpandHost } from "../components/ui/ExpandCard";
+import { CartProvider } from "../lib/cart";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
-import { navigationThemes, useAppColorScheme } from "../lib/theme";
+import { navigationThemes, palette, useAppColorScheme } from "../lib/theme";
 import { ToastHost } from "../components/ui/Toast";
 
 // Only Quick view has a document; the phone's type check has no DOM types.
@@ -70,6 +72,15 @@ export default function RootLayout() {
     document.documentElement.classList.toggle("dark", scheme === "dark");
   }, [scheme]);
 
+  const ground = palette[scheme].background;
+  // Pushed screens carry the native header with the system back button.
+  const pushedHeader = {
+    headerShown: true,
+    headerShadowVisible: false,
+    headerBackButtonDisplayMode: "minimal",
+    headerStyle: Platform.OS === "web" ? { backgroundColor: ground } : undefined,
+  } as const;
+
   // A few milliseconds on Android and web, while storage answers which screens have had their entrance.
   if (!entranceReady) return null;
 
@@ -85,14 +96,27 @@ export default function RootLayout() {
                 <ReduceMotionSync />
                 <OSBridge />
                 <StatusBar style="auto" />
-                <ExpandHost>
-                  <Stack
-                    screenOptions={{
-                      headerShown: false,
-                      ...platformStackOptions,
-                    }}
-                  />
-                </ExpandHost>
+                <LovableApiGate>
+                  <CartProvider>
+                    <ExpandHost>
+                      <Stack
+                        screenOptions={{
+                          headerShown: false,
+                          ...platformStackOptions,
+                          contentStyle: { backgroundColor: ground },
+                        }}
+                      >
+                        <Stack.Screen name="(tabs)" />
+                        <Stack.Screen name="produto/[id]" />
+                        <Stack.Screen name="checkout" options={{ ...pushedHeader, title: "Finalizar encomenda" }} />
+                        <Stack.Screen name="entrar" options={{ ...pushedHeader, title: "Entrar" }} />
+                        <Stack.Screen name="pedidos" options={{ ...pushedHeader, title: "Os meus pedidos" }} />
+                        <Stack.Screen name="servico/[id]" options={{ ...pushedHeader, title: "Pedir serviço" }} />
+                        <Stack.Screen name="privacidade" options={{ ...pushedHeader, title: "Privacidade" }} />
+                      </Stack>
+                    </ExpandHost>
+                  </CartProvider>
+                </LovableApiGate>
                 <ToastHost />
               </ThemeProvider>
             </LovableSimulatorGuard>

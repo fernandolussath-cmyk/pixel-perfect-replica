@@ -3,6 +3,378 @@
   "unknownEnumValue": "__unknown__",
   "operations": [
     {
+      "name": "createOrder",
+      "method": "POST",
+      "path": "/api/public/orders",
+      "file": "src/routes/api/public/orders.ts",
+      "summary": "Register the signed-in buyer's cart as purchase requests, with the same rules as the website checkout.",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "items": {
+            "minItems": 1,
+            "maxItems": 30,
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "productId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                },
+                "variantId": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "format": "uuid",
+                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 100000
+                },
+                "paymentMethod": {
+                  "type": "string",
+                  "enum": [
+                    "keche",
+                    "iban",
+                    "express"
+                  ]
+                }
+              },
+              "required": [
+                "productId",
+                "quantity",
+                "paymentMethod"
+              ]
+            }
+          },
+          "buyerName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "buyerPhone": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 40
+          },
+          "buyerAlternatePhone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 40
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "buyerAddress": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 240
+          },
+          "buyerMunicipality": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "buyerProvince": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "publicLandmarks": {
+            "type": "string",
+            "minLength": 3,
+            "maxLength": 240
+          },
+          "whatsAppConsent": {
+            "default": false,
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "buyerName",
+          "buyerPhone",
+          "buyerAddress",
+          "buyerMunicipality",
+          "buyerProvince",
+          "publicLandmarks"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                },
+                "trackingCode": {
+                  "type": "string"
+                },
+                "productName": {
+                  "type": "string"
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "unitPrice": {
+                  "type": "number"
+                },
+                "deliveryFee": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "trackingCode",
+                "productName",
+                "quantity",
+                "unitPrice",
+                "deliveryFee"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "orders"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "createServiceRequest",
+      "method": "POST",
+      "path": "/api/public/service-requests",
+      "file": "src/routes/api/public/service-requests.ts",
+      "summary": "Send a request for a Bazar do Bié service from the signed-in customer's account.",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "serviceId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+          },
+          "customerName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "customerPhone": {
+            "type": "string",
+            "pattern": "^[+0-9() .-]{6,40}$"
+          },
+          "location": {
+            "type": "string",
+            "minLength": 4,
+            "maxLength": 300
+          },
+          "modality": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "pricingOption": {
+            "type": "object",
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "billingUnit": {
+                "type": "string"
+              },
+              "vehicleType": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "washType": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "label",
+              "billingUnit"
+            ]
+          },
+          "notes": {
+            "type": "string",
+            "maxLength": 1500
+          }
+        },
+        "required": [
+          "serviceId",
+          "customerName",
+          "customerPhone",
+          "location"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+          },
+          "requestCode": {
+            "type": "string"
+          },
+          "serviceTitle": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "quote": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-]\\d{2}:\\d{2})))$"
+          }
+        },
+        "required": [
+          "id",
+          "requestCode",
+          "serviceTitle",
+          "status",
+          "quote",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "deleteMyAccount",
+      "method": "DELETE",
+      "path": "/api/public/account",
+      "file": "src/routes/api/public/account.ts",
+      "summary": "Delete the signed-in account, or record the request when the account still runs a shop or driver profile.",
+      "public": false,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "deleted",
+              "requested"
+            ]
+          }
+        },
+        "required": [
+          "outcome"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "getCatalogOptions",
+      "method": "GET",
+      "path": "/api/public/catalog-options",
+      "file": "src/routes/api/public/catalog-options.ts",
+      "summary": "Product categories and the delivery places a buyer can choose.",
+      "public": true,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "slug": {
+                  "type": "string"
+                },
+                "name": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "slug",
+                "name"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "province": {
+                  "type": "string"
+                },
+                "municipality": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "province",
+                "municipality"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "categories",
+          "places"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "getProduct",
       "method": "GET",
       "path": "/api/public/products/$id",
@@ -83,6 +455,24 @@
                   },
                   "sellerName": {
                     "type": "string"
+                  },
+                  "sellerId": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "uuid",
+                        "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "paymentMethods": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
                   },
                   "municipality": {
                     "type": "string"
@@ -195,6 +585,8 @@
                   "minimumQuantity",
                   "createdAt",
                   "sellerName",
+                  "sellerId",
+                  "paymentMethods",
                   "municipality",
                   "province",
                   "categoryName",
@@ -212,6 +604,40 @@
         },
         "required": [
           "product"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "getSiteLinks",
+      "method": "GET",
+      "path": "/api/public/account",
+      "file": "src/routes/api/public/account.ts",
+      "summary": "Website pages the app opens for areas that are not in the app yet.",
+      "public": true,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "mototaxi": {
+            "type": "string"
+          },
+          "sell": {
+            "type": "string"
+          },
+          "safety": {
+            "type": "string"
+          },
+          "tracking": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "mototaxi",
+          "sell",
+          "safety",
+          "tracking"
         ],
         "additionalProperties": false
       }
@@ -403,6 +829,154 @@
       }
     },
     {
+      "name": "listMyOrders",
+      "method": "GET",
+      "path": "/api/public/orders",
+      "file": "src/routes/api/public/orders.ts",
+      "summary": "List the orders the signed-in buyer placed from their account.",
+      "public": false,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "orders": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                },
+                "trackingCode": {
+                  "type": "string"
+                },
+                "productName": {
+                  "type": "string"
+                },
+                "optionLabel": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "quantity": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "unitPrice": {
+                  "type": "number"
+                },
+                "deliveryFee": {
+                  "type": "number"
+                },
+                "paymentMethod": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-]\\d{2}:\\d{2})))$"
+                }
+              },
+              "required": [
+                "id",
+                "trackingCode",
+                "productName",
+                "optionLabel",
+                "quantity",
+                "unitPrice",
+                "deliveryFee",
+                "paymentMethod",
+                "status",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "orders"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "listMyServiceRequests",
+      "method": "GET",
+      "path": "/api/public/service-requests",
+      "file": "src/routes/api/public/service-requests.ts",
+      "summary": "List the Bazar do Bié service requests the signed-in customer sent.",
+      "public": false,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid",
+                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+                },
+                "requestCode": {
+                  "type": "string"
+                },
+                "serviceTitle": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "quote": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "createdAt": {
+                  "type": "string",
+                  "format": "date-time",
+                  "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d(?::[0-5]\\d(?:\\.\\d+)?)?(?:Z|([+-]\\d{2}:\\d{2})))$"
+                }
+              },
+              "required": [
+                "id",
+                "requestCode",
+                "serviceTitle",
+                "status",
+                "quote",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "requests"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "listProducts",
       "method": "GET",
       "path": "/api/public/products",
@@ -556,15 +1130,25 @@
     "src/integrations/supabase/client.server.ts": "sha256:56ec7f9ac40ccdf96d8aba4f7fe33a586590ac63420b81e6cd5dc1e4777ee28e",
     "src/lib/api-auth.server.ts": "sha256:d021271dc0a50f3a082f494753c2dd8256bb6a0cfd2b501dc6c5830a55d4ea14",
     "src/lib/api-route.ts": "sha256:329612f84a59df70d8ffd91640bb35d99fb8adaab52d1a785ce5b2f804d4ad9c",
+    "src/lib/buyer-checkout.server.ts": "sha256:addaa58eed295bc5f814522d51f02155f4f7e6e9d4d72f223e7ed69d944d0fcf",
+    "src/lib/buyer-contact.ts": "sha256:0670efbb8dea6d63e2a58b61d4c6489cf7e4ba117e27b119fbcba1fd9940a391",
+    "src/lib/buyer-order-input.ts": "sha256:0701a4ff942428386b12d912c84371e40911f5abded69664a8e9e6082c84fc46",
     "src/lib/product-api.server.ts": "sha256:81fbb1f0c1521ec244059256926d6a8df1b856e98a49373a9a007eff484cf227",
     "src/lib/product-image-upload.server.ts": "sha256:ca6e32c47c76b4cd9efdfc6b7a447563d064a187a620a42c7ffdd429afed5475",
+    "src/lib/push.server.ts": "sha256:ac38196b2fa7b1cc19114078374b712254f8975019e2bec14ab62d4e703687d4",
+    "src/lib/seller-recovery.ts": "sha256:45fb62bfb6b1c5453af9e218d112d3ff82b99299c031071ce91a42c47c774fec",
     "src/lib/supabase-auth-api.server.ts": "sha256:c86f204e028cd834405e3e73045f139f12f423650c89774eb2a4857ccac9904e",
     "src/lib/whatsapp-buyer.server.ts": "sha256:e0bd33bfc3a2c43ead48dfedce63fce00fe44edf38b9937ad9554a6c906c8693",
+    "src/lib/whatsapp-order.rules.ts": "sha256:f72d7994ecc726786971b7e075afd53bdbd125069ebc9594cf63c3a305ffc5e8",
     "src/lib/whatsapp.server.ts": "sha256:68aa217accce73a3d6ce125faf063ed755a130cf4ad6db4700f591753fef3252",
+    "src/routes/api/public/account.ts": "sha256:e631749622f516add5070fe7d08974c7c4b2390b4911dee88f8839f6a7e6ced3",
+    "src/routes/api/public/catalog-options.ts": "sha256:f8be6d155e878cbf6d6dad2c524a31a659a046b49cb0e52e11f1f2ad5fe544c6",
     "src/routes/api/public/company-services.ts": "sha256:6f36b6d24fb6ec201a697adb385bc81bb5fb4487fdb82d9aa7f419ff193bc3ee",
+    "src/routes/api/public/orders.ts": "sha256:15989f638f7c48874149359e7627fd70b34bd6c0b5937d4ca2bffb2135fefafd",
     "src/routes/api/public/product-image.ts": "sha256:06cd72767b1c9637ec64f188fb63018a17006d8f340822196caa672b508a6ebc",
-    "src/routes/api/public/products.$id.ts": "sha256:e9295518c008248602cd125f2922229eadbdaaa4e157650fd98f535574fea868",
+    "src/routes/api/public/products.$id.ts": "sha256:93d9c4db77c0d6cfb8d1042872f1e3ebb17902ee8393b95d36734bdb0c58b8d3",
     "src/routes/api/public/products.ts": "sha256:33a4b8aeaed021d2e57fffe351a55dbef1bf89397249c115018539beacb353c1",
+    "src/routes/api/public/service-requests.ts": "sha256:4b075f8f99d9fb4c16ff804a0d9e02c4c8963d300072052097b7b67e0fdb0cf4",
     "src/routes/api/public/stripe-webhook.ts": "sha256:52d7fc5d633ce9c667a2300fd55866c8f55821e1695155bf50443b68596664c9",
     "src/routes/api/public/version.ts": "sha256:a0e9680baf0700f6716d068920d21c470034b70aa4461ab38f1d02f25bf5c49b",
     "src/routes/api/public/whatsapp/webhook.ts": "sha256:928881a2405dbd2cb9fd95932c78f0c5449ef22e39def8cc63b6382a4b407fbc"

@@ -1,12 +1,15 @@
 # Roadmap
 
 ## Aplicativo nativo Bazar do Bié (iPhone e Android; pedido actual)
-- [ ] Ligar autenticação e dados do app ao mesmo backend do site, sem duplicar contas ou regras de segurança.
-- [ ] Entregar compras e encomendas: catálogo, pesquisa, opções, carrinho, checkout e acompanhamento.
-- [ ] No app, exigir início de sessão para fazer encomendas e pedidos de serviço; navegar no catálogo continua livre.
-- [ ] Entregar áreas de vendedor e administração com permissões equivalentes às do site.
-- [ ] Entregar mototáxi com passageiro, motorista e localização ao vivo, e serviços/Bazar Seguro.
-- [ ] Testar cada percurso no Quick view e confirmar requisitos pendentes antes de publicar nas lojas.
+- [x] Ligar autenticação e dados do app ao mesmo backend do site, sem duplicar contas ou regras de segurança.
+- [x] Compras no app: loja com pesquisa e categorias, produto com opções, carrinho, checkout, lista de pedidos, cores e ícone da marca.
+- [x] No app, exigir início de sessão para fazer encomendas e pedidos de serviço; navegar no catálogo continua livre.
+- [x] Serviços do Bazar do Bié: catálogo e pedido de serviço com conta.
+- [x] Conta: entrar, criar conta, terminar sessão, eliminar conta e política de privacidade dentro do app.
+- [ ] Testar com sessão iniciada: checkout, pedido de serviço, lista de pedidos e eliminação de conta (não testado para não criar encomendas reais nem avisar vendedores).
+- [ ] Entregar área de vendedor e de administração no app (por agora abrem o site a partir de Conta).
+- [ ] Entregar mototáxi (passageiro, motorista, localização ao vivo) e Bazar Seguro no app (por agora abrem o site).
+- [ ] Antes das lojas: página pública de privacidade no site, rever o texto de privacidade com o dono, e testar em iPhone e Android.
 
 ## Ligações após mudança de workspace (pedido actual)
 - [x] Reconectar Google Maps Platform e confirmar a chave do mapa disponível no site.
