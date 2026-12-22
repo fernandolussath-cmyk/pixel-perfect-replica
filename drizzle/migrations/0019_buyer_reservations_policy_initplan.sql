@@ -1,0 +1,2 @@
+DROP POLICY "Buyer reads own reservations" ON public.product_reservations;
+CREATE POLICY "Buyer reads own reservations" ON public.product_reservations FOR SELECT TO authenticated USING (buyer_user_id = (select auth.uid()));

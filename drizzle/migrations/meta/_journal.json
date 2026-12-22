@@ -127,6 +127,20 @@
       "when": 1797438642813,
       "tag": "0017_mototaxi_driver_locations_public",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797897934624,
+      "tag": "0018_buyer_account_on_reservations",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797897983013,
+      "tag": "0019_buyer_reservations_policy_initplan",
+      "breakpoints": true
     }
   ]
 }

@@ -2491,6 +2491,7 @@ export type Database = {
           buyer_alternate_phone: string | null
           buyer_name: string
           buyer_phone: string
+          buyer_user_id: string | null
           created_at: string
           delivery_fee_snapshot: number
           delivery_included_snapshot: boolean
@@ -2520,6 +2521,7 @@ export type Database = {
           buyer_alternate_phone?: string | null
           buyer_name: string
           buyer_phone: string
+          buyer_user_id?: string | null
           created_at?: string
           delivery_fee_snapshot?: number
           delivery_included_snapshot?: boolean
@@ -2548,6 +2550,7 @@ export type Database = {
           buyer_alternate_phone?: string | null
           buyer_name?: string
           buyer_phone?: string
+          buyer_user_id?: string | null
           created_at?: string
           delivery_fee_snapshot?: number
           delivery_included_snapshot?: boolean
