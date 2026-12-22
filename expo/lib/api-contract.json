@@ -1141,7 +1141,7 @@
     "src/lib/whatsapp-buyer.server.ts": "sha256:e0bd33bfc3a2c43ead48dfedce63fce00fe44edf38b9937ad9554a6c906c8693",
     "src/lib/whatsapp-order.rules.ts": "sha256:f72d7994ecc726786971b7e075afd53bdbd125069ebc9594cf63c3a305ffc5e8",
     "src/lib/whatsapp.server.ts": "sha256:68aa217accce73a3d6ce125faf063ed755a130cf4ad6db4700f591753fef3252",
-    "src/routes/api/public/account.ts": "sha256:e631749622f516add5070fe7d08974c7c4b2390b4911dee88f8839f6a7e6ced3",
+    "src/routes/api/public/account.ts": "sha256:712837128cb432c92f3e0e875b1059a8a051aebd0c725e6b5e1c1416c11b5f87",
     "src/routes/api/public/catalog-options.ts": "sha256:f8be6d155e878cbf6d6dad2c524a31a659a046b49cb0e52e11f1f2ad5fe544c6",
     "src/routes/api/public/company-services.ts": "sha256:6f36b6d24fb6ec201a697adb385bc81bb5fb4487fdb82d9aa7f419ff193bc3ee",
     "src/routes/api/public/orders.ts": "sha256:15989f638f7c48874149359e7627fd70b34bd6c0b5937d4ca2bffb2135fefafd",
