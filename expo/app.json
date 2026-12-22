@@ -29,7 +29,13 @@
       "expo-web-browser",
       "expo-image",
       "expo-font",
-      "expo-secure-store"
+      "expo-secure-store",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O Bazar do Bié usa a sua localização para mostrar os motoristas perto de si e indicar ao motorista onde o deve recolher."
+        }
+      ]
     ],
     "android": {
       "package": "app.bazardobie.vggqxm"

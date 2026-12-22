@@ -15,6 +15,8 @@ const ProductSummary = z.object({
   municipality: z.string(),
   categoryName: z.string().nullable(),
   categorySlug: z.string().nullable(),
+  province: z.string().nullable(),
+  soldCount: z.number(),
   imageUrl: z.string().nullable(),
   createdAt: z.iso.datetime({ offset: true }),
 });
@@ -27,6 +29,7 @@ type ProductRow = {
   condition: string;
   location: string;
   created_at: string;
+  sold_count: number | null;
   product_images: { url: string; position: number }[] | null;
   sellers: {
     full_name: string;
@@ -47,6 +50,9 @@ export const Route = createFileRoute("/api/public/products")({
         input: z.object({
           query: z.string().trim().max(80).optional(),
           categorySlug: z.string().trim().max(80).optional(),
+          province: z.string().trim().max(80).optional(),
+          municipality: z.string().trim().max(120).optional(),
+          condition: z.enum(["novo", "usado"]).optional(),
           page: z.number().int().min(0).default(0),
           pageSize: z.number().int().min(1).max(40).default(24),
         }),
@@ -58,7 +64,10 @@ export const Route = createFileRoute("/api/public/products")({
           let request = supabase
             .from("products")
             .select(
-              "id,name,price,original_price,condition,location,created_at,product_images(url,position),sellers(full_name,store_name,municipality,province),categories!inner(name,slug)",
+              // Sellers join strictly only when the buyer filters by place, so other listings are never dropped.
+              `id,name,price,original_price,condition,location,created_at,sold_count,product_images(url,position),sellers${
+                input.province || input.municipality ? "!inner" : ""
+              }(full_name,store_name,municipality,province),categories!inner(name,slug)` as "*",
             )
             .eq("status", "aprovado")
             .order("created_at", { ascending: false })
@@ -67,6 +76,9 @@ export const Route = createFileRoute("/api/public/products")({
           const query = input.query?.replace(/[%,_\\]/g, "").trim();
           if (query) request = request.ilike("name", `%${query}%`);
           if (input.categorySlug) request = request.eq("categories.slug", input.categorySlug);
+          if (input.province) request = request.eq("sellers.province", input.province);
+          if (input.municipality) request = request.ilike("sellers.municipality", input.municipality.replace(/[%_\\\\]/g, ""));
+          if (input.condition) request = request.eq("condition", input.condition);
 
           const start = input.page * input.pageSize;
           const { data, error } = await request.range(start, start + input.pageSize - 1);
@@ -90,6 +102,8 @@ export const Route = createFileRoute("/api/public/products")({
               municipality: row.sellers?.municipality || row.location,
               categoryName: row.categories?.name ?? null,
               categorySlug: row.categories?.slug ?? null,
+              province: row.sellers?.province ?? null,
+              soldCount: Number(row.sold_count ?? 0),
               imageUrl: imageUrls.get(firstImage) ?? null,
               createdAt: row.created_at,
             };

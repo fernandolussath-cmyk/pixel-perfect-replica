@@ -8,11 +8,11 @@ export type AppTab = {
   web: AndroidSymbol;
 };
 
-// One list for the phone tab bar and Quick view's, so they cannot drift apart.
+// The website's own four sections, in one list for the phone tab bar and Quick view's.
 export const tabs: AppTab[] = [
-  { name: "index", title: "Loja", sf: { default: "bag", selected: "bag.fill" }, md: "shopping_bag", web: "shopping_bag" },
-  { name: "servicos", title: "Serviços", sf: { default: "wrench.and.screwdriver", selected: "wrench.and.screwdriver.fill" }, md: "build", web: "build" },
-  { name: "carrinho", title: "Carrinho", sf: { default: "cart", selected: "cart.fill" }, md: "shopping_cart", web: "shopping_cart" },
+  { name: "index", title: "Início", sf: { default: "house", selected: "house.fill" }, md: "home", web: "home" },
+  { name: "servicos", title: "Serviços", sf: { default: "briefcase", selected: "briefcase.fill" }, md: "work", web: "work" },
+  { name: "mototaxi", title: "Bazar Seguro", sf: { default: "bicycle", selected: "bicycle" }, md: "two_wheeler", web: "two_wheeler" },
   { name: "conta", title: "Conta", sf: { default: "person", selected: "person.fill" }, md: "person", web: "person" },
 ];
 

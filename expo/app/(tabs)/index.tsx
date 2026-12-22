@@ -1,30 +1,45 @@
 import { Image } from "expo-image";
+import { SymbolView } from "expo-symbols";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, RefreshControl, ScrollView, useWindowDimensions, View } from "react-native";
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, useWindowDimensions, View } from "react-native";
 
 import { Chip } from "@/components/shop/Chip";
 import { ProductCard, type ProductSummary } from "@/components/shop/ProductCard";
+import { SelectField } from "@/components/shop/SelectField";
+import { SiteHeader } from "@/components/shop/SiteHeader";
 import { LoadFailed } from "@/components/shop/States";
+import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Text } from "@/components/ui/Text";
-import { getCatalogOptions, listProducts } from "@/lib/api.gen";
+import { useToast } from "@/components/ui/Toast";
+import { listHomeAds, listProducts } from "@/lib/api.gen";
 import { READABLE_WIDTH } from "@/lib/layout";
+import { usePlaces } from "@/lib/places";
+import { rankProducts } from "@/lib/recommendations";
+import { symbolProps } from "@/lib/symbols";
 import { useTabInsets } from "@/lib/tab-insets";
 import { space, useThemeColors } from "@/lib/theme";
 import { useAsync } from "@/lib/use-async";
+import { useRecommendations } from "@/lib/use-recommendations";
 
 const MARGIN = space.inset;
 const GAP = space.item;
 
-export default function ShopScreen() {
+export default function HomeScreen() {
   const c = useThemeColors();
   const pad = useTabInsets();
+  const toast = useToast();
   const { width } = useWindowDimensions();
-  const columnWidth = Math.floor((Math.min(width, READABLE_WIDTH) - MARGIN * 2 - GAP) / 2);
+  const contentWidth = Math.min(width, READABLE_WIDTH) - MARGIN * 2;
+  const columnWidth = Math.floor((contentWidth - GAP) / 2);
 
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState("");
-  const [category, setCategory] = useState<string | null>(null);
+  const [category, setCategory] = useState("");
+  const [province, setProvince] = useState("");
+  const [municipality, setMunicipality] = useState("");
+  const [condition, setCondition] = useState("");
+  const [ordering, setOrdering] = useState("recommended");
   const [products, setProducts] = useState<ProductSummary[]>([]);
   const [nextPage, setNextPage] = useState<number | null>(null);
   const [phase, setPhase] = useState<"loading" | "ready" | "failed">("loading");
@@ -32,7 +47,12 @@ export default function ShopScreen() {
   const [loadingMore, setLoadingMore] = useState(false);
   const run = useRef(0);
 
-  const options = useAsync(getCatalogOptions, []);
+  const places = usePlaces();
+  const ads = useAsync(listHomeAds, []);
+  const { profile, recordCategory, recordLocation, clearPreferences } = useRecommendations();
+  // The ranking a page was loaded with stays, so products already on screen never jump.
+  const ranking = useRef({ profile, ordering });
+  ranking.current = { profile, ordering };
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(query.trim()), 350);
@@ -48,9 +68,13 @@ export default function ShopScreen() {
           pageSize: 24,
           ...(search ? { query: search } : {}),
           ...(category ? { categorySlug: category } : {}),
+          ...(province ? { province } : {}),
+          ...(municipality ? { municipality } : {}),
+          ...(condition === "novo" || condition === "usado" ? { condition } : {}),
         });
         if (id !== run.current) return;
-        setProducts((current) => (page === 0 ? result.products : [...current, ...result.products]));
+        const batch = ranking.current.ordering === "recent" ? result.products : rankProducts(result.products, ranking.current.profile, Date.now());
+        setProducts((current) => (page === 0 ? batch : [...current, ...batch]));
         setNextPage(result.nextPage);
         setPhase("ready");
       } catch {
@@ -59,13 +83,13 @@ export default function ShopScreen() {
         if (page === 0) setPhase("failed");
       }
     },
-    [search, category],
+    [search, category, province, municipality, condition],
   );
 
   useEffect(() => {
     setPhase("loading");
     void load(0);
-  }, [load]);
+  }, [load, ordering]);
 
   const refresh = async () => {
     setRefreshing(true);
@@ -80,29 +104,50 @@ export default function ShopScreen() {
     setLoadingMore(false);
   };
 
-  const categories = options.data?.categories ?? [];
+  const clearFilters = () => {
+    setCategory("");
+    setProvince("");
+    setMunicipality("");
+    setCondition("");
+  };
+
+  const adList = ads.data?.ads ?? [];
+  const filtered = Boolean(search || category || province || municipality || condition);
 
   const header = (
     <View className="gap-item pb-stack">
-      <View className="flex-row items-center gap-item">
-        <Image
-          source={require("../../assets/logo.png")}
-          style={{ width: 44, height: 44, borderRadius: 12 }}
-          contentFit="contain"
-          accessibilityLabel="Bazar do Bié"
-        />
-        <Input
-          className="flex-1"
-          value={query}
-          onChangeText={setQuery}
-          placeholder="Procurar produtos"
-          returnKeyType="search"
-          autoCorrect={false}
-          clearButtonMode="while-editing"
-          accessibilityLabel="Procurar produtos"
-        />
-      </View>
-      {categories.length > 0 ? (
+      <SiteHeader />
+      <Input
+        value={query}
+        onChangeText={setQuery}
+        placeholder="Procurar produtos…"
+        returnKeyType="search"
+        autoCorrect={false}
+        clearButtonMode="while-editing"
+        accessibilityLabel="Pesquisar"
+      />
+      {adList.length > 0 ? (
+        <ScrollView
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          accessibilityLabel="Publicidade"
+          style={{ width: contentWidth, borderRadius: 16, overflow: "hidden" }}
+        >
+          {adList.map((ad) => (
+            <View key={ad.id} style={{ width: contentWidth, height: 112 }} className="bg-muted">
+              <Image source={{ uri: ad.imageUrl }} style={{ width: "100%", height: "100%" }} contentFit="cover" accessibilityLabel="Publicidade" />
+              <View className="absolute left-[8px] top-[8px] rounded-[6px] bg-black/65 px-[8px] py-[4px]">
+                <Text className="text-[10px] font-bold text-white">PUBLICIDADE</Text>
+              </View>
+            </View>
+          ))}
+        </ScrollView>
+      ) : null}
+      <Text accessibilityRole="header" className="pt-inline text-[22px] font-bold text-foreground">
+        Todos os produtos
+      </Text>
+      {places.categories.length > 0 ? (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -110,12 +155,87 @@ export default function ShopScreen() {
           style={{ marginHorizontal: -MARGIN }}
           contentContainerStyle={{ paddingHorizontal: MARGIN, gap: space.stack }}
         >
-          <Chip label="Tudo" selected={category === null} onPress={() => setCategory(null)} />
-          {categories.map((entry) => (
-            <Chip key={entry.slug} label={entry.name} selected={category === entry.slug} onPress={() => setCategory(entry.slug)} />
+          <Chip label="Todas" selected={!category} onPress={() => setCategory("")} />
+          {places.categories.map((entry) => (
+            <Chip
+              key={entry.slug}
+              label={entry.name}
+              selected={category === entry.slug}
+              onPress={() => {
+                setCategory(entry.slug);
+                recordCategory(entry.slug);
+              }}
+            />
           ))}
         </ScrollView>
       ) : null}
+      <View className="flex-row gap-stack">
+        <SelectField
+          className="flex-1"
+          label="Província"
+          placeholder="Província"
+          value={province}
+          options={[{ value: "", label: "Todas as províncias" }, ...places.provinces.map((name) => ({ value: name, label: name }))]}
+          onChange={(value) => {
+            setProvince(value);
+            setMunicipality("");
+            recordLocation(value, "");
+          }}
+        />
+        <SelectField
+          className="flex-1"
+          label="Município"
+          placeholder="Município"
+          value={municipality}
+          disabled={!province}
+          options={[{ value: "", label: "Todos os municípios" }, ...places.municipalitiesOf(province).map((name) => ({ value: name, label: name }))]}
+          onChange={(value) => {
+            setMunicipality(value);
+            recordLocation(province, value);
+          }}
+        />
+      </View>
+      <View className="flex-row gap-stack">
+        <SelectField
+          className="flex-1"
+          label="Estado"
+          placeholder="Novo e usado"
+          value={condition}
+          options={[
+            { value: "", label: "Novo e usado" },
+            { value: "novo", label: "Novo" },
+            { value: "usado", label: "Usado" },
+          ]}
+          onChange={setCondition}
+        />
+        <Button variant="tinted" className="flex-1" onPress={clearFilters}>
+          Limpar filtros
+        </Button>
+      </View>
+      <View className="flex-row items-center gap-stack">
+        <SelectField
+          className="flex-1"
+          label="Ordenar produtos"
+          placeholder="Recomendados para si"
+          value={ordering}
+          options={[
+            { value: "recommended", label: "Recomendados para si" },
+            { value: "recent", label: "Mais recentes" },
+          ]}
+          onChange={setOrdering}
+        />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Apagar preferências de recomendações"
+          onPress={() => {
+            clearPreferences();
+            toast.show({ message: "Interesses e localização apagados deste telemóvel" });
+          }}
+          className="min-h-[44px] min-w-[44px] items-center justify-center rounded-full active:bg-secondary"
+        >
+          <SymbolView {...symbolProps("arrow.counterclockwise")} tintColor={c.foreground} size={20} />
+        </Pressable>
+      </View>
     </View>
   );
 
@@ -131,13 +251,23 @@ export default function ShopScreen() {
         ))}
       </View>
     ) : phase === "failed" ? (
-      <LoadFailed message="Não foi possível carregar os produtos." onRetry={() => { setPhase("loading"); void load(0); }} />
+      <LoadFailed
+        message="Não foi possível carregar os produtos."
+        onRetry={() => {
+          setPhase("loading");
+          void load(0);
+        }}
+      />
     ) : (
       <View className="items-center gap-stack py-pause">
-        <Text className="text-center text-[17px] font-semibold text-foreground">Nenhum produto encontrado</Text>
-        <Text className="text-center text-[15px] text-muted-foreground">
-          {search || category ? "Experimente outra palavra ou outra categoria." : "Os produtos aprovados aparecem aqui."}
+        <Text className="text-center text-[17px] font-semibold text-foreground">
+          {filtered ? "Não encontrámos produtos com estes filtros." : "Ainda não há produtos."}
         </Text>
+        {filtered ? (
+          <Button variant="tinted" onPress={() => { setQuery(""); clearFilters(); }}>
+            Limpar filtros
+          </Button>
+        ) : null}
       </View>
     );
 

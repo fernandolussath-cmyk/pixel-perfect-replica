@@ -1,20 +1,18 @@
 import { router } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import * as WebBrowser from "expo-web-browser";
 import { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { useToast } from "@/components/ui/Toast";
-import { deleteMyAccount, getSiteLinks } from "@/lib/api.gen";
+import { deleteMyAccount } from "@/lib/api.gen";
 import { failureMessage } from "@/lib/errors";
 import { READABLE_WIDTH } from "@/lib/layout";
 import { signOut, useSession } from "@/lib/supabase-auth";
 import { symbolProps } from "@/lib/symbols";
 import { useTabInsets } from "@/lib/tab-insets";
 import { hairline, space, useThemeColors } from "@/lib/theme";
-import { useAsync } from "@/lib/use-async";
 
 type RowProps = { icon: Parameters<typeof symbolProps>[0]; label: string; detail?: string; onPress: () => void; last?: boolean };
 
@@ -51,15 +49,9 @@ export default function AccountScreen() {
   const pad = useTabInsets();
   const toast = useToast();
   const { session, loading } = useSession();
-  const links = useAsync(getSiteLinks, []);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [problem, setProblem] = useState("");
-
-  const open = (url: string | undefined) => {
-    if (!url) return toast.show({ message: "Sem ligação neste momento" });
-    void WebBrowser.openBrowserAsync(url);
-  };
 
   const removeAccount = async () => {
     setDeleting(true);
@@ -116,11 +108,13 @@ export default function AccountScreen() {
         <Row icon="shippingbox" label="Os meus pedidos" detail="Encomendas e pedidos de serviço" onPress={() => router.push("/pedidos")} last />
       </Group>
 
-      <Group title="No site do Bazar do Bié">
-        <Row icon="mappin" label="Mototáxi" detail="Pedir uma viagem" onPress={() => open(links.data?.mototaxi)} />
-        <Row icon="storefront" label="Vender no Bazar" detail="Painel do vendedor" onPress={() => open(links.data?.sell)} />
-        <Row icon="shield" label="Bazar Seguro" detail="Cartão de segurança" onPress={() => open(links.data?.safety)} />
-        <Row icon="magnifyingglass" label="Acompanhar por código" onPress={() => open(links.data?.tracking)} last />
+      <Group title="Serviços">
+        <Row icon="bicycle" label="Bazar Seguro" detail="Pedir uma viagem de mototáxi" onPress={() => router.navigate("/mototaxi")} />
+        <Row icon="person" label="Painel do Passageiro" detail="Cadastro para pedir viagens" onPress={() => router.push("/passageiro")} />
+        <Row icon="shield" label="Cartões Seguro" onPress={() => router.push("/cartoes")} />
+        <Row icon="fork.knife" label="Alimentação" onPress={() => router.push("/alimentacao")} />
+        <Row icon="shippingbox" label="Bazar do Bié Express" onPress={() => router.push("/express")} />
+        <Row icon="magnifyingglass" label="Acompanhar encomenda" onPress={() => router.push("/acompanhar")} last />
       </Group>
 
       <Group>

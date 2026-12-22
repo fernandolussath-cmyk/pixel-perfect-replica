@@ -35,6 +35,66 @@ function _knownEnums(value: unknown, shape: EnumShape): unknown {
   return value;
 }
 
+export interface CancelRideInput {
+  requestId: string;
+  token: string;
+}
+export interface CancelRideOutput {
+  ok: boolean;
+}
+/** Cancel a ride request that is still waiting for the driver. */
+export function cancelRide(input: CancelRideInput): Promise<CancelRideOutput> {
+  return api.delete<CancelRideOutput>(`/api/public/mototaxi-rides` + "?input=" + encodeURIComponent(JSON.stringify(input)));
+}
+
+export interface CreateExpressDeliveryInput {
+  senderName: string;
+  senderPhone: string;
+  pickupAddress: string;
+  pickupReference?: string;
+  recipientName: string;
+  recipientPhone: string;
+  deliveryAddress: string;
+  deliveryReference?: string;
+  packageType: string;
+  packageDescription?: string;
+  packageQuantity: number;
+  notes?: string;
+}
+export interface CreateExpressDeliveryOutput {
+  trackingCode: string;
+  totalPrice: number | null;
+}
+/** Request an Express pickup and delivery; returns its tracking code. */
+export function createExpressDelivery(input: CreateExpressDeliveryInput): Promise<CreateExpressDeliveryOutput> {
+  return api.post<CreateExpressDeliveryOutput>(`/api/public/express`, input);
+}
+
+export interface CreateFoodOrderInput {
+  restaurantId: string;
+  name: string;
+  phone: string;
+  fulfillment: "levantamento" | "entrega_restaurante" | "expresso";
+  address?: string;
+  notes?: string;
+  paymentMethod: string;
+  /**
+   * @minItems 1
+   * @maxItems 40
+   */
+  items: {
+    id: string;
+    quantity: number;
+  }[];
+}
+export interface CreateFoodOrderOutput {
+  ok: boolean;
+}
+/** Send a food order to one restaurant, with the website's ordering rules. */
+export function createFoodOrder(input: CreateFoodOrderInput): Promise<CreateFoodOrderOutput> {
+  return api.post<CreateFoodOrderOutput>(`/api/public/food-orders`, input);
+}
+
 export interface CreateOrderInput {
   /**
    * @minItems 1
@@ -68,6 +128,28 @@ export interface CreateOrderOutput {
 /** Register the signed-in buyer's cart as purchase requests, with the same rules as the website checkout. */
 export function createOrder(input: CreateOrderInput): Promise<CreateOrderOutput> {
   return api.post<CreateOrderOutput>(`/api/public/orders`, input);
+}
+
+export interface CreateRideInput {
+  driverId: string;
+  pickupLat: number;
+  pickupLng: number;
+  pickupDescription?: string;
+  destinationDescription: string;
+  destinationLat?: number;
+  destinationLng?: number;
+  paymentMethod: "Dinheiro" | "Multicaixa Express" | "Transferência bancária" | "TPA";
+  priceMode: "automatic" | "driver_proposal";
+}
+export interface CreateRideOutput {
+  requestId: string;
+  token: string;
+  status: string;
+  fareKz: number | null;
+}
+/** Send a ride request to one driver, with the website's passenger verification and fare rules. */
+export function createRide(input: CreateRideInput): Promise<CreateRideOutput> {
+  return api.post<CreateRideOutput>(`/api/public/mototaxi-rides`, input);
 }
 
 export interface CreateServiceRequestInput {
@@ -120,6 +202,29 @@ export function getCatalogOptions(): Promise<GetCatalogOptionsOutput> {
   return api.get<GetCatalogOptionsOutput>(`/api/public/catalog-options`);
 }
 
+export interface GetExpressPricesOutput {
+  estimatedPrice: number;
+}
+/** The estimated price of a Bazar do Bié Express delivery. */
+export function getExpressPrices(): Promise<GetExpressPricesOutput> {
+  return api.get<GetExpressPricesOutput>(`/api/public/express`);
+}
+
+export interface GetPassengerProfileOutput {
+  passenger: {
+    fullName: string;
+    phone: string;
+    biNumber: string;
+    province: string;
+    municipality: string;
+    biStatus: string;
+  } | null;
+}
+/** The signed-in user's passenger registration, or null before they register. */
+export function getPassengerProfile(): Promise<GetPassengerProfileOutput> {
+  return api.get<GetPassengerProfileOutput>(`/api/public/mototaxi-passenger`);
+}
+
 export interface GetProductInput {
   id: string;
 }
@@ -161,6 +266,38 @@ export interface GetProductOutput {
 export function getProduct(input: GetProductInput): Promise<GetProductOutput> {
   const { id, ...rest } = input;
   return api.get<GetProductOutput>(`/api/public/products/${encodeURIComponent(String(id))}` + "?input=" + encodeURIComponent(JSON.stringify(rest)));
+}
+
+export interface GetRideInput {
+  requestId: string;
+  token: string;
+}
+export interface GetRideOutput {
+  status: string;
+  destination: string;
+  pickup: string;
+  distanceMeters: number | null;
+  fareKz: number | null;
+  proposedFareKz: number | null;
+  vehicleType: string;
+  reviewSubmitted: boolean;
+  events: {
+    status: string;
+    at: string;
+    label: string;
+  }[];
+  driver: {
+    fullName: string;
+    phone: string;
+    photoUrl: string | null;
+    vehicleText: string;
+    rating: number;
+    tripsCount: number;
+  } | null;
+}
+/** A ride request's state, driver and timeline, for the passenger who holds its token. */
+export function getRide(input: GetRideInput): Promise<GetRideOutput> {
+  return api.get<GetRideOutput>(`/api/public/mototaxi-rides` + "?input=" + encodeURIComponent(JSON.stringify(input)));
 }
 
 export interface GetSiteLinksOutput {
@@ -206,6 +343,67 @@ export function listCompanyServices(): Promise<ListCompanyServicesOutput> {
   return api.get<ListCompanyServicesOutput>(`/api/public/company-services`);
 }
 
+export interface ListFoodOutput {
+  restaurants: {
+    id: string;
+    name: string;
+    description: string;
+    phone: string;
+    address: string;
+    province: string;
+    municipality: string;
+    logoUrl: string | null;
+    isOpen: boolean;
+    paymentMethods: string[];
+    paymentInstructions: string;
+  }[];
+  items: {
+    id: string;
+    restaurantId: string;
+    title: string;
+    description: string;
+    category: string;
+    priceKz: number;
+    imageUrl: string | null;
+  }[];
+}
+/** Approved restaurants and the dishes and drinks they have available. */
+export function listFood(): Promise<ListFoodOutput> {
+  return api.get<ListFoodOutput>(`/api/public/food`);
+}
+
+export interface ListHomeAdsOutput {
+  ads: {
+    id: string;
+    imageUrl: string;
+  }[];
+}
+/** The active advertising banners of the home page, in display order. */
+export function listHomeAds(): Promise<ListHomeAdsOutput> {
+  return api.get<ListHomeAdsOutput>(`/api/public/home-ads`);
+}
+
+export interface ListMyFoodOrdersOutput {
+  orders: {
+    id: string;
+    restaurantId: string;
+    status: string;
+    totalKz: number;
+    createdAt: string;
+    fulfillment: string;
+    paymentMethod: string;
+    items: {
+      title: string;
+      quantity: number;
+      unitPriceKz: number;
+    }[];
+  }[];
+}
+/** The signed-in customer's food orders with their items and progress. */
+export function listMyFoodOrders(): Promise<ListMyFoodOrdersOutput> {
+  return api.get<ListMyFoodOrdersOutput>(`/api/public/food-orders`);
+}
+
 export interface ListMyOrdersOutput {
   orders: {
     id: string;
@@ -225,6 +423,24 @@ export function listMyOrders(): Promise<ListMyOrdersOutput> {
   return api.get<ListMyOrdersOutput>(`/api/public/orders`);
 }
 
+export interface ListMySafetyCardsOutput {
+  cards: {
+    publicCode: string;
+    status: string;
+    name: string;
+    category: string;
+    municipality: string;
+    issuedAt: string | null;
+    expiresAt: string | null;
+    vehicleText: string;
+    verifyUrl: string;
+  }[];
+}
+/** The signed-in user's Bazar Seguro cards, each with the link its QR code carries. */
+export function listMySafetyCards(): Promise<ListMySafetyCardsOutput> {
+  return api.get<ListMySafetyCardsOutput>(`/api/public/safety-cards`);
+}
+
 export interface ListMyServiceRequestsOutput {
   requests: {
     id: string;
@@ -240,9 +456,37 @@ export function listMyServiceRequests(): Promise<ListMyServiceRequestsOutput> {
   return api.get<ListMyServiceRequestsOutput>(`/api/public/service-requests`);
 }
 
+export interface ListNearbyDriversInput {
+  lat: number;
+  lng: number;
+}
+export interface ListNearbyDriversOutput {
+  drivers: {
+    id: string;
+    fullName: string;
+    vehicleType: string;
+    photoUrl: string | null;
+    vehiclePhotoUrl: string | null;
+    rating: number;
+    tripsCount: number;
+    acceptedPaymentMethods: string[];
+    vehicleText: string;
+    municipality: string;
+    distanceKm: number;
+  }[];
+  radiusKm: number;
+}
+/** Approved, available drivers near a pickup point, nearest first. */
+export function listNearbyDrivers(input: ListNearbyDriversInput): Promise<ListNearbyDriversOutput> {
+  return api.get<ListNearbyDriversOutput>(`/api/public/mototaxi-drivers` + "?input=" + encodeURIComponent(JSON.stringify(input)));
+}
+
 export interface ListProductsInput {
   query?: string;
   categorySlug?: string;
+  province?: string;
+  municipality?: string;
+  condition?: "novo" | "usado";
   page?: number;
   pageSize?: number;
 }
@@ -258,6 +502,8 @@ export interface ListProductsOutput {
     municipality: string;
     categoryName: string | null;
     categorySlug: string | null;
+    province: string | null;
+    soldCount: number;
     imageUrl: string | null;
     createdAt: string;
   }[];
@@ -266,4 +512,146 @@ export interface ListProductsOutput {
 /** Browse approved products in the Bazar do Bié catalog. */
 export function listProducts(input: ListProductsInput = {}): Promise<ListProductsOutput> {
   return api.get<ListProductsOutput>(`/api/public/products` + "?input=" + encodeURIComponent(JSON.stringify(input)));
+}
+
+export interface QuoteRideInput {
+  pickupLat: number;
+  pickupLng: number;
+  destinationDescription: string;
+  vehicleType: "moto" | "carro";
+  destinationLat?: number;
+  destinationLng?: number;
+  resolvedDestination?: string;
+}
+export interface QuoteRideOutput {
+  foundOnMap: boolean;
+  priceMode: string;
+  destinationLat: number | null;
+  destinationLng: number | null;
+  resolvedDestination: string;
+  distanceKm: number | null;
+  fareKz: number | null;
+  distanceSource: string;
+  rateText: string;
+}
+/** Distance and fare for a ride, or a note that the driver proposes the price when the destination is not on the map. */
+export function quoteRide(input: QuoteRideInput): Promise<QuoteRideOutput> {
+  return api.post<QuoteRideOutput>(`/api/public/mototaxi-quote`, input);
+}
+
+export interface RespondRideProposalInput {
+  requestId: string;
+  token: string;
+  accept: boolean;
+}
+export interface RespondRideProposalOutput {
+  accepted: boolean;
+  fareKz: number | null;
+}
+/** Accept or refuse the price a driver proposed for a ride. */
+export function respondRideProposal(input: RespondRideProposalInput): Promise<RespondRideProposalOutput> {
+  return api.post<RespondRideProposalOutput>(`/api/public/mototaxi-ride-proposal`, input);
+}
+
+export interface ReviewRideInput {
+  requestId: string;
+  token: string;
+  rating: number;
+  comment?: string;
+}
+export interface ReviewRideOutput {
+  ok: boolean;
+}
+/** Rate the driver after a finished ride. */
+export function reviewRide(input: ReviewRideInput): Promise<ReviewRideOutput> {
+  return api.post<ReviewRideOutput>(`/api/public/mototaxi-ride-review`, input);
+}
+
+export interface SavePassengerProfileInput {
+  province: string;
+  municipality: string;
+  fullName: string;
+  phone: string;
+  biNumber: string;
+  termsAccepted: boolean;
+}
+export interface SavePassengerProfileOutput {
+  passenger: {
+    fullName: string;
+    phone: string;
+    biNumber: string;
+    province: string;
+    municipality: string;
+    biStatus: string;
+  };
+}
+/** Create or update the passenger registration; the administration verifies the ID before rides. */
+export function savePassengerProfile(input: SavePassengerProfileInput): Promise<SavePassengerProfileOutput> {
+  return api.put<SavePassengerProfileOutput>(`/api/public/mototaxi-passenger`, input);
+}
+
+export interface SearchRidePlacesInput {
+  query: string;
+}
+export interface SearchRidePlacesOutput {
+  places: {
+    label: string;
+    lat: number;
+    lng: number;
+    category: string;
+  }[];
+}
+/** Places in Angola matching a text, for a ride's pickup or destination. */
+export function searchRidePlaces(input: SearchRidePlacesInput): Promise<SearchRidePlacesOutput> {
+  return api.get<SearchRidePlacesOutput>(`/api/public/mototaxi-places` + "?input=" + encodeURIComponent(JSON.stringify(input)));
+}
+
+export interface SendRideEmergencyInput {
+  requestId: string;
+  latitude?: number;
+  longitude?: number;
+}
+export interface SendRideEmergencyOutput {
+  recorded: boolean;
+}
+/** Record a passenger's SOS alert for an accepted, active ride. */
+export function sendRideEmergency(input: SendRideEmergencyInput): Promise<SendRideEmergencyOutput> {
+  return api.post<SendRideEmergencyOutput>(`/api/public/mototaxi-ride-sos`, input);
+}
+
+export interface TrackExpressDeliveryInput {
+  trackingCode: string;
+}
+export interface TrackExpressDeliveryOutput {
+  trackingCode: string;
+  status: string;
+  pickupAddress: string;
+  deliveryAddress: string;
+  history: {
+    status: string;
+    at: string;
+  }[];
+}
+/** The state of an Express delivery, by its tracking code. */
+export function trackExpressDelivery(input: TrackExpressDeliveryInput): Promise<TrackExpressDeliveryOutput> {
+  return api.get<TrackExpressDeliveryOutput>(`/api/public/express-tracking` + "?input=" + encodeURIComponent(JSON.stringify(input)));
+}
+
+export interface TrackOrderInput {
+  trackingCode: string;
+  buyerPhone: string;
+}
+export interface TrackOrderOutput {
+  trackingCode: string;
+  productName: string;
+  status: string;
+  createdAt: string;
+  history: {
+    status: string;
+    createdAt: string;
+  }[];
+}
+/** An order's state, for whoever holds its tracking code and the phone number used at checkout. */
+export function trackOrder(input: TrackOrderInput): Promise<TrackOrderOutput> {
+  return api.get<TrackOrderOutput>(`/api/public/order-tracking` + "?input=" + encodeURIComponent(JSON.stringify(input)));
 }

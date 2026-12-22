@@ -42,9 +42,24 @@ import { Route as ApiPrivateProductImageRouteImport } from './routes/api/private
 import { Route as ApiPublicAccountRouteImport } from './routes/api/public/account'
 import { Route as ApiPublicCatalogOptionsRouteImport } from './routes/api/public/catalog-options'
 import { Route as ApiPublicCompanyServicesRouteImport } from './routes/api/public/company-services'
+import { Route as ApiPublicExpressRouteImport } from './routes/api/public/express'
+import { Route as ApiPublicExpressTrackingRouteImport } from './routes/api/public/express-tracking'
+import { Route as ApiPublicFoodRouteImport } from './routes/api/public/food'
+import { Route as ApiPublicFoodOrdersRouteImport } from './routes/api/public/food-orders'
+import { Route as ApiPublicHomeAdsRouteImport } from './routes/api/public/home-ads'
+import { Route as ApiPublicMototaxiDriversRouteImport } from './routes/api/public/mototaxi-drivers'
+import { Route as ApiPublicMototaxiPassengerRouteImport } from './routes/api/public/mototaxi-passenger'
+import { Route as ApiPublicMototaxiPlacesRouteImport } from './routes/api/public/mototaxi-places'
+import { Route as ApiPublicMototaxiQuoteRouteImport } from './routes/api/public/mototaxi-quote'
+import { Route as ApiPublicMototaxiRideProposalRouteImport } from './routes/api/public/mototaxi-ride-proposal'
+import { Route as ApiPublicMototaxiRideReviewRouteImport } from './routes/api/public/mototaxi-ride-review'
+import { Route as ApiPublicMototaxiRideSosRouteImport } from './routes/api/public/mototaxi-ride-sos'
+import { Route as ApiPublicMototaxiRidesRouteImport } from './routes/api/public/mototaxi-rides'
+import { Route as ApiPublicOrderTrackingRouteImport } from './routes/api/public/order-tracking'
 import { Route as ApiPublicOrdersRouteImport } from './routes/api/public/orders'
 import { Route as ApiPublicProductImageRouteImport } from './routes/api/public/product-image'
 import { Route as ApiPublicProductsRouteImport } from './routes/api/public/products'
+import { Route as ApiPublicSafetyCardsRouteImport } from './routes/api/public/safety-cards'
 import { Route as ApiPublicServiceRequestsRouteImport } from './routes/api/public/service-requests'
 import { Route as ApiPublicStripeWebhookRouteImport } from './routes/api/public/stripe-webhook'
 import { Route as ApiPublicVersionRouteImport } from './routes/api/public/version'
@@ -222,6 +237,82 @@ const ApiPublicCompanyServicesRoute =
     path: '/api/public/company-services',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicExpressRoute = ApiPublicExpressRouteImport.update({
+  id: '/api/public/express',
+  path: '/api/public/express',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicExpressTrackingRoute =
+  ApiPublicExpressTrackingRouteImport.update({
+    id: '/api/public/express-tracking',
+    path: '/api/public/express-tracking',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicFoodRoute = ApiPublicFoodRouteImport.update({
+  id: '/api/public/food',
+  path: '/api/public/food',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicFoodOrdersRoute = ApiPublicFoodOrdersRouteImport.update({
+  id: '/api/public/food-orders',
+  path: '/api/public/food-orders',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicHomeAdsRoute = ApiPublicHomeAdsRouteImport.update({
+  id: '/api/public/home-ads',
+  path: '/api/public/home-ads',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicMototaxiDriversRoute =
+  ApiPublicMototaxiDriversRouteImport.update({
+    id: '/api/public/mototaxi-drivers',
+    path: '/api/public/mototaxi-drivers',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicMototaxiPassengerRoute =
+  ApiPublicMototaxiPassengerRouteImport.update({
+    id: '/api/public/mototaxi-passenger',
+    path: '/api/public/mototaxi-passenger',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicMototaxiPlacesRoute = ApiPublicMototaxiPlacesRouteImport.update({
+  id: '/api/public/mototaxi-places',
+  path: '/api/public/mototaxi-places',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicMototaxiQuoteRoute = ApiPublicMototaxiQuoteRouteImport.update({
+  id: '/api/public/mototaxi-quote',
+  path: '/api/public/mototaxi-quote',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicMototaxiRideProposalRoute =
+  ApiPublicMototaxiRideProposalRouteImport.update({
+    id: '/api/public/mototaxi-ride-proposal',
+    path: '/api/public/mototaxi-ride-proposal',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicMototaxiRideReviewRoute =
+  ApiPublicMototaxiRideReviewRouteImport.update({
+    id: '/api/public/mototaxi-ride-review',
+    path: '/api/public/mototaxi-ride-review',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicMototaxiRideSosRoute =
+  ApiPublicMototaxiRideSosRouteImport.update({
+    id: '/api/public/mototaxi-ride-sos',
+    path: '/api/public/mototaxi-ride-sos',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicMototaxiRidesRoute = ApiPublicMototaxiRidesRouteImport.update({
+  id: '/api/public/mototaxi-rides',
+  path: '/api/public/mototaxi-rides',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicOrderTrackingRoute = ApiPublicOrderTrackingRouteImport.update({
+  id: '/api/public/order-tracking',
+  path: '/api/public/order-tracking',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicOrdersRoute = ApiPublicOrdersRouteImport.update({
   id: '/api/public/orders',
   path: '/api/public/orders',
@@ -235,6 +326,11 @@ const ApiPublicProductImageRoute = ApiPublicProductImageRouteImport.update({
 const ApiPublicProductsRoute = ApiPublicProductsRouteImport.update({
   id: '/api/public/products',
   path: '/api/public/products',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicSafetyCardsRoute = ApiPublicSafetyCardsRouteImport.update({
+  id: '/api/public/safety-cards',
+  path: '/api/public/safety-cards',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicServiceRequestsRoute =
@@ -304,9 +400,24 @@ export interface FileRoutesByFullPath {
   '/api/public/account': typeof ApiPublicAccountRoute
   '/api/public/catalog-options': typeof ApiPublicCatalogOptionsRoute
   '/api/public/company-services': typeof ApiPublicCompanyServicesRoute
+  '/api/public/express': typeof ApiPublicExpressRoute
+  '/api/public/express-tracking': typeof ApiPublicExpressTrackingRoute
+  '/api/public/food': typeof ApiPublicFoodRoute
+  '/api/public/food-orders': typeof ApiPublicFoodOrdersRoute
+  '/api/public/home-ads': typeof ApiPublicHomeAdsRoute
+  '/api/public/mototaxi-drivers': typeof ApiPublicMototaxiDriversRoute
+  '/api/public/mototaxi-passenger': typeof ApiPublicMototaxiPassengerRoute
+  '/api/public/mototaxi-places': typeof ApiPublicMototaxiPlacesRoute
+  '/api/public/mototaxi-quote': typeof ApiPublicMototaxiQuoteRoute
+  '/api/public/mototaxi-ride-proposal': typeof ApiPublicMototaxiRideProposalRoute
+  '/api/public/mototaxi-ride-review': typeof ApiPublicMototaxiRideReviewRoute
+  '/api/public/mototaxi-ride-sos': typeof ApiPublicMototaxiRideSosRoute
+  '/api/public/mototaxi-rides': typeof ApiPublicMototaxiRidesRoute
+  '/api/public/order-tracking': typeof ApiPublicOrderTrackingRoute
   '/api/public/orders': typeof ApiPublicOrdersRoute
   '/api/public/product-image': typeof ApiPublicProductImageRoute
   '/api/public/products': typeof ApiPublicProductsRouteWithChildren
+  '/api/public/safety-cards': typeof ApiPublicSafetyCardsRoute
   '/api/public/service-requests': typeof ApiPublicServiceRequestsRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/version': typeof ApiPublicVersionRoute
@@ -347,9 +458,24 @@ export interface FileRoutesByTo {
   '/api/public/account': typeof ApiPublicAccountRoute
   '/api/public/catalog-options': typeof ApiPublicCatalogOptionsRoute
   '/api/public/company-services': typeof ApiPublicCompanyServicesRoute
+  '/api/public/express': typeof ApiPublicExpressRoute
+  '/api/public/express-tracking': typeof ApiPublicExpressTrackingRoute
+  '/api/public/food': typeof ApiPublicFoodRoute
+  '/api/public/food-orders': typeof ApiPublicFoodOrdersRoute
+  '/api/public/home-ads': typeof ApiPublicHomeAdsRoute
+  '/api/public/mototaxi-drivers': typeof ApiPublicMototaxiDriversRoute
+  '/api/public/mototaxi-passenger': typeof ApiPublicMototaxiPassengerRoute
+  '/api/public/mototaxi-places': typeof ApiPublicMototaxiPlacesRoute
+  '/api/public/mototaxi-quote': typeof ApiPublicMototaxiQuoteRoute
+  '/api/public/mototaxi-ride-proposal': typeof ApiPublicMototaxiRideProposalRoute
+  '/api/public/mototaxi-ride-review': typeof ApiPublicMototaxiRideReviewRoute
+  '/api/public/mototaxi-ride-sos': typeof ApiPublicMototaxiRideSosRoute
+  '/api/public/mototaxi-rides': typeof ApiPublicMototaxiRidesRoute
+  '/api/public/order-tracking': typeof ApiPublicOrderTrackingRoute
   '/api/public/orders': typeof ApiPublicOrdersRoute
   '/api/public/product-image': typeof ApiPublicProductImageRoute
   '/api/public/products': typeof ApiPublicProductsRouteWithChildren
+  '/api/public/safety-cards': typeof ApiPublicSafetyCardsRoute
   '/api/public/service-requests': typeof ApiPublicServiceRequestsRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/version': typeof ApiPublicVersionRoute
@@ -392,9 +518,24 @@ export interface FileRoutesById {
   '/api/public/account': typeof ApiPublicAccountRoute
   '/api/public/catalog-options': typeof ApiPublicCatalogOptionsRoute
   '/api/public/company-services': typeof ApiPublicCompanyServicesRoute
+  '/api/public/express': typeof ApiPublicExpressRoute
+  '/api/public/express-tracking': typeof ApiPublicExpressTrackingRoute
+  '/api/public/food': typeof ApiPublicFoodRoute
+  '/api/public/food-orders': typeof ApiPublicFoodOrdersRoute
+  '/api/public/home-ads': typeof ApiPublicHomeAdsRoute
+  '/api/public/mototaxi-drivers': typeof ApiPublicMototaxiDriversRoute
+  '/api/public/mototaxi-passenger': typeof ApiPublicMototaxiPassengerRoute
+  '/api/public/mototaxi-places': typeof ApiPublicMototaxiPlacesRoute
+  '/api/public/mototaxi-quote': typeof ApiPublicMototaxiQuoteRoute
+  '/api/public/mototaxi-ride-proposal': typeof ApiPublicMototaxiRideProposalRoute
+  '/api/public/mototaxi-ride-review': typeof ApiPublicMototaxiRideReviewRoute
+  '/api/public/mototaxi-ride-sos': typeof ApiPublicMototaxiRideSosRoute
+  '/api/public/mototaxi-rides': typeof ApiPublicMototaxiRidesRoute
+  '/api/public/order-tracking': typeof ApiPublicOrderTrackingRoute
   '/api/public/orders': typeof ApiPublicOrdersRoute
   '/api/public/product-image': typeof ApiPublicProductImageRoute
   '/api/public/products': typeof ApiPublicProductsRouteWithChildren
+  '/api/public/safety-cards': typeof ApiPublicSafetyCardsRoute
   '/api/public/service-requests': typeof ApiPublicServiceRequestsRoute
   '/api/public/stripe-webhook': typeof ApiPublicStripeWebhookRoute
   '/api/public/version': typeof ApiPublicVersionRoute
@@ -437,9 +578,24 @@ export interface FileRouteTypes {
     | '/api/public/account'
     | '/api/public/catalog-options'
     | '/api/public/company-services'
+    | '/api/public/express'
+    | '/api/public/express-tracking'
+    | '/api/public/food'
+    | '/api/public/food-orders'
+    | '/api/public/home-ads'
+    | '/api/public/mototaxi-drivers'
+    | '/api/public/mototaxi-passenger'
+    | '/api/public/mototaxi-places'
+    | '/api/public/mototaxi-quote'
+    | '/api/public/mototaxi-ride-proposal'
+    | '/api/public/mototaxi-ride-review'
+    | '/api/public/mototaxi-ride-sos'
+    | '/api/public/mototaxi-rides'
+    | '/api/public/order-tracking'
     | '/api/public/orders'
     | '/api/public/product-image'
     | '/api/public/products'
+    | '/api/public/safety-cards'
     | '/api/public/service-requests'
     | '/api/public/stripe-webhook'
     | '/api/public/version'
@@ -480,9 +636,24 @@ export interface FileRouteTypes {
     | '/api/public/account'
     | '/api/public/catalog-options'
     | '/api/public/company-services'
+    | '/api/public/express'
+    | '/api/public/express-tracking'
+    | '/api/public/food'
+    | '/api/public/food-orders'
+    | '/api/public/home-ads'
+    | '/api/public/mototaxi-drivers'
+    | '/api/public/mototaxi-passenger'
+    | '/api/public/mototaxi-places'
+    | '/api/public/mototaxi-quote'
+    | '/api/public/mototaxi-ride-proposal'
+    | '/api/public/mototaxi-ride-review'
+    | '/api/public/mototaxi-ride-sos'
+    | '/api/public/mototaxi-rides'
+    | '/api/public/order-tracking'
     | '/api/public/orders'
     | '/api/public/product-image'
     | '/api/public/products'
+    | '/api/public/safety-cards'
     | '/api/public/service-requests'
     | '/api/public/stripe-webhook'
     | '/api/public/version'
@@ -524,9 +695,24 @@ export interface FileRouteTypes {
     | '/api/public/account'
     | '/api/public/catalog-options'
     | '/api/public/company-services'
+    | '/api/public/express'
+    | '/api/public/express-tracking'
+    | '/api/public/food'
+    | '/api/public/food-orders'
+    | '/api/public/home-ads'
+    | '/api/public/mototaxi-drivers'
+    | '/api/public/mototaxi-passenger'
+    | '/api/public/mototaxi-places'
+    | '/api/public/mototaxi-quote'
+    | '/api/public/mototaxi-ride-proposal'
+    | '/api/public/mototaxi-ride-review'
+    | '/api/public/mototaxi-ride-sos'
+    | '/api/public/mototaxi-rides'
+    | '/api/public/order-tracking'
     | '/api/public/orders'
     | '/api/public/product-image'
     | '/api/public/products'
+    | '/api/public/safety-cards'
     | '/api/public/service-requests'
     | '/api/public/stripe-webhook'
     | '/api/public/version'
@@ -561,9 +747,24 @@ export interface RootRouteChildren {
   ApiPublicAccountRoute: typeof ApiPublicAccountRoute
   ApiPublicCatalogOptionsRoute: typeof ApiPublicCatalogOptionsRoute
   ApiPublicCompanyServicesRoute: typeof ApiPublicCompanyServicesRoute
+  ApiPublicExpressRoute: typeof ApiPublicExpressRoute
+  ApiPublicExpressTrackingRoute: typeof ApiPublicExpressTrackingRoute
+  ApiPublicFoodRoute: typeof ApiPublicFoodRoute
+  ApiPublicFoodOrdersRoute: typeof ApiPublicFoodOrdersRoute
+  ApiPublicHomeAdsRoute: typeof ApiPublicHomeAdsRoute
+  ApiPublicMototaxiDriversRoute: typeof ApiPublicMototaxiDriversRoute
+  ApiPublicMototaxiPassengerRoute: typeof ApiPublicMototaxiPassengerRoute
+  ApiPublicMototaxiPlacesRoute: typeof ApiPublicMototaxiPlacesRoute
+  ApiPublicMototaxiQuoteRoute: typeof ApiPublicMototaxiQuoteRoute
+  ApiPublicMototaxiRideProposalRoute: typeof ApiPublicMototaxiRideProposalRoute
+  ApiPublicMototaxiRideReviewRoute: typeof ApiPublicMototaxiRideReviewRoute
+  ApiPublicMototaxiRideSosRoute: typeof ApiPublicMototaxiRideSosRoute
+  ApiPublicMototaxiRidesRoute: typeof ApiPublicMototaxiRidesRoute
+  ApiPublicOrderTrackingRoute: typeof ApiPublicOrderTrackingRoute
   ApiPublicOrdersRoute: typeof ApiPublicOrdersRoute
   ApiPublicProductImageRoute: typeof ApiPublicProductImageRoute
   ApiPublicProductsRoute: typeof ApiPublicProductsRouteWithChildren
+  ApiPublicSafetyCardsRoute: typeof ApiPublicSafetyCardsRoute
   ApiPublicServiceRequestsRoute: typeof ApiPublicServiceRequestsRoute
   ApiPublicStripeWebhookRoute: typeof ApiPublicStripeWebhookRoute
   ApiPublicVersionRoute: typeof ApiPublicVersionRoute
@@ -804,6 +1005,104 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCompanyServicesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/express': {
+      id: '/api/public/express'
+      path: '/api/public/express'
+      fullPath: '/api/public/express'
+      preLoaderRoute: typeof ApiPublicExpressRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/express-tracking': {
+      id: '/api/public/express-tracking'
+      path: '/api/public/express-tracking'
+      fullPath: '/api/public/express-tracking'
+      preLoaderRoute: typeof ApiPublicExpressTrackingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/food': {
+      id: '/api/public/food'
+      path: '/api/public/food'
+      fullPath: '/api/public/food'
+      preLoaderRoute: typeof ApiPublicFoodRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/food-orders': {
+      id: '/api/public/food-orders'
+      path: '/api/public/food-orders'
+      fullPath: '/api/public/food-orders'
+      preLoaderRoute: typeof ApiPublicFoodOrdersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/home-ads': {
+      id: '/api/public/home-ads'
+      path: '/api/public/home-ads'
+      fullPath: '/api/public/home-ads'
+      preLoaderRoute: typeof ApiPublicHomeAdsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/mototaxi-drivers': {
+      id: '/api/public/mototaxi-drivers'
+      path: '/api/public/mototaxi-drivers'
+      fullPath: '/api/public/mototaxi-drivers'
+      preLoaderRoute: typeof ApiPublicMototaxiDriversRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/mototaxi-passenger': {
+      id: '/api/public/mototaxi-passenger'
+      path: '/api/public/mototaxi-passenger'
+      fullPath: '/api/public/mototaxi-passenger'
+      preLoaderRoute: typeof ApiPublicMototaxiPassengerRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/mototaxi-places': {
+      id: '/api/public/mototaxi-places'
+      path: '/api/public/mototaxi-places'
+      fullPath: '/api/public/mototaxi-places'
+      preLoaderRoute: typeof ApiPublicMototaxiPlacesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/mototaxi-quote': {
+      id: '/api/public/mototaxi-quote'
+      path: '/api/public/mototaxi-quote'
+      fullPath: '/api/public/mototaxi-quote'
+      preLoaderRoute: typeof ApiPublicMototaxiQuoteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/mototaxi-ride-proposal': {
+      id: '/api/public/mototaxi-ride-proposal'
+      path: '/api/public/mototaxi-ride-proposal'
+      fullPath: '/api/public/mototaxi-ride-proposal'
+      preLoaderRoute: typeof ApiPublicMototaxiRideProposalRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/mototaxi-ride-review': {
+      id: '/api/public/mototaxi-ride-review'
+      path: '/api/public/mototaxi-ride-review'
+      fullPath: '/api/public/mototaxi-ride-review'
+      preLoaderRoute: typeof ApiPublicMototaxiRideReviewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/mototaxi-ride-sos': {
+      id: '/api/public/mototaxi-ride-sos'
+      path: '/api/public/mototaxi-ride-sos'
+      fullPath: '/api/public/mototaxi-ride-sos'
+      preLoaderRoute: typeof ApiPublicMototaxiRideSosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/mototaxi-rides': {
+      id: '/api/public/mototaxi-rides'
+      path: '/api/public/mototaxi-rides'
+      fullPath: '/api/public/mototaxi-rides'
+      preLoaderRoute: typeof ApiPublicMototaxiRidesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/order-tracking': {
+      id: '/api/public/order-tracking'
+      path: '/api/public/order-tracking'
+      fullPath: '/api/public/order-tracking'
+      preLoaderRoute: typeof ApiPublicOrderTrackingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/orders': {
       id: '/api/public/orders'
       path: '/api/public/orders'
@@ -823,6 +1122,13 @@ declare module '@tanstack/react-router' {
       path: '/api/public/products'
       fullPath: '/api/public/products'
       preLoaderRoute: typeof ApiPublicProductsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/safety-cards': {
+      id: '/api/public/safety-cards'
+      path: '/api/public/safety-cards'
+      fullPath: '/api/public/safety-cards'
+      preLoaderRoute: typeof ApiPublicSafetyCardsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/service-requests': {
@@ -947,9 +1253,24 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicAccountRoute: ApiPublicAccountRoute,
   ApiPublicCatalogOptionsRoute: ApiPublicCatalogOptionsRoute,
   ApiPublicCompanyServicesRoute: ApiPublicCompanyServicesRoute,
+  ApiPublicExpressRoute: ApiPublicExpressRoute,
+  ApiPublicExpressTrackingRoute: ApiPublicExpressTrackingRoute,
+  ApiPublicFoodRoute: ApiPublicFoodRoute,
+  ApiPublicFoodOrdersRoute: ApiPublicFoodOrdersRoute,
+  ApiPublicHomeAdsRoute: ApiPublicHomeAdsRoute,
+  ApiPublicMototaxiDriversRoute: ApiPublicMototaxiDriversRoute,
+  ApiPublicMototaxiPassengerRoute: ApiPublicMototaxiPassengerRoute,
+  ApiPublicMototaxiPlacesRoute: ApiPublicMototaxiPlacesRoute,
+  ApiPublicMototaxiQuoteRoute: ApiPublicMototaxiQuoteRoute,
+  ApiPublicMototaxiRideProposalRoute: ApiPublicMototaxiRideProposalRoute,
+  ApiPublicMototaxiRideReviewRoute: ApiPublicMototaxiRideReviewRoute,
+  ApiPublicMototaxiRideSosRoute: ApiPublicMototaxiRideSosRoute,
+  ApiPublicMototaxiRidesRoute: ApiPublicMototaxiRidesRoute,
+  ApiPublicOrderTrackingRoute: ApiPublicOrderTrackingRoute,
   ApiPublicOrdersRoute: ApiPublicOrdersRoute,
   ApiPublicProductImageRoute: ApiPublicProductImageRoute,
   ApiPublicProductsRoute: ApiPublicProductsRouteWithChildren,
+  ApiPublicSafetyCardsRoute: ApiPublicSafetyCardsRoute,
   ApiPublicServiceRequestsRoute: ApiPublicServiceRequestsRoute,
   ApiPublicStripeWebhookRoute: ApiPublicStripeWebhookRoute,
   ApiPublicVersionRoute: ApiPublicVersionRoute,

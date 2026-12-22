@@ -13,7 +13,7 @@ import { tick } from "@/lib/haptics";
 import { READABLE_WIDTH } from "@/lib/layout";
 import { useSession } from "@/lib/supabase-auth";
 import { symbolProps } from "@/lib/symbols";
-import { useTabInsets } from "@/lib/tab-insets";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { space, useThemeColors } from "@/lib/theme";
 
 function SummaryRow({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
@@ -32,7 +32,7 @@ function SummaryRow({ label, value, strong }: { label: string; value: string; st
 
 export default function CartScreen() {
   const c = useThemeColors();
-  const pad = useTabInsets();
+  const insets = useSafeAreaInsets();
   const cart = useCart();
   const toast = useToast();
   const { session } = useSession();
@@ -63,11 +63,6 @@ export default function CartScreen() {
     );
   };
 
-  const header = (
-    <Text accessibilityRole="header" className="pb-stack text-[34px] font-bold leading-10 text-foreground">
-      Carrinho
-    </Text>
-  );
 
   const footer =
     cart.lines.length > 0 ? (
@@ -104,7 +99,6 @@ export default function CartScreen() {
       data={cart.lines}
       keyExtractor={(line) => line.key}
       contentInsetAdjustmentBehavior="automatic"
-      ListHeaderComponent={header}
       ListFooterComponent={footer}
       ListEmptyComponent={empty}
       contentContainerStyle={{
@@ -112,8 +106,8 @@ export default function CartScreen() {
         maxWidth: READABLE_WIDTH,
         alignSelf: "center",
         paddingHorizontal: space.inset,
-        paddingTop: pad.top + space.inset,
-        paddingBottom: pad.bottom + space.group,
+        paddingTop: space.inset,
+        paddingBottom: insets.bottom + space.group,
         gap: space.inset,
       }}
       renderItem={({ item: line }) => (

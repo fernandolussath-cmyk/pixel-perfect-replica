@@ -5,7 +5,7 @@ import Constants from "expo-constants";
 import { Stack, ThemeProvider } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { colorScheme } from "nativewind";
-import { useLayoutEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
@@ -17,6 +17,7 @@ import { LovableSimulatorGuard } from "../components/lovable-simulator-guard";
 import { platformStackOptions } from "../components/native/stackOptions";
 import { OSBridge } from "../components/os/OSBridge";
 import { ExpandHost } from "../components/ui/ExpandCard";
+import { restoreTheme } from "../lib/appearance";
 import { CartProvider } from "../lib/cart";
 import { ReduceMotionSync, useEntranceReady } from "../lib/motion";
 import { navigationThemes, palette, useAppColorScheme } from "../lib/theme";
@@ -66,6 +67,11 @@ export default function RootLayout() {
     colorScheme.set(userInterfaceStyle === "automatic" ? "system" : userInterfaceStyle);
   }, []);
 
+  useEffect(() => {
+    // The theme the person chose with the header button, as on the website.
+    restoreTheme();
+  }, []);
+
   useLayoutEffect(() => {
     // NativeWind's web store follows the OS while unpinned but only toggles <html>'s `dark` class from set().
     if (Platform.OS !== "web") return;
@@ -112,6 +118,13 @@ export default function RootLayout() {
                         <Stack.Screen name="entrar" options={{ ...pushedHeader, title: "Entrar" }} />
                         <Stack.Screen name="pedidos" options={{ ...pushedHeader, title: "Os meus pedidos" }} />
                         <Stack.Screen name="servico/[id]" options={{ ...pushedHeader, title: "Pedir serviço" }} />
+                        <Stack.Screen name="carrinho" options={{ ...pushedHeader, title: "Carrinho" }} />
+                        <Stack.Screen name="menu" options={{ ...pushedHeader, title: "Menu" }} />
+                        <Stack.Screen name="passageiro" options={{ ...pushedHeader, title: "Painel do Passageiro" }} />
+                        <Stack.Screen name="express" options={{ ...pushedHeader, title: "Bazar do Bié Express" }} />
+                        <Stack.Screen name="alimentacao" options={{ ...pushedHeader, title: "Alimentação" }} />
+                        <Stack.Screen name="acompanhar" options={{ ...pushedHeader, title: "Acompanhar encomenda" }} />
+                        <Stack.Screen name="cartoes" options={{ ...pushedHeader, title: "Cartões Seguro" }} />
                         <Stack.Screen name="privacidade" options={{ ...pushedHeader, title: "Privacidade" }} />
                       </Stack>
                     </ExpandHost>
