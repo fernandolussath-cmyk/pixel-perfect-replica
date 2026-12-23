@@ -28,6 +28,7 @@
       "expo-status-bar",
       "expo-web-browser",
       "expo-image",
+      "expo-notifications",
       "expo-font",
       "expo-secure-store",
       [
