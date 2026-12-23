@@ -26,47 +26,99 @@ export async function sendPushToUsers(userIds: Array<string | null | undefined>,
   const result = { sent: 0, failed: 0, removed: 0 };
   if (!ids.length) return result;
   const privateJWK = process.env["VAPID_PRIVATE_JWK"];
-  if (!privateJWK) {
-    console.warn("[push] VAPID_PRIVATE_JWK não configurado — push ignorado.");
-    return result;
-  }
   try {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const { data: subs, error } = await supabaseAdmin
-      .from("push_subscriptions")
-      .select("id,endpoint,p256dh,auth")
+
+    // Existing website subscriptions keep using Web Push. Native app devices use
+    // Expo Push Tokens; both channels receive the same business event payload.
+    if (privateJWK) {
+      const { data: subs, error } = await supabaseAdmin
+        .from("push_subscriptions")
+        .select("id,endpoint,p256dh,auth")
+        .in("user_id", ids)
+        .eq("enabled", true);
+      if (error) throw error;
+      const dead: string[] = [];
+      await Promise.all(
+        (subs ?? []).map(async (s) => {
+          try {
+            const req = await buildPushHTTPRequest({
+              privateJWK,
+              subscription: { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
+              message: {
+                payload: { ...payload, url: payload.url ?? "/" },
+                adminContact: ADMIN_CONTACT,
+                options: { ttl: 86400, urgency: payload.type === "mototaxi_pedido" ? "high" : "normal" },
+              },
+            });
+            const res = await fetch(req.endpoint, { method: "POST", headers: req.headers, body: req.body });
+            if (res.status === 404 || res.status === 410) dead.push(s.id);
+            else if (res.ok) result.sent++;
+            else {
+              result.failed++;
+              console.warn("[push] web push falhou", res.status, await res.text().catch(() => ""));
+            }
+          } catch (e) {
+            result.failed++;
+            console.warn("[push] web push erro", e);
+          }
+        }),
+      );
+      if (dead.length) {
+        await supabaseAdmin.from("push_subscriptions").delete().in("id", dead);
+        result.removed += dead.length;
+      }
+    } else {
+      console.warn("[push] VAPID_PRIVATE_JWK não configurado — canal web push ignorado.");
+    }
+
+    const { data: nativeDevices, error: nativeError } = await supabaseAdmin
+      .from("expo_push_tokens")
+      .select("expo_push_token")
       .in("user_id", ids)
       .eq("enabled", true);
-    if (error) throw error;
-    const dead: string[] = [];
-    await Promise.all(
-      (subs ?? []).map(async (s) => {
-        try {
-          const req = await buildPushHTTPRequest({
-            privateJWK,
-            subscription: { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-            message: {
-              payload: { ...payload, url: payload.url ?? "/" },
-              adminContact: ADMIN_CONTACT,
-              options: { ttl: 86400, urgency: payload.type === "mototaxi_pedido" ? "high" : "normal" },
-            },
-          });
-          const res = await fetch(req.endpoint, { method: "POST", headers: req.headers, body: req.body });
-          if (res.status === 404 || res.status === 410) dead.push(s.id);
-          else if (res.ok) result.sent++;
+    if (nativeError) throw nativeError;
+    const tokens = (nativeDevices ?? []).map((device) => device.expo_push_token);
+    const invalidTokens: string[] = [];
+    for (let offset = 0; offset < tokens.length; offset += 100) {
+      const batch = tokens.slice(offset, offset + 100);
+      if (!batch.length) continue;
+      try {
+        const response = await fetch("https://exp.host/--/api/v2/push/send", {
+          method: "POST",
+          headers: { Accept: "application/json", "Content-Type": "application/json" },
+          body: JSON.stringify(batch.map((to) => ({
+            to,
+            sound: "default",
+            title: payload.title,
+            body: payload.body,
+            data: { type: payload.type, url: payload.url ?? "/", tag: payload.tag },
+            priority: payload.type === "mototaxi_pedido" ? "high" : "default",
+            channelId: "default",
+          }))),
+        });
+        if (!response.ok) {
+          result.failed += batch.length;
+          console.warn("[push] Expo Push API falhou", response.status, await response.text().catch(() => ""));
+          continue;
+        }
+        const ticketBody = await response.json() as { data?: Array<{ status?: string; details?: { error?: string } }> };
+        for (let index = 0; index < batch.length; index++) {
+          const ticket = ticketBody.data?.[index];
+          if (ticket?.status === "ok") result.sent++;
           else {
             result.failed++;
-            console.warn("[push] falhou", res.status, await res.text().catch(() => ""));
+            if (ticket?.details?.error === "DeviceNotRegistered") invalidTokens.push(batch[index]);
           }
-        } catch (e) {
-          result.failed++;
-          console.warn("[push] erro", e);
         }
-      }),
-    );
-    if (dead.length) {
-      await supabaseAdmin.from("push_subscriptions").delete().in("id", dead);
-      result.removed = dead.length;
+      } catch (e) {
+        result.failed += batch.length;
+        console.warn("[push] Expo Push API erro", e);
+      }
+    }
+    if (invalidTokens.length) {
+      await supabaseAdmin.from("expo_push_tokens").delete().in("expo_push_token", invalidTokens);
+      result.removed += invalidTokens.length;
     }
   } catch (e) {
     console.error("[push] envio falhou", e);
