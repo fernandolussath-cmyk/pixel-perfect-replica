@@ -1,5 +1,5 @@
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, RefreshControl, ScrollView, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
@@ -23,6 +23,8 @@ export default function MessagesInboxScreen() {
     catch (error) { setProblem(failureMessage(error, "Não foi possível carregar as mensagens.")); }
   }, [session]);
 
+  useEffect(() => { if (!loading && !session) router.replace({ pathname: "/entrar", params: { next: "mensagens" } }); }, [session, loading]);
+
   useFocusEffect(useCallback(() => {
     void load();
     const timer = setInterval(() => void load(), 5000);
@@ -30,11 +32,6 @@ export default function MessagesInboxScreen() {
   }, [load]));
 
   const refresh = async () => { setRefreshing(true); await load(); setRefreshing(false); };
-
-  if (!loading && !session) {
-    router.replace({ pathname: "/entrar", params: { next: "mensagens" } });
-    return null;
-  }
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: c.background }} contentInsetAdjustmentBehavior="automatic" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={c.primary} />} contentContainerStyle={{ padding: 16, gap: 12 }}>
