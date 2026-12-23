@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams, useFocusEffect } from "expo-router";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from "react-native";
 
 import { Button } from "@/components/ui/Button";
@@ -25,16 +25,13 @@ export default function ConversationScreen() {
     catch (error) { setProblem(failureMessage(error, "Não foi possível carregar esta conversa.")); }
   }, [session, id]);
 
+  useEffect(() => { if (!loading && !session) router.replace({ pathname: "/entrar", params: { next: "mensagens" } }); }, [session, loading]);
+
   useFocusEffect(useCallback(() => {
     void load();
     const timer = setInterval(() => void load(), 3500);
     return () => clearInterval(timer);
   }, [load]));
-
-  if (!loading && !session) {
-    router.replace({ pathname: "/entrar", params: { next: "mensagens" } });
-    return null;
-  }
 
   const submit = async () => {
     const body = draft.trim();
