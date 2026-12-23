@@ -8,6 +8,7 @@ import { SiteHeader } from "@/components/site-header";
 import { SiteFooter } from "@/components/site-footer";
 import { formatKz } from "@/lib/format";
 import { useSignedImageUrls } from "@/lib/images";
+import { resolveServiceImage, serviceImageByCategory, serviceStartingPrice } from "@/lib/company-service-display";
 
 export const Route = createFileRoute("/servicos")({
   head: () => ({ meta: [
@@ -19,27 +20,6 @@ export const Route = createFileRoute("/servicos")({
 
 type PriceOption = { label: string; billing_unit: "fixo"|"hora"|"dia"|"semana"|"mes"|"execucao"|"a_partir"|"orcamento"; amount: number|null; vehicle_type: "carro"|"motorizada"|"qualquer"|null; wash_type: string|null };
 type CompanyService = { id: string; category_id: string|null; title: string; description: string; image_url: string; modalities: string[]; pricing_options: PriceOption[]; price_display_enabled: boolean; custom_quote_required: boolean; category_name?: string|null; isFallback?: boolean };
-const serviceImageByCategory: Record<string,string> = {
-  "limpeza-domestica": "https://www.lejecos.com/photo/art/grande/57137934-42388673.jpg?ibox=&v=1623856255",
-  "lavandaria": "https://images.unsplash.com/photo-1696546761269-a8f9d2b80512?auto=format&fit=crop&w=1200&q=85",
-  "cozinha-ao-domicilio": "https://www.tinyspoonchef.com/hs-fs/hubfs/Website%20Build/TinySpoonChefBrandShoot-2.jpeg?height=1500&name=TinySpoonChefBrandShoot-2.jpeg&width=1200",
-  "loucas-cozinha": "https://images.unsplash.com/photo-1740990620256-e900bc020d9a?auto=format&fit=crop&w=1200&q=85",
-  "jardinagem": "https://www.multiviva.co.ao/assets/gallery-gardening-1-DVA7UXot.jpg",
-  "limpeza-comercial": "https://www.espacolimpo.ao/assets/floor-cleaning-DESr4NBO.jpg",
-  "limpeza-profunda": "https://www.kksolucoes.ao/assets/service-limpeza-vFthvKU7.jpg",
-  "lavagem-viaturas": "https://ciyeza.com/carwash.jpg",
-};
-const serviceImageById: Record<string,string> = {
-  "fallback-limpeza-casa": serviceImageByCategory["limpeza-domestica"] ?? "",
-  "fallback-lavandaria": serviceImageByCategory["lavandaria"] ?? "",
-  "fallback-cozinha": serviceImageByCategory["cozinha-ao-domicilio"] ?? "",
-  "fallback-loucas": "https://images.unsplash.com/photo-1740990620256-e900bc020d9a?auto=format&fit=crop&w=1200&q=85",
-  "fallback-jardinagem": serviceImageByCategory["jardinagem"] ?? "",
-  "fallback-limpeza-comercial": serviceImageByCategory["limpeza-comercial"] ?? "",
-  "fallback-limpeza-profunda": serviceImageByCategory["limpeza-profunda"] ?? "",
-  "fallback-lavagem-carros": serviceImageByCategory["lavagem-viaturas"] ?? "",
-  "fallback-lavagem-motos": "https://static.wixstatic.com/media/e7c138_37e7cae5ec9d472492276b451d95b2ad~mv2.jpg/v1/fill/w_980%2Ch_652%2Cal_c%2Cq_85%2Cusm_0.66_1.00_0.01%2Cenc_avif%2Cquality_auto/e7c138_37e7cae5ec9d472492276b451d95b2ad~mv2.jpg",
-};
 const fallbackCategories = [
   { id: "limpeza-domestica", name: "Limpeza doméstica", slug: "limpeza-domestica", description: "Limpeza e organização de residências.", image_url: "" },
   { id: "lavandaria", name: "Lavandaria e tratamento de roupas", slug: "lavandaria", description: "Lavagem, secagem e tratamento de roupas.", image_url: "" },
@@ -63,21 +43,9 @@ const fallbackServices: CompanyService[] = [
 ];
 const input = "min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 const billing: Record<string,string> = { fixo:"Preço fixo", hora:"Por hora", dia:"Por dia", semana:"Por semana", mes:"Por mês", execucao:"Por execução", a_partir:"A partir de", orcamento:"Orçamento personalizado" };
-const startingPrices: Array<{ match: RegExp; amount: number }> = [
-  { match: /motorizad|moto/i, amount: 3000 },
-  { match: /lou[cç]as|tratamento de lou[cç]as/i, amount: 4000 },
-  { match: /roupa|lavandaria|tratamento de roupa/i, amount: 5000 },
-  { match: /lavagem de carros|lavagem de carro|carros ao domicílio|carro ao domicílio/i, amount: 5000 },
-  { match: /cozinha ao domicílio|cozinhada ao domicílio/i, amount: 10000 },
-  { match: /limpeza profunda/i, amount: 15000 },
-  { match: /jardinagem|manutenção de quintais|quintais/i, amount: 8000 },
-  { match: /escrit[oó]rio|limpeza comercial/i, amount: 12000 },
-  { match: /limpeza dom[eé]stica|limpeza de resid[eê]ncia/i, amount: 7000 },
-];
 function priceLabel(s: CompanyService) {
-  const description = `${s.title} ${s.category_name ?? ""} ${s.category_id ?? ""}`;
-  const price = startingPrices.find(item => item.match.test(description))?.amount;
-  return price === undefined ? "Preço sob consulta" : `A partir de ${formatKz(price)}`;
+  const price = serviceStartingPrice(s);
+  return price === null ? "Preço sob consulta" : `A partir de ${formatKz(price)}`;
 }
 function CompanyServicesPage() {
   const [category,setCategory]=useState("todas");
@@ -91,7 +59,7 @@ function CompanyServicesPage() {
     return data as CompanyService[];
   }});
   const selectedCategoryName=(categories.data??[]).find((c:any)=>c.id===category)?.name;
-  const visible=(services.data??[]).filter(s=>category==="todas"||s.category_id===category||s.category_name===selectedCategoryName).map(s=>({...s,image_url:(s.image_url||serviceImageById[s.id]||serviceImageByCategory[s.category_id??""]||( /motorizada/i.test(s.title)?"https://www.umnews.org/-/media/umc-media/2023/01/05/22/36/kenya-youth-service-2-motorcycle-690.jpg":/lavandaria|roupa/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["lavandaria"]:/cozinha|louças/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["loucas-cozinha"]:/jardinagem|quintal/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["jardinagem"]:/comercial|escritório/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["limpeza-comercial"]:/profunda/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["limpeza-profunda"]:/viatura|carro/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["lavagem-viaturas"]:/limpeza doméstica/i.test(s.title+" "+(s.category_name??""))?serviceImageByCategory["limpeza-domestica"]:""))?? ""}));
+  const visible=(services.data??[]).filter(s=>category==="todas"||s.category_id===category||s.category_name===selectedCategoryName).map(s=>({...s,image_url:resolveServiceImage(s)}));
   const imagePaths=[...(categories.data??[]).map((x:any)=>x.image_url),...(services.data??[]).map((x:any)=>x.image_url)].filter((x:string)=>x&&!x.startsWith("http"));
   const {data:imageUrls}=useSignedImageUrls(imagePaths);
   return <div className="min-h-screen bg-background"><SiteHeader/>

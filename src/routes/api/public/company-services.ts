@@ -2,6 +2,8 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod/v4";
 
 import { apiGet, apiHandlers } from "@/lib/api-route";
+import { resolveServiceImage, serviceStartingPrice } from "@/lib/company-service-display";
+import { signApprovedProductImages } from "@/lib/product-api.server";
 
 const PricingOption = z.object({
   label: z.string(),
@@ -40,6 +42,7 @@ export const Route = createFileRoute("/api/public/company-services")({
               pricingOptions: z.array(PricingOption),
               priceDisplayEnabled: z.boolean(),
               customQuoteRequired: z.boolean(),
+              startingPrice: z.number().nullable(),
             }),
           ),
         }),
@@ -70,7 +73,16 @@ export const Route = createFileRoute("/api/public/company-services")({
             description: category.description ?? "",
             imageUrl: category.image_url || null,
           }));
-          const services = (serviceResult.data ?? []).flatMap((service) => {
+          const display = (service: { id: string | null; title: string | null; category_id: string | null; category_name: string | null; image_url: string | null }) => ({
+            id: service.id ?? "",
+            title: service.title ?? "",
+            category_id: service.category_id,
+            category_name: service.category_name,
+            image_url: service.image_url,
+          });
+          const images = (serviceResult.data ?? []).map((service) => resolveServiceImage(display(service)));
+          const signed = await signApprovedProductImages(supabase, images.filter(Boolean));
+          const services = (serviceResult.data ?? []).flatMap((service, index) => {
             const id = service.id;
             const title = service.title;
             if (!id || !title) return [];
@@ -93,13 +105,14 @@ export const Route = createFileRoute("/api/public/company-services")({
                 categoryName: service.category_name,
                 title,
                 description: service.description ?? "",
-                imageUrl: service.image_url || null,
+                imageUrl: signed.get(images[index] ?? "") ?? null,
                 modalities: (Array.isArray(service.modalities) ? service.modalities : []).filter(
                   (item): item is string => typeof item === "string",
                 ),
                 pricingOptions,
                 priceDisplayEnabled: service.price_display_enabled ?? false,
                 customQuoteRequired: service.custom_quote_required ?? false,
+                startingPrice: serviceStartingPrice(display(service)),
               },
             ];
           });

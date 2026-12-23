@@ -1399,6 +1399,16 @@
                 },
                 "customQuoteRequired": {
                   "type": "boolean"
+                },
+                "startingPrice": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               },
               "required": [
@@ -1411,7 +1421,8 @@
                 "modalities",
                 "pricingOptions",
                 "priceDisplayEnabled",
-                "customQuoteRequired"
+                "customQuoteRequired",
+                "startingPrice"
               ],
               "additionalProperties": false
             }
@@ -2791,6 +2802,7 @@
     "src/lib/buyer-checkout.server.ts": "sha256:addaa58eed295bc5f814522d51f02155f4f7e6e9d4d72f223e7ed69d944d0fcf",
     "src/lib/buyer-contact.ts": "sha256:0670efbb8dea6d63e2a58b61d4c6489cf7e4ba117e27b119fbcba1fd9940a391",
     "src/lib/buyer-order-input.ts": "sha256:0701a4ff942428386b12d912c84371e40911f5abded69664a8e9e6082c84fc46",
+    "src/lib/company-service-display.ts": "sha256:4cad349490f8600af21bee515e977b6f411a28767ad9209d721f60613780ced0",
     "src/lib/express.functions.ts": "sha256:2b86437a8c7e7dd1882ea0fc0c2ad01c04eb194c9662b6ac91840fbbcf1634e6",
     "src/lib/mototaxi.functions.ts": "sha256:1457bc29a231e78c14f7017dae16fcd443e7cdaef5b499f3323327c3290831ef",
     "src/lib/product-api.server.ts": "sha256:81fbb1f0c1521ec244059256926d6a8df1b856e98a49373a9a007eff484cf227",
@@ -2807,7 +2819,7 @@
     "src/router.tsx": "sha256:36e5f51327da967d838c5d537c958a62b31df3b8c3a162a36ea4d7df2a28daf8",
     "src/routes/api/public/account.ts": "sha256:712837128cb432c92f3e0e875b1059a8a051aebd0c725e6b5e1c1416c11b5f87",
     "src/routes/api/public/catalog-options.ts": "sha256:f8be6d155e878cbf6d6dad2c524a31a659a046b49cb0e52e11f1f2ad5fe544c6",
-    "src/routes/api/public/company-services.ts": "sha256:6f36b6d24fb6ec201a697adb385bc81bb5fb4487fdb82d9aa7f419ff193bc3ee",
+    "src/routes/api/public/company-services.ts": "sha256:4e58066317e64429c032481857f4d45f991fcf35d64be39cf5ca450b05469c16",
     "src/routes/api/public/express-tracking.ts": "sha256:bba1103309ca4740df3217a5afd37816982234dd8cde74315c35099416e3b86d",
     "src/routes/api/public/express.ts": "sha256:574b33131a78bdeb1e16690a1a82af56912e6bdd314a39d10ed6e046d9af0607",
     "src/routes/api/public/food-orders.ts": "sha256:264119125f18faba5fda384f27125b53c3265ee49844a05e6f3cdd4fd48879c4",

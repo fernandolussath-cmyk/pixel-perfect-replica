@@ -336,6 +336,7 @@ export interface ListCompanyServicesOutput {
     }[];
     priceDisplayEnabled: boolean;
     customQuoteRequired: boolean;
+    startingPrice: number | null;
   }[];
 }
 /** Browse active Bazar do Bié service categories and offers. */

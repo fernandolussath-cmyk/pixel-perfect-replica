@@ -6,6 +6,7 @@ import { KeyboardAvoidingView, Platform, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { Chip } from "@/components/shop/Chip";
+import { ServicePhoto } from "@/components/shop/ServicePhoto";
 import { Field, LoadFailed, RowsSkeleton } from "@/components/shop/States";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -15,6 +16,7 @@ import { failureMessage } from "@/lib/errors";
 import { kz } from "@/lib/format";
 import { success } from "@/lib/haptics";
 import { READABLE_WIDTH } from "@/lib/layout";
+import { servicePriceLabel } from "@/lib/service-price";
 import { useSession } from "@/lib/supabase-auth";
 import { symbolProps } from "@/lib/symbols";
 import { space, useThemeColors } from "@/lib/theme";
@@ -128,10 +130,14 @@ export default function ServiceScreen() {
           <Text className="py-pause text-center text-[17px] text-foreground">Este serviço já não está disponível.</Text>
         ) : (
           <>
+            <View className="overflow-hidden rounded-2xl">
+              <ServicePhoto uri={service.imageUrl} label={service.title} height={208} />
+            </View>
             <View className="gap-stack">
               <Text accessibilityRole="header" className="text-[28px] font-bold leading-9 text-foreground">
                 {service.title}
               </Text>
+              <Text className="text-[20px] font-bold text-primary">{servicePriceLabel(service.startingPrice)}</Text>
               {service.description ? <Text className="text-[17px] leading-6 text-muted-foreground">{service.description}</Text> : null}
             </View>
 

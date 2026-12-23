@@ -1,43 +1,48 @@
-import { Image } from "expo-image";
 import { router } from "expo-router";
-import { SymbolView } from "expo-symbols";
-import { Pressable, RefreshControl, SectionList, View } from "react-native";
+import { useState } from "react";
+import { FlatList, Pressable, RefreshControl, ScrollView, View } from "react-native";
 
+import { Chip } from "@/components/shop/Chip";
+import { ServicePhoto } from "@/components/shop/ServicePhoto";
 import { LoadFailed, RowsSkeleton } from "@/components/shop/States";
 import { Text } from "@/components/ui/Text";
-import { listCompanyServices, type ListCompanyServicesOutput } from "@/lib/api.gen";
-import { kz } from "@/lib/format";
+import { listCompanyServices } from "@/lib/api.gen";
 import { READABLE_WIDTH } from "@/lib/layout";
-import { symbolProps } from "@/lib/symbols";
+import { servicePriceLabel } from "@/lib/service-price";
 import { useTabInsets } from "@/lib/tab-insets";
-import { hairline, space, useThemeColors } from "@/lib/theme";
+import { space, useThemeColors } from "@/lib/theme";
 import { useAsync } from "@/lib/use-async";
-
-type Service = ListCompanyServicesOutput["services"][number];
-
-function servicePriceLine(service: Service): string {
-  const amounts = service.pricingOptions.map((option) => option.amount).filter((amount): amount is number => typeof amount === "number");
-  if (!service.priceDisplayEnabled || service.customQuoteRequired || amounts.length === 0) return "Sob orçamento";
-  return `Desde ${kz(Math.min(...amounts))}`;
-}
 
 export default function ServicesScreen() {
   const c = useThemeColors();
   const pad = useTabInsets();
   const { data, failed, loading, reload } = useAsync(listCompanyServices, []);
+  const [category, setCategory] = useState("todas");
 
-  const sections = (data?.categories ?? [])
-    .map((category) => ({ title: category.name, data: (data?.services ?? []).filter((service) => service.categoryId === category.id) }))
-    .filter((section) => section.data.length > 0);
-  const loose = (data?.services ?? []).filter((service) => !sections.some((section) => section.data.includes(service)));
-  if (loose.length > 0) sections.push({ title: "Outros serviços", data: loose });
+  const categories = data?.categories ?? [];
+  const visible = (data?.services ?? []).filter((service) => category === "todas" || service.categoryId === category);
 
   const header = (
-    <View className="gap-inline pb-stack">
-      <Text accessibilityRole="header" className="text-[34px] font-bold leading-10 text-foreground">
-        Serviços
+    <View className="gap-stack pb-inset">
+      <Text className="text-[13px] font-bold uppercase text-primary">Catálogo de serviços</Text>
+      <Text accessibilityRole="header" className="text-[28px] font-bold leading-9 text-foreground">
+        O que precisa de resolver?
       </Text>
-      <Text className="text-[15px] leading-5 text-muted-foreground">Serviços prestados pelo Bazar do Bié. Escolha um para pedir.</Text>
+      <Text className="text-[15px] leading-5 text-muted-foreground">
+        Todos os serviços são prestados, coordenados e acompanhados pelo Bazar do Bié Serviços.
+      </Text>
+      {categories.length > 0 ? (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={{ marginHorizontal: -space.inset }}
+          contentContainerStyle={{ gap: space.stack, paddingHorizontal: space.inset, paddingTop: space.stack }}
+        >
+          {[{ id: "todas", name: "Todos" }, ...categories].map((entry) => (
+            <Chip key={entry.id} label={entry.name} selected={entry.id === category} onPress={() => setCategory(entry.id)} />
+          ))}
+        </ScrollView>
+      ) : null}
     </View>
   );
 
@@ -47,20 +52,22 @@ export default function ServicesScreen() {
     ) : failed ? (
       <LoadFailed message="Não foi possível carregar os serviços." onRetry={reload} />
     ) : (
-      <Text className="py-pause text-center text-[17px] text-foreground">Ainda não há serviços disponíveis.</Text>
+      <View className="gap-inline py-pause">
+        <Text className="text-center text-[17px] font-semibold text-foreground">Estamos a preparar o catálogo</Text>
+        <Text className="text-center text-[15px] text-muted-foreground">Novos serviços serão apresentados aqui em breve.</Text>
+      </View>
     );
 
   return (
-    <SectionList
+    <FlatList
       style={{ flex: 1, backgroundColor: c.background }}
-      sections={failed && !data ? [] : sections}
+      data={failed && !data ? [] : visible}
       keyExtractor={(service) => service.id}
       contentInsetAdjustmentBehavior="automatic"
-      stickySectionHeadersEnabled={false}
       ListHeaderComponent={header}
       ListEmptyComponent={empty}
       refreshControl={<RefreshControl refreshing={loading && Boolean(data)} onRefresh={reload} tintColor={c.primary} />}
-      ItemSeparatorComponent={() => <View style={{ height: hairline, backgroundColor: c.border, marginLeft: 76 }} />}
+      ItemSeparatorComponent={() => <View style={{ height: space.inset }} />}
       contentContainerStyle={{
         width: "100%",
         maxWidth: READABLE_WIDTH,
@@ -69,34 +76,38 @@ export default function ServicesScreen() {
         paddingTop: pad.top + space.inset,
         paddingBottom: pad.bottom + space.group,
       }}
-      renderSectionHeader={({ section }) => (
-        <Text accessibilityRole="header" className="pb-stack pt-group text-[22px] font-bold text-foreground">
-          {section.title}
-        </Text>
-      )}
-      renderItem={({ item }) => (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`${item.title}, ${servicePriceLine(item)}`}
-          onPress={() => router.push({ pathname: "/servico/[id]", params: { id: item.id } })}
-          className="min-h-[64px] flex-row items-center gap-item py-item active:opacity-60"
-        >
-          <View style={{ width: 64, height: 64, borderRadius: 12, overflow: "hidden", backgroundColor: c.muted, alignItems: "center", justifyContent: "center" }}>
-            {item.imageUrl ? (
-              <Image source={{ uri: item.imageUrl }} style={{ width: 64, height: 64 }} contentFit="cover" transition={200} />
-            ) : (
-              <SymbolView {...symbolProps("wrench")} tintColor={c.mutedForeground} size={24} />
-            )}
-          </View>
-          <View className="flex-1 gap-inline">
-            <Text className="text-[17px] font-semibold text-foreground" numberOfLines={2}>
-              {item.title}
-            </Text>
-            <Text className="text-[15px] text-primary">{servicePriceLine(item)}</Text>
-          </View>
-          <SymbolView {...symbolProps("chevron.right")} tintColor={c.mutedForeground} size={16} />
-        </Pressable>
-      )}
+      renderItem={({ item }) => {
+        const price = servicePriceLabel(item.startingPrice);
+        return (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`${item.title}, ${price}`}
+            onPress={() => router.push({ pathname: "/servico/[id]", params: { id: item.id } })}
+            className="overflow-hidden rounded-2xl border border-border bg-card active:opacity-80"
+          >
+            <ServicePhoto uri={item.imageUrl} label={item.title} />
+            <View className="gap-stack p-inset">
+              <Text className="text-[13px] font-bold uppercase text-primary">{item.categoryName ?? "Serviços"}</Text>
+              <Text className="text-[20px] font-bold leading-6 text-foreground">{item.title}</Text>
+              {item.description ? (
+                <Text className="text-[15px] leading-5 text-muted-foreground" numberOfLines={4}>
+                  {item.description}
+                </Text>
+              ) : null}
+              <Text className="text-[18px] font-bold text-primary">{price}</Text>
+              {item.modalities.length > 0 ? (
+                <View className="flex-row flex-wrap gap-inline">
+                  {item.modalities.slice(0, 4).map((entry) => (
+                    <View key={entry} className="rounded-full bg-secondary px-3 py-1">
+                      <Text className="text-[13px] text-foreground">{entry}</Text>
+                    </View>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          </Pressable>
+        );
+      }}
     />
   );
 }
