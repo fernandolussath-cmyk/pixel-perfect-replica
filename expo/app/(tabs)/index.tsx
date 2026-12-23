@@ -112,6 +112,19 @@ export default function HomeScreen() {
   };
 
   const adList = ads.data?.ads ?? [];
+  const adScrollRef = useRef<ScrollView>(null);
+  const [activeAd, setActiveAd] = useState(0);
+  useEffect(() => {
+    if (adList.length < 2) return;
+    const timer = setInterval(() => {
+      setActiveAd((current) => {
+        const next = (current + 1) % adList.length;
+        adScrollRef.current?.scrollTo({ x: next * contentWidth, animated: true });
+        return next;
+      });
+    }, 4500);
+    return () => clearInterval(timer);
+  }, [adList.length, contentWidth]);
   const filtered = Boolean(search || category || province || municipality || condition);
 
   const header = (
@@ -128,11 +141,13 @@ export default function HomeScreen() {
       />
       {adList.length > 0 ? (
         <ScrollView
+          ref={adScrollRef}
           horizontal
           pagingEnabled
           showsHorizontalScrollIndicator={false}
           accessibilityLabel="Publicidade"
           style={{ width: contentWidth, borderRadius: 16, overflow: "hidden" }}
+          onMomentumScrollEnd={(event) => setActiveAd(Math.round(event.nativeEvent.contentOffset.x / contentWidth))}
         >
           {adList.map((ad) => (
             <View key={ad.id} style={{ width: contentWidth, height: 112 }} className="bg-muted">
@@ -143,6 +158,23 @@ export default function HomeScreen() {
             </View>
           ))}
         </ScrollView>
+      ) : null}
+      {adList.length > 1 ? (
+        <View className="flex-row items-center justify-center gap-2">
+          {adList.map((ad, index) => (
+            <Pressable
+              key={ad.id}
+              accessibilityRole="button"
+              accessibilityLabel={`Ver publicidade ${index + 1}`}
+              onPress={() => {
+                setActiveAd(index);
+                adScrollRef.current?.scrollTo({ x: index * contentWidth, animated: true });
+              }}
+              className="h-2 rounded-full"
+              style={{ width: activeAd === index ? 18 : 7, backgroundColor: activeAd === index ? c.primary : c.border }}
+            />
+          ))}
+        </View>
       ) : null}
       <Text accessibilityRole="header" className="pt-inline text-[22px] font-bold text-foreground">
         Todos os produtos
