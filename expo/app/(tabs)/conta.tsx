@@ -111,6 +111,8 @@ export default function AccountScreen() {
       <Group title="Serviços">
         <Row icon="bicycle" label="Bazar Seguro" detail="Pedir uma viagem de mototáxi" onPress={() => router.navigate("/mototaxi")} />
         <Row icon="person" label="Painel do Passageiro" detail="Cadastro para pedir viagens" onPress={() => router.push("/passageiro")} />
+        {session ? <Row icon="bicycle" label="Painel do Motorista" detail="Pedidos, viagens, mensagens e pagamentos" onPress={() => router.push("/motorista")} /> : null}
+        {session ? <Row icon="message" label="Mensagens" detail="Conversas e mensagens recebidas" onPress={() => router.push("/mensagens")} /> : null}
         <Row icon="shield" label="Cartões Seguro" onPress={() => router.push("/cartoes")} />
         <Row icon="fork.knife" label="Alimentação" onPress={() => router.push("/alimentacao")} />
         <Row icon="shippingbox" label="Bazar do Bié Express" onPress={() => router.push("/express")} />

@@ -10,6 +10,7 @@ import { Platform } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
 import { LovableApiGate } from "../components/lovable-api-gate";
+import { NativePushRegistration } from "../components/NativePushRegistration";
 import { LovablePreviewErrorReporter } from "../components/lovable-preview-error-reporter";
 import { isEmbeddedWeb, LovablePreviewSafeArea } from "../components/lovable-preview-safe-area";
 import { LovablePreviewTextSelection } from "../components/lovable-preview-text-selection";
@@ -104,6 +105,7 @@ export default function RootLayout() {
                 <StatusBar style="auto" />
                 <LovableApiGate>
                   <CartProvider>
+                    <NativePushRegistration />
                     <ExpandHost>
                       <Stack
                         screenOptions={{
@@ -121,6 +123,9 @@ export default function RootLayout() {
                         <Stack.Screen name="carrinho" options={{ ...pushedHeader, title: "Carrinho" }} />
                         <Stack.Screen name="menu" options={{ ...pushedHeader, title: "Menu" }} />
                         <Stack.Screen name="passageiro" options={{ ...pushedHeader, title: "Painel do Passageiro" }} />
+                        <Stack.Screen name="motorista" options={{ ...pushedHeader, title: "Painel do Motorista" }} />
+                        <Stack.Screen name="mensagens" options={{ ...pushedHeader, title: "Mensagens" }} />
+                        <Stack.Screen name="conversa/[id]" options={{ ...pushedHeader, title: "Conversa" }} />
                         <Stack.Screen name="express" options={{ ...pushedHeader, title: "Bazar do Bié Express" }} />
                         <Stack.Screen name="alimentacao" options={{ ...pushedHeader, title: "Alimentação" }} />
                         <Stack.Screen name="acompanhar" options={{ ...pushedHeader, title: "Acompanhar encomenda" }} />
