@@ -28,14 +28,14 @@ const sections: { title?: string; entries: Entry[] }[] = [
     ],
   },
   {
-    title: "A chegar ao aplicativo",
+    title: "Área de trabalho",
     entries: [
       { icon: "storefront", label: "Painel do vendedor" },
-      { icon: "bicycle", label: "Painel do Motorista" },
+      { icon: "bicycle", label: "Painel do Motorista", detail: "Pedidos, viagens e pagamentos", href: "/motorista" },
       { icon: "fork.knife", label: "Painel do Restaurante" },
       { icon: "person.2", label: "Programa de afiliados" },
-      { icon: "message", label: "Mensagens" },
-      { icon: "bell", label: "Notificações" },
+      { icon: "message", label: "Mensagens", detail: "Conversas com clientes e passageiros", href: "/mensagens" },
+      { icon: "bell", label: "Notificações", detail: "Alertas neste dispositivo", href: "/notificacoes" },
       { icon: "lock", label: "Painel Admin" },
     ],
   },

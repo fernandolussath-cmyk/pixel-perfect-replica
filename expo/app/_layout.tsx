@@ -125,6 +125,7 @@ export default function RootLayout() {
                         <Stack.Screen name="passageiro" options={{ ...pushedHeader, title: "Painel do Passageiro" }} />
                         <Stack.Screen name="motorista" options={{ ...pushedHeader, title: "Painel do Motorista" }} />
                         <Stack.Screen name="mensagens" options={{ ...pushedHeader, title: "Mensagens" }} />
+                        <Stack.Screen name="notificacoes" options={{ ...pushedHeader, title: "Notificações" }} />
                         <Stack.Screen name="conversa/[id]" options={{ ...pushedHeader, title: "Conversa" }} />
                         <Stack.Screen name="express" options={{ ...pushedHeader, title: "Bazar do Bié Express" }} />
                         <Stack.Screen name="alimentacao" options={{ ...pushedHeader, title: "Alimentação" }} />
