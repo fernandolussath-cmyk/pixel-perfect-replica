@@ -1,6 +1,5 @@
 import { router, type Href } from "expo-router";
 import { SymbolView } from "expo-symbols";
-import * as WebBrowser from "expo-web-browser";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -14,14 +13,9 @@ type Entry = {
   label: string;
   detail?: string;
   href?: Href;
-  externalUrl?: string;
 };
 
-const SITE = "https://bazardobie.shop";
-
-// Seller, restaurant and affiliate management already exist on the website.
-// The app opens those authenticated areas in the browser instead of showing an
-// incomplete native replica. The admin panel is intentionally website-only.
+// Only native app destinations are listed here. Website-only panels are omitted.
 const sections: { title?: string; entries: Entry[] }[] = [
   {
     entries: [
@@ -41,25 +35,7 @@ const sections: { title?: string; entries: Entry[] }[] = [
   {
     title: "Área de trabalho",
     entries: [
-      {
-        icon: "storefront",
-        label: "Painel do vendedor",
-        detail: "Gerir produtos, vendas e encomendas",
-        externalUrl: `${SITE}/painel`,
-      },
       { icon: "bicycle", label: "Painel do Motorista", detail: "Pedidos, viagens e pagamentos", href: "/motorista" },
-      {
-        icon: "fork.knife",
-        label: "Painel do Restaurante",
-        detail: "Gerir pratos, pedidos e disponibilidade",
-        externalUrl: `${SITE}/alimentacao-restaurante`,
-      },
-      {
-        icon: "person.2",
-        label: "Programa de afiliados",
-        detail: "Convites, referências e comissões",
-        externalUrl: `${SITE}/afiliados`,
-      },
       { icon: "message", label: "Mensagens", detail: "Conversas com clientes e passageiros", href: "/mensagens" },
       { icon: "bell", label: "Notificações", detail: "Alertas neste dispositivo", href: "/notificacoes" },
     ],
@@ -89,7 +65,7 @@ export default function MenuScreen() {
           {section.title ? <Text className="px-inset text-[13px] font-semibold text-muted-foreground">{section.title}</Text> : null}
           <View className="overflow-hidden rounded-card bg-card">
             {section.entries.map((entry, index) => {
-              const active = Boolean(entry.href || entry.externalUrl);
+              const active = Boolean(entry.href);
               const last = index === section.entries.length - 1;
               return (
                 <Pressable
@@ -99,10 +75,6 @@ export default function MenuScreen() {
                   accessibilityLabel={entry.label}
                   disabled={!active}
                   onPress={() => {
-                    if (entry.externalUrl) {
-                      void WebBrowser.openBrowserAsync(entry.externalUrl);
-                      return;
-                    }
                     if (!entry.href) return;
                     router.back();
                     router.navigate(entry.href);
