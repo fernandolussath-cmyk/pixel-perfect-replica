@@ -167,7 +167,7 @@ export default function DriverDashboardScreen() {
         <Card>
           <Text className="text-[18px] font-semibold text-foreground">Perfil de motorista não encontrado</Text>
           <Text className="text-[15px] leading-5 text-muted-foreground">A conta ainda não tem um registo de motorista associado. Faça o cadastro no Bazar Seguro ou contacte a administração.</Text>
-          <Button onPress={() => router.replace("/passageiro")}>Abrir Bazar Seguro</Button>
+          <Button onPress={() => router.replace("/mototaxi")}>Voltar ao Bazar Seguro</Button>
         </Card>
       ) : (
         <>
