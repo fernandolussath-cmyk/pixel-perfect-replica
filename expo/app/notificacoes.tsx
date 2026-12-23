@@ -6,7 +6,6 @@ import { Linking, Platform, Pressable, RefreshControl, ScrollView, View } from "
 import { Button } from "@/components/ui/Button";
 import { Text } from "@/components/ui/Text";
 import { failureMessage } from "@/lib/errors";
-import { shortDate } from "@/lib/format";
 import { useSession } from "@/lib/supabase-auth";
 import { useThemeColors } from "@/lib/theme";
 
@@ -134,7 +133,7 @@ export default function NotificationsScreen() {
           >
             <View className="flex-row items-start justify-between gap-2">
               <Text className="flex-1 text-[15px] font-semibold text-foreground">{content.title || "Bazar do Bié"}</Text>
-              <Text className="text-[11px] text-muted-foreground">{shortDate(item.date)}</Text>
+              <Text className="text-[11px] text-muted-foreground">{new Date(item.date).toLocaleString("pt-AO", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit" })}</Text>
             </View>
             {content.body ? <Text className="text-[14px] text-muted-foreground">{content.body}</Text> : null}
             {destination ? <Text className="text-[12px] font-semibold text-primary">Abrir no aplicativo</Text> : null}
