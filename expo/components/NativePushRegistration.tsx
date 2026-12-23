@@ -23,6 +23,14 @@ export function NativePushRegistration() {
     let cancelled = false;
     const register = async () => {
       try {
+        if (Platform.OS === "android") {
+          await Notifications.setNotificationChannelAsync("default", {
+            name: "Notificações do Bazar do Bié",
+            importance: Notifications.AndroidImportance.MAX,
+            vibrationPattern: [0, 250, 250, 250],
+            lightColor: "#c63c8a",
+          });
+        }
         const current = await Notifications.getPermissionsAsync();
         const permission = current.granted ? current : await Notifications.requestPermissionsAsync();
         if (!permission.granted) return;
