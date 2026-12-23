@@ -41,7 +41,18 @@ import { Route as AuthenticatedMototaxiMotoristaNovaViagemRouteImport } from './
 import { Route as ApiPrivateProductImageRouteImport } from './routes/api/private/product-image'
 import { Route as ApiPublicAccountRouteImport } from './routes/api/public/account'
 import { Route as ApiPublicCatalogOptionsRouteImport } from './routes/api/public/catalog-options'
+import { Route as ApiPublicChatConversationsRouteImport } from './routes/api/public/chat-conversations'
+import { Route as ApiPublicChatMessagesRouteImport } from './routes/api/public/chat-messages'
 import { Route as ApiPublicCompanyServicesRouteImport } from './routes/api/public/company-services'
+import { Route as ApiPublicDriverAvailabilityRouteImport } from './routes/api/public/driver-availability'
+import { Route as ApiPublicDriverEarningsRouteImport } from './routes/api/public/driver-earnings'
+import { Route as ApiPublicDriverFareRouteImport } from './routes/api/public/driver-fare'
+import { Route as ApiPublicDriverHistoryRouteImport } from './routes/api/public/driver-history'
+import { Route as ApiPublicDriverLocationRouteImport } from './routes/api/public/driver-location'
+import { Route as ApiPublicDriverPhotoRouteImport } from './routes/api/public/driver-photo'
+import { Route as ApiPublicDriverProfileRouteImport } from './routes/api/public/driver-profile'
+import { Route as ApiPublicDriverRequestsRouteImport } from './routes/api/public/driver-requests'
+import { Route as ApiPublicDriverRideStepRouteImport } from './routes/api/public/driver-ride-step'
 import { Route as ApiPublicExpressRouteImport } from './routes/api/public/express'
 import { Route as ApiPublicExpressTrackingRouteImport } from './routes/api/public/express-tracking'
 import { Route as ApiPublicFoodRouteImport } from './routes/api/public/food'
@@ -231,12 +242,69 @@ const ApiPublicCatalogOptionsRoute = ApiPublicCatalogOptionsRouteImport.update({
   path: '/api/public/catalog-options',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicChatConversationsRoute =
+  ApiPublicChatConversationsRouteImport.update({
+    id: '/api/public/chat-conversations',
+    path: '/api/public/chat-conversations',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicChatMessagesRoute = ApiPublicChatMessagesRouteImport.update({
+  id: '/api/public/chat-messages',
+  path: '/api/public/chat-messages',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicCompanyServicesRoute =
   ApiPublicCompanyServicesRouteImport.update({
     id: '/api/public/company-services',
     path: '/api/public/company-services',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicDriverAvailabilityRoute =
+  ApiPublicDriverAvailabilityRouteImport.update({
+    id: '/api/public/driver-availability',
+    path: '/api/public/driver-availability',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicDriverEarningsRoute = ApiPublicDriverEarningsRouteImport.update({
+  id: '/api/public/driver-earnings',
+  path: '/api/public/driver-earnings',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicDriverFareRoute = ApiPublicDriverFareRouteImport.update({
+  id: '/api/public/driver-fare',
+  path: '/api/public/driver-fare',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicDriverHistoryRoute = ApiPublicDriverHistoryRouteImport.update({
+  id: '/api/public/driver-history',
+  path: '/api/public/driver-history',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicDriverLocationRoute = ApiPublicDriverLocationRouteImport.update({
+  id: '/api/public/driver-location',
+  path: '/api/public/driver-location',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicDriverPhotoRoute = ApiPublicDriverPhotoRouteImport.update({
+  id: '/api/public/driver-photo',
+  path: '/api/public/driver-photo',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicDriverProfileRoute = ApiPublicDriverProfileRouteImport.update({
+  id: '/api/public/driver-profile',
+  path: '/api/public/driver-profile',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicDriverRequestsRoute = ApiPublicDriverRequestsRouteImport.update({
+  id: '/api/public/driver-requests',
+  path: '/api/public/driver-requests',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicDriverRideStepRoute = ApiPublicDriverRideStepRouteImport.update({
+  id: '/api/public/driver-ride-step',
+  path: '/api/public/driver-ride-step',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicExpressRoute = ApiPublicExpressRouteImport.update({
   id: '/api/public/express',
   path: '/api/public/express',
@@ -399,7 +467,18 @@ export interface FileRoutesByFullPath {
   '/api/private/product-image': typeof ApiPrivateProductImageRoute
   '/api/public/account': typeof ApiPublicAccountRoute
   '/api/public/catalog-options': typeof ApiPublicCatalogOptionsRoute
+  '/api/public/chat-conversations': typeof ApiPublicChatConversationsRoute
+  '/api/public/chat-messages': typeof ApiPublicChatMessagesRoute
   '/api/public/company-services': typeof ApiPublicCompanyServicesRoute
+  '/api/public/driver-availability': typeof ApiPublicDriverAvailabilityRoute
+  '/api/public/driver-earnings': typeof ApiPublicDriverEarningsRoute
+  '/api/public/driver-fare': typeof ApiPublicDriverFareRoute
+  '/api/public/driver-history': typeof ApiPublicDriverHistoryRoute
+  '/api/public/driver-location': typeof ApiPublicDriverLocationRoute
+  '/api/public/driver-photo': typeof ApiPublicDriverPhotoRoute
+  '/api/public/driver-profile': typeof ApiPublicDriverProfileRoute
+  '/api/public/driver-requests': typeof ApiPublicDriverRequestsRoute
+  '/api/public/driver-ride-step': typeof ApiPublicDriverRideStepRoute
   '/api/public/express': typeof ApiPublicExpressRoute
   '/api/public/express-tracking': typeof ApiPublicExpressTrackingRoute
   '/api/public/food': typeof ApiPublicFoodRoute
@@ -457,7 +536,18 @@ export interface FileRoutesByTo {
   '/api/private/product-image': typeof ApiPrivateProductImageRoute
   '/api/public/account': typeof ApiPublicAccountRoute
   '/api/public/catalog-options': typeof ApiPublicCatalogOptionsRoute
+  '/api/public/chat-conversations': typeof ApiPublicChatConversationsRoute
+  '/api/public/chat-messages': typeof ApiPublicChatMessagesRoute
   '/api/public/company-services': typeof ApiPublicCompanyServicesRoute
+  '/api/public/driver-availability': typeof ApiPublicDriverAvailabilityRoute
+  '/api/public/driver-earnings': typeof ApiPublicDriverEarningsRoute
+  '/api/public/driver-fare': typeof ApiPublicDriverFareRoute
+  '/api/public/driver-history': typeof ApiPublicDriverHistoryRoute
+  '/api/public/driver-location': typeof ApiPublicDriverLocationRoute
+  '/api/public/driver-photo': typeof ApiPublicDriverPhotoRoute
+  '/api/public/driver-profile': typeof ApiPublicDriverProfileRoute
+  '/api/public/driver-requests': typeof ApiPublicDriverRequestsRoute
+  '/api/public/driver-ride-step': typeof ApiPublicDriverRideStepRoute
   '/api/public/express': typeof ApiPublicExpressRoute
   '/api/public/express-tracking': typeof ApiPublicExpressTrackingRoute
   '/api/public/food': typeof ApiPublicFoodRoute
@@ -517,7 +607,18 @@ export interface FileRoutesById {
   '/api/private/product-image': typeof ApiPrivateProductImageRoute
   '/api/public/account': typeof ApiPublicAccountRoute
   '/api/public/catalog-options': typeof ApiPublicCatalogOptionsRoute
+  '/api/public/chat-conversations': typeof ApiPublicChatConversationsRoute
+  '/api/public/chat-messages': typeof ApiPublicChatMessagesRoute
   '/api/public/company-services': typeof ApiPublicCompanyServicesRoute
+  '/api/public/driver-availability': typeof ApiPublicDriverAvailabilityRoute
+  '/api/public/driver-earnings': typeof ApiPublicDriverEarningsRoute
+  '/api/public/driver-fare': typeof ApiPublicDriverFareRoute
+  '/api/public/driver-history': typeof ApiPublicDriverHistoryRoute
+  '/api/public/driver-location': typeof ApiPublicDriverLocationRoute
+  '/api/public/driver-photo': typeof ApiPublicDriverPhotoRoute
+  '/api/public/driver-profile': typeof ApiPublicDriverProfileRoute
+  '/api/public/driver-requests': typeof ApiPublicDriverRequestsRoute
+  '/api/public/driver-ride-step': typeof ApiPublicDriverRideStepRoute
   '/api/public/express': typeof ApiPublicExpressRoute
   '/api/public/express-tracking': typeof ApiPublicExpressTrackingRoute
   '/api/public/food': typeof ApiPublicFoodRoute
@@ -577,7 +678,18 @@ export interface FileRouteTypes {
     | '/api/private/product-image'
     | '/api/public/account'
     | '/api/public/catalog-options'
+    | '/api/public/chat-conversations'
+    | '/api/public/chat-messages'
     | '/api/public/company-services'
+    | '/api/public/driver-availability'
+    | '/api/public/driver-earnings'
+    | '/api/public/driver-fare'
+    | '/api/public/driver-history'
+    | '/api/public/driver-location'
+    | '/api/public/driver-photo'
+    | '/api/public/driver-profile'
+    | '/api/public/driver-requests'
+    | '/api/public/driver-ride-step'
     | '/api/public/express'
     | '/api/public/express-tracking'
     | '/api/public/food'
@@ -635,7 +747,18 @@ export interface FileRouteTypes {
     | '/api/private/product-image'
     | '/api/public/account'
     | '/api/public/catalog-options'
+    | '/api/public/chat-conversations'
+    | '/api/public/chat-messages'
     | '/api/public/company-services'
+    | '/api/public/driver-availability'
+    | '/api/public/driver-earnings'
+    | '/api/public/driver-fare'
+    | '/api/public/driver-history'
+    | '/api/public/driver-location'
+    | '/api/public/driver-photo'
+    | '/api/public/driver-profile'
+    | '/api/public/driver-requests'
+    | '/api/public/driver-ride-step'
     | '/api/public/express'
     | '/api/public/express-tracking'
     | '/api/public/food'
@@ -694,7 +817,18 @@ export interface FileRouteTypes {
     | '/api/private/product-image'
     | '/api/public/account'
     | '/api/public/catalog-options'
+    | '/api/public/chat-conversations'
+    | '/api/public/chat-messages'
     | '/api/public/company-services'
+    | '/api/public/driver-availability'
+    | '/api/public/driver-earnings'
+    | '/api/public/driver-fare'
+    | '/api/public/driver-history'
+    | '/api/public/driver-location'
+    | '/api/public/driver-photo'
+    | '/api/public/driver-profile'
+    | '/api/public/driver-requests'
+    | '/api/public/driver-ride-step'
     | '/api/public/express'
     | '/api/public/express-tracking'
     | '/api/public/food'
@@ -746,7 +880,18 @@ export interface RootRouteChildren {
   ApiPrivateProductImageRoute: typeof ApiPrivateProductImageRoute
   ApiPublicAccountRoute: typeof ApiPublicAccountRoute
   ApiPublicCatalogOptionsRoute: typeof ApiPublicCatalogOptionsRoute
+  ApiPublicChatConversationsRoute: typeof ApiPublicChatConversationsRoute
+  ApiPublicChatMessagesRoute: typeof ApiPublicChatMessagesRoute
   ApiPublicCompanyServicesRoute: typeof ApiPublicCompanyServicesRoute
+  ApiPublicDriverAvailabilityRoute: typeof ApiPublicDriverAvailabilityRoute
+  ApiPublicDriverEarningsRoute: typeof ApiPublicDriverEarningsRoute
+  ApiPublicDriverFareRoute: typeof ApiPublicDriverFareRoute
+  ApiPublicDriverHistoryRoute: typeof ApiPublicDriverHistoryRoute
+  ApiPublicDriverLocationRoute: typeof ApiPublicDriverLocationRoute
+  ApiPublicDriverPhotoRoute: typeof ApiPublicDriverPhotoRoute
+  ApiPublicDriverProfileRoute: typeof ApiPublicDriverProfileRoute
+  ApiPublicDriverRequestsRoute: typeof ApiPublicDriverRequestsRoute
+  ApiPublicDriverRideStepRoute: typeof ApiPublicDriverRideStepRoute
   ApiPublicExpressRoute: typeof ApiPublicExpressRoute
   ApiPublicExpressTrackingRoute: typeof ApiPublicExpressTrackingRoute
   ApiPublicFoodRoute: typeof ApiPublicFoodRoute
@@ -998,11 +1143,88 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicCatalogOptionsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/chat-conversations': {
+      id: '/api/public/chat-conversations'
+      path: '/api/public/chat-conversations'
+      fullPath: '/api/public/chat-conversations'
+      preLoaderRoute: typeof ApiPublicChatConversationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/chat-messages': {
+      id: '/api/public/chat-messages'
+      path: '/api/public/chat-messages'
+      fullPath: '/api/public/chat-messages'
+      preLoaderRoute: typeof ApiPublicChatMessagesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/company-services': {
       id: '/api/public/company-services'
       path: '/api/public/company-services'
       fullPath: '/api/public/company-services'
       preLoaderRoute: typeof ApiPublicCompanyServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/driver-availability': {
+      id: '/api/public/driver-availability'
+      path: '/api/public/driver-availability'
+      fullPath: '/api/public/driver-availability'
+      preLoaderRoute: typeof ApiPublicDriverAvailabilityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/driver-earnings': {
+      id: '/api/public/driver-earnings'
+      path: '/api/public/driver-earnings'
+      fullPath: '/api/public/driver-earnings'
+      preLoaderRoute: typeof ApiPublicDriverEarningsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/driver-fare': {
+      id: '/api/public/driver-fare'
+      path: '/api/public/driver-fare'
+      fullPath: '/api/public/driver-fare'
+      preLoaderRoute: typeof ApiPublicDriverFareRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/driver-history': {
+      id: '/api/public/driver-history'
+      path: '/api/public/driver-history'
+      fullPath: '/api/public/driver-history'
+      preLoaderRoute: typeof ApiPublicDriverHistoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/driver-location': {
+      id: '/api/public/driver-location'
+      path: '/api/public/driver-location'
+      fullPath: '/api/public/driver-location'
+      preLoaderRoute: typeof ApiPublicDriverLocationRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/driver-photo': {
+      id: '/api/public/driver-photo'
+      path: '/api/public/driver-photo'
+      fullPath: '/api/public/driver-photo'
+      preLoaderRoute: typeof ApiPublicDriverPhotoRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/driver-profile': {
+      id: '/api/public/driver-profile'
+      path: '/api/public/driver-profile'
+      fullPath: '/api/public/driver-profile'
+      preLoaderRoute: typeof ApiPublicDriverProfileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/driver-requests': {
+      id: '/api/public/driver-requests'
+      path: '/api/public/driver-requests'
+      fullPath: '/api/public/driver-requests'
+      preLoaderRoute: typeof ApiPublicDriverRequestsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/driver-ride-step': {
+      id: '/api/public/driver-ride-step'
+      path: '/api/public/driver-ride-step'
+      fullPath: '/api/public/driver-ride-step'
+      preLoaderRoute: typeof ApiPublicDriverRideStepRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/express': {
@@ -1252,7 +1474,18 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPrivateProductImageRoute: ApiPrivateProductImageRoute,
   ApiPublicAccountRoute: ApiPublicAccountRoute,
   ApiPublicCatalogOptionsRoute: ApiPublicCatalogOptionsRoute,
+  ApiPublicChatConversationsRoute: ApiPublicChatConversationsRoute,
+  ApiPublicChatMessagesRoute: ApiPublicChatMessagesRoute,
   ApiPublicCompanyServicesRoute: ApiPublicCompanyServicesRoute,
+  ApiPublicDriverAvailabilityRoute: ApiPublicDriverAvailabilityRoute,
+  ApiPublicDriverEarningsRoute: ApiPublicDriverEarningsRoute,
+  ApiPublicDriverFareRoute: ApiPublicDriverFareRoute,
+  ApiPublicDriverHistoryRoute: ApiPublicDriverHistoryRoute,
+  ApiPublicDriverLocationRoute: ApiPublicDriverLocationRoute,
+  ApiPublicDriverPhotoRoute: ApiPublicDriverPhotoRoute,
+  ApiPublicDriverProfileRoute: ApiPublicDriverProfileRoute,
+  ApiPublicDriverRequestsRoute: ApiPublicDriverRequestsRoute,
+  ApiPublicDriverRideStepRoute: ApiPublicDriverRideStepRoute,
   ApiPublicExpressRoute: ApiPublicExpressRoute,
   ApiPublicExpressTrackingRoute: ApiPublicExpressTrackingRoute,
   ApiPublicFoodRoute: ApiPublicFoodRoute,

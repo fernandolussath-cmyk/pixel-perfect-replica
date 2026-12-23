@@ -35,6 +35,18 @@ function _knownEnums(value: unknown, shape: EnumShape): unknown {
   return value;
 }
 
+export interface AdvanceDriverRideInput {
+  requestId: string;
+  nextStatus: "a_caminho" | "chegou_passageiro" | "em_viagem" | "concluida";
+}
+export interface AdvanceDriverRideOutput {
+  status: string;
+}
+/** Record the next step of the driver's ride in progress: on the way, arrived, started, completed. */
+export function advanceDriverRide(input: AdvanceDriverRideInput): Promise<AdvanceDriverRideOutput> {
+  return api.post<AdvanceDriverRideOutput>(`/api/public/driver-ride-step`, input);
+}
+
 export interface CancelRideInput {
   requestId: string;
   token: string;
@@ -202,6 +214,46 @@ export function getCatalogOptions(): Promise<GetCatalogOptionsOutput> {
   return api.get<GetCatalogOptionsOutput>(`/api/public/catalog-options`);
 }
 
+export interface GetDriverEarningsOutput {
+  completed: number;
+  fareKz: number;
+  commissionKz: number;
+  pendingCommissionKz: number;
+  reviewCommissionKz: number;
+  paidCommissionKz: number;
+}
+/** The driver's totals: completed rides, fares, and the platform commission owed, under review and paid. */
+export function getDriverEarnings(): Promise<GetDriverEarningsOutput> {
+  return api.get<GetDriverEarningsOutput>(`/api/public/driver-earnings`);
+}
+
+export interface GetDriverProfileOutput {
+  driver: {
+    fullName: string;
+    phone: string;
+    province: string;
+    municipality: string;
+    vehicleType: string;
+    vehicleMake: string;
+    vehicleModel: string;
+    vehicleColor: string;
+    vehiclePlate: string;
+    biNumber: string;
+    acceptedPaymentMethods: string[];
+    approvalStatus: string;
+    isAvailable: boolean;
+    rating: number;
+    tripsCount: number;
+    hasPhoto: boolean;
+    hasVehiclePhoto: boolean;
+    hasDocuments: boolean;
+  } | null;
+}
+/** The signed-in user's driver registration and approval state, or null before they register. */
+export function getDriverProfile(): Promise<GetDriverProfileOutput> {
+  return api.get<GetDriverProfileOutput>(`/api/public/driver-profile`);
+}
+
 export interface GetExpressPricesOutput {
   estimatedPrice: number;
 }
@@ -344,6 +396,73 @@ export function listCompanyServices(): Promise<ListCompanyServicesOutput> {
   return api.get<ListCompanyServicesOutput>(`/api/public/company-services`);
 }
 
+export interface ListConversationsOutput {
+  conversations: {
+    id: string;
+    contextType: string;
+    otherName: string;
+    otherOnline: boolean;
+    lastMessageAt: string;
+    lastMessage: string;
+    lastMessageMine: boolean;
+    unread: number;
+  }[];
+}
+/** The signed-in user's conversations, most recent first, with the last message and how many are unread. */
+export function listConversations(): Promise<ListConversationsOutput> {
+  return api.get<ListConversationsOutput>(`/api/public/chat-conversations`);
+}
+
+export interface ListDriverHistoryInput {
+  page: number;
+  status: "todas" | "concluida" | "cancelado" | "recusado" | "expirado" | "ativas";
+}
+export interface ListDriverHistoryOutput {
+  rides: {
+    id: string;
+    passengerName: string;
+    pickupDescription: string;
+    destinationDescription: string;
+    fareKz: number | null;
+    commissionKz: number | null;
+    commissionStatus: string;
+    paymentMethod: string;
+    status: string;
+    createdAt: string;
+  }[];
+  total: number;
+  pageSize: number;
+}
+/** A page of the driver's rides, newest first, optionally only one state. */
+export function listDriverHistory(input: ListDriverHistoryInput): Promise<ListDriverHistoryOutput> {
+  return api.get<ListDriverHistoryOutput>(`/api/public/driver-history` + "?input=" + encodeURIComponent(JSON.stringify(input)));
+}
+
+export interface ListDriverRequestsOutput {
+  requests: {
+    id: string;
+    passengerName: string;
+    passengerPhone: string;
+    pickupDescription: string;
+    pickupLat: number | null;
+    pickupLng: number | null;
+    destinationDescription: string;
+    distanceM: number | null;
+    fareKz: number | null;
+    proposedFareKz: number | null;
+    vehicleType: string;
+    priceMode: string;
+    paymentMethod: string;
+    status: string;
+    createdAt: string;
+    expiresAt: string;
+  }[];
+}
+/** The ride requests waiting for this driver's answer and the ride in progress, oldest first. */
+export function listDriverRequests(): Promise<ListDriverRequestsOutput> {
+  return api.get<ListDriverRequestsOutput>(`/api/public/driver-requests`);
+}
+
 export interface ListFoodOutput {
   restaurants: {
     id: string;
@@ -382,6 +501,23 @@ export interface ListHomeAdsOutput {
 /** The active advertising banners of the home page, in display order. */
 export function listHomeAds(): Promise<ListHomeAdsOutput> {
   return api.get<ListHomeAdsOutput>(`/api/public/home-ads`);
+}
+
+export interface ListMessagesInput {
+  conversationId: string;
+}
+export interface ListMessagesOutput {
+  messages: {
+    id: string;
+    mine: boolean;
+    body: string;
+    createdAt: string;
+  }[];
+  otherOnline: boolean;
+}
+/** One conversation's messages, oldest first; reading them marks the other person's messages as read. */
+export function listMessages(input: ListMessagesInput): Promise<ListMessagesOutput> {
+  return api.get<ListMessagesOutput>(`/api/public/chat-messages` + "?input=" + encodeURIComponent(JSON.stringify(input)));
 }
 
 export interface ListMyFoodOrdersOutput {
@@ -515,6 +651,31 @@ export function listProducts(input: ListProductsInput = {}): Promise<ListProduct
   return api.get<ListProductsOutput>(`/api/public/products` + "?input=" + encodeURIComponent(JSON.stringify(input)));
 }
 
+export interface OpenConversationInput {
+  contextType: "produto" | "servico" | "mototaxi";
+  contextId: string;
+  recipientId: string;
+}
+export interface OpenConversationOutput {
+  id: string;
+}
+/** Open, or return, the caller's conversation with a seller or driver about one product, service or ride. */
+export function openConversation(input: OpenConversationInput): Promise<OpenConversationOutput> {
+  return api.post<OpenConversationOutput>(`/api/public/chat-conversations`, input);
+}
+
+export interface ProposeDriverFareInput {
+  requestId: string;
+  fareKz: number;
+}
+export interface ProposeDriverFareOutput {
+  fareKz: number;
+}
+/** Propose a price for a ride request that has no calculated fare; the passenger then accepts or refuses. */
+export function proposeDriverFare(input: ProposeDriverFareInput): Promise<ProposeDriverFareOutput> {
+  return api.post<ProposeDriverFareOutput>(`/api/public/driver-fare`, input);
+}
+
 export interface QuoteRideInput {
   pickupLat: number;
   pickupLng: number;
@@ -538,6 +699,18 @@ export interface QuoteRideOutput {
 /** Distance and fare for a ride, or a note that the driver proposes the price when the destination is not on the map. */
 export function quoteRide(input: QuoteRideInput): Promise<QuoteRideOutput> {
   return api.post<QuoteRideOutput>(`/api/public/mototaxi-quote`, input);
+}
+
+export interface RespondDriverRequestInput {
+  requestId: string;
+  accept: boolean;
+}
+export interface RespondDriverRequestOutput {
+  accepted: boolean;
+}
+/** Accept or refuse a ride request addressed to this driver. */
+export function respondDriverRequest(input: RespondDriverRequestInput): Promise<RespondDriverRequestOutput> {
+  return api.post<RespondDriverRequestOutput>(`/api/public/driver-requests`, input);
 }
 
 export interface RespondRideProposalInput {
@@ -566,6 +739,36 @@ export interface ReviewRideOutput {
 /** Rate the driver after a finished ride. */
 export function reviewRide(input: ReviewRideInput): Promise<ReviewRideOutput> {
   return api.post<ReviewRideOutput>(`/api/public/mototaxi-ride-review`, input);
+}
+
+export interface SaveDriverProfileInput {
+  fullName: string;
+  phone: string;
+  province: string;
+  municipality: string;
+  vehicleType: "moto" | "carro";
+  vehicleMake: string;
+  vehicleModel: string;
+  vehicleColor: string;
+  vehiclePlate: string;
+  biNumber: string;
+  /**
+   * @minItems 1
+   * @maxItems 4
+   */
+  acceptedPaymentMethods: ("Dinheiro" | "Multicaixa Express" | "Transferência bancária" | "TPA")[];
+  photoPath?: string | null;
+  vehiclePhotoPath?: string | null;
+  licensePhotoPath?: string | null;
+  biFrontPhotoPath?: string | null;
+  biBackPhotoPath?: string | null;
+}
+export interface SaveDriverProfileOutput {
+  approvalStatus: string;
+}
+/** Create or update the driver registration; the administration approves it before rides. Photo paths come from uploadDriverPhoto. */
+export function saveDriverProfile(input: SaveDriverProfileInput): Promise<SaveDriverProfileOutput> {
+  return api.put<SaveDriverProfileOutput>(`/api/public/driver-profile`, input);
 }
 
 export interface SavePassengerProfileInput {
@@ -607,6 +810,21 @@ export function searchRidePlaces(input: SearchRidePlacesInput): Promise<SearchRi
   return api.get<SearchRidePlacesOutput>(`/api/public/mototaxi-places` + "?input=" + encodeURIComponent(JSON.stringify(input)));
 }
 
+export interface SendMessageInput {
+  conversationId: string;
+  body: string;
+}
+export interface SendMessageOutput {
+  id: string;
+  mine: boolean;
+  body: string;
+  createdAt: string;
+}
+/** Send a message in one of the caller's conversations and alert the other person. */
+export function sendMessage(input: SendMessageInput): Promise<SendMessageOutput> {
+  return api.post<SendMessageOutput>(`/api/public/chat-messages`, input);
+}
+
 export interface SendRideEmergencyInput {
   requestId: string;
   latitude?: number;
@@ -618,6 +836,29 @@ export interface SendRideEmergencyOutput {
 /** Record a passenger's SOS alert for an accepted, active ride. */
 export function sendRideEmergency(input: SendRideEmergencyInput): Promise<SendRideEmergencyOutput> {
   return api.post<SendRideEmergencyOutput>(`/api/public/mototaxi-ride-sos`, input);
+}
+
+export interface SetDriverAvailableInput {
+  available: boolean;
+}
+export interface SetDriverAvailableOutput {
+  available: boolean;
+}
+/** Turn the approved driver's availability for ride requests on or off. */
+export function setDriverAvailable(input: SetDriverAvailableInput): Promise<SetDriverAvailableOutput> {
+  return api.post<SetDriverAvailableOutput>(`/api/public/driver-availability`, input);
+}
+
+export interface ShareDriverLocationInput {
+  lat: number;
+  lng: number;
+}
+export interface ShareDriverLocationOutput {
+  recordedAt: string;
+}
+/** Record the available driver's current position so nearby passengers can find them. */
+export function shareDriverLocation(input: ShareDriverLocationInput): Promise<ShareDriverLocationOutput> {
+  return api.post<ShareDriverLocationOutput>(`/api/public/driver-location`, input);
 }
 
 export interface TrackExpressDeliveryInput {
@@ -655,4 +896,17 @@ export interface TrackOrderOutput {
 /** An order's state, for whoever holds its tracking code and the phone number used at checkout. */
 export function trackOrder(input: TrackOrderInput): Promise<TrackOrderOutput> {
   return api.get<TrackOrderOutput>(`/api/public/order-tracking` + "?input=" + encodeURIComponent(JSON.stringify(input)));
+}
+
+export interface UploadDriverPhotoInput {
+  kind: "profile" | "vehicle" | "license" | "bi_front" | "bi_back";
+  contentType: "image/jpeg" | "image/png" | "image/webp";
+  base64: string;
+}
+export interface UploadDriverPhotoOutput {
+  path: string;
+}
+/** Store one photo of the driver registration in the caller's own folder and return its path for saveDriverProfile. */
+export function uploadDriverPhoto(input: UploadDriverPhotoInput): Promise<UploadDriverPhotoOutput> {
+  return api.post<UploadDriverPhotoOutput>(`/api/public/driver-photo`, input);
 }

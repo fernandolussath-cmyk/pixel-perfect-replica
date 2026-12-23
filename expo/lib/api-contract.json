@@ -3,6 +3,51 @@
   "unknownEnumValue": "__unknown__",
   "operations": [
     {
+      "name": "advanceDriverRide",
+      "method": "POST",
+      "path": "/api/public/driver-ride-step",
+      "file": "src/routes/api/public/driver-ride-step.ts",
+      "summary": "Record the next step of the driver's ride in progress: on the way, arrived, started, completed.",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+          },
+          "nextStatus": {
+            "type": "string",
+            "enum": [
+              "a_caminho",
+              "chegou_passageiro",
+              "em_viagem",
+              "concluida"
+            ]
+          }
+        },
+        "required": [
+          "requestId",
+          "nextStatus"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "cancelRide",
       "method": "DELETE",
       "path": "/api/public/mototaxi-rides",
@@ -730,6 +775,157 @@
       }
     },
     {
+      "name": "getDriverEarnings",
+      "method": "GET",
+      "path": "/api/public/driver-earnings",
+      "file": "src/routes/api/public/driver-earnings.ts",
+      "summary": "The driver's totals: completed rides, fares, and the platform commission owed, under review and paid.",
+      "public": false,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "completed": {
+            "type": "number"
+          },
+          "fareKz": {
+            "type": "number"
+          },
+          "commissionKz": {
+            "type": "number"
+          },
+          "pendingCommissionKz": {
+            "type": "number"
+          },
+          "reviewCommissionKz": {
+            "type": "number"
+          },
+          "paidCommissionKz": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "completed",
+          "fareKz",
+          "commissionKz",
+          "pendingCommissionKz",
+          "reviewCommissionKz",
+          "paidCommissionKz"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "getDriverProfile",
+      "method": "GET",
+      "path": "/api/public/driver-profile",
+      "file": "src/routes/api/public/driver-profile.ts",
+      "summary": "The signed-in user's driver registration and approval state, or null before they register.",
+      "public": false,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "driver": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "fullName": {
+                    "type": "string"
+                  },
+                  "phone": {
+                    "type": "string"
+                  },
+                  "province": {
+                    "type": "string"
+                  },
+                  "municipality": {
+                    "type": "string"
+                  },
+                  "vehicleType": {
+                    "type": "string"
+                  },
+                  "vehicleMake": {
+                    "type": "string"
+                  },
+                  "vehicleModel": {
+                    "type": "string"
+                  },
+                  "vehicleColor": {
+                    "type": "string"
+                  },
+                  "vehiclePlate": {
+                    "type": "string"
+                  },
+                  "biNumber": {
+                    "type": "string"
+                  },
+                  "acceptedPaymentMethods": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "approvalStatus": {
+                    "type": "string"
+                  },
+                  "isAvailable": {
+                    "type": "boolean"
+                  },
+                  "rating": {
+                    "type": "number"
+                  },
+                  "tripsCount": {
+                    "type": "number"
+                  },
+                  "hasPhoto": {
+                    "type": "boolean"
+                  },
+                  "hasVehiclePhoto": {
+                    "type": "boolean"
+                  },
+                  "hasDocuments": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "fullName",
+                  "phone",
+                  "province",
+                  "municipality",
+                  "vehicleType",
+                  "vehicleMake",
+                  "vehicleModel",
+                  "vehicleColor",
+                  "vehiclePlate",
+                  "biNumber",
+                  "acceptedPaymentMethods",
+                  "approvalStatus",
+                  "isAvailable",
+                  "rating",
+                  "tripsCount",
+                  "hasPhoto",
+                  "hasVehiclePhoto",
+                  "hasDocuments"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "driver"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "getExpressPrices",
       "method": "GET",
       "path": "/api/public/express",
@@ -1436,6 +1632,314 @@
       }
     },
     {
+      "name": "listConversations",
+      "method": "GET",
+      "path": "/api/public/chat-conversations",
+      "file": "src/routes/api/public/chat-conversations.ts",
+      "summary": "The signed-in user's conversations, most recent first, with the last message and how many are unread.",
+      "public": false,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "conversations": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "contextType": {
+                  "type": "string"
+                },
+                "otherName": {
+                  "type": "string"
+                },
+                "otherOnline": {
+                  "type": "boolean"
+                },
+                "lastMessageAt": {
+                  "type": "string"
+                },
+                "lastMessage": {
+                  "type": "string"
+                },
+                "lastMessageMine": {
+                  "type": "boolean"
+                },
+                "unread": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "id",
+                "contextType",
+                "otherName",
+                "otherOnline",
+                "lastMessageAt",
+                "lastMessage",
+                "lastMessageMine",
+                "unread"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "conversations"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "listDriverHistory",
+      "method": "GET",
+      "path": "/api/public/driver-history",
+      "file": "src/routes/api/public/driver-history.ts",
+      "summary": "A page of the driver's rides, newest first, optionally only one state.",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "page": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 100000
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "todas",
+              "concluida",
+              "cancelado",
+              "recusado",
+              "expirado",
+              "ativas"
+            ]
+          }
+        },
+        "required": [
+          "page",
+          "status"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "rides": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "passengerName": {
+                  "type": "string"
+                },
+                "pickupDescription": {
+                  "type": "string"
+                },
+                "destinationDescription": {
+                  "type": "string"
+                },
+                "fareKz": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "commissionKz": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "commissionStatus": {
+                  "type": "string"
+                },
+                "paymentMethod": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "passengerName",
+                "pickupDescription",
+                "destinationDescription",
+                "fareKz",
+                "commissionKz",
+                "commissionStatus",
+                "paymentMethod",
+                "status",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "rides",
+          "total",
+          "pageSize"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "listDriverRequests",
+      "method": "GET",
+      "path": "/api/public/driver-requests",
+      "file": "src/routes/api/public/driver-requests.ts",
+      "summary": "The ride requests waiting for this driver's answer and the ride in progress, oldest first.",
+      "public": false,
+      "input": null,
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "requests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "passengerName": {
+                  "type": "string"
+                },
+                "passengerPhone": {
+                  "type": "string"
+                },
+                "pickupDescription": {
+                  "type": "string"
+                },
+                "pickupLat": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "pickupLng": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "destinationDescription": {
+                  "type": "string"
+                },
+                "distanceM": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fareKz": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "proposedFareKz": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "vehicleType": {
+                  "type": "string"
+                },
+                "priceMode": {
+                  "type": "string"
+                },
+                "paymentMethod": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "expiresAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "passengerName",
+                "passengerPhone",
+                "pickupDescription",
+                "pickupLat",
+                "pickupLng",
+                "destinationDescription",
+                "distanceM",
+                "fareKz",
+                "proposedFareKz",
+                "vehicleType",
+                "priceMode",
+                "paymentMethod",
+                "status",
+                "createdAt",
+                "expiresAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "requests"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "listFood",
       "method": "GET",
       "path": "/api/public/food",
@@ -1606,6 +2110,69 @@
         },
         "required": [
           "ads"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "listMessages",
+      "method": "GET",
+      "path": "/api/public/chat-messages",
+      "file": "src/routes/api/public/chat-messages.ts",
+      "summary": "One conversation's messages, oldest first; reading them marks the other person's messages as read.",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+          }
+        },
+        "required": [
+          "conversationId"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "messages": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "mine": {
+                  "type": "boolean"
+                },
+                "body": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "id",
+                "mine",
+                "body",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "otherOnline": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "messages",
+          "otherOnline"
         ],
         "additionalProperties": false
       }
@@ -2219,6 +2786,97 @@
       }
     },
     {
+      "name": "openConversation",
+      "method": "POST",
+      "path": "/api/public/chat-conversations",
+      "file": "src/routes/api/public/chat-conversations.ts",
+      "summary": "Open, or return, the caller's conversation with a seller or driver about one product, service or ride.",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "contextType": {
+            "type": "string",
+            "enum": [
+              "produto",
+              "servico",
+              "mototaxi"
+            ]
+          },
+          "contextId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+          },
+          "recipientId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+          }
+        },
+        "required": [
+          "contextType",
+          "contextId",
+          "recipientId"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "proposeDriverFare",
+      "method": "POST",
+      "path": "/api/public/driver-fare",
+      "file": "src/routes/api/public/driver-fare.ts",
+      "summary": "Propose a price for a ride request that has no calculated fare; the passenger then accepts or refuses.",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+          },
+          "fareKz": {
+            "type": "integer",
+            "minimum": 100,
+            "maximum": 10000000
+          }
+        },
+        "required": [
+          "requestId",
+          "fareKz"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "fareKz": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "fareKz"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "quoteRide",
       "method": "POST",
       "path": "/api/public/mototaxi-quote",
@@ -2348,6 +3006,45 @@
       }
     },
     {
+      "name": "respondDriverRequest",
+      "method": "POST",
+      "path": "/api/public/driver-requests",
+      "file": "src/routes/api/public/driver-requests.ts",
+      "summary": "Accept or refuse a ride request addressed to this driver.",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+          },
+          "accept": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "requestId",
+          "accept"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "accepted"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "respondRideProposal",
       "method": "POST",
       "path": "/api/public/mototaxi-ride-proposal",
@@ -2451,6 +3148,163 @@
         },
         "required": [
           "ok"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "saveDriverProfile",
+      "method": "PUT",
+      "path": "/api/public/driver-profile",
+      "file": "src/routes/api/public/driver-profile.ts",
+      "summary": "Create or update the driver registration; the administration approves it before rides. Photo paths come from uploadDriverPhoto.",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "fullName": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 120
+          },
+          "phone": {
+            "type": "string",
+            "minLength": 6,
+            "maxLength": 40
+          },
+          "province": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "municipality": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 80
+          },
+          "vehicleType": {
+            "type": "string",
+            "enum": [
+              "moto",
+              "carro"
+            ]
+          },
+          "vehicleMake": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "vehicleModel": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "vehicleColor": {
+            "type": "string",
+            "maxLength": 60
+          },
+          "vehiclePlate": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "biNumber": {
+            "type": "string",
+            "minLength": 14,
+            "maxLength": 30
+          },
+          "acceptedPaymentMethods": {
+            "minItems": 1,
+            "maxItems": 4,
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "Dinheiro",
+                "Multicaixa Express",
+                "Transferência bancária",
+                "TPA"
+              ]
+            }
+          },
+          "photoPath": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "vehiclePhotoPath": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "licensePhotoPath": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "biFrontPhotoPath": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "biBackPhotoPath": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "fullName",
+          "phone",
+          "province",
+          "municipality",
+          "vehicleType",
+          "vehicleMake",
+          "vehicleModel",
+          "vehicleColor",
+          "vehiclePlate",
+          "biNumber",
+          "acceptedPaymentMethods"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "approvalStatus": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "approvalStatus"
         ],
         "additionalProperties": false
       }
@@ -2607,6 +3461,59 @@
       }
     },
     {
+      "name": "sendMessage",
+      "method": "POST",
+      "path": "/api/public/chat-messages",
+      "file": "src/routes/api/public/chat-messages.ts",
+      "summary": "Send a message in one of the caller's conversations and alert the other person.",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "conversationId": {
+            "type": "string",
+            "format": "uuid",
+            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000)$"
+          },
+          "body": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2000
+          }
+        },
+        "required": [
+          "conversationId",
+          "body"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "mine": {
+            "type": "boolean"
+          },
+          "body": {
+            "type": "string"
+          },
+          "createdAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "mine",
+          "body",
+          "createdAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "name": "sendRideEmergency",
       "method": "POST",
       "path": "/api/public/mototaxi-ride-sos",
@@ -2647,6 +3554,80 @@
         },
         "required": [
           "recorded"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "setDriverAvailable",
+      "method": "POST",
+      "path": "/api/public/driver-availability",
+      "file": "src/routes/api/public/driver-availability.ts",
+      "summary": "Turn the approved driver's availability for ride requests on or off.",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "available": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "available"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "shareDriverLocation",
+      "method": "POST",
+      "path": "/api/public/driver-location",
+      "file": "src/routes/api/public/driver-location.ts",
+      "summary": "Record the available driver's current position so nearby passengers can find them.",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "lat": {
+            "type": "number",
+            "minimum": -90,
+            "maximum": 90
+          },
+          "lng": {
+            "type": "number",
+            "minimum": -180,
+            "maximum": 180
+          }
+        },
+        "required": [
+          "lat",
+          "lng"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "recordedAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "recordedAt"
         ],
         "additionalProperties": false
       }
@@ -2790,6 +3771,61 @@
         ],
         "additionalProperties": false
       }
+    },
+    {
+      "name": "uploadDriverPhoto",
+      "method": "POST",
+      "path": "/api/public/driver-photo",
+      "file": "src/routes/api/public/driver-photo.ts",
+      "summary": "Store one photo of the driver registration in the caller's own folder and return its path for saveDriverProfile.",
+      "public": false,
+      "input": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "profile",
+              "vehicle",
+              "license",
+              "bi_front",
+              "bi_back"
+            ]
+          },
+          "contentType": {
+            "type": "string",
+            "enum": [
+              "image/jpeg",
+              "image/png",
+              "image/webp"
+            ]
+          },
+          "base64": {
+            "type": "string",
+            "minLength": 100,
+            "maxLength": 7200000
+          }
+        },
+        "required": [
+          "kind",
+          "contentType",
+          "base64"
+        ]
+      },
+      "output": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "additionalProperties": false
+      }
     }
   ],
   "sources": {
@@ -2819,7 +3855,18 @@
     "src/router.tsx": "sha256:36e5f51327da967d838c5d537c958a62b31df3b8c3a162a36ea4d7df2a28daf8",
     "src/routes/api/public/account.ts": "sha256:712837128cb432c92f3e0e875b1059a8a051aebd0c725e6b5e1c1416c11b5f87",
     "src/routes/api/public/catalog-options.ts": "sha256:f8be6d155e878cbf6d6dad2c524a31a659a046b49cb0e52e11f1f2ad5fe544c6",
+    "src/routes/api/public/chat-conversations.ts": "sha256:c11752715edfe2524f124bdc8b8e1490142f5344952e86467e7afe726c7b615a",
+    "src/routes/api/public/chat-messages.ts": "sha256:38c32ed932e4ab6877cad306497f1ee5c6431c203301c8a30559fc1b426343a7",
     "src/routes/api/public/company-services.ts": "sha256:4e58066317e64429c032481857f4d45f991fcf35d64be39cf5ca450b05469c16",
+    "src/routes/api/public/driver-availability.ts": "sha256:4447cf68a422c233fabc8535b97c048a4e61951fbb45814826ccd2d7e5fb7f4e",
+    "src/routes/api/public/driver-earnings.ts": "sha256:574d2810681dc1366f382e0d13aa99a9bff62c8ced28a5bd8ddbd6e88df0938e",
+    "src/routes/api/public/driver-fare.ts": "sha256:9f778531b11ad1344fdad4b1336d28bbe58293420d27042e2af6384ac1b4e531",
+    "src/routes/api/public/driver-history.ts": "sha256:38f7b28eff68957452f0d15de8cf2d1a5baea2f244d2aa2259a322ea78dfa88a",
+    "src/routes/api/public/driver-location.ts": "sha256:9a5af95af784bb3ef2ad24dff66cf9d57dc06dbbc86fbe44fc538f50133a5fec",
+    "src/routes/api/public/driver-photo.ts": "sha256:fc46541577aced485771084c05169aac457a17d358ddda07450ebea86334945c",
+    "src/routes/api/public/driver-profile.ts": "sha256:580afb94fab8650ff5a22a66b9ca857b527477ab3815f4187ef7b5143bcdbdbc",
+    "src/routes/api/public/driver-requests.ts": "sha256:9ff4410c2d7b10674776d73f28450aeca848c5044b216d7c2721eff1ea97aeec",
+    "src/routes/api/public/driver-ride-step.ts": "sha256:f3d65b9e3ea12655cba34a08733dd56c7ebf7e76acd5e309900db6c65a7f6eef",
     "src/routes/api/public/express-tracking.ts": "sha256:bba1103309ca4740df3217a5afd37816982234dd8cde74315c35099416e3b86d",
     "src/routes/api/public/express.ts": "sha256:574b33131a78bdeb1e16690a1a82af56912e6bdd314a39d10ed6e046d9af0607",
     "src/routes/api/public/food-orders.ts": "sha256:264119125f18faba5fda384f27125b53c3265ee49844a05e6f3cdd4fd48879c4",
