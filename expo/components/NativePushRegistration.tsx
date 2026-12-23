@@ -1,5 +1,4 @@
 import Constants from "expo-constants";
-import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { useEffect } from "react";
 import { Platform } from "react-native";
@@ -20,7 +19,7 @@ export function NativePushRegistration() {
   const { session } = useSession();
 
   useEffect(() => {
-    if (Platform.OS === "web" || !session || !Device.isDevice) return;
+    if (Platform.OS === "web" || !session) return;
     let cancelled = false;
     const register = async () => {
       try {
