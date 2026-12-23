@@ -37,7 +37,7 @@ export type Database = {
           user_id?: string
         }
         Relationships: []
-      }
+      },
       affiliate_clicks: {
         Row: {
           affiliate_id: string
