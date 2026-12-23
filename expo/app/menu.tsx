@@ -1,5 +1,6 @@
 import { router, type Href } from "expo-router";
 import { SymbolView } from "expo-symbols";
+import * as WebBrowser from "expo-web-browser";
 import { Pressable, ScrollView, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -8,9 +9,19 @@ import { READABLE_WIDTH } from "@/lib/layout";
 import { symbolProps } from "@/lib/symbols";
 import { hairline, space, useThemeColors } from "@/lib/theme";
 
-type Entry = { icon: Parameters<typeof symbolProps>[0]; label: string; detail?: string; href?: Href };
+type Entry = {
+  icon: Parameters<typeof symbolProps>[0];
+  label: string;
+  detail?: string;
+  href?: Href;
+  externalUrl?: string;
+};
 
-// The website's menu, in its order. Entries without a destination are not in the app yet and say so.
+const SITE = "https://bazardobie.shop";
+
+// Seller, restaurant and affiliate management already exist on the website.
+// The app opens those authenticated areas in the browser instead of showing an
+// incomplete native replica. The admin panel is intentionally website-only.
 const sections: { title?: string; entries: Entry[] }[] = [
   {
     entries: [
@@ -30,13 +41,27 @@ const sections: { title?: string; entries: Entry[] }[] = [
   {
     title: "Área de trabalho",
     entries: [
-      { icon: "storefront", label: "Painel do vendedor" },
+      {
+        icon: "storefront",
+        label: "Painel do vendedor",
+        detail: "Gerir produtos, vendas e encomendas",
+        externalUrl: `${SITE}/painel`,
+      },
       { icon: "bicycle", label: "Painel do Motorista", detail: "Pedidos, viagens e pagamentos", href: "/motorista" },
-      { icon: "fork.knife", label: "Painel do Restaurante" },
-      { icon: "person.2", label: "Programa de afiliados" },
+      {
+        icon: "fork.knife",
+        label: "Painel do Restaurante",
+        detail: "Gerir pratos, pedidos e disponibilidade",
+        externalUrl: `${SITE}/alimentacao-restaurante`,
+      },
+      {
+        icon: "person.2",
+        label: "Programa de afiliados",
+        detail: "Convites, referências e comissões",
+        externalUrl: `${SITE}/afiliados`,
+      },
       { icon: "message", label: "Mensagens", detail: "Conversas com clientes e passageiros", href: "/mensagens" },
       { icon: "bell", label: "Notificações", detail: "Alertas neste dispositivo", href: "/notificacoes" },
-      { icon: "lock", label: "Painel Admin" },
     ],
   },
 ];
@@ -44,6 +69,7 @@ const sections: { title?: string; entries: Entry[] }[] = [
 export default function MenuScreen() {
   const c = useThemeColors();
   const insets = useSafeAreaInsets();
+
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: c.background }}
@@ -63,32 +89,36 @@ export default function MenuScreen() {
           {section.title ? <Text className="px-inset text-[13px] font-semibold text-muted-foreground">{section.title}</Text> : null}
           <View className="overflow-hidden rounded-card bg-card">
             {section.entries.map((entry, index) => {
-              const { href } = entry;
+              const active = Boolean(entry.href || entry.externalUrl);
               const last = index === section.entries.length - 1;
               return (
                 <Pressable
                   key={entry.label}
                   accessibilityRole="button"
-                  accessibilityState={{ disabled: !href }}
-                  accessibilityLabel={href ? entry.label : `${entry.label}, ainda não disponível no aplicativo`}
-                  disabled={!href}
+                  accessibilityState={{ disabled: !active }}
+                  accessibilityLabel={entry.label}
+                  disabled={!active}
                   onPress={() => {
-                    if (!href) return;
+                    if (entry.externalUrl) {
+                      void WebBrowser.openBrowserAsync(entry.externalUrl);
+                      return;
+                    }
+                    if (!entry.href) return;
                     router.back();
-                    router.navigate(href);
+                    router.navigate(entry.href);
                   }}
                   className="min-h-[52px] flex-row items-center gap-item px-inset active:bg-secondary"
                 >
-                  <SymbolView {...symbolProps(entry.icon)} tintColor={href ? c.primary : c.mutedForeground} size={22} />
+                  <SymbolView {...symbolProps(entry.icon)} tintColor={active ? c.primary : c.mutedForeground} size={22} />
                   <View
                     className="min-h-[52px] flex-1 flex-row items-center gap-item py-stack"
                     style={last ? undefined : { borderBottomWidth: hairline, borderBottomColor: c.border }}
                   >
                     <View className="flex-1">
-                      <Text className={href ? "text-[17px] text-foreground" : "text-[17px] text-muted-foreground"}>{entry.label}</Text>
+                      <Text className={active ? "text-[17px] text-foreground" : "text-[17px] text-muted-foreground"}>{entry.label}</Text>
                       {entry.detail ? <Text className="text-[13px] text-muted-foreground">{entry.detail}</Text> : null}
                     </View>
-                    {href ? (
+                    {active ? (
                       <SymbolView {...symbolProps("chevron.right")} tintColor={c.mutedForeground} size={14} />
                     ) : (
                       <Text className="text-[13px] text-muted-foreground">Em breve</Text>
