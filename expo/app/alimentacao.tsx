@@ -102,7 +102,7 @@ export default function FoodScreen() {
                 <View className="flex-1 gap-1">
                   <Text className="font-semibold text-foreground">{item.name}</Text>
                   <Text className="text-[12px] text-muted-foreground">{item.municipality}{item.address ? ` · ${item.address}` : ""}</Text>
-                  <Text className="text-[12px]" style={{ color: item.isOpen ? c.success : c.mutedForeground }}>{item.isOpen ? "Aberto" : "Fechado"}</Text>
+                  <Text className="text-[12px]" style={{ color: item.isOpen ? c.primary : c.mutedForeground }}>{item.isOpen ? "Aberto" : "Fechado"}</Text>
                 </View>
                 {restaurantId === item.id ? <Text className="font-semibold text-primary">Seleccionado</Text> : null}
               </Pressable>
