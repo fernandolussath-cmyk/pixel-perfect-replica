@@ -43,7 +43,7 @@ function SectionButton({ label, selected, onPress }: { label: string; selected: 
 }
 
 function nextStep(status: string): { value: "a_caminho" | "chegou_passageiro" | "em_viagem" | "concluida"; label: string } | null {
-  if (status === "aceite" || status === "aceito" || status === "aceite_motorista") return { value: "a_caminho", label: "A caminho do passageiro" };
+  if (status === "aceite") return { value: "a_caminho", label: "A caminho do passageiro" };
   if (status === "a_caminho") return { value: "chegou_passageiro", label: "Cheguei ao passageiro" };
   if (status === "chegou_passageiro") return { value: "em_viagem", label: "Iniciar viagem" };
   if (status === "em_viagem") return { value: "concluida", label: "Concluir viagem" };
@@ -202,7 +202,8 @@ export default function DriverDashboardScreen() {
               </View>
               {requests.length === 0 ? <Card><Text className="text-[15px] text-muted-foreground">Não existem pedidos de viagem neste momento. O painel actualiza automaticamente.</Text></Card> : requests.map((request) => {
                 const step = nextStep(request.status);
-                const waiting = ["pendente", "aguarda_resposta", "aguarda_motorista", "aguarda_proposta"].includes(request.status);
+                const waiting = request.status === "pendente";
+                const needsFare = request.status === "aguarda_proposta" && request.priceMode === "driver_proposal" && request.proposedFareKz === null;
                 return (
                   <Card key={request.id}>
                     <View className="flex-row items-start justify-between gap-item">
@@ -216,7 +217,7 @@ export default function DriverDashboardScreen() {
                     <Text className="text-[14px] text-foreground">Destino: {request.destinationDescription}</Text>
                     <Text className="text-[14px] font-semibold text-foreground">Preço: {request.proposedFareKz ?? request.fareKz ? kz(request.proposedFareKz ?? request.fareKz ?? 0) : "A combinar"}</Text>
                     <Text className="text-[13px] text-muted-foreground">Pagamento: {request.paymentMethod}</Text>
-                    {waiting && request.priceMode === "driver_proposal" && request.proposedFareKz === null ? (
+                    {needsFare ? (
                       <View className="flex-row gap-2">
                         <Input className="flex-1" value={fareDrafts[request.id] ?? ""} onChangeText={(value) => setFareDrafts((old) => ({ ...old, [request.id]: value }))} placeholder="Proposta em Kz" keyboardType="numeric" />
                         <Button onPress={() => proposeFare(request)} disabled={busy === request.id}>Enviar</Button>
