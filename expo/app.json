@@ -39,7 +39,8 @@
       ]
     ],
     "android": {
-      "package": "app.bazardobie.vggqxm"
+      "package": "app.bazardobie.vggqxm",
+      "versionCode": 2
     }
   }
 }
