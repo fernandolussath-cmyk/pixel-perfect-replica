@@ -1,0 +1,33 @@
+{
+  "configVersion": 0,
+  "apple": {
+    "info": {
+      "en-US": {
+        "title": "Bazar do Bié: Compras",
+        "subtitle": "Mototáxi, comida e entregas",
+        "description": "Tudo o que precisa no Bié, num só aplicativo.\n\nCompre produtos de vendedores locais, adicione ao carrinho e registe a encomenda com os dados de entrega e a forma de pagamento que o vendedor aceita. Depois, acompanhe cada passo no estado actual e no histórico de actualizações.\n\nFome? Veja os restaurantes disponíveis, escolha os pratos do menu e finalize o pedido.\n\nPrecisa de transporte? Proponha o preço da sua viagem de mototáxi, veja o percurso, avalie o motorista e peça ajuda com o alerta SOS se necessário.\n\nPrecisa de enviar algo? O Bazar Express trata da recolha e entrega de encomendas, com preço base estimado e um código para acompanhar a entrega.\n\nHá ainda um catálogo de serviços, mensagens com vendedores, passageiros e motoristas, notificações sobre pedidos e viagens, e Cartões Seguro na sua conta.\n\nEntre na sua conta e comece a usar o Bazar do Bié.",
+        "keywords": [
+          "marketplace",
+          "restaurantes",
+          "motorista",
+          "serviços",
+          "pedidos",
+          "carrinho",
+          "viagem",
+          "encomenda",
+          "vendedores"
+        ],
+        "promoText": ""
+      }
+    }
+  },
+  "play": {
+    "info": {
+      "en-US": {
+        "title": "Bazar do Bié",
+        "shortDescription": "Compras, restaurantes, mototáxi e entregas expresso no Bié, num só aplicativo.",
+        "fullDescription": "O Bazar do Bié reúne num só aplicativo as compras, a alimentação, o transporte e as entregas do dia a dia.\n\nCompras de vendedores locais\nExplore todos os produtos, consulte a descrição e as opções de cada artigo e adicione ao carrinho. Ao finalizar, indique o município e escolha entre as formas de pagamento definidas pelo vendedor. O vendedor entra em contacto para concluir a encomenda.\n\nAcompanhar encomendas\nVeja o estado actual de cada pedido e consulte o histórico de actualizações, sem sair do telemóvel.\n\nRestaurantes e pratos\nConsulte os restaurantes aprovados, escolha pratos do menu publicado e finalize o pedido de comida em poucos toques.\n\nMototáxi com segurança\nPeça uma viagem, proponha o preço, acompanhe o percurso e avalie o motorista no fim. Em caso de necessidade, o alerta SOS permite pedir ajuda. Quem conduz tem um painel próprio para receber pedidos de viagem e activar a disponibilidade após aprovação.\n\nEntregas expresso\nSolicite a recolha e a entrega de encomendas indicando os dados de cada local. O preço base é estimado, o valor final é confirmado no processamento, e um código permite seguir a entrega.\n\nServiços e mensagens\nConsulte o catálogo de serviços e envie pedidos. Converse com vendedores, passageiros e motoristas através das mensagens e receba notificações sobre pedidos, viagens e actividade da conta.\n\nCartões Seguro\nSolicite e gira os seus cartões registados e activos directamente na área da conta.\n\nCrie a sua conta, entre e comece a descobrir tudo o que a sua cidade oferece."
+      }
+    }
+  }
+}
