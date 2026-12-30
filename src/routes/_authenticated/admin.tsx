@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { FoodAdminPanel } from "@/components/food-admin";
 import { supabase } from "@/integrations/supabase/client";
 import { useIsAdmin, useSession } from "@/hooks/use-session";
-import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, saveCategory, deleteCategory, markNotificationsRead, saveSettings, uploadSiteLogo, deleteComment, ensureConfiguredAdmin } from "@/lib/admin.functions";
+import { setProductStatus, setServiceStatus, setSellerBlock, reviewCommissionPayment, getAdminBuyerPaymentProofs, reviewAdminBuyerPaymentProof, saveCategory, deleteCategory, markNotificationsRead, saveSettings, uploadSiteLogo, deleteComment, ensureConfiguredAdmin } from "@/lib/admin.functions";
 import { reviewMototaxiDriver, reviewMototaxiPassenger, adminMarkMototaxiCommissionPaid, adminRejectMototaxiCommissionPayment, getAdminMototaxiCommissionProofUrl, getAdminMototaxiReports, getAdminMototaxiDurationAlerts, getAdminMototaxiEmergencyAlerts, setAdminMototaxiEmergencyAlertStatus, getAdminTaxiDocumentUrl } from "@/lib/mototaxi.functions";
 import { initializeGoogleSheets } from "@/lib/google-sheets.functions";
 import { migrateSupabaseDataToGoogleSheets } from "@/lib/google-sheets-migration.functions";
@@ -198,6 +198,15 @@ function AdminPage() {
     const { data, error } = await supabase.from("commission_payments").select("id,amount,paid_on,method,reference,proof_path,status,admin_note,created_at,seller_id,commission_id,sellers(full_name,store_name,phone)").order("created_at", {ascending:false}).limit(200);
     if (error) throw error; return data ?? [];
   }});
+  const buyerPaymentProofs = useQuery({
+    queryKey: ["admin-buyer-payment-proofs"],
+    enabled: isAdmin,
+    queryFn: async () => {
+      const result = await runGetBuyerPaymentProofs();
+      return result ?? [];
+    },
+    refetchInterval: 15000,
+  });
   const categories = useQuery({ queryKey: ["admin-categories"], enabled: isAdmin, queryFn: async () => {
     const { data, error } = await supabase.from("categories").select("id,name,slug,description,active,position").order("position").order("name");
     if (error) throw error; return data ?? [];
@@ -284,7 +293,7 @@ function AdminPage() {
   const runProductStatus = useServerFn(setProductStatus);
   const runServiceStatus = useServerFn(setServiceStatus);
   const runSellerBlock = useServerFn(setSellerBlock);
-  const runReviewPayment = useServerFn(reviewCommissionPayment);
+  const runReviewPayment = useServerFn(reviewCommissionPayment);\n  const runGetBuyerPaymentProofs = useServerFn(getAdminBuyerPaymentProofs);\n  const runReviewBuyerPaymentProof = useServerFn(reviewAdminBuyerPaymentProof);
   const runSaveCategory = useServerFn(saveCategory);
   const runDeleteCategory = useServerFn(deleteCategory);
   const runMarkNotifications = useServerFn(markNotificationsRead);
@@ -435,6 +444,18 @@ function AdminPage() {
     try { await runSellerBlock({ data: { sellerId: s.id, canPublish: !s.can_publish, reason } }); toast.success("Estado do vendedor atualizado."); await sellers.refetch(); }
     catch (e) { toast.error(e instanceof Error ? e.message : "Falha ao atualizar vendedor."); }
     finally { setBusyId(""); }
+  }
+  async function reviewBuyerProof(id: string, approve: boolean) {
+    const note = window.prompt(approve ? "Confirmação: indique uma nota opcional." : "Indica o motivo da rejeição:") ?? "";
+    if (!approve && !note.trim()) { toast.error("Indica o motivo da rejeição."); return; }
+    setBusyId(id);
+    try {
+      await runReviewBuyerPaymentProof({ data: { proofId: id, approve, note } });
+      toast.success(approve ? "Pagamento antecipado confirmado." : "Comprovativo rejeitado.");
+      await buyerPaymentProofs.refetch();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível rever o comprovativo.");
+    } finally { setBusyId(""); }
   }
   async function reviewPayment(id: string, approve: boolean) {
     const note = window.prompt(approve ? "Nota administrativa (opcional):" : "Motivo da rejeição:") ?? "";
@@ -967,7 +988,7 @@ function AdminPage() {
         </>}
 
         {tab==="servicos" && <CompanyServicesAdminPanel/>}
-         {tab==="vendedores" && <><h1 className="font-display text-2xl font-black">Gestão de vendedores</h1>{sellers.isLoading?<p>A carregar vendedores…</p>:<div className="space-y-3">{(sellers.data??[]).map(s=><article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"><div><h2 className="font-bold">{s.store_name||s.full_name}</h2><p className="text-sm text-muted-foreground">{s.phone} · {s.municipality}</p><p className="mt-1 text-xs">Conta: {s.account_status} · Publicação: {s.can_publish?"ativa":"bloqueada"}</p>{s.block_reason&&<p className="text-xs text-muted-foreground">{s.block_reason}</p>}</div><button disabled={busyId===s.id} onClick={()=>void toggleSeller(s)} className={s.can_publish?outline:primary}>{s.can_publish?"Bloquear":"Desbloquear"}</button></article>)}</div>}</>}
+         {tab==="vendedores" && <><h1 className="font-display text-2xl font-black">Gestão de vendedores</h1>{sellers.isLoading?<p>A carregar vendedores…</p>:<div className="space-y-3">{(sellers.data??[]).map(s=><article key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4"><div><h2 className="font-bold">{s.store_name||s.full_name}</h2><p className="text-sm text-muted-foreground">{s.phone} · {s.municipality}</p><p className="mt-1 text-xs">Conta: {s.account_status} · Publicação: {s.can_publish?"ativa":"bloqueada"}</p>{s.block_reason&&<p className="text-xs text-muted-foreground">{s.block_reason}</p>}</div><button disabled={busyId===s.id} onClick={()=>void toggleSeller(s)} className={s.can_publish?outline:primary}>{s.can_publish?"Bloquear":"Desbloquear"}</button></article>)}</div>}</section></>}
         {tab==="express" && <><ExpressAdminPanel /><MarketplaceExpressDispatchPanel /></>}
         {tab==="afiliados" && <AffiliateAdminPanel />}
         {tab==="alimentacao" && <FoodAdminPanel />}
@@ -1250,7 +1271,31 @@ function AdminPage() {
           </>}
         </>}
 
-        {tab==="pagamentos" && <><h1 className="font-display text-2xl font-black">Revisão de pagamentos</h1>{payments.isLoading?<p>A carregar pagamentos…</p>:<div className="space-y-3">{(payments.data??[]).map(p=><article key={p.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-bold">{formatKz(p.amount)}</h2><p className="text-sm text-muted-foreground">{(p.sellers as any)?.store_name||(p.sellers as any)?.full_name||"Vendedor"} · {p.method} · {p.paid_on}</p><p className="mt-1 text-xs">Estado: {p.status}{p.reference?" · Referência: "+p.reference:""}</p>{p.proof_path&&<button className={outline+" mt-2"} onClick={async()=>{const url=await signedProofUrl(p.proof_path!);if(url)window.open(url,"_blank","noopener,noreferrer");else toast.error("Não foi possível abrir o comprovativo.");}}>Abrir comprovativo</button>}{p.admin_note&&<p className="text-xs">Nota: {p.admin_note}</p>}</div>{p.status==="em_analise"&&<div className="flex gap-2"><button disabled={busyId===p.id} onClick={()=>void reviewPayment(p.id,true)} className={primary}><Check className="h-4 w-4"/> Confirmar</button><button disabled={busyId===p.id} onClick={()=>void reviewPayment(p.id,false)} className={outline}><X className="h-4 w-4"/> Rejeitar</button></div>}</div></article>)}</div>}</>}
+        {tab==="pagamentos" && <>
+          <h1 className="font-display text-2xl font-black">Revisão de pagamentos</h1>
+          <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+            <div><h2 className="font-display text-lg font-bold">Pagamentos antecipados de clientes</h2><p className="text-sm text-muted-foreground">A submissão do comprovativo não confirma o recebimento. Verifica a entrada efectiva do valor antes de aprovar.</p></div>
+            {buyerPaymentProofs.isLoading ? <p>A carregar comprovativos…</p> : buyerPaymentProofs.isError ? <p className="text-sm text-destructive">Não foi possível carregar os comprovativos. Confirma se a migração foi aplicada.</p> : (buyerPaymentProofs.data ?? []).length === 0 ? <p className="rounded-xl border border-dashed border-border p-4 text-sm text-muted-foreground">Ainda não existem comprovativos de clientes.</p> : <div className="space-y-3">
+              {(buyerPaymentProofs.data ?? []).map((proof: any) => {
+                const order = proof.product_reservations;
+                const product = order?.products;
+                const seller = order?.sellers;
+                const total = Number(order?.unit_price_snapshot ?? 0) * Number(order?.requested_quantity ?? 1) + Number(order?.delivery_fee_snapshot ?? 0);
+                return <article key={proof.id} className="space-y-3 rounded-xl border border-border p-3">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0"><p className="font-bold">{product?.name ?? "Produto"} · {formatKz(total)}</p><p className="text-xs text-muted-foreground">{seller?.store_name || seller?.full_name || "Loja"} · {order?.buyer_name ?? "Cliente"} · {proof.buyer_phone}</p><p className="mt-1 text-xs text-muted-foreground">Código: {order?.tracking_code ?? "—"} · Submetido: {formatDateTime(proof.submitted_at)}</p><p className="text-xs">Estado: <strong>{proof.status}</strong></p>{proof.admin_note && <p className="text-xs">Nota: {proof.admin_note}</p>}</div>
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className={outline} onClick={async () => { const url = await signedProofUrl(proof.proof_path); if (url) window.open(url, "_blank", "noopener,noreferrer"); else toast.error("Não foi possível abrir o comprovativo."); }}>Abrir comprovativo</button>
+                      {proof.status === "em_analise" && <><button type="button" disabled={busyId === proof.id} className={primary} onClick={() => void reviewBuyerProof(proof.id, true)}><Check className="h-4 w-4"/> Confirmar</button><button type="button" disabled={busyId === proof.id} className={outline} onClick={() => void reviewBuyerProof(proof.id, false)}><X className="h-4 w-4"/> Rejeitar</button></>}
+                    </div>
+                  </div>
+                </article>;
+              })}
+            </div>}
+          </section>
+          <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+            <h2 className="font-display text-lg font-bold">Pagamentos de comissões dos vendedores</h2>
+{payments.isLoading?<p>A carregar pagamentos…</p>:<div className="space-y-3">{(payments.data??[]).map(p=><article key={p.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap justify-between gap-3"><div><h2 className="font-bold">{formatKz(p.amount)}</h2><p className="text-sm text-muted-foreground">{(p.sellers as any)?.store_name||(p.sellers as any)?.full_name||"Vendedor"} · {p.method} · {p.paid_on}</p><p className="mt-1 text-xs">Estado: {p.status}{p.reference?" · Referência: "+p.reference:""}</p>{p.proof_path&&<button className={outline+" mt-2"} onClick={async()=>{const url=await signedProofUrl(p.proof_path!);if(url)window.open(url,"_blank","noopener,noreferrer");else toast.error("Não foi possível abrir o comprovativo.");}}>Abrir comprovativo</button>}{p.admin_note&&<p className="text-xs">Nota: {p.admin_note}</p>}</div>{p.status==="em_analise"&&<div className="flex gap-2"><button disabled={busyId===p.id} onClick={()=>void reviewPayment(p.id,true)} className={primary}><Check className="h-4 w-4"/> Confirmar</button><button disabled={busyId===p.id} onClick={()=>void reviewPayment(p.id,false)} className={outline}><X className="h-4 w-4"/> Rejeitar</button></div>}</div></article>)}</div>}</>}
         {tab==="categorias" && <><h1 className="font-display text-2xl font-black">Categorias</h1><form onSubmit={addCategory} className="grid gap-2 rounded-2xl border border-border bg-card p-4 sm:grid-cols-[1fr_1fr_auto]"><input required minLength={2} maxLength={60} value={categoryName} onChange={e=>setCategoryName(e.target.value)} placeholder="Nome da categoria" className="h-11 rounded-xl border border-border bg-background px-3 text-sm"/><input maxLength={200} value={categoryDescription} onChange={e=>setCategoryDescription(e.target.value)} placeholder="Descrição (opcional)" className="h-11 rounded-xl border border-border bg-background px-3 text-sm"/><button disabled={categoryBusy} className={primary}>Adicionar</button></form><div className="space-y-2">{(categories.data??[]).map(c=><article key={c.id} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-card p-3"><div><p className="font-semibold">{c.name}</p><p className="text-xs text-muted-foreground">{c.slug} · {c.active?"ativa":"inativa"}</p></div><button onClick={()=>void removeCategory(c.id)} className={outline}>Eliminar</button></article>)}</div></>}
         {tab==="comentarios" && <><h1 className="font-display text-2xl font-black">Moderação de comentários</h1>{comments.isLoading?<p>A carregar comentários…</p>:<div className="space-y-3">{(comments.data??[]).map(c=><article key={c.id} className="rounded-2xl border border-border bg-card p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="font-bold">{c.author_name}</p><p className="mt-1 text-sm">{c.text}</p><p className="mt-1 text-xs text-muted-foreground">Produto: {(c.products as any)?.name||"Produto removido"} · {formatDate(c.created_at)} · {c.status}</p></div><div className="flex flex-wrap gap-2">{c.status!=="publicado"&&<button className={primary} onClick={()=>void moderateComment(c.id,"publicado")}>Publicar</button>}{c.status==="publicado"&&<button className={outline} onClick={()=>void moderateComment(c.id,"oculto")}>Ocultar</button>}<button className={outline} onClick={()=>void removeComment(c.id)}>Eliminar</button></div></div></article>)}</div>}</>}
         {tab==="publicidade" && <>
