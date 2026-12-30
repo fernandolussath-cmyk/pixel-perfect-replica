@@ -29,7 +29,8 @@ function CartPage() {
   const { items, count, setQuantity, removeItem, clearCart } = useCart();
   const { data: municipalities } = useMunicipalities();
   const getProduct = useServerFn(getPublicProductDetail);
-  const checkout = useServerFn(reserveCartProducts);\n  const submitReferenceProof = useServerFn(submitBuyerReferencePaymentProof);
+  const checkout = useServerFn(reserveCartProducts);
+  const submitReferenceProof = useServerFn(submitBuyerReferencePaymentProof);
   const [buyerName, setBuyerName] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
   const [buyerAlternatePhone, setBuyerAlternatePhone] = useState("");
@@ -41,7 +42,9 @@ function CartPage() {
   const [paymentMethods, setPaymentMethods] = useState<Record<string, PaymentMethod>>({});
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [createdOrders, setCreatedOrders] = useState<Array<{ id: string; trackingCode: string; productName: string; quantity: number; unitPrice?: number; deliveryFee?: number; paymentMethod?: string }>>([]);\n  const [proofBusyId, setProofBusyId] = useState("");\n  const [proofFiles, setProofFiles] = useState<Record<string, File | null>>({});
+  const [createdOrders, setCreatedOrders] = useState<Array<{ id: string; trackingCode: string; productName: string; quantity: number; unitPrice?: number; deliveryFee?: number; paymentMethod?: string }>>([]);
+  const [proofBusyId, setProofBusyId] = useState("");
+  const [proofFiles, setProofFiles] = useState<Record<string, File | null>>({});
 
   const productsQuery = useQuery({
     queryKey: ["cart-products", items.map((item) => item.productId).join(",")],
