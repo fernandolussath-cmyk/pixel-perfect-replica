@@ -584,6 +584,51 @@ export type Database = {
         }
         Relationships: []
       }
+      buyer_payment_proofs: {
+        Row: {
+          admin_note: string | null
+          buyer_phone: string
+          id: string
+          proof_path: string
+          reservation_id: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+          submitted_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          admin_note?: string | null
+          buyer_phone: string
+          id?: string
+          proof_path: string
+          reservation_id: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          submitted_at?: string
+        }
+        Update: {
+          admin_note?: string | null
+          buyer_phone?: string
+          id?: string
+          proof_path?: string
+          reservation_id?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+          submitted_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "buyer_payment_proofs_reservation_id_fkey"
+            columns: ["reservation_id"]
+            isOneToOne: false
+            referencedRelation: "product_reservations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       categories: {
         Row: {
           active: boolean
@@ -2523,7 +2568,11 @@ export type Database = {
           expires_at: string
           express_delivery_note: string
           id: string
+          payment_confirmed_at: string | null
+          payment_confirmed_by: string | null
           payment_method: string
+          payment_rejection_reason: string | null
+          payment_status: string
           product_id: string
           public_landmarks: string
           requested_quantity: number
@@ -2553,7 +2602,11 @@ export type Database = {
           expires_at: string
           express_delivery_note?: string
           id?: string
+          payment_confirmed_at?: string | null
+          payment_confirmed_by?: string | null
           payment_method: string
+          payment_rejection_reason?: string | null
+          payment_status?: string
           product_id: string
           public_landmarks?: string
           requested_quantity?: number
@@ -2582,7 +2635,11 @@ export type Database = {
           expires_at?: string
           express_delivery_note?: string
           id?: string
+          payment_confirmed_at?: string | null
+          payment_confirmed_by?: string | null
           payment_method?: string
+          payment_rejection_reason?: string | null
+          payment_status?: string
           product_id?: string
           public_landmarks?: string
           requested_quantity?: number
@@ -4228,6 +4285,15 @@ export type Database = {
             }
             Returns: undefined
           }
+      review_buyer_payment_proof: {
+        Args: {
+          _admin_user_id: string
+          _approve: boolean
+          _note?: string
+          _proof_id: string
+        }
+        Returns: undefined
+      }
       review_food_delivery_request: {
         Args: { _id: string; _status: string }
         Returns: undefined

@@ -1210,10 +1210,7 @@ export const submitBuyerReferencePaymentProof = createServerFn({ method: "POST" 
   .inputValidator((data: unknown) => buyerReferenceProofInput.parse(data))
   .handler(async ({ data }) => {
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const normalizePhone = (value: string) => {
-      const digits = value.replace(/\\D/g, "").replace(/^00/, "");
-      return digits.startsWith("244") ? digits : digits.startsWith("9") && digits.length === 9 ? `244${digits}` : digits;
-    };
+    const normalizePhone = normalizeAngolaTrackingPhone;
     const { data: reservation, error } = await (supabaseAdmin as any)
       .from("product_reservations")
       .select("id,buyer_phone,payment_method,payment_status,status,expires_at")
