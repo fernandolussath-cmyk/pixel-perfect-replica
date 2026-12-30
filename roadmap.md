@@ -1,5 +1,9 @@
 # Roadmap
 
+## Protecção da aprovação de pagamentos antecipados
+- [x] Impedir aprovação em encomendas já canceladas/concluídas e garantir pelo menos 24 horas após aprovação numa encomenda activa.
+- [x] Quatro testes transaccionais passaram: extensão para 24 horas, preservação de prazo maior, bloqueio de aprovação cancelada e rejeição cancelada; todos os dados temporários desfeitos. Prévia abre e 70 testes do projecto passam; sem publicar.
+
 ## Aplicativo nativo Bazar do Bié (iPhone e Android; pedido actual)
 - [x] Ligar autenticação e dados do app ao mesmo backend do site, sem duplicar contas ou regras de segurança.
 - [x] Compras no app: loja com pesquisa e categorias, produto com opções, carrinho, checkout, lista de pedidos, cores e ícone da marca.
