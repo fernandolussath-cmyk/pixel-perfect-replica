@@ -108,7 +108,8 @@ export async function sendPushToUsers(userIds: Array<string | null | undefined>,
           if (ticket?.status === "ok") result.sent++;
           else {
             result.failed++;
-            if (ticket?.details?.error === "DeviceNotRegistered") invalidTokens.push(batch[index]);
+            const token = batch[index];
+            if (token && ticket?.details?.error === "DeviceNotRegistered") invalidTokens.push(token);
           }
         }
       } catch (e) {

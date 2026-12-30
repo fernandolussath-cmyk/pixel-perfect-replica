@@ -1080,6 +1080,31 @@ export type Database = {
           },
         ]
       }
+      expo_push_tokens: {
+        Row: {
+          enabled: boolean
+          expo_push_token: string
+          platform: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          enabled?: boolean
+          expo_push_token: string
+          platform: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          enabled?: boolean
+          expo_push_token?: string
+          platform?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       express_deliveries: {
         Row: {
           additional_fee: number
