@@ -338,3 +338,38 @@ export const ensureConfiguredAdmin = createServerFn({ method: "POST" })
 
     return { isAdmin: true };
   });
+
+
+export const getAdminBuyerPaymentProofs = createServerFn({ method: "GET" })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { data, error } = await (supabaseAdmin as any)
+      .from("buyer_payment_proofs")
+      .select("id,reservation_id,proof_path,buyer_phone,status,admin_note,submitted_at,reviewed_at,product_reservations!inner(id,tracking_code,buyer_name,buyer_phone,payment_method,payment_status,requested_quantity,unit_price_snapshot,delivery_fee_snapshot,product_id,seller_id,products(name),sellers(store_name,full_name))")
+      .order("submitted_at", { ascending: false })
+      .limit(200);
+    if (error) throw new Error(error.message || "Não foi possível carregar os comprovativos.");
+    return data ?? [];
+  });
+
+export const reviewAdminBuyerPaymentProof = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((data: unknown) => z.object({
+    proofId: z.string().uuid(),
+    approve: z.boolean(),
+    note: z.string().trim().max(400).default(""),
+  }).parse(data))
+  .handler(async ({ data, context }) => {
+    await assertAdmin(context);
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const { error } = await (supabaseAdmin as any).rpc("review_buyer_payment_proof", {
+      _proof_id: data.proofId,
+      _admin_user_id: context.userId,
+      _approve: data.approve,
+      _note: data.note,
+    });
+    if (error) throw new Error(error.message || "Não foi possível rever o pagamento.");
+    return { ok: true };
+  });
