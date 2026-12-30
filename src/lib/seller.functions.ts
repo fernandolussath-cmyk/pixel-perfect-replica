@@ -779,6 +779,7 @@ export const getSellerPendingProductReservations = createServerFn({ method: "GET
       .select("id,tracking_code,product_id,variant_id,variant_label_snapshot,buyer_name,buyer_phone,buyer_alternate_phone,buyer_address,public_landmarks,payment_method,requested_quantity,unit_price_snapshot,delivery_fee_snapshot,delivery_included_snapshot,created_at,expires_at,status")
       .eq("seller_id", seller.id)
       .eq("status", "active")
+      .or("payment_method.neq.reference,payment_status.eq.confirmed")
       .gt("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false });
     if (error) throw new Error(error.message || "Não foi possível carregar os pedidos de compra.");
