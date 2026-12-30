@@ -1196,3 +1196,56 @@ export const getPublicServicePaymentMethods = createServerFn({ method: "GET" })
       (row: any) => row && typeof row.seller_id === "string" && typeof row.method === "string",
     );
   });
+
+
+const buyerReferenceProofInput = z.object({
+  trackingCode: z.string().trim().toUpperCase().regex(/^[0-9A-F]{16}$/),
+  buyerPhone: z.string().trim().min(6).max(40),
+  mimeType: z.enum(["image/jpeg", "image/png", "image/webp", "application/pdf"]),
+  base64: z.string().min(1).max(7_000_000),
+});
+
+export const submitBuyerReferencePaymentProof = createServerFn({ method: "POST" })
+  .inputValidator((data: unknown) => buyerReferenceProofInput.parse(data))
+  .handler(async ({ data }) => {
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const normalizePhone = (value: string) => {
+      const digits = value.replace(/\\D/g, "").replace(/^00/, "");
+      return digits.startsWith("244") ? digits : digits.startsWith("9") && digits.length === 9 ? `244${digits}` : digits;
+    };
+    const { data: reservation, error } = await (supabaseAdmin as any)
+      .from("product_reservations")
+      .select("id,buyer_phone,payment_method,payment_status,status,expires_at")
+      .eq("tracking_code", data.trackingCode)
+      .maybeSingle();
+    if (error) throw new Error("Não foi possível localizar a encomenda.");
+    if (!reservation || normalizePhone(reservation.buyer_phone) !== normalizePhone(data.buyerPhone)) {
+      throw new Error("Código de acompanhamento ou telefone inválido.");
+    }
+    if (reservation.payment_method !== "reference" || !["awaiting_payment", "rejected"].includes(reservation.payment_status)) {
+      throw new Error("Esta encomenda não está à espera de comprovativo de pagamento.");
+    }
+    if (reservation.status !== "active" || new Date(reservation.expires_at).getTime() <= Date.now()) {
+      throw new Error("A reserva expirou ou já não está activa.");
+    }
+    const bytes = Buffer.from(data.base64, "base64");
+    if (bytes.byteLength < 1 || bytes.byteLength > 5 * 1024 * 1024) throw new Error("O comprovativo deve ter no máximo 5 MB.");
+    const ext = data.mimeType === "image/jpeg" ? "jpg" : data.mimeType === "application/pdf" ? "pdf" : data.mimeType.split("/")[1];
+    const proofPath = `buyer/${reservation.id}/${crypto.randomUUID()}.${ext}`;
+    const { error: uploadError } = await supabaseAdmin.storage.from("payment-proofs").upload(proofPath, bytes, {
+      contentType: data.mimeType, cacheControl: "3600", upsert: false,
+    });
+    if (uploadError) throw new Error("Não foi possível guardar o comprovativo. Tenta novamente.");
+    const { error: insertError } = await (supabaseAdmin as any).from("buyer_payment_proofs").insert({
+      reservation_id: reservation.id, proof_path: proofPath, buyer_phone: data.buyerPhone, status: "em_analise",
+    });
+    if (insertError) {
+      await supabaseAdmin.storage.from("payment-proofs").remove([proofPath]);
+      throw new Error("Não foi possível registar o comprovativo.");
+    }
+    const { error: updateError } = await (supabaseAdmin as any).from("product_reservations")
+      .update({ payment_status: "proof_submitted" })
+      .eq("id", reservation.id).eq("payment_status", reservation.payment_status);
+    if (updateError) throw new Error("O comprovativo foi recebido, mas o estado da encomenda precisa de revisão administrativa.");
+    return { submitted: true };
+  });
