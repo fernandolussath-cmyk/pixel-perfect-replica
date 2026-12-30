@@ -12,7 +12,7 @@ import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySel
 import { isProductDeliveryCovered, productDiscountPercent, useMunicipalities } from "@/lib/queries";
 import { useSignedImageUrls } from "@/lib/images";
 import { formatKz } from "@/lib/format";
-import { getPublicProductDetail, reserveCartProducts } from "@/lib/seller.functions";
+import { getPublicProductDetail, reserveCartProducts, submitBuyerReferencePaymentProof } from "@/lib/seller.functions";
 import { useCart } from "@/lib/cart";
 import { getProductAffiliateCode } from "@/lib/affiliate-attribution";
 
@@ -22,14 +22,14 @@ export const Route = createFileRoute("/carrinho")({
 });
 
 type CartProduct = NonNullable<Awaited<ReturnType<typeof getPublicProductDetail>>>;
-type PaymentMethod = "keche" | "iban" | "express";
-const paymentLabel: Record<PaymentMethod, string> = { keche: "CASH", iban: "Transferência bancária", express: "Multicaixa Express" };
+type PaymentMethod = "keche" | "iban" | "express" | "reference";
+const paymentLabel: Record<PaymentMethod, string> = { keche: "Pagamento na entrega", iban: "Transferência bancária", express: "Multicaixa Express", reference: "Pagamento antecipado por Referência Multicaixa" };
 
 function CartPage() {
   const { items, count, setQuantity, removeItem, clearCart } = useCart();
   const { data: municipalities } = useMunicipalities();
   const getProduct = useServerFn(getPublicProductDetail);
-  const checkout = useServerFn(reserveCartProducts);
+  const checkout = useServerFn(reserveCartProducts);\n  const submitReferenceProof = useServerFn(submitBuyerReferencePaymentProof);
   const [buyerName, setBuyerName] = useState("");
   const [buyerPhone, setBuyerPhone] = useState("");
   const [buyerAlternatePhone, setBuyerAlternatePhone] = useState("");
@@ -41,7 +41,7 @@ function CartPage() {
   const [paymentMethods, setPaymentMethods] = useState<Record<string, PaymentMethod>>({});
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
-  const [createdOrders, setCreatedOrders] = useState<Array<{ id: string; trackingCode: string; productName: string; quantity: number }>>([]);
+  const [createdOrders, setCreatedOrders] = useState<Array<{ id: string; trackingCode: string; productName: string; quantity: number; unitPrice?: number; deliveryFee?: number; paymentMethod?: string }>>([]);\n  const [proofBusyId, setProofBusyId] = useState("");\n  const [proofFiles, setProofFiles] = useState<Record<string, File | null>>({});
 
   const productsQuery = useQuery({
     queryKey: ["cart-products", items.map((item) => item.productId).join(",")],
@@ -58,7 +58,7 @@ function CartPage() {
     for (const product of products) map.set(product.seller_id, [...(map.get(product.seller_id) ?? []), product]);
     return [...map.entries()].map(([sellerId, sellerProducts]) => ({
       sellerId, seller: sellerProducts[0]?.sellers ?? null, products: sellerProducts,
-      methods: [...new Set(sellerProducts.flatMap((product) => product.sellers?.payment_methods ?? []))] as PaymentMethod[],
+      methods: [...new Set([...sellerProducts.flatMap((product) => product.sellers?.payment_methods ?? []), "reference"])] as PaymentMethod[],
     }));
   }, [products]);
 
@@ -67,7 +67,7 @@ function CartPage() {
       const next = { ...current };
       let changed = false;
       for (const group of groups) {
-        const firstMethod = group.methods[0];
+        const firstMethod = group.methods.find((method) => method !== "reference") ?? group.methods[0];
         const currentMethod = next[group.sellerId];
         if (firstMethod && (!currentMethod || !group.methods.includes(currentMethod))) {
           next[group.sellerId] = firstMethod;
@@ -173,6 +173,36 @@ function CartPage() {
                 <p className="mt-2 text-xs text-muted-foreground">Código de acompanhamento</p>
                 <p className="mt-1 select-all font-mono text-lg font-black tracking-widest">{order.trackingCode || "Código indisponível"}</p>
                 {order.trackingCode && <button type="button" onClick={() => { void navigator.clipboard.writeText(order.trackingCode).then(() => toast.success("Código copiado."), () => toast.error("Não foi possível copiar o código.")); }} className="mt-2 text-xs font-semibold text-primary">Copiar código</button>}
+                {order.paymentMethod === "reference" && <div className="mt-3 space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
+                  <p className="text-sm font-bold">Pagamento antecipado por referência</p>
+                  <p className="text-xs text-muted-foreground">Valor a pagar: {formatKz(Number(order.unitPrice ?? 0) * order.quantity + Number(order.deliveryFee ?? 0))}</p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <div className="rounded-lg border border-border bg-background p-2"><p className="text-[11px] text-muted-foreground">Entidade</p><p className="font-mono font-bold">10116</p><button type="button" className="text-xs font-semibold text-primary" onClick={() => void navigator.clipboard.writeText("10116")}>Copiar entidade</button></div>
+                    <div className="rounded-lg border border-border bg-background p-2"><p className="text-[11px] text-muted-foreground">Referência</p><p className="font-mono font-bold">926892288</p><button type="button" className="text-xs font-semibold text-primary" onClick={() => void navigator.clipboard.writeText("926892288")}>Copiar referência</button></div>
+                  </div>
+                  <label className="block space-y-1 text-xs font-semibold">Comprovativo (JPG, PNG, WEBP ou PDF; máximo 5 MB)
+                    <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(event) => setProofFiles((current) => ({ ...current, [order.id]: event.target.files?.[0] ?? null }))} className="block w-full text-xs"/>
+                  </label>
+                  <button type="button" disabled={proofBusyId === order.id || !proofFiles[order.id] || !order.trackingCode} onClick={async () => {
+                    const file = proofFiles[order.id];
+                    if (!file) return;
+                    if (file.size > 5 * 1024 * 1024) { toast.error("O comprovativo não pode exceder 5 MB."); return; }
+                    setProofBusyId(order.id);
+                    try {
+                      const base64 = await new Promise<string>((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(String(reader.result).split(",")[1] ?? "");
+                        reader.onerror = () => reject(new Error("Não foi possível ler o ficheiro."));
+                        reader.readAsDataURL(file);
+                      });
+                      await submitReferenceProof({ data: { trackingCode: order.trackingCode, buyerPhone, mimeType: file.type as "image/jpeg"|"image/png"|"image/webp"|"application/pdf", base64 } });
+                      toast.success("Comprovativo enviado. O pagamento aguarda validação administrativa.");
+                      setProofFiles((current) => ({ ...current, [order.id]: null }));
+                    } catch (error) { toast.error(error instanceof Error ? error.message : "Não foi possível enviar o comprovativo."); }
+                    finally { setProofBusyId(""); }
+                  }} className="inline-flex min-h-10 w-full items-center justify-center rounded-lg bg-primary px-3 py-2 text-xs font-bold text-primary-foreground disabled:opacity-50">{proofBusyId === order.id ? "A enviar comprovativo…" : "Enviar comprovativo"}</button>
+                  <p className="text-[11px] text-muted-foreground">O envio do ficheiro não confirma o pagamento. A equipa verificará a entrada do valor antes de autorizar a loja.</p>
+                </div>}
               </article>)}
             </div>
             <Link to="/acompanhar-encomenda" className="mt-5 inline-flex min-h-11 items-center justify-center rounded-xl border border-primary px-5 py-3 text-sm font-bold text-primary">Acompanhar encomenda</Link>
@@ -220,7 +250,7 @@ function CartPage() {
                         <p className="mt-1 text-xs font-semibold text-amber-700 dark:text-amber-300">Entrega a negociar com o vendedor; a taxa não está incluída no total.</p>
                       )}
                       <p className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-sky-700 dark:text-sky-300">Entrega coordenada pelo Bazar do Bié Express</p>
-                      <p className="mt-1 text-[10px] text-muted-foreground">Pagamento no acto da entrega · Mínimo: {minimum} unidade(s)</p>
+                      <p className="mt-1 text-[10px] text-muted-foreground">Pagamento disponível conforme modalidade seleccionada no checkout · Mínimo: {minimum} unidade(s)</p>
                       {item.quantity > stock && <p className="mt-1 text-xs font-semibold text-destructive">Quantidade superior ao stock disponível.</p>}
                       {item.quantity < minimum && <p className="mt-1 text-xs font-semibold text-destructive">A quantidade mínima deste produto é {minimum}.</p>}
                       <div className="mt-2 flex items-center justify-between gap-2">
@@ -243,7 +273,7 @@ function CartPage() {
               {groups.map((group) => <label key={group.sellerId} className="block space-y-1 text-sm font-semibold">
                 {group.seller?.store_name || group.seller?.full_name || "Vendedor"}
                 <select value={paymentMethods[group.sellerId] || ""} onChange={(event) => setPaymentMethods((current) => ({ ...current, [group.sellerId]: event.target.value as PaymentMethod }))} className="h-11 w-full rounded-xl border border-border bg-background px-3">
-                  <option value="" disabled>Escolher método de pagamento</option>
+                  <option value="" disabled>Escolher modalidade de pagamento</option>
                   {group.methods.map((method) => <option key={method} value={method}>{paymentLabel[method]}</option>)}
                 </select>
                 {!group.methods.length && <span className="block text-xs font-normal text-destructive">Este vendedor ainda não configurou métodos de pagamento.</span>}
@@ -263,7 +293,7 @@ function CartPage() {
                 <span>Quero receber pelo WhatsApp a confirmação e as actualizações desta encomenda do Bazar do Bié.</span>
               </label>
               <div className="flex items-center justify-between border-t border-border pt-3"><span className="text-sm font-semibold">Total dos produtos e entregas incluídas</span><strong className="font-display text-xl font-black text-primary">{formatKz(total)}</strong></div>
-              <p className="text-xs leading-5 text-muted-foreground">Pagamento no acto da entrega. Não é efectuado qualquer pagamento antecipado através do Bazar do Bié. Dentro da área definida pelo vendedor, a taxa de entrega é cobrada uma única vez por encomenda, independentemente da quantidade. Fora dessa área, a entrega não está incluída no total e será negociada directamente com o vendedor. Cada pedido aguarda a confirmação do respectivo vendedor.</p>
+              <p className="text-xs leading-5 text-muted-foreground">No pagamento antecipado, utilize a Entidade 10116 e a Referência 926892288. A encomenda só será autorizada depois de a administração confirmar a entrada efectiva do dinheiro. No pagamento na entrega, o cliente paga quando recebe os produtos. Dentro da área definida pelo vendedor, a taxa de entrega é cobrada uma única vez por encomenda, independentemente da quantidade.</p>
               <button type="submit" disabled={submitting || productsQuery.isLoading || productsQuery.isError || invalidStock || invalidMinimum || missingPaymentMethod || unavailableCount > 0 || !products.length} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{submitting ? "A registar encomendas…" : "Finalizar encomenda"}</button>
             </form>
           </>
