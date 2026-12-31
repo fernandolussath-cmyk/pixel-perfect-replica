@@ -16,6 +16,7 @@ export const serviceImageByCategory: Record<string, string> = {
   "cozinha-ao-domicilio": "https://www.tinyspoonchef.com/hs-fs/hubfs/Website%20Build/TinySpoonChefBrandShoot-2.jpeg?height=1500&name=TinySpoonChefBrandShoot-2.jpeg&width=1200",
   "loucas-cozinha": "https://images.unsplash.com/photo-1740990620256-e900bc020d9a?auto=format&fit=crop&w=1200&q=85",
   "jardinagem": "https://www.multiviva.co.ao/assets/gallery-gardening-1-DVA7UXot.jpg",
+  "603ac232-6da6-41fc-84ea-bea1075f8ffa": "https://www.multiviva.co.ao/assets/gallery-gardening-1-DVA7UXot.jpg",
   "limpeza-comercial": "https://www.espacolimpo.ao/assets/floor-cleaning-DESr4NBO.jpg",
   "limpeza-profunda": "https://www.kksolucoes.ao/assets/service-limpeza-vFthvKU7.jpg",
   "lavagem-viaturas": "https://ciyeza.com/carwash.jpg",
