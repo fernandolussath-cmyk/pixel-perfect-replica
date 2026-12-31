@@ -64,8 +64,8 @@ function CartPage() {
       : ["delivery", "advance"];
     const sellerMethods = (product.sellers?.payment_methods ?? []) as PaymentMethod[];
     const methods = [
-      ...(configuredOptions.includes("delivery") ? sellerMethods : []),
-      ...(configuredOptions.includes("advance") ? ["reference" as const] : []),
+      ...(configuredOptions.includes("delivery") ? sellerMethods.filter((method) => method !== "reference") : []),
+      ...(configuredOptions.includes("advance") && sellerMethods.includes("reference") ? ["reference" as const] : []),
     ];
     return [{
       key: `${item.productId}:${item.variantId ?? ""}`,
