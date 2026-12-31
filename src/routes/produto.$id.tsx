@@ -1,22 +1,19 @@
-import { buyerContactSchema } from "@/lib/buyer-contact";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { seoHead, SITE_URL, NOINDEX, getProductSeo } from "@/lib/seo";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRecommendations } from "@/hooks/use-recommendations";
-import { CheckCircle2, MessageCircle, Phone, Store, ShoppingCart, Truck } from "lucide-react";
+import { MessageCircle, Phone, Store, ShoppingCart, Truck, ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { SiteHeader } from "@/components/site-header";
-import { useMunicipalities } from "@/lib/queries";
-import { ProvinceMunicipalitySelect } from "@/components/ProvinceMunicipalitySelect";
 import { SiteFooter } from "@/components/site-footer";
 import { EmptyState, ProductGrid, Section } from "@/components/product-grid";
 import { useSignedImageUrls } from "@/lib/images";
-import { PRODUCT_SELECT, isProductDeliveryCovered, productDiscountPercent, type ProductListItem } from "@/lib/queries";
+import { PRODUCT_SELECT, productDiscountPercent, type ProductListItem } from "@/lib/queries";
 import { formatDate, formatKz, whatsappLink } from "@/lib/format";
-import { addComment, getPublicProductDetail, reserveProduct } from "@/lib/seller.functions";
+import { addComment, getPublicProductDetail } from "@/lib/seller.functions";
 import { recordAffiliateClick } from "@/lib/affiliate.functions";
 import { ChatLauncher } from "@/components/chat";
 import { useCart } from "@/lib/cart";
@@ -84,22 +81,8 @@ function ProductPage() {
   const selectedStock = Number(selectedVariant?.quantity ?? product?.quantity ?? 0);
   const selectedImagePath = selectedVariant?.image_url ?? images[active];
   const { addItem } = useCart();
-  const [buyerName, setBuyerName] = useState("");
-  const [buyerPhone, setBuyerPhone] = useState("");
-  const [buyerAlternatePhone, setBuyerAlternatePhone] = useState("");
-  const [buyerWhatsAppConsent, setBuyerWhatsAppConsent] = useState(false);
-  const [buyerAddress, setBuyerAddress] = useState("");
-  const [buyerProvince, setBuyerProvince] = useState("Bié");
-  const [buyerMunicipality, setBuyerMunicipality] = useState("Kuito");
-  const { data: municipalities } = useMunicipalities();
-  const [publicLandmarks, setPublicLandmarks] = useState("");
   const [purchaseQuantity, setPurchaseQuantity] = useState(1);
-  const [paymentMethod, setPaymentMethod] = useState<"keche"|"iban"|"express">("keche");
   useEffect(() => {
-    const methods = (product?.sellers?.payment_methods ?? []) as string[];
-    if (methods.length && !methods.includes(paymentMethod)) {
-      setPaymentMethod(methods[0] as "keche"|"iban"|"express");
-    }
     const availableVariants = (product as any)?.variants ?? [];
     if (availableVariants.length && !availableVariants.some((variant: any) => variant.id === selectedVariantId)) {
       const firstAvailable = availableVariants.find((variant: any) => Number(variant.quantity) > 0) ?? availableVariants[0];
@@ -111,18 +94,9 @@ function ProductPage() {
       : (product?.quantity ?? 0));
     if (stock > 0 && purchaseQuantity > stock) setPurchaseQuantity(stock);
     else if (stock >= minimum && purchaseQuantity < minimum) setPurchaseQuantity(minimum);
-  }, [product?.sellers?.payment_methods, product?.quantity, product?.min_order_quantity, (product as any)?.variants, selectedVariantId, paymentMethod, purchaseQuantity]);
-  const deliveryCovered = product ? isProductDeliveryCovered(product, buyerMunicipality, buyerProvince) : false;
-  const destinationDeliveryFee = deliveryCovered ? Number(product?.delivery_fee ?? 0) : 0;
+  }, [product?.quantity, product?.min_order_quantity, (product as any)?.variants, selectedVariantId, purchaseQuantity]);
   const discountPercentage = product ? productDiscountPercent(product.original_price, Number(product.price)) : 0;
   const minimumOrderQuantity = Math.max(1, Number(product?.min_order_quantity ?? 1));
-  const [acceptPurchase, setAcceptPurchase] = useState(false);
-  const [reserving, setReserving] = useState(false);
-  const [reservationExpiresAt, setReservationExpiresAt] = useState<string | null>(null);
-  const [trackingCode, setTrackingCode] = useState<string | null>(null);
-  const [purchaseSuccess, setPurchaseSuccess] = useState(false);
-  const runReserve = useServerFn(reserveProduct);
-  const qc = useQueryClient();
 
   const others = useQuery({
     queryKey: ["seller-others", product?.seller_id, id],
@@ -139,41 +113,6 @@ function ProductPage() {
     },
   });
 
-  if (purchaseSuccess) {
-    return (
-      <main
-        lang="pt-AO"
-        role="status"
-        aria-live="polite"
-        className="fixed inset-0 z-[1000] flex min-h-[100svh] w-full items-center justify-center overflow-y-auto bg-background px-5 py-8"
-      >
-        <section className="mx-auto flex w-full max-w-xl flex-col items-center rounded-3xl border border-emerald-500/20 bg-card px-6 py-10 text-center shadow-2xl sm:px-10 sm:py-12">
-          <CheckCircle2 aria-hidden="true" className="mb-6 h-24 w-24 text-emerald-500 sm:h-32 sm:w-32" strokeWidth={2.5} />
-          <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-600">Compra registada com sucesso</p>
-          <h1 className="mt-3 font-display text-2xl font-black leading-tight sm:text-3xl">
-            OBRIGADO POR COMPRAR NO BAZAR DO BIÉ!
-          </h1>
-          <p className="mt-5 text-base leading-relaxed text-muted-foreground sm:text-lg">
-            O Bazar do Bié Express acompanhará a entrega depois de o vendedor confirmar a disponibilidade e preparar o produto. Mantém o teu WhatsApp disponível.
-          </p>
-          {trackingCode ? (
-            <div className="mt-6 w-full rounded-2xl border border-primary/25 bg-primary/5 p-4">
-              <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">Código de acompanhamento</p>
-              <p className="mt-2 break-all font-mono text-xl font-black tracking-widest">{trackingCode}</p>
-              <p className="mt-2 text-sm text-muted-foreground">Guarda este código. Para consultar a encomenda, usa também o mesmo telefone indicado na compra.</p>
-              <div className="mt-4 flex flex-col gap-2 sm:flex-row">
-                <button type="button" onClick={() => void navigator.clipboard.writeText(trackingCode).then(() => toast.success("Código copiado.")).catch(() => toast.error("Não foi possível copiar o código."))} className="min-h-11 flex-1 rounded-xl border border-border px-4 py-2 text-sm font-bold">Copiar código</button>
-                <Link to="/acompanhar-encomenda" className="inline-flex min-h-11 flex-1 items-center justify-center rounded-xl bg-primary px-4 py-2 text-sm font-bold text-primary-foreground">Acompanhar encomenda</Link>
-              </div>
-            </div>
-          ) : (
-            <p className="mt-6 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-800">A compra foi registada. O código de acompanhamento ainda não está disponível; guarda o telefone usado na compra e contacta o vendedor.</p>
-          )}
-        </section>
-      </main>
-    );
-  }
-
   if (isLoading) return <Shell><EmptyState>A carregar…</EmptyState></Shell>;
   if (productError) return <Shell><EmptyState>Erro ao carregar o produto: {productError instanceof Error ? productError.message : "erro desconhecido"}</EmptyState></Shell>;
   if (!product) return <Shell><EmptyState>Produto não encontrado ou ainda não aprovado.</EmptyState></Shell>;
@@ -181,61 +120,12 @@ function ProductPage() {
   const phone = product.contact_phone || product.sellers?.phone || "";
   const msg = `Olá! Vi o seu produto "${product.name}${selectedVariant ? ` — ${selectedVariant.label}` : ""}" (${formatKz(selectedPrice)}) no Bazar do Bié. Ainda está disponível?`;
   const mainUrl = selectedImagePath ? urls?.[selectedImagePath] : null;
-  const paymentMethodLabel = paymentMethod === "keche" ? "CASH" : paymentMethod === "iban" ? "Transferência bancária" : "Multicaixa Express";
-  const buyerFullAddress = [buyerAddress.trim(), buyerMunicipality, buyerProvince].filter(Boolean).join(", ");
-  const orderTotal = selectedPrice * purchaseQuantity + destinationDeliveryFee;
-  const reservedMessage = [
-    "Olá! Recebeste um novo pedido de compra através do Bazar do Bié.",
-    "",
-    `Produto: ${product.name}${selectedVariant ? ` — ${selectedVariant.label}` : ""}`,
-    `Quantidade pretendida: ${purchaseQuantity} unidade(s)`,
-    `Preço unitário do produto: ${formatKz(selectedPrice)}`,
-    `Entrega: ${deliveryCovered ? (destinationDeliveryFee > 0 ? "incluída no total da encomenda" : "gratuita na área definida") : "a negociar com o vendedor"}`,
-    `Taxa de entrega: ${deliveryCovered ? (destinationDeliveryFee > 0 ? `${formatKz(destinationDeliveryFee)} (cobrada uma única vez por encomenda)` : "0 Kz") : "a definir directamente com o vendedor"}`,
-    `Total estimado: ${formatKz(orderTotal)}`,
-    "",
-    "DADOS DO COMPRADOR",
-    `Nome: ${buyerName}`,
-    `Telefone: ${buyerPhone}`,
-    `Morada/localização: ${buyerFullAddress}`,
-    `Pontos de referência: ${publicLandmarks}`,
-    `Forma de pagamento escolhida: ${paymentMethodLabel}`,
-    "",
-    "Por favor, contacta o comprador para confirmar os detalhes e combinar a entrega."
-  ].join("\n");
-
-  async function onReserve(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (purchaseQuantity < minimumOrderQuantity) {
-      toast.error(`A quantidade mínima para este produto é ${minimumOrderQuantity} unidade(s).`);
-      return;
-    }
-    if (!acceptPurchase) {
-      toast.error("Confirma que pretendes comprar antes de reservar.");
-      return;
-    }
-    const contacts = buyerContactSchema.safeParse({ buyerPhone, buyerAlternatePhone });
-    if (!contacts.success) {
-      toast.error(contacts.error.issues[0]?.message || "Indica telefones válidos.");
-      return;
-    }
-    setReserving(true);
-    try {
-      const affiliateCode = product?.affiliate_enabled ? (affiliateRef || getProductAffiliateCode(id)) : null;
-      if (affiliateRef && product?.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef);
-      if (variants.length && !selectedVariant) throw new Error("Selecciona uma opção antes de continuar.");
-      if (purchaseQuantity > selectedStock) throw new Error("A quantidade excede o stock desta opção.");
-      const result = await runReserve({ data: { productId: id, variantId: selectedVariant?.id ?? null, buyerName, ...contacts.data, buyerWhatsAppConsent, buyerAddress: buyerFullAddress, buyerMunicipality, buyerProvince, publicLandmarks, paymentMethod, quantity: purchaseQuantity, affiliateCode } });
-      setReservationExpiresAt(result.expiresAt);
-      setTrackingCode(result.trackingCode || null);
-      setPurchaseSuccess(true);
-      await qc.invalidateQueries({ queryKey: ["product", id] });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Não foi possível reservar o produto.");
-    } finally {
-      setReserving(false);
-    }
-  }
+  const paymentOptions = Array.isArray((product as any).payment_options)
+    ? (product as any).payment_options as string[]
+    : ["delivery", "advance"];
+  const allowsDelivery = paymentOptions.includes("delivery");
+  const allowsAdvance = paymentOptions.includes("advance");
+  const reservedMessage = `Olá! Vi que o produto "${product.name}" está reservado no Bazar do Bié. Gostaria de confirmar a disponibilidade e os detalhes da entrega.`;
 
   return (
     <Shell>
@@ -303,14 +193,20 @@ function ProductPage() {
               {discountPercentage>0&&<div className="flex items-center gap-2"><span className="text-sm text-muted-foreground line-through">{formatKz(product.original_price!)}</span><span className="rounded-full bg-rose-500/10 px-2 py-1 text-xs font-bold text-rose-700 dark:text-rose-300">{discountPercentage}% de desconto</span></div>}
               <p className="font-display text-3xl font-black text-primary">{formatKz(selectedPrice)} <span className="text-sm font-medium text-muted-foreground">por unidade</span></p>
               <p className="flex items-center gap-2 rounded-xl border border-sky-500/25 bg-sky-500/5 p-3 text-sm font-semibold text-sky-800 dark:text-sky-200"><Truck className="h-4 w-4 shrink-0"/>Entrega coordenada pelo Bazar do Bié Express</p>
-              {deliveryCovered ? (
-                <p className="rounded-xl bg-emerald-500/10 p-3 text-sm font-semibold text-emerald-700 dark:text-emerald-300">
-                  {destinationDeliveryFee > 0 ? `Taxa de entrega: ${formatKz(destinationDeliveryFee)} por encomenda, cobrada uma única vez.` : "Entrega gratuita na área definida pelo vendedor."}
+              <div className="rounded-xl border border-primary/25 bg-primary/5 p-3">
+                <p className="text-sm font-bold">Modalidades de pagamento deste produto</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {allowsDelivery && <span className="rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold">Pagamento no acto da entrega</span>}
+                  {allowsAdvance && <span className="rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold">Pagamento antecipado por referência</span>}
+                </div>
+                <p className="mt-2 text-xs leading-5 text-muted-foreground">
+                  {allowsDelivery && allowsAdvance
+                    ? "A modalidade será escolhida no checkout. As instruções correspondentes serão apresentadas antes de concluir a encomenda."
+                    : allowsAdvance
+                      ? "Este produto é pago antecipadamente por referência. Os dados de pagamento e o envio do comprovativo aparecem no checkout."
+                      : "Este produto é pago no acto da entrega, através de um dos métodos disponibilizados pelo vendedor."}
                 </p>
-              ) : (
-                <p className="rounded-xl bg-amber-500/10 p-3 text-sm font-semibold text-amber-800 dark:text-amber-200">Entrega a negociar com o vendedor para este município; a taxa ainda não está incluída.</p>
-              )}
-              <div className="rounded-xl border border-primary/25 bg-primary/5 p-3"><p className="text-sm font-bold">Modalidades de pagamento aceites</p><div className="mt-2 flex flex-wrap gap-2">{((product as any).payment_options ?? ["delivery","advance"]).includes("delivery")&&<span className="rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold">Pagamento no acto da entrega</span>}{((product as any).payment_options ?? ["delivery","advance"]).includes("advance")&&<span className="rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold">Pagamento antecipado</span>}</div><p className="mt-2 text-xs text-muted-foreground">{((product as any).payment_options ?? ["delivery","advance"]).includes("advance")?"Para pagamento antecipado, utilize o carrinho e seleccione pagamento por referência.":"O pagamento será efectuado no acto da entrega."}</p></div>
+              </div>
             </div>
           </div>
           <p className="text-sm text-muted-foreground">Disponíveis: {product.quantity} unidade(s){Number(product.sold_count)>0? ` · ${product.sold_count} vendidos` : ""}</p>
@@ -318,7 +214,7 @@ function ProductPage() {
           {product.status === "reservado" && (
             <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
               <p className="font-bold">Compra confirmada — entrega em 24 horas</p>
-              <p className="mt-1">O produto está reservado para ti e indisponível para outros compradores. O vendedor prepara o produto e regista a passagem ao Bazar do Bié Express, que acompanha a entrega final.{reservationExpiresAt ? ` Prazo de confirmação: ${new Date(reservationExpiresAt).toLocaleString("pt-PT")}.` : ""}</p>
+              <p className="mt-1">O produto está reservado para ti e indisponível para outros compradores. O vendedor prepara o produto e regista a passagem ao Bazar do Bié Express, que acompanha a entrega final.</p>
             </div>
           )}
           {product.status === "aprovado" && (
@@ -327,29 +223,15 @@ function ProductPage() {
             </button>
           )}
           {product.status === "aprovado" && (
-            <form onSubmit={onReserve} className="space-y-3 rounded-2xl border border-primary/30 bg-card p-4">
-              <div><h2 className="font-display text-lg font-black">Queres comprar este produto?</h2><p className="mt-1 text-sm text-muted-foreground">O vendedor confirma a disponibilidade e prepara o produto. A passagem e a entrega ao comprador são acompanhadas pelo Bazar do Bié Express. O pagamento é feito no acto da entrega, de acordo com o método indicado.</p></div>
-              <div className="rounded-xl border border-border bg-secondary/40 p-3"><p className="text-sm font-bold">Métodos de pagamento aceites pelo vendedor</p>{(product.sellers?.payment_methods??[]).length ? <div className="mt-2 flex flex-wrap gap-2">{(product.sellers?.payment_methods??[]).map((method:string)=><span key={method} className="rounded-full border border-primary/25 bg-primary/5 px-3 py-1 text-xs font-semibold">{method==="keche"?"CASH":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</span>)}</div> : <p className="mt-1 text-sm text-muted-foreground">O vendedor ainda não indicou os métodos de pagamento aceites.</p>}</div>
-              <label className="block space-y-1 text-sm font-semibold">Quantidade pretendida<input required type="number" min={minimumOrderQuantity} max={selectedStock} step="1" value={purchaseQuantity} onChange={e=>setPurchaseQuantity(Math.max(minimumOrderQuantity, Math.min(selectedStock, Number(e.target.value)||minimumOrderQuantity)))} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /><span className="block text-xs font-normal text-muted-foreground">Mínimo: {minimumOrderQuantity} · Disponíveis: {selectedStock} unidade(s).</span></label>
-              <div className="rounded-xl border border-border bg-secondary/40 p-3 text-sm">
-                <p className="font-bold">Resumo da encomenda</p>
-                <div className="mt-2 flex justify-between gap-3"><span>Produtos ({purchaseQuantity} × {formatKz(selectedPrice)})</span><span>{formatKz(selectedPrice * purchaseQuantity)}</span></div>
-                <div className="mt-1 flex justify-between gap-3"><span>Entrega</span><span>{deliveryCovered ? (destinationDeliveryFee > 0 ? `${formatKz(destinationDeliveryFee)} (uma vez)` : "Grátis") : "A negociar com o vendedor"}</span></div>
-                <div className="mt-2 flex justify-between gap-3 border-t border-border pt-2 font-bold"><span>Total estimado{!deliveryCovered ? " (sem entrega)" : ""}</span><span>{formatKz(orderTotal)}</span></div>
-              </div>
-              <label className="block space-y-1 text-sm font-semibold">Nome completo<input required minLength={2} maxLength={120} value={buyerName} onChange={e=>setBuyerName(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="O teu nome" /></label>
-              <label className="block space-y-1 text-sm font-semibold">WhatsApp / telefone principal<input type="tel" autoComplete="tel" required minLength={6} maxLength={40} value={buyerPhone} onChange={e=>setBuyerPhone(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="+244 923 000 000" /></label>
-              <label className="block space-y-1 text-sm font-semibold">Telefone alternativo (opcional)<input type="tel" maxLength={40} value={buyerAlternatePhone} onChange={(event) => setBuyerAlternatePhone(event.target.value)} placeholder="+244 923 000 000" className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" /><span className="block text-xs font-normal text-muted-foreground">Pode ser o mesmo número ou outro número onde possamos contactar-te.</span></label>
-              <label className="flex items-start gap-3 rounded-xl border border-border p-3 text-sm font-medium">
-                <input type="checkbox" checked={buyerWhatsAppConsent} onChange={event => setBuyerWhatsAppConsent(event.target.checked)} className="mt-0.5 h-4 w-4 accent-primary" />
-                <span>Quero receber pelo WhatsApp a confirmação desta encomenda do Bazar do Bié.</span>
-              </label>
-              <label className="block space-y-1 text-sm font-semibold">Morada de entrega<input required minLength={3} maxLength={150} value={buyerAddress} onChange={e=>setBuyerAddress(e.target.value)} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" placeholder="Bairro, rua e número da casa" /></label><div className="sm:col-span-2"><ProvinceMunicipalitySelect municipalities={municipalities??[]} value={buyerMunicipality} onChange={setBuyerMunicipality} onProvinceChange={setBuyerProvince} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm" provinceLabel="Província de entrega" municipalityLabel="Município de entrega"/></div>
-              <label className="block space-y-1 text-sm font-semibold">Pontos de referência públicos<textarea required minLength={3} maxLength={240} value={publicLandmarks} onChange={e=>setPublicLandmarks(e.target.value)} className="w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" placeholder="Ex.: perto do hospital, mercado ou jardim municipal" /></label>
-              <label className="block space-y-1 text-sm font-semibold">Forma de pagamento<select required value={paymentMethod} onChange={e=>setPaymentMethod(e.target.value as "keche"|"iban"|"express")} className="h-11 w-full rounded-xl border border-border bg-background px-3 text-sm">{(product.sellers?.payment_methods??[]).map((method:string)=><option key={method} value={method}>{method==="keche"?"CASH":method==="iban"?"Transferência bancária":method==="express"?"Multicaixa Express":method}</option>)}</select></label>
-              <label className="flex items-start gap-2 text-sm"><input required type="checkbox" checked={acceptPurchase} onChange={e=>setAcceptPurchase(e.target.checked)} className="mt-1" /><span>Confirmo que quero comprar este produto, aceito combinar o pagamento diretamente com o vendedor usando um dos métodos indicados e compreendo que a entrega deve ocorrer em até 24 horas. Não farei pagamentos através da plataforma.</span></label>
-              <button disabled={reserving || !(product.sellers?.payment_methods??[]).length || selectedStock < minimumOrderQuantity || (variants.length > 0 && !selectedVariant)} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{reserving ? "A confirmar compra…" : `Comprar ${purchaseQuantity} unidade(s)`}</button>
-            </form>
+            <div className="space-y-2">
+              <button type="button" disabled={(variants.length > 0 && !selectedVariant) || selectedStock < minimumOrderQuantity} onClick={() => { if (affiliateRef && product.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef); addItem(id, purchaseQuantity, selectedVariant?.id); toast.success(`${product.name}${selectedVariant ? ` — ${selectedVariant.label}` : ""} adicionado ao carrinho.`); }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary/5 px-4 py-3 text-sm font-bold text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50">
+                <ShoppingCart className="h-4 w-4" /> Adicionar ao carrinho
+              </button>
+              <Link to="/carrinho" onClick={() => { if (affiliateRef && product.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef); addItem(id, purchaseQuantity, selectedVariant?.id); }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground">
+                Comprar agora <ArrowRight className="h-4 w-4" />
+              </Link>
+              <p className="text-center text-xs leading-5 text-muted-foreground">No checkout, a plataforma apresenta apenas os métodos de pagamento permitidos para este produto.</p>
+            </div>
           )}
           {phone && ["aprovado", "reservado"].includes(product.status) && (
             <div className="grid grid-cols-2 gap-2">
@@ -385,7 +267,7 @@ function ProductPage() {
             </Link>
           )}
           <p className="text-xs text-muted-foreground">
-            A entrega será combinada diretamente entre o comprador e o vendedor. Publicado em {formatDate(product.created_at)}.
+            A entrega é coordenada pelo Bazar do Bié Express. A modalidade de pagamento é seleccionada no checkout. Publicado em {formatDate(product.created_at)}.
           </p>
         </div>
       </div>
