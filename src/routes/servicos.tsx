@@ -68,7 +68,7 @@ function CompanyServicesPage() {
   return <div className="min-h-screen bg-background"><SiteHeader/>
     <main className="mx-auto max-w-7xl space-y-10 px-4 py-8 sm:py-12">
       <section className="relative isolate overflow-hidden rounded-[2rem] bg-slate-950 px-6 py-12 text-white shadow-xl sm:px-10 sm:py-20">
-        <div aria-hidden="true" className="absolute inset-0 z-0 bg-cover bg-center" style={{ backgroundImage: `url("${serviceImageByCategory["jardinagem"]}")` }}/>
+        <div aria-hidden="true" className="absolute inset-0 z-0 bg-cover bg-center" style={{ backgroundImage: `url("${serviceImageByCategory["limpeza-domestica"]}")` }}/>
         <div aria-hidden="true" className="absolute inset-0 z-10 bg-gradient-to-r from-slate-950/75 via-slate-950/45 to-slate-950/15"/>
         <div aria-hidden="true" className="absolute inset-0 z-10 bg-gradient-to-t from-slate-950/35 via-transparent to-slate-950/5"/>
         <div className="relative z-20 max-w-2xl"><span className="inline-flex items-center gap-2 rounded-full border border-white/35 bg-slate-950/45 px-3 py-1.5 text-xs font-bold tracking-wide shadow-sm backdrop-blur-sm">BAZAR DO BIÉ SERVIÇOS</span>
