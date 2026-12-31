@@ -61,36 +61,12 @@ export async function reserveCartForBuyer(data: CartCheckoutData, options: { buy
       ...item,
       affiliateCode: await resolveEligibleAffiliateCode(supabaseAdmin, item.affiliateCode),
     })));
-    const referenceItems = eligibleCartItems.filter((item) => item.paymentMethod === "reference");
-    const rpcMethodByProduct = new Map<string, string>();
-    if (referenceItems.length) {
-      const productIds = referenceItems.map((item) => item.productId);
-      const { data: productRows, error: productError } = await (supabaseAdmin as any)
-        .from("products").select("id,seller_id").in("id", productIds);
-      if (productError) throw new Error(productError.message);
-      const sellerIds = [...new Set<string>((productRows ?? []).map((row: any) => String(row.seller_id)))];
-      const { data: configuredMethods, error: methodsError } = await (supabaseAdmin as any)
-        .from("seller_payment_methods").select("seller_id,method").in("seller_id", sellerIds).order("method");
-      if (methodsError) throw new Error("Não foi possível validar a configuração de pagamento das lojas.");
-      const methodsBySeller = new Map<string, string[]>();
-      for (const row of configuredMethods ?? []) {
-        const list = methodsBySeller.get(String(row.seller_id)) ?? [];
-        list.push(String(row.method));
-        methodsBySeller.set(String(row.seller_id), list);
-      }
-      for (const item of referenceItems) {
-        const sellerId = String((productRows ?? []).find((row: any) => String(row.id) === item.productId)?.seller_id ?? "");
-        const fallback = methodsBySeller.get(sellerId)?.[0];
-        if (!fallback) throw new Error("Uma das lojas ainda não tem um método de pagamento configurado para registar a encomenda.");
-        rpcMethodByProduct.set(item.productId, fallback);
-      }
-    }
     const cartRpcArgs = {
       _items: eligibleCartItems.map((item) => ({
         productId: item.productId,
         variantId: item.variantId ?? null,
         quantity: item.quantity,
-        paymentMethod: item.paymentMethod === "reference" ? rpcMethodByProduct.get(item.productId) : item.paymentMethod,
+        paymentMethod: item.paymentMethod,
         affiliateCode: item.affiliateCode,
       })),
       _buyer_name: data.buyerName,
@@ -113,20 +89,6 @@ export async function reserveCartForBuyer(data: CartCheckoutData, options: { buy
     }
 
     const reservationIds = reservations.map((row: any) => String(row.reservation_id));
-    const referenceReservationIds = reservations
-      .filter((row: any, index: number) => eligibleCartItems[index]?.paymentMethod === "reference")
-      .map((row: any) => String(row.reservation_id));
-    if (referenceReservationIds.length) {
-      const { error: referenceUpdateError } = await (supabaseAdmin as any)
-        .from("product_reservations")
-        .update({ payment_method: "reference", payment_status: "awaiting_payment" })
-        .in("id", referenceReservationIds);
-      if (referenceUpdateError) {
-        await (supabaseAdmin as any).from("product_reservations")
-          .update({ status: "cancelled" }).in("id", referenceReservationIds);
-        throw new Error("Não foi possível activar o pagamento antecipado. A reserva foi cancelada; tenta novamente.");
-      }
-    }
     if (options.buyerUserId) {
       // The app requires an account to order, so the buyer can list these orders later.
       const { error: ownerError } = await (supabaseAdmin as any)
