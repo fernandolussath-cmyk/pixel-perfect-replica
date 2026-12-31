@@ -227,9 +227,15 @@ function ProductPage() {
               <button type="button" disabled={!hasCheckoutPaymentMethod || (variants.length > 0 && !selectedVariant) || selectedStock < minimumOrderQuantity} onClick={() => { if (affiliateRef && product.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef); addItem(id, purchaseQuantity, selectedVariant?.id); toast.success(`${product.name}${selectedVariant ? ` — ${selectedVariant.label}` : ""} adicionado ao carrinho.`); }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary/5 px-4 py-3 text-sm font-bold text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50">
                 <ShoppingCart className="h-4 w-4" /> Adicionar ao carrinho
               </button>
-              <Link to="/carrinho" onClick={() => { if (affiliateRef && product.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef); addItem(id, purchaseQuantity, selectedVariant?.id); }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground">
-                Comprar agora <ArrowRight className="h-4 w-4" />
-              </Link>
+              {hasCheckoutPaymentMethod ? (
+                <Link to="/carrinho" onClick={() => { if (affiliateRef && product.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef); addItem(id, purchaseQuantity, selectedVariant?.id); }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground">
+                  Comprar agora <ArrowRight className="h-4 w-4" />
+                </Link>
+              ) : (
+                <button type="button" disabled className="inline-flex min-h-12 w-full items-center justify-center rounded-xl bg-muted px-4 py-3 text-sm font-bold text-muted-foreground">
+                  Pagamento ainda não configurado
+                </button>
+              )}
               <p className="text-center text-xs leading-5 text-muted-foreground">No checkout, a plataforma apresenta apenas os métodos de pagamento permitidos para este produto.</p>
             </div>
           )}
