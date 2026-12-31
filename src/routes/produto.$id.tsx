@@ -310,7 +310,7 @@ function ProductPage() {
               ) : (
                 <p className="rounded-xl bg-amber-500/10 p-3 text-sm font-semibold text-amber-800 dark:text-amber-200">Entrega a negociar com o vendedor para este município; a taxa ainda não está incluída.</p>
               )}
-              <p className="text-xs font-semibold text-muted-foreground">Pagamento no acto da entrega</p>
+              <div className="rounded-xl border border-primary/25 bg-primary/5 p-3"><p className="text-sm font-bold">Modalidades de pagamento aceites</p><div className="mt-2 flex flex-wrap gap-2">{((product as any).payment_options ?? ["delivery","advance"]).includes("delivery")&&<span className="rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold">Pagamento no acto da entrega</span>}{((product as any).payment_options ?? ["delivery","advance"]).includes("advance")&&<span className="rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold">Pagamento antecipado</span>}</div><p className="mt-2 text-xs text-muted-foreground">{((product as any).payment_options ?? ["delivery","advance"]).includes("advance")?"Para pagamento antecipado, utilize o carrinho e seleccione pagamento por referência.":"O pagamento será efectuado no acto da entrega."}</p></div>
             </div>
           </div>
           <p className="text-sm text-muted-foreground">Disponíveis: {product.quantity} unidade(s){Number(product.sold_count)>0? ` · ${product.sold_count} vendidos` : ""}</p>
