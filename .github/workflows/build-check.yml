@@ -138,6 +138,20 @@ jobs:
             psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -f "$migration"
           done
           echo "Affiliate and Express migrations completed successfully."
+      - name: Apply Serviço de Babá catalogue migration
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          LOVABLE_DB_MIGRATION_URL: ${{ secrets.LOVABLE_DB_MIGRATION_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$LOVABLE_DB_MIGRATION_URL" ]; then
+            echo "::error::LOVABLE_DB_MIGRATION_URL is required to activate Serviço de Babá in production."
+            exit 1
+          fi
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          psql "$LOVABLE_DB_MIGRATION_URL" -v ON_ERROR_STOP=1 -f supabase/migrations/20261231150000_servico_baba_diaria.sql
+
       - name: Set up Bun
         uses: oven-sh/setup-bun@v2
         with:
