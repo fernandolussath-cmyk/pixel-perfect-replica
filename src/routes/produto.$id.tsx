@@ -123,8 +123,11 @@ function ProductPage() {
   const paymentOptions = Array.isArray((product as any).payment_options)
     ? (product as any).payment_options as string[]
     : ["delivery", "advance"];
-  const allowsDelivery = paymentOptions.includes("delivery");
-  const allowsAdvance = paymentOptions.includes("advance");
+  const sellerPaymentMethods = (product.sellers?.payment_methods ?? []) as string[];
+  const deliveryMethods = sellerPaymentMethods.filter((method) => ["keche", "iban", "express"].includes(method));
+  const allowsDelivery = paymentOptions.includes("delivery") && deliveryMethods.length > 0;
+  const allowsAdvance = paymentOptions.includes("advance") && sellerPaymentMethods.includes("reference");
+  const hasCheckoutPaymentMethod = allowsDelivery || allowsAdvance;
   const reservedMessage = `Olá! Vi que o produto "${product.name}" está reservado no Bazar do Bié. Gostaria de confirmar a disponibilidade e os detalhes da entrega.`;
 
   return (
@@ -196,15 +199,17 @@ function ProductPage() {
               <div className="rounded-xl border border-primary/25 bg-primary/5 p-3">
                 <p className="text-sm font-bold">Modalidades de pagamento deste produto</p>
                 <div className="mt-2 flex flex-wrap gap-2">
-                  {allowsDelivery && <span className="rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold">Pagamento no acto da entrega</span>}
-                  {allowsAdvance && <span className="rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold">Pagamento antecipado por referência</span>}
+                  {allowsDelivery && deliveryMethods.map((method) => <span key={method} className="rounded-full border border-border bg-background px-3 py-1 text-xs font-semibold">{method === "keche" ? "CASH na entrega" : method === "iban" ? "Transferência na entrega" : "Multicaixa Express na entrega"}</span>)}
+                  {allowsAdvance && <span className="rounded-full border border-primary/30 bg-primary/5 px-3 py-1 text-xs font-semibold">Pagamento antecipado por referência</span>}
                 </div>
                 <p className="mt-2 text-xs leading-5 text-muted-foreground">
                   {allowsDelivery && allowsAdvance
-                    ? "A modalidade será escolhida no checkout. As instruções correspondentes serão apresentadas antes de concluir a encomenda."
+                    ? "Escolhe no checkout entre pagar na entrega pelos métodos indicados ou antecipadamente por referência do Bazar do Bié."
                     : allowsAdvance
-                      ? "Este produto é pago antecipadamente por referência. Os dados de pagamento e o envio do comprovativo aparecem no checkout."
-                      : "Este produto é pago no acto da entrega, através de um dos métodos disponibilizados pelo vendedor."}
+                      ? "Este produto é pago antecipadamente por referência do Bazar do Bié. Os dados e o envio do comprovativo aparecem no checkout."
+                      : allowsDelivery
+                        ? "Este produto é pago no acto da entrega, através dos métodos indicados."
+                        : "O vendedor ainda não activou um método compatível com a modalidade de pagamento deste produto. A compra ficará disponível quando actualizar as definições de pagamento."}
                 </p>
               </div>
             </div>
@@ -219,7 +224,7 @@ function ProductPage() {
           )}
           {product.status === "aprovado" && (
             <div className="space-y-2">
-              <button type="button" disabled={(variants.length > 0 && !selectedVariant) || selectedStock < minimumOrderQuantity} onClick={() => { if (affiliateRef && product.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef); addItem(id, purchaseQuantity, selectedVariant?.id); toast.success(`${product.name}${selectedVariant ? ` — ${selectedVariant.label}` : ""} adicionado ao carrinho.`); }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary/5 px-4 py-3 text-sm font-bold text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50">
+              <button type="button" disabled={!hasCheckoutPaymentMethod || (variants.length > 0 && !selectedVariant) || selectedStock < minimumOrderQuantity} onClick={() => { if (affiliateRef && product.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef); addItem(id, purchaseQuantity, selectedVariant?.id); toast.success(`${product.name}${selectedVariant ? ` — ${selectedVariant.label}` : ""} adicionado ao carrinho.`); }} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-primary bg-primary/5 px-4 py-3 text-sm font-bold text-primary transition hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50">
                 <ShoppingCart className="h-4 w-4" /> Adicionar ao carrinho
               </button>
               <Link to="/carrinho" onClick={() => { if (affiliateRef && product.affiliate_enabled) saveAffiliateProductAttribution(id, affiliateRef); addItem(id, purchaseQuantity, selectedVariant?.id); }} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground">
