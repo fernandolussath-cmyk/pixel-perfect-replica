@@ -2754,6 +2754,7 @@ export type Database = {
           min_order_quantity: number
           name: string
           original_price: number | null
+          payment_options: string[]
           price: number
           quantity: number
           rejection_reason: string | null
@@ -2782,6 +2783,7 @@ export type Database = {
           min_order_quantity?: number
           name: string
           original_price?: number | null
+          payment_options?: string[]
           price?: number
           quantity?: number
           rejection_reason?: string | null
@@ -2809,6 +2811,7 @@ export type Database = {
           min_order_quantity?: number
           name?: string
           original_price?: number | null
+          payment_options?: string[]
           price?: number
           quantity?: number
           rejection_reason?: string | null
