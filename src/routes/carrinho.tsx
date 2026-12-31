@@ -112,7 +112,7 @@ function CartPage() {
     const product = productById.get(item.productId);
     return !!product && item.quantity < Math.max(1, Number(product.min_order_quantity || 1));
   });
-  const missingPaymentMethod = checkoutLines.some((line) => !line.methods.length || !paymentMethods[line.key] || !line.methods.includes(paymentMethods[line.key]));
+  const missingPaymentMethod = checkoutLines.some((line) => !line.methods.length || !paymentMethods[line.key] || !line.methods.includes(paymentMethods[line.key] as PaymentMethod));
 
   async function onCheckout(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
