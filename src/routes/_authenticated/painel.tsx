@@ -383,15 +383,23 @@ function SellerDashboard() {
 
   async function togglePaymentMethod(method:string, checked:boolean) {
     if(!seller || savingPaymentMethods)return;
-    const nextMethods=checked?[...new Set([...paymentMethods,method])]:paymentMethods.filter(item=>item!==method);
-    setPaymentMethods(nextMethods);
+    const previousMethods=[...paymentMethods];
+    const nextMethods=checked?[...new Set([...previousMethods,method])]:previousMethods.filter(item=>item!==method);
     setSavingPaymentMethods(true);
     try {
-      await runSavePaymentSettings({data:{paymentMethods:nextMethods}});
-      toast.success(checked?"Método de pagamento ativado automaticamente.":"Método de pagamento removido.");
-      await sellerPayments.refetch();
+      const saved=await runSavePaymentSettings({data:{paymentMethods:nextMethods}});
+      if(!saved?.ok || !Array.isArray(saved.paymentMethods)) {
+        throw new Error("O servidor não confirmou a gravação dos métodos de pagamento.");
+      }
+      const refreshed=await sellerPayments.refetch();
+      const confirmedMethods=refreshed.data?.payment_methods;
+      if(!Array.isArray(confirmedMethods) || checked !== confirmedMethods.includes(method)) {
+        throw new Error("A base de dados não confirmou esta alteração. A opção não foi activada.");
+      }
+      setPaymentMethods(confirmedMethods);
+      toast.success(checked?"Método de pagamento guardado e confirmado.":"Método de pagamento removido.");
     } catch(err) {
-      setPaymentMethods(paymentMethods);
+      setPaymentMethods(previousMethods);
       toast.error(err instanceof Error?err.message:"Não foi possível guardar este método de pagamento.");
     } finally {
       setSavingPaymentMethods(false);
