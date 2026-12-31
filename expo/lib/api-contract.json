@@ -3847,7 +3847,7 @@
     "src/lib/safety-card.functions.ts": "sha256:81d82e7ecdb839ad84103084f3fe2f557955750e54077fe20c9a49a38dad7ff0",
     "src/lib/safety-card.schemas.ts": "sha256:3617a7fbbe547f0606631ed8170e6d01b4f745b011bcd219fe29163ca9510225",
     "src/lib/seller-recovery.ts": "sha256:45fb62bfb6b1c5453af9e218d112d3ff82b99299c031071ce91a42c47c774fec",
-    "src/lib/seller.functions.ts": "sha256:a00583bc853e9f7c52d8a8f92c2d3bc5476e5a48a8ea1fdc126f6d027c30b086",
+    "src/lib/seller.functions.ts": "sha256:d0f51d2625ce234cc989d69a608b6dd4a613fcaf23d2e993b186c06d712af2b9",
     "src/lib/supabase-auth-api.server.ts": "sha256:c86f204e028cd834405e3e73045f139f12f423650c89774eb2a4857ccac9904e",
     "src/lib/whatsapp-buyer.server.ts": "sha256:e0bd33bfc3a2c43ead48dfedce63fce00fe44edf38b9937ad9554a6c906c8693",
     "src/lib/whatsapp-order.rules.ts": "sha256:f72d7994ecc726786971b7e075afd53bdbd125069ebc9594cf63c3a305ffc5e8",
