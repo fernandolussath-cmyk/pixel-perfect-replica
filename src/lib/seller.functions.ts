@@ -951,52 +951,42 @@ export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
       return { ok: true, paymentMethods: savedMethods as string[] };
     }
 
-    // Compatibility path: write directly to the dedicated table when the RPC
-    // is not yet visible in the live PostgREST schema.
+    // Compatibility path: the dedicated table is the source of truth used by
+    // checkout validation. Never report success if this write fails; otherwise
+    // the panel briefly checks the option and then removes it on refetch.
     const { error: tableDeleteError } = await (supabaseAdmin as any)
       .from("seller_payment_methods")
       .delete()
       .eq("seller_id", seller.id);
-    const { error: tableInsertError } = tableDeleteError
-      ? { error: tableDeleteError }
-      : await (supabaseAdmin as any)
-          .from("seller_payment_methods")
-          .insert(methods.map((method) => ({ seller_id: seller.id, method })));
-
-    if (!tableDeleteError && !tableInsertError) {
-      return { ok: true, paymentMethods: methods };
+    if (tableDeleteError) {
+      throw new Error(
+        [rpcError?.message, tableDeleteError.message].filter(Boolean).join(" | ") ||
+          "Não foi possível guardar os métodos de pagamento.",
+      );
     }
 
-    // Final compatibility path for an older live schema without the dedicated
-    // table. Keep the seller column synchronized when it exists.
-    const { error } = await supabaseAdmin
+    if (methods.length > 0) {
+      const { error: tableInsertError } = await (supabaseAdmin as any)
+        .from("seller_payment_methods")
+        .insert(methods.map((method) => ({ seller_id: seller.id, method })));
+      if (tableInsertError) {
+        throw new Error(
+          [rpcError?.message, tableInsertError.message].filter(Boolean).join(" | ") ||
+            "Não foi possível guardar os métodos de pagamento.",
+        );
+      }
+    }
+
+    // Keep the seller array in sync for product display and older readers.
+    const { error: sellerUpdateError } = await supabaseAdmin
       .from("sellers")
       .update({ payment_methods: methods })
       .eq("id", seller.id)
       .eq("user_id", context.userId);
-
-    if (error && (
-      error.code === "42703" ||
-      error.code === "PGRST204" ||
-      error.message?.includes("payment_methods")
-    )) {
-      const { error: legacyError } = await supabaseAdmin
-        .from("sellers")
-        .update({ payment_details: { methods } } as any)
-        .eq("id", seller.id)
-        .eq("user_id", context.userId);
-      if (legacyError) {
-        const messages = [rpcError?.message, tableInsertError?.message, tableDeleteError?.message, error.message, legacyError.message]
-          .filter(Boolean)
-          .join(" | ");
-        throw new Error(messages || "Não foi possível guardar os métodos de pagamento.");
-      }
-      return { ok: true, paymentMethods: methods };
+    if (sellerUpdateError) {
+      throw new Error(sellerUpdateError.message || "Os métodos foram guardados na tabela de pagamentos, mas não foi possível sincronizar o perfil da loja.");
     }
 
-    if (error) {
-      throw new Error(error.message || rpcError?.message || tableInsertError?.message || "Não foi possível guardar os métodos de pagamento.");
-    }
     return { ok: true, paymentMethods: methods };
   });
 
