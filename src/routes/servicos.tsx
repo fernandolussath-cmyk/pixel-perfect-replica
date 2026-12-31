@@ -29,6 +29,7 @@ const fallbackCategories = [
   { id: "limpeza-comercial", name: "Limpeza comercial", slug: "limpeza-comercial", description: "Limpeza de escritórios e estabelecimentos.", image_url: "" },
   { id: "limpeza-profunda", name: "Limpeza profunda de residências", slug: "limpeza-profunda", description: "Limpeza detalhada de residências.", image_url: "" },
   { id: "lavagem-viaturas", name: "Lavagem de viaturas ao domicílio", slug: "lavagem-viaturas", description: "Lavagem de carros e motorizadas.", image_url: "" },
+  { id: "cuidados-infantis", name: "Cuidados infantis", slug: "cuidados-infantis", description: "Acompanhamento e cuidados diários de bebés e crianças.", image_url: "https://content.app-sources.com/s/44567968568238561/uploads/Website_Images/Website_pics_Square_1-3476269.jpg?format=webp" },
 ];
 const fallbackServices: CompanyService[] = [
   { id: "fallback-limpeza-casa", category_id: "limpeza-domestica", category_name: "Limpeza doméstica", title: "Limpeza doméstica", description: "Limpeza regular e organização de casas, apartamentos e outros espaços residenciais.", image_url: "", modalities: ["Ao domicílio"], pricing_options: [], price_display_enabled: true, custom_quote_required: false, isFallback: true },
@@ -40,12 +41,14 @@ const fallbackServices: CompanyService[] = [
   { id: "fallback-limpeza-profunda", category_id: "limpeza-profunda", category_name: "Limpeza profunda de residências", title: "Limpeza profunda de residências", description: "Limpeza detalhada de cozinhas, casas de banho, quartos e áreas de difícil acesso.", image_url: "", modalities: ["Ao domicílio"], pricing_options: [], price_display_enabled: true, custom_quote_required: false, isFallback: true },
   { id: "fallback-lavagem-carros", category_id: "lavagem-viaturas", category_name: "Lavagem de viaturas ao domicílio", title: "Lavagem de carros ao domicílio", description: "Lavagem exterior, limpeza interior e limpeza completa de carros no local indicado.", image_url: "", modalities: ["Ao domicílio"], pricing_options: [], price_display_enabled: true, custom_quote_required: false, isFallback: true },
   { id: "fallback-lavagem-motos", category_id: "lavagem-viaturas", category_name: "Lavagem de viaturas ao domicílio", title: "Lavagem de motorizadas ao domicílio", description: "Lavagem e limpeza de motorizadas no local indicado pelo cliente.", image_url: "", modalities: ["Ao domicílio"], pricing_options: [], price_display_enabled: true, custom_quote_required: false, isFallback: true },
+  { id: "fallback-baba", category_id: "cuidados-infantis", category_name: "Cuidados infantis", title: "Serviço de Babá", description: "Cuidados e acompanhamento de bebés e crianças ao domicílio, com atenção à alimentação, higiene, segurança e rotina diária.", image_url: "https://content.app-sources.com/s/44567968568238561/uploads/Website_Images/Website_pics_Square_1-3476269.jpg?format=webp", modalities: ["Ao domicílio", "Diária"], pricing_options: [{ label: "Diária", billing_unit: "dia", amount: 7900, vehicle_type: null, wash_type: null }], price_display_enabled: true, custom_quote_required: false, isFallback: true },
 ];
 const input = "min-h-11 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm outline-none focus:border-primary";
 const billing: Record<string,string> = { fixo:"Preço fixo", hora:"Por hora", dia:"Por dia", semana:"Por semana", mes:"Por mês", execucao:"Por execução", a_partir:"A partir de", orcamento:"Orçamento personalizado" };
 function priceLabel(s: CompanyService) {
   const price = serviceStartingPrice(s);
-  return price === null ? "Preço sob consulta" : `A partir de ${formatKz(price)}`;
+  if (price === null) return "Preço sob consulta";
+  return /bab[aá]/i.test(s.title) ? `A partir de ${formatKz(price)} / diária` : `A partir de ${formatKz(price)}`;
 }
 function CompanyServicesPage() {
   const [category,setCategory]=useState("todas");
