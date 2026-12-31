@@ -932,7 +932,7 @@ export const saveSellerPaymentSettings = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
   .inputValidator((data: unknown) =>
     z.object({
-      paymentMethods: z.array(z.enum(["keche", "iban", "express"])).max(3),
+      paymentMethods: z.array(z.enum(["keche", "iban", "express", "reference"])).max(4),
     }).parse(data),
   )
   .handler(async ({ data, context }) => {
