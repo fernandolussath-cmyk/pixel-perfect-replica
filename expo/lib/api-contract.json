@@ -3838,7 +3838,7 @@
     "src/lib/buyer-checkout.server.ts": "sha256:138e8cba19b074f512f8461cc3e832eb514c732e8e707292a41ea70776b69e46",
     "src/lib/buyer-contact.ts": "sha256:0670efbb8dea6d63e2a58b61d4c6489cf7e4ba117e27b119fbcba1fd9940a391",
     "src/lib/buyer-order-input.ts": "sha256:1572f55206bd8f920c70dd0f27b8da0e9709a9fabda4f749d95d1bb07cf05ad1",
-    "src/lib/company-service-display.ts": "sha256:4cad349490f8600af21bee515e977b6f411a28767ad9209d721f60613780ced0",
+    "src/lib/company-service-display.ts": "sha256:ff091ce331eaf085a8bcf51b0a0f873afa410d139d45b152a226835e735dc360",
     "src/lib/express.functions.ts": "sha256:2b86437a8c7e7dd1882ea0fc0c2ad01c04eb194c9662b6ac91840fbbcf1634e6",
     "src/lib/mototaxi.functions.ts": "sha256:1457bc29a231e78c14f7017dae16fcd443e7cdaef5b499f3323327c3290831ef",
     "src/lib/product-api.server.ts": "sha256:81fbb1f0c1521ec244059256926d6a8df1b856e98a49373a9a007eff484cf227",
