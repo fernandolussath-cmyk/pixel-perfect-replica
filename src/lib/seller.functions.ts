@@ -80,6 +80,7 @@ const productInputBase = z.object({
   deliveryLocation: z.string().trim().min(5, "Indique um local público de entrega").max(240),
   contactPhone: z.string().trim().min(6).max(40),
   condition: z.enum(["novo", "usado"]),
+  paymentOptions: z.array(z.enum(["delivery", "advance"])).min(1).max(2).default(["delivery", "advance"]),
   imagePaths: z.array(z.string().trim().min(1).max(300)).max(8).default([]),
   variants: z.array(z.object({ label: z.string().trim().min(1).max(120), imageUrl: z.string().trim().min(1).max(300), price: z.number().nonnegative().max(1_000_000_000), quantity: z.number().int().min(0).max(100000) })).max(10).default([]),
 });
@@ -185,6 +186,7 @@ export const createProduct = createServerFn({ method: "POST" })
         delivery_location: data.deliveryLocation,
         contact_phone: data.contactPhone,
         condition: data.condition,
+        payment_options: data.paymentOptions,
         status: "pendente",
       })
       .select("id")
@@ -554,7 +556,7 @@ export const getPublicProductDetail = createServerFn({ method: "GET" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const { data: product, error } = await supabaseAdmin
       .from("products")
-      .select("id, seller_id, category_id, name, description, price, original_price, delivery_fee, delivery_scope, affiliate_enabled, affiliate_commission_percent, min_order_quantity, quantity, location, delivery_location, contact_phone, condition, status, sold_count, created_at, is_demo")
+      .select("id, seller_id, category_id, name, description, price, original_price, delivery_fee, delivery_scope, affiliate_enabled, affiliate_commission_percent, min_order_quantity, quantity, location, delivery_location, contact_phone, condition, payment_options, status, sold_count, created_at, is_demo")
       .eq("id", data.productId)
       .in("status", ["aprovado", "reservado"])
       .maybeSingle();
