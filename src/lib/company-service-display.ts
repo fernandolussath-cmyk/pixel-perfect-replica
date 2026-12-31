@@ -19,6 +19,7 @@ export const serviceImageByCategory: Record<string, string> = {
   "limpeza-comercial": "https://www.espacolimpo.ao/assets/floor-cleaning-DESr4NBO.jpg",
   "limpeza-profunda": "https://www.kksolucoes.ao/assets/service-limpeza-vFthvKU7.jpg",
   "lavagem-viaturas": "https://ciyeza.com/carwash.jpg",
+  "cuidados-infantis": "https://content.app-sources.com/s/44567968568238561/uploads/Website_Images/Website_pics_Square_1-3476269.jpg?format=webp",
 };
 
 const at = (slug: string) => serviceImageByCategory[slug] ?? "";
@@ -33,6 +34,7 @@ export const serviceImageById: Record<string, string> = {
   "fallback-limpeza-profunda": at("limpeza-profunda"),
   "fallback-lavagem-carros": at("lavagem-viaturas"),
   "fallback-lavagem-motos": "https://static.wixstatic.com/media/e7c138_37e7cae5ec9d472492276b451d95b2ad~mv2.jpg/v1/fill/w_980%2Ch_652%2Cal_c%2Cq_85%2Cusm_0.66_1.00_0.01%2Cenc_avif%2Cquality_auto/e7c138_37e7cae5ec9d472492276b451d95b2ad~mv2.jpg",
+  "fallback-baba": at("cuidados-infantis"),
 };
 
 const imageByWording: Array<{ match: RegExp; titleOnly?: boolean; image: string }> = [
@@ -56,6 +58,7 @@ export function resolveServiceImage(service: ServiceDisplayInput): string {
 }
 
 const startingPrices: Array<{ match: RegExp; amount: number }> = [
+  { match: /bab[aá]|cuidados infantis/i, amount: 7900 },
   { match: /motorizad|moto/i, amount: 3000 },
   { match: /lou[cç]as|tratamento de lou[cç]as/i, amount: 4000 },
   { match: /roupa|lavandaria|tratamento de roupa/i, amount: 5000 },
