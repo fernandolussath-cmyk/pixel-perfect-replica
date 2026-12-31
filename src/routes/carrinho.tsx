@@ -125,7 +125,7 @@ function CartPage() {
       return;
     }
     if (missingPaymentMethod) {
-      toast.error("Um ou mais vendedores ainda não têm método de pagamento disponível.");
+      toast.error("Um ou mais produtos não têm um método de pagamento disponível para a modalidade publicada.");
       return;
     }
     const checkoutItems = items.flatMap((item) => {
@@ -187,10 +187,10 @@ function CartPage() {
                 <p className="mt-1 select-all font-mono text-lg font-black tracking-widest">{order.trackingCode || "Código indisponível"}</p>
                 {order.trackingCode && <button type="button" onClick={() => { void navigator.clipboard.writeText(order.trackingCode).then(() => toast.success("Código copiado."), () => toast.error("Não foi possível copiar o código.")); }} className="mt-2 text-xs font-semibold text-primary">Copiar código</button>}
                 {order.paymentMethod === "reference" && <div className="mt-3 space-y-3 rounded-xl border border-primary/20 bg-primary/5 p-3">
-                  <p className="text-sm font-bold">Pagamento antecipado por referência</p>
+                  <p className="text-sm font-bold">Dados para pagamento por referência</p><p className="text-xs leading-5 text-muted-foreground">Pague o valor exacto indicado e envie o comprovativo. A encomenda só avança depois da validação administrativa.</p>
                   <p className="text-xs text-muted-foreground">Valor a pagar: {formatKz(Number(order.unitPrice ?? 0) * order.quantity + Number(order.deliveryFee ?? 0))}</p>
                   <div className="grid gap-2 sm:grid-cols-2">
-                    <div className="rounded-lg border border-border bg-background p-2"><p className="text-[11px] text-muted-foreground">Entidade</p><p className="font-mono font-bold">10116</p><button type="button" className="text-xs font-semibold text-primary" onClick={() => void navigator.clipboard.writeText("10116")}>Copiar entidade</button></div>
+                    <div className="rounded-lg border border-border bg-background p-2"><p className="text-[11px] text-muted-foreground">Entidade (EDES)</p><p className="font-mono font-bold">10116</p><button type="button" className="text-xs font-semibold text-primary" onClick={() => void navigator.clipboard.writeText("10116")}>Copiar entidade</button></div>
                     <div className="rounded-lg border border-border bg-background p-2"><p className="text-[11px] text-muted-foreground">Referência</p><p className="font-mono font-bold">926892288</p><button type="button" className="text-xs font-semibold text-primary" onClick={() => void navigator.clipboard.writeText("926892288")}>Copiar referência</button></div>
                   </div>
                   <label className="block space-y-1 text-xs font-semibold">Comprovativo (JPG, PNG, WEBP ou PDF; máximo 5 MB)
