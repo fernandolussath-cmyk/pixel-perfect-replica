@@ -23,7 +23,7 @@ export const Route = createFileRoute("/carrinho")({
 
 type CartProduct = NonNullable<Awaited<ReturnType<typeof getPublicProductDetail>>>;
 type PaymentMethod = "keche" | "iban" | "express" | "reference";
-const paymentLabel: Record<PaymentMethod, string> = { keche: "Pagamento na entrega", iban: "Transferência bancária", express: "Multicaixa Express", reference: "Pagamento antecipado por Referência Multicaixa" };
+const paymentLabel: Record<PaymentMethod, string> = { keche: "CASH no acto da entrega", iban: "Transferência bancária no acto da entrega", express: "Multicaixa Express no acto da entrega", reference: "Pagamento antecipado por referência" };
 
 function CartPage() {
   const { items, count, setQuantity, removeItem, clearCart } = useCart();
@@ -56,30 +56,40 @@ function CartPage() {
   const productById = useMemo(() => new Map(products.map((product) => [product.id, product])), [products]);
   const imagePaths = products.flatMap((product) => [...product.product_images.map((image) => image.url), ...((product as any).variants ?? []).map((variant: any) => variant.image_url)]);
   const { data: imageUrls } = useSignedImageUrls(imagePaths);
-  const groups = useMemo(() => {
-    const map = new Map<string, CartProduct[]>();
-    for (const product of products) map.set(product.seller_id, [...(map.get(product.seller_id) ?? []), product]);
-    return [...map.entries()].map(([sellerId, sellerProducts]) => ({
-      sellerId, seller: sellerProducts[0]?.sellers ?? null, products: sellerProducts,
-      methods: [...new Set([...sellerProducts.flatMap((product) => product.sellers?.payment_methods ?? []), "reference"])] as PaymentMethod[],
-    }));
-  }, [products]);
+  const checkoutLines = useMemo(() => items.flatMap((item) => {
+    const product = productById.get(item.productId);
+    if (!product) return [];
+    const configuredOptions = Array.isArray((product as any).payment_options)
+      ? (product as any).payment_options as string[]
+      : ["delivery", "advance"];
+    const sellerMethods = (product.sellers?.payment_methods ?? []) as PaymentMethod[];
+    const methods = [
+      ...(configuredOptions.includes("delivery") ? sellerMethods : []),
+      ...(configuredOptions.includes("advance") ? ["reference" as const] : []),
+    ];
+    return [{
+      key: `${item.productId}:${item.variantId ?? ""}`,
+      item,
+      product,
+      methods: [...new Set(methods)] as PaymentMethod[],
+    }];
+  }), [items, productById]);
 
   useEffect(() => {
     setPaymentMethods((current) => {
       const next = { ...current };
       let changed = false;
-      for (const group of groups) {
-        const firstMethod = group.methods.find((method) => method !== "reference") ?? group.methods[0];
-        const currentMethod = next[group.sellerId];
-        if (firstMethod && (!currentMethod || !group.methods.includes(currentMethod))) {
-          next[group.sellerId] = firstMethod;
+      for (const line of checkoutLines) {
+        const firstMethod = line.methods.find((method) => method !== "reference") ?? line.methods[0];
+        const currentMethod = next[line.key];
+        if (firstMethod && (!currentMethod || !line.methods.includes(currentMethod))) {
+          next[line.key] = firstMethod;
           changed = true;
         }
       }
       return changed ? next : current;
     });
-  }, [groups]);
+  }, [checkoutLines]);
 
   const total = items.reduce((sum, item) => {
     const product = productById.get(item.productId);
@@ -102,7 +112,7 @@ function CartPage() {
     const product = productById.get(item.productId);
     return !!product && item.quantity < Math.max(1, Number(product.min_order_quantity || 1));
   });
-  const missingPaymentMethod = groups.some((group) => !group.methods.length || !paymentMethods[group.sellerId]);
+  const missingPaymentMethod = checkoutLines.some((line) => !line.methods.length || !paymentMethods[line.key] || !line.methods.includes(paymentMethods[line.key]));
 
   async function onCheckout(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
@@ -120,7 +130,7 @@ function CartPage() {
     }
     const checkoutItems = items.flatMap((item) => {
       const product = productById.get(item.productId);
-      const paymentMethod = product ? paymentMethods[product.seller_id] : undefined;
+      const paymentMethod = product ? paymentMethods[`${item.productId}:${item.variantId ?? ""}`] : undefined;
       return product && paymentMethod
         ? [{ productId: item.productId, variantId: item.variantId ?? null, quantity: item.quantity, paymentMethod, affiliateCode: getProductAffiliateCode(item.productId) }]
         : [];
@@ -270,17 +280,32 @@ function CartPage() {
               </div>
             )}
 
-            {groups.length > 0 && <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
-              <h2 className="font-display text-lg font-black">Pagamento por vendedor</h2>
-              <p className="text-sm text-muted-foreground">Cada vendedor recebe uma encomenda separada e o seu próprio método de pagamento.</p>
-              {groups.map((group) => <label key={group.sellerId} className="block space-y-1 text-sm font-semibold">
-                {group.seller?.store_name || group.seller?.full_name || "Vendedor"}
-                <select value={paymentMethods[group.sellerId] || ""} onChange={(event) => setPaymentMethods((current) => ({ ...current, [group.sellerId]: event.target.value as PaymentMethod }))} className="h-11 w-full rounded-xl border border-border bg-background px-3">
-                  <option value="" disabled>Escolher modalidade de pagamento</option>
-                  {group.methods.map((method) => <option key={method} value={method}>{paymentLabel[method]}</option>)}
-                </select>
-                {!group.methods.length && <span className="block text-xs font-normal text-destructive">Este vendedor ainda não configurou métodos de pagamento.</span>}
-              </label>)}
+            {checkoutLines.length > 0 && <section className="space-y-3 rounded-2xl border border-border bg-card p-4">
+              <div>
+                <h2 className="font-display text-lg font-black">Forma de pagamento por produto</h2>
+                <p className="mt-1 text-sm text-muted-foreground">As opções apresentadas respeitam a modalidade definida pelo vendedor para cada produto.</p>
+              </div>
+              {checkoutLines.map((line) => {
+                const selectedMethod = paymentMethods[line.key];
+                return <div key={line.key} className="space-y-2 rounded-xl border border-border bg-background p-3">
+                  <p className="font-semibold">{line.product.name}</p>
+                  {line.item.variantId && <p className="text-xs text-muted-foreground">Opção seleccionada no produto</p>}
+                  <label className="block space-y-1 text-sm font-semibold">
+                    Método de pagamento
+                    <select value={selectedMethod || ""} onChange={(event) => setPaymentMethods((current) => ({ ...current, [line.key]: event.target.value as PaymentMethod }))} className="h-11 w-full rounded-xl border border-border bg-card px-3">
+                      <option value="" disabled>Escolher modalidade de pagamento</option>
+                      {line.methods.map((method) => <option key={method} value={method}>{paymentLabel[method]}</option>)}
+                    </select>
+                  </label>
+                  {selectedMethod === "reference" ? (
+                    <p className="text-xs leading-5 text-primary">Pagamento antecipado através da referência da plataforma. Os dados de pagamento e o envio do comprovativo serão apresentados depois de registar a encomenda.</p>
+                  ) : selectedMethod ? (
+                    <p className="text-xs leading-5 text-muted-foreground">O pagamento será efectuado no acto da entrega, através do método seleccionado.</p>
+                  ) : (
+                    <p className="text-xs leading-5 text-destructive">Este produto não tem um método de pagamento disponível para a modalidade configurada.</p>
+                  )}
+                </div>;
+              })}
             </section>}
 
             <form onSubmit={onCheckout} className="space-y-3 rounded-2xl border border-border bg-card p-4">
@@ -296,7 +321,7 @@ function CartPage() {
                 <span>Quero receber pelo WhatsApp a confirmação e as actualizações desta encomenda do Bazar do Bié.</span>
               </label>
               <div className="flex items-center justify-between border-t border-border pt-3"><span className="text-sm font-semibold">Total dos produtos e entregas incluídas</span><strong className="font-display text-xl font-black text-primary">{formatKz(total)}</strong></div>
-              <p className="text-xs leading-5 text-muted-foreground">No pagamento antecipado, utilize a Entidade 10116 e a Referência 926892288. A encomenda só será autorizada depois de a administração confirmar a entrada efectiva do dinheiro. No pagamento na entrega, o cliente paga quando recebe os produtos. Dentro da área definida pelo vendedor, a taxa de entrega é cobrada uma única vez por encomenda, independentemente da quantidade.</p>
+              <p className="text-xs leading-5 text-muted-foreground">Cada produto utiliza apenas os métodos permitidos na sua publicação. As encomendas com pagamento por referência ficam pendentes até a administração validar o comprovativo; as restantes são pagas no acto da entrega.</p>
               <button type="submit" disabled={submitting || productsQuery.isLoading || productsQuery.isError || invalidStock || invalidMinimum || missingPaymentMethod || unavailableCount > 0 || !products.length} className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{submitting ? "A registar encomendas…" : "Finalizar encomenda"}</button>
             </form>
           </>
