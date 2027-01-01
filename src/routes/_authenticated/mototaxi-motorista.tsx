@@ -318,9 +318,10 @@ function MototaxiDriverPage() {
     }),
   });
 
-  // Enquanto disponível, atualiza a localização a cada 15 segundos.
+  // Mantém o GPS activo enquanto o motorista estiver disponível ou numa viagem.
+  const activeRideForGps = (requests.data ?? []).some((r: any) => ["aceite", "a_caminho", "chegou_passageiro", "em_viagem"].includes(r.status));
   useEffect(() => {
-    if (!approved || !available) return;
+    if (!approved || (!available && !activeRideForGps)) return;
     const send = () => {
       navigator.geolocation?.getCurrentPosition(
         (pos) => {
@@ -339,7 +340,7 @@ function MototaxiDriverPage() {
     send();
     const timer = window.setInterval(send, 15000);
     return () => window.clearInterval(timer);
-  }, [approved, available, runLocation]);
+  }, [approved, available, activeRideForGps, runLocation]);
 
   const activeRide = (requests.data ?? []).some((r: any) => ["aceite", "a_caminho", "chegou_passageiro", "em_viagem"].includes(r.status));
   const pendingDriverRequestCount = (requests.data ?? []).filter((r: any) => ["pendente", "aguarda_proposta"].includes(r.status)).length;
