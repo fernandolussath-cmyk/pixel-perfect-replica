@@ -911,7 +911,16 @@ export const updateDriverLocation = createServerFn({ method: "POST" })
     if (readError) throw new Error(readError.message);
     if (!driver) throw new Error("Perfil de motoqueiro não encontrado.");
     if (driver.approval_status !== "aprovado") throw new Error("Ainda não estás aprovado.");
-    if (!driver.is_available) throw new Error("Fica disponível antes de atualizar a localização.");
+    const { data: activeRide, error: activeRideError } = await supabaseAdmin
+      .from("mototaxi_ride_requests")
+      .select("id")
+      .eq("driver_id", driver.id)
+      .in("status", ["aceite", "a_caminho", "chegou_passageiro", "em_viagem"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (activeRideError) throw new Error(activeRideError.message);
+    if (!driver.is_available && !activeRide) throw new Error("Fica disponível antes de atualizar a localização.");
 
     const recordedAt = new Date().toISOString();
     const { data: updatedDriver, error: updateError } = await supabaseAdmin
@@ -930,16 +939,6 @@ export const updateDriverLocation = createServerFn({ method: "POST" })
 
     // Associa a posição à viagem activa para que o passageiro autorizado
     // possa acompanhar apenas o veículo da sua própria viagem.
-    const { data: activeRide, error: activeRideError } = await supabaseAdmin
-      .from("mototaxi_ride_requests")
-      .select("id")
-      .eq("driver_id", driver.id)
-      .in("status", ["aceite", "a_caminho", "chegou_passageiro", "em_viagem"])
-      .order("created_at", { ascending: false })
-      .limit(1)
-      .maybeSingle();
-    if (activeRideError) throw new Error(activeRideError.message);
-
     // Guarda o ponto e os metadados GPS para histórico e acompanhamento.
     const { error: historyError } = await supabaseAdmin
       .from("mototaxi_driver_locations")
