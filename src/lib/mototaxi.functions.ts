@@ -931,7 +931,6 @@ export const updateDriverLocation = createServerFn({ method: "POST" })
         location_updated_at: recordedAt,
       })
       .eq("id", driver.id)
-      .eq("is_available", true)
       .select("id")
       .maybeSingle();
     if (updateError) throw new Error(updateError.message);
