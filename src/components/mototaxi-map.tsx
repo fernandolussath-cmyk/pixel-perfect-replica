@@ -41,8 +41,8 @@ export default function MototaxiMap({
         const coordinates = route?.geometry?.coordinates ?? [];
         if (!coordinates.length) throw new Error("route missing");
         setRoutePath(coordinates.map(([lng, lat]) => ({ lat, lng })));
-        setRouteEtaMinutes(typeof route.duration === "number" ? Math.max(1, Math.ceil(route.duration / 60)) : null);
-        setRouteDistanceKm(typeof route.distance === "number" ? Math.round(route.distance / 100) / 10 : null);
+        setRouteEtaMinutes(typeof route?.duration === "number" ? Math.max(1, Math.ceil(route.duration / 60)) : null);
+        setRouteDistanceKm(typeof route?.distance === "number" ? Math.round(route.distance / 100) / 10 : null);
       } catch (error) {
         if (!(error instanceof DOMException && error.name === "AbortError")) {
           setRoutePath([]);
