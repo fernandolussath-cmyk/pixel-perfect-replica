@@ -750,6 +750,29 @@ function MototaxiPassengerPage() {
                 <p className="flex items-center gap-2 font-display text-lg font-black"><CheckCircle2 className="h-5 w-5 text-primary" />
                   {({ aceite: "Viagem aceite", a_caminho: "Motorista a caminho", chegou_passageiro: "Motorista chegou ao passageiro", em_viagem: "Viagem em andamento", concluida: "Viagem concluída" } as Record<string,string>)[rideStatus.data?.status ?? ""] ?? "Estado da viagem"}
                 </p>
+                {rideStatus.data?.liveLocation && rideStatus.data.destinationLat != null && rideStatus.data.destinationLng != null && (
+                  <div className="overflow-hidden rounded-xl border border-border bg-background">
+                    <Suspense fallback={<div className="grid h-64 place-items-center text-sm text-muted-foreground">A carregar mapa da viagem…</div>}>
+                      <MototaxiMap
+                        apiKey={MAPS_KEY ?? ""}
+                        center={rideStatus.data.liveLocation}
+                        passenger={position}
+                        drivers={[{ id: "live-trip-driver", lat: rideStatus.data.liveLocation.lat, lng: rideStatus.data.liveLocation.lng, fullName: acceptedDriver.fullName, vehicleType: acceptedDriver.vehicleType }]}
+                        selectedDriverId="live-trip-driver"
+                        onSelectDriver={() => {}}
+                        liveDriver={rideStatus.data.liveLocation}
+                        destination={{ lat: rideStatus.data.destinationLat, lng: rideStatus.data.destinationLng }}
+                      />
+                    </Suspense>
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 text-xs">
+                      <span className="font-semibold text-emerald-700">GPS actualizado {Math.max(0, Math.round((Date.now() - new Date(rideStatus.data.liveLocation.recordedAt).getTime()) / 1000))} s atrás</span>
+                      <span className="text-muted-foreground">{rideStatus.data.liveLocation.speedMps != null ? Math.round(rideStatus.data.liveLocation.speedMps * 3.6) + " km/h" : "Velocidade indisponível"}</span>
+                    </div>
+                  </div>
+                )}
+                {!rideStatus.data?.liveLocation && ["a_caminho", "chegou_passageiro", "em_viagem"].includes(rideStatus.data?.status ?? "") && (
+                  <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm">A aguardar a primeira posição GPS do motorista. Confirma que a localização está activa no telemóvel do motorista.</div>
+                )}
                 <div className="rounded-xl bg-background p-3">
                   <p className="font-bold">{acceptedDriver.fullName}</p>
                   <p className="text-sm text-muted-foreground">{vehicleText(acceptedDriver.vehicle)}</p>
