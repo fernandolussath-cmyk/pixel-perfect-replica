@@ -324,7 +324,13 @@ function MototaxiDriverPage() {
     const send = () => {
       navigator.geolocation?.getCurrentPosition(
         (pos) => {
-          runLocation({ data: { lat: pos.coords.latitude, lng: pos.coords.longitude } }).catch(() => {});
+          runLocation({ data: {
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            accuracyM: pos.coords.accuracy,
+            headingDeg: pos.coords.heading,
+            speedMps: pos.coords.speed,
+          } }).catch((error) => console.warn("[Bazar Seguro] GPS não enviado:", error));
         },
         () => {},
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 },
