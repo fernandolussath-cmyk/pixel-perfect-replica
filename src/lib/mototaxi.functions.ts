@@ -483,6 +483,27 @@ export const getRideStatus = createServerFn({ method: "GET" })
       .eq("ride_request_id", req.id)
       .maybeSingle();
 
+    // A localização é filtrada pela viagem e só é exposta a quem possui
+    // o token privado dessa encomenda/viagem.
+    const { data: locationRows, error: locationError } = await supabaseAdmin
+      .from("mototaxi_driver_locations")
+      .select("latitude, longitude, accuracy_m, heading_deg, speed_mps, recorded_at")
+      .eq("ride_request_id", req.id)
+      .order("recorded_at", { ascending: false })
+      .limit(1);
+    if (locationError) throw new Error(locationError.message);
+    const latestLocation = locationRows?.[0] ?? null;
+    const liveLocation = latestLocation && Date.now() - new Date(latestLocation.recorded_at).getTime() <= 120_000
+      ? {
+          lat: Number(latestLocation.latitude),
+          lng: Number(latestLocation.longitude),
+          accuracyM: latestLocation.accuracy_m == null ? null : Number(latestLocation.accuracy_m),
+          headingDeg: latestLocation.heading_deg == null ? null : Number(latestLocation.heading_deg),
+          speedMps: latestLocation.speed_mps == null ? null : Number(latestLocation.speed_mps),
+          recordedAt: latestLocation.recorded_at,
+        }
+      : null;
+
     let status = req.status;
     if (["pendente", "aguarda_proposta", "proposta_enviada"].includes(status) && new Date(req.expires_at as string).getTime() <= Date.now()) {
       const now = new Date().toISOString();
@@ -557,7 +578,7 @@ export const getRideStatus = createServerFn({ method: "GET" })
     }
 
     return {
-      status, driver, expiresAt: req.expires_at as string | null,
+      status, driver, liveLocation, expiresAt: req.expires_at as string | null,
       destination: req.destination_description as string,
       destinationLat: req.destination_lat as number | null,
       destinationLng: req.destination_lng as number | null,
@@ -877,7 +898,7 @@ export const setDriverAvailability = createServerFn({ method: "POST" })
 
 export const updateDriverLocation = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((data: unknown) => z.object({ lat: geoLat, lng: geoLng }).parse(data))
+  .inputValidator((data: unknown) => z.object({ lat: geoLat, lng: geoLng, accuracyM: z.number().min(0).max(100000).optional(), headingDeg: z.number().min(0).max(360).nullable().optional(), speedMps: z.number().min(0).max(150).nullable().optional() }).parse(data))
   .handler(async ({ data, context }) => {
     const { supabaseAdmin: lovableAdmin } = await import("@/integrations/supabase/client.server");
     const { withTransportTables } = await import("@/integrations/supabase/transport.server");
@@ -907,13 +928,29 @@ export const updateDriverLocation = createServerFn({ method: "POST" })
     if (updateError) throw new Error(updateError.message);
     if (!updatedDriver) throw new Error("A disponibilidade mudou. Activa novamente antes de partilhar a localização.");
 
-    // Guarda também cada ponto recebido para permitir histórico e auditoria GPS.
+    // Associa a posição à viagem activa para que o passageiro autorizado
+    // possa acompanhar apenas o veículo da sua própria viagem.
+    const { data: activeRide, error: activeRideError } = await supabaseAdmin
+      .from("mototaxi_ride_requests")
+      .select("id")
+      .eq("driver_id", driver.id)
+      .in("status", ["aceite", "a_caminho", "chegou_passageiro", "em_viagem"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+    if (activeRideError) throw new Error(activeRideError.message);
+
+    // Guarda o ponto e os metadados GPS para histórico e acompanhamento.
     const { error: historyError } = await supabaseAdmin
       .from("mototaxi_driver_locations")
       .insert({
         driver_id: driver.id,
+        ride_request_id: activeRide?.id ?? null,
         latitude: data.lat,
         longitude: data.lng,
+        accuracy_m: data.accuracyM ?? null,
+        heading_deg: data.headingDeg ?? null,
+        speed_mps: data.speedMps ?? null,
         recorded_at: recordedAt,
       });
     if (historyError) throw new Error("A posição actual foi actualizada, mas não foi possível guardar o histórico GPS: " + historyError.message);
