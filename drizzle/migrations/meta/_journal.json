@@ -183,6 +183,13 @@
       "when": 1798760861200,
       "tag": "0025_seller_reference_payment_method",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1798762348240,
+      "tag": "0026_enable_seller_reference_payment_method",
+      "breakpoints": true
     }
   ]
 }
